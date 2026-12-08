@@ -499,3 +499,60 @@ TEST_CASE("forward drizzle P2: a published geometry cache removes the K factor "
     build_calls += fr.top_level_sample_leaves_calls;
   REQUIRE(build_calls == 2 * eligible_local_frames * source_pixels);
 }
+
+// Analysis 2026-12-08, A2: the active geometry cache is thread_local, so the
+// band-parallel SAMPLING_GEOMETRY coverage loop must install it on every
+// worker. Otherwise every band that a worker other than the primary thread
+// takes re-runs sample_leaves over the whole source for each local-warp frame
+// (correct result, wasted time). chunk_rows = 2 gives W = 1 and W = 4 the same
+// band partition, so both runs must consult the cache equally often and
+// produce identical coverage.
+TEST_CASE("SAMPLING_GEOMETRY coverage consults the geometry cache on every "
+          "worker (analysis 2026-12-08 A2)",
+          "[geometry-scaling][geometry-cache]") {
+#ifndef _OPENMP
+  SKIP("band-parallel coverage needs OpenMP");
+#endif
+  const RegistrationSamplingPlan plan = make_local_warp_plan(24, 24, 48, 48);
+  config::ReconstructionDrizzleConfig cfg;
+  cfg.internal_scale = 1;
+  cfg.pixfrac = 0.8f;
+  cfg.memory_budget_mb = 256;
+  cfg.chunk_rows = 2;
+
+  const auto root = p2_scratch();
+  const std::vector<GeometryVariant> variants = {{0.8f}, {1.0f}};
+  const auto built = build_drizzle_geometry_cache(root, plan, cfg, variants, {},
+                                                  64ull * 1024 * 1024);
+  DrizzleGeometryCacheReader reader(root, built.identities,
+                                    std::vector<std::size_t>{0});
+  ScopedActiveGeometryCache guard(&reader);
+  const config::ReconstructionCoverageGateConfig gate_cfg{};
+
+  auto run = [&](int workers, std::uint64_t &calls) {
+    const std::uint64_t before = reader.enumerate_call_count();
+    auto cov = registration::compute_geometric_coverage(
+        plan, 1, 0.8f, gate_cfg, 0.5f, workers, cfg, false);
+    calls = reader.enumerate_call_count() - before;
+    return cov;
+  };
+  std::uint64_t calls_serial = 0, calls_parallel = 0;
+  const auto serial = run(1, calls_serial);
+  const auto parallel = run(4, calls_parallel);
+
+  REQUIRE(serial.gate.resolved_chunk_rows == 2);
+  REQUIRE(parallel.gate.workers_used > 1);
+  REQUIRE(calls_serial > 0);
+  REQUIRE(calls_parallel == calls_serial);
+  REQUIRE(parallel.analysis_common_mask == serial.analysis_common_mask);
+  REQUIRE(parallel.reconstruction_support_mask ==
+          serial.reconstruction_support_mask);
+  REQUIRE(parallel.gate.passed == serial.gate.passed);
+  REQUIRE(parallel.gate.analysis_pixels == serial.gate.analysis_pixels);
+  REQUIRE(parallel.gate.min_channel_n_eff_p10 ==
+          serial.gate.min_channel_n_eff_p10);
+  REQUIRE(parallel.gate.min_supported_fraction ==
+          serial.gate.min_supported_fraction);
+  std::error_code ec;
+  std::filesystem::remove_all(root, ec);
+}

@@ -6,6 +6,7 @@
 
 #include "tile_compile/core/atomic_output.hpp"
 #include "tile_compile/core/utils.hpp"
+#include "tile_compile/reconstruction/drizzle_geometry_cache.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_stats.hpp"
 #include "tile_compile/reconstruction/forward_drizzle.hpp"
 #include "tile_compile/reconstruction/forward_drizzle_cuda.hpp"
@@ -705,9 +706,15 @@ GeometricCoverageResult compute_geometric_coverage(
 
 #ifdef _OPENMP
   if (workers > 1) {
+    // The active geometry cache is thread_local: install the caller's reader
+    // on every worker, or local-warp frames re-run sample_leaves over the
+    // whole source in each band a non-primary thread takes (same result,
+    // wasted time; analysis 2026-12-08 A2).
+    const auto *geom_cache = reconstruction::active_geometry_cache();
 #pragma omp parallel for schedule(dynamic, 1) num_threads(workers)
     for (int s = 0; s < band_count; ++s) {
       try {
+        const reconstruction::ScopedActiveGeometryCache geom_scope(geom_cache);
         run_band(s);
         report_band_done(s);
       } catch (...) {
