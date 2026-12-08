@@ -3,7 +3,7 @@
 **Datum:** 2026-12-08  
 **Scope:** `tile_compile_cpp/` (`apps/`, `include/tile_compile/`, `src/`)  
 **Aktiver Pipeline-Vertrag:** `cfa_forward_drizzle_multiband` (`pipeline_contract_version = 1`, `execution_scope = "forward_drizzle_m1_m3"`)  
-**Revision (2026-12-08):** Alle Funde wurden gegen den Code geprüft (nur Lesen, ohne Messung). Korrigiert sind: Nutzenschätzungen, die Page-Cache-Zugriffe als Disk-I/O zählten; die Einstufung von A3.2 und B4-GPU als verlustfrei (beides nicht bit-identisch); der In-RAM-Quantilweg von A8 (in einem Durchlauf nicht exakt); B1 (CUDA-Pfad ist bereits gepuffert); A1 (die Freigabe ist eine gemessene Absicht). Neu: die Bewertung je Fund (Abschnitt 3/4), Nebenbefunde (Abschnitt 7) und ein neu geordneter Fahrplan (Abschnitt 6). Es liegen keine Laufzeitprofile vor; Nutzenangaben sind Größenordnungen aus dem Code, keine Messwerte.
+**Revision (2026-12-08):** Alle Funde wurden gegen den Code geprüft (nur Lesen, ohne Messung). Korrigiert sind: Nutzenschätzungen, die Page-Cache-Zugriffe als Disk-I/O zählten; die Einstufung von A3.2 und B4-GPU als verlustfrei (beides nicht bit-identisch); der In-RAM-Quantilweg von A8 (in einem Durchlauf nicht exakt); B1 (CUDA-Pfad ist bereits gepuffert); A1 (die Freigabe ist eine gemessene Absicht). Neu: die Bewertung je Fund (Abschnitt 3/4), Nebenbefunde (Abschnitt 7) und ein neu geordneter Fahrplan (Abschnitt 6). Stufe 0 enthält archivierte Phasen- und Providerzeiten. Vorher-/Nachher-Messungen der vorgeschlagenen Änderungen stehen aus.
 
 ---
 
@@ -220,20 +220,20 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
 
 **Übersicht der Bewertung:**
 
-| Fund | Urteil | Realer Nutzen |
+| Fund | Urteil | Nutzen und Evidenz |
 | :--- | :--- | :--- |
-| A2 | richtig, echter Fehler | groß bei Läufen mit lokalem Warp |
-| A4 | richtig, bit-identisch; Validierung muss gelockert werden | −25 % der Faltungen in `MULTIBAND` (L=3) |
-| B3 | teilweise richtig | mittel (seriellen Block parallelisieren); Grid ohne Nutzen |
-| A7 | teilweise richtig | ~15–20 % von HMS, nur mit Denoise |
-| A5 | teilweise richtig | ~30 % des `MULTIBAND`-Store-Verkehrs, nicht 44 % |
-| A1 | Mechanismus richtig | klein (memcpy); RAM-Risiko bei falscher Umsetzung |
+| A2 | richtig, echter Fehler | vermeidet wiederholte lokale Warp-Inversionen, Phasengewinn offen |
+| A4 | profilspezifische Eingabeprüfung erforderlich | bei L=3 rechnerisch 9 statt 12 Zerlegungsstufen je Kanal |
+| B3 | Frame-Parallelisierung nach Profil entscheiden | Suchgitter bei höchstens 220 Sternen zurückgestellt |
+| A7 | Parameterableitung auf transformierter Referenz erforderlich | Einsparung bei aktiver Pre-Denoise-Referenz ungemessen |
+| A5 | teilweise richtig | bei aktivem Veto 128 von 432 logischen Lesebytes je Pixel und Kanal |
+| A1 | Eigentum per Move übertragen | weniger Vollbildkopien und Proxy-Neuberechnungen, Peak-RSS mitprüfen |
 | A3 | 1, 3, 4 richtig; **2 falsch** | klein |
 | A6 | 2–5 richtig; 1 braucht API-Änderung | klein |
 | A8 | Problem richtig, **Lösung falsch** | klein |
 | B5 | teilweise richtig | mäßig, nur affin mit CUDA |
 | B1 | für CUDA großteils falsch | klein bis unklar (ohne Profil) |
-| B2 | richtig | klein (Page-Cache) |
+| B2 | vier konsumierte Streams, variable Anzahl gespeicherter Streams | Providerzeiten vorhanden, Zeitanteil der Dateizugriffe offen |
 | B4 | SIMD-Teil richtig; **GPU-Teil nicht verlustfrei** | klein |
 
 ---
@@ -254,7 +254,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - `RunnerFrameCache` behält die in `NORMALIZATION` berechneten Proxies und übergibt sie **per Move** (`take_registration_proxy(fi)`) oder per `const Matrix2Df&` an `REGISTRATION`, sodass zu keinem Zeitpunkt zwei Sätze existieren. **Die bestehende Kopier-API darf nicht verwendet werden**, und ein bloßes Weglassen von `release_registration_proxies()` bringt die gemessenen +7 GB RSS zurück. Nach `REGISTRATION` gibt `seal_normalized_cache()` den Vektor ohnehin frei.
   - Vollbild-Reads bleiben in `REGISTRATION` trotzdem: die `auto_engine`-Proben (`runner_phase_registration.cpp:616`, `:652`), optional `write_registered_frames` (`:2408`). `ref_full` (`:1327`) wird nur für die Abmessungen geladen und kann entfallen.
 - **Ersparnis (Beispiel $N=250$, $3840 \times 2160$):** $250 \times 33{,}2\text{ MB} \approx 8{,}3\text{ GB}$ memcpy (Disk-Read nur bei Speicherdruck) und $250\times$ CFA-Proxy-Downsampling — **bit-identisch**. Die offenen `mmap`-Views und deren RSS bleiben von A1 unberührt.
-- **Bewertung:** Mechanismus richtig (der No-Op in `store_registration_proxy`, `runner_shared.cpp:1801`, ist bestätigt). Nutzen klein (Sekunden memcpy und Downsampling je Lauf), Risiko hoch bei falscher Umsetzung (RAM). Vor der Umsetzung den M31-Vergleich vom 2026-11-21 wiederholen und `VmHWM` vergleichen.
+- **Bewertung:** Mechanismus richtig (der No-Op in `store_registration_proxy`, `runner_shared.cpp:1801`, ist bestätigt). Die Laufzeitersparnis ist ungemessen. Zusätzlich zur Phasenzeit die Zahl der Vollbildkopien und Proxy-Neuberechnungen erfassen. Vor der Umsetzung den M31-Vergleich vom 2026-11-21 wiederholen und `VmHWM` vergleichen.
 
 ---
 
@@ -273,7 +273,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - Phase 9 (`FORWARD_DRIZZLE` v2) ist **nicht** betroffen: Sie übergibt den Reader explizit (`forward_drizzle_v2_production.cpp:421`, `:759`) und bricht ohne Cache fail-closed ab (`:473`).
 - **Verlustfreie Abkürzung:**
   - Den Reader explizit an `compute_geometric_coverage` und weiter an `rasterize_drizzle_stripe`/`dense_footprint_touched_stripe` übergeben, wie es v2 bereits tut. Alternative mit minimalem Eingriff: vor der Schleife `const auto *geom_cache = reconstruction::active_geometry_cache();` lesen und **im Schleifenkörper bzw. in `run_band`** `reconstruction::ScopedActiveGeometryCache guard(geom_cache);` setzen (ein Zeigertausch pro Iteration). Ein Guard „zu Beginn der parallelen Region“ ist mit dem kombinierten `parallel for` nicht ausdrückbar. `DrizzleGeometryCacheReader::enumerate_stripe` ist für diesen Gebrauch thread-safe (lokaler `std::ifstream` pro Aufruf, `:836`; atomare Zähler, `:633-635`).
-  - Dazu einen Test mit W>1 und aktivem Cache, der über `enumerate_calls()` prüft, dass der Cache in allen Workern benutzt wird, und das Ergebnis byte-gleich mit W = 1 vergleicht.
+  - Regression mit aktivem Cache und mehreren tatsächlich beteiligten Workern: Bei identischen Bandgrenzen und lokalen Frames das Delta der Cache-Aufrufe gegen die erwartete volle Anzahl prüfen und Masken, Kanal-p10 und Gate-Entscheidung mit W=1 vergleichen. Ein positiver Gesamtzähler allein kann vom Hauptthread stammen. Der Test muss beim Weglassen der Reader-Weitergabe fehlschlagen.
 - **Ersparnis:** Entfernt nahezu alle `sample_leaves`-Neuberechnungen der Coverage-Schleife in `SAMPLING_GEOMETRY` bei Läufen mit lokalem Warp — **bit-identisch** (Cache- und Neuberechnungspfad sind byte-gleich getestet).
 - **Bewertung:** Richtig, ein echter Fehler. Der wichtigste Fund des Dokuments; zuerst umsetzen.
 
@@ -316,7 +316,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - `fine_dec` nur mit `levels = 1` zerlegen (ohne `coarse`-Kopie).
   - `medium_dec` nur mit `levels = 2` zerlegen (und `bands[0].detail`-Speicherung überspringen, da für Stufe 2 nur `c_prev`/`m_prev` aus Stufe 1 benötigt wird).
   - Für `uniform_dec` eine `atrous_decompose_coarse_only(..., L)`-Variante nutzen, die nur die Iteration $C_0 \to C_L$ und `coarse_support` berechnet. **Das spart keine Faltung** (die $L$ Glättungsschritte bleiben nötig), nur die Allokation und das Beschreiben der Detail- und Support-Vektoren.
-  - **Voraussetzung, die bisher fehlte:** Die Validierung in `fuse_multiband_channel` verlangt für `du`, `dr`, `df` `levels == L`, `bands.size() == L` und `coarse.size() == n` (`multiband_fusion.cpp:90-94`), für `dm` `levels == L` und `bands.size() == L` (`:95-98`); der Header-Vertrag (`multiband_fusion.hpp:76`) sagt ebenfalls volles $L$. Beides muss gelockert werden, sonst schlagen die gekürzten Zerlegungen fehl.
+  - **Voraussetzung, die bisher fehlte:** Die Validierung in `fuse_multiband_channel` verlangt für `du`, `dr`, `df` `levels == L`, `bands.size() == L` und `coarse.size() == n` (`multiband_fusion.cpp:90-94`), für `dm` `levels == L` und `bands.size() == L` (`:95-98`); der Header-Vertrag (`multiband_fusion.hpp:76`) sagt ebenfalls volles $L$. Beides profilspezifisch anpassen. Für jede gelesene Ebene sind Geometrie, Länge und Support vor dem Pixelzugriff zu prüfen.
 - **Ersparnis:** Reduziert die Faltungsstufen in `MULTIBAND` um **25 % bei $L=3$** (Standard; $9$ statt $12$: Raw 3 + Uniform 3 + Fine 1 + Medium 2) bzw. **31,25 % bei $L=4$** ($11$ statt $16$), bei $L=2$ um 12,5 %, bei $L=1$ gar nicht. Die gesamte Einsparung kommt aus dem Kürzen von Fine und Medium. Rund die Hälfte der `AtrousBand`-Allokationen entfällt (bei $L=3$ 6 von 12). Stufe $j$ liest nur `c_prev`/`m_prev` aus Stufe $j-1$ (`atrous_decomposition.cpp:119-143`), die Faltung ist ein Gather mit fester Tap-Reihenfolge (`:31-65`): **bit-identisch**. Auf die ganze Phase bezogen ist der Gewinn kleiner, da Store-Lesen, SHA-256, Luma, Guard, Glättung und Konvertierung bleiben.
 - **Bewertung:** Richtig. Nach A2 der lohnendste rein lokale Eingriff.
 
@@ -332,7 +332,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - In `MULTIBAND` wird `band-XXXX.profiles.bin` für die eigentliche Fusion gelesen, **zusätzlich** wird aber — nur bei aktivem Fallback-Veto, also `frame_count >= min_clip_contributors` (`source_quality_artifact.cpp:551-552`, `:597-599`) — über `read_forward_drizzle_v2_band` die komplette `band-XXXX.bin` von Disk eingelesen und geparst, einzig um das 1-Byte-Feld `recs[i].robust_state` auf `too_few_candidates_fallback` / `too_few_groups_fallback` zu prüfen (die übrigen 63 Bytes jedes Records werden sofort verworfen). Das bläht das Lesevolumen in `MULTIBAND` von 80 B auf **144 B pro Pixel und Kanal** (+80 %) auf und erzwingt einen zusätzlichen Transientspeicher-Term `one_band_pixel_result_bytes` im Memory-Plan ([source_quality_artifact.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/source_quality_artifact.cpp#L440-L445)).
 - **Verlustfreie Abkürzung:**
   - `robust_state` (1 Byte) im Padding von `ForwardDrizzleV2ProfileResult` speichern: Der Record hat 77 B Nutzdaten + 3 B Tail-Padding = 80 B (`forward_drizzle_v2.hpp:428-447`; für diesen Typ fehlt ein `static_assert`, anders als für `PixelResult`, `forward_drizzle_v2_store.cpp:42`). Das Padding wird für den Content-Hash bewusst genullt (`zero_padding`, `forward_drizzle_v2_cpu.cpp:496-530`). Anzupassen sind daher `zero_padding`, das Finalize auf CPU und CUDA (`forward_drizzle_cuda_device.cu:1581`, `:1761`) und die Prüfungen `schema_version != 1` (`forward_drizzle_v2_store.cpp:658`, `:692`), mit Schema-Version-Bump.
-  - `MULTIBAND` liest dann ausschließlich `band-XXXX.profiles.bin` und öffnet `band-XXXX.bin` überhaupt nicht mehr.
+  - Der Veto-Reader für `band-XXXX.bin` entfällt. Die Store-Inspektion liest die Datei weiterhin zur Integritätsprüfung.
 - **Ersparnis:** Die bisherige Rechnung 144 → 80 B (−44,4 %) übersah die SHA-256-Pässe: `inspect_forward_drizzle_v2_store` hasht beide Dateien jedes Bandes komplett (`forward_drizzle_v2_store.cpp:299`, `:314`), und jeder Reader hasht seine Datei vor dem Lesen erneut (`:649`, `:683`). Pro Pixel und Kanal sind das bei aktivem Veto 144 + 160 + 128 = **432 B**; A5 spart 128 B, also **etwa 30 %**. Die 44 % erreicht man nur, wenn auch `inspect` `band-XXXX.bin` nicht mehr hasht — das ist aber der gemeinsame fail-closed-Vertrag, den auch der Driver nutzt (`forward_drizzle_v2_driver.cpp:134`). Da der Hash-Pass den Page-Cache vorwärmt, ist die Einsparung überwiegend SHA-256-CPU und memcpy, nicht Disk. Veto-Verhalten **bit-identisch**.
 - **Bewertung:** Fakten richtig, Nutzen überschätzt; Eingriff in ein On-Disk-Schema.
 
@@ -373,12 +373,12 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - Ein Flag `derive_only = true` in `run_hypermetric_stretch_rgb` (bzw. eine Funktion `derive_hypermetric_stretch_params`), das nach Bestimmung der abgeleiteten Parameter und des Floor-Margins zurückkehrt.
   - **Korrektur:** Eine „skalare Auswertung der monotonen Stretch-Funktion auf den Kanal-Minima“ reicht **nicht**. Im Standardmodus `ready_to_use` (`configuration.hpp:655`) werden Floors, Skala und MTF-Mittelton auf den **bereits gestreckten** Pixeln bestimmt (`hypermetric_stretch.cpp:529-720`): p20/p99, Standardabweichung und Minimum einer 500k-Stichprobe, ein Vollbild-Max-Scan (`:617-639`, nötig, weil `highlight_ceiling_percentile` standardmäßig 100 ist, `configuration.hpp:689`) und der Luma-Median nach Expansion (`:693-707`). Normierung, L, asinh-Stretch und Farbtransformation (`:1137-1218`) müssen also weiter für jedes gültige Pixel laufen. Entfallen können nur: die vollen `apply_expand`/`apply_mtf`-Pässe (für den MTF-Median genügt die Expansion der Stichprobe), `apply_local_contrast` (standardmäßig aus), 3× `soft_clip`, das Zählen der Clips und das Zurückschreiben. Da `normalize_rgb_input_inplace` in-place arbeitet, bleibt ein Scratch-Puffer oder eine Skalierung im Durchlauf nötig.
   - Exakt nur, wenn dieselben Pixelausdrücke in derselben Übersetzungseinheit wiederverwendet werden. `hypermetric_stretch.cpp` steht nicht in der `-ffp-contract=off`-Liste; auf x86 ohne `-march` gibt es keine FMA, auf aarch64 könnte eine umgebaute Schleife anders kontrahieren — die Datei dann in die Liste aufnehmen.
-- **Ersparnis:** Etwa ein Drittel des Referenzdurchlaufs, also **~15–20 % der HMS-Zeit**, nur in Läufen mit Denoise. Die 3 Vollbild-Kopien lassen sich nur mit Skalierung im Durchlauf vermeiden.
+- **Ersparnis:** Bei aktiver Pre-Denoise-Referenz entfallen mehrere Ausgabepässe. Ihr Anteil an der gesamten HMS-Laufzeit ist ungemessen. Die drei Vollbildkopien entfallen nur bei Skalierung im Durchlauf.
 - **Bewertung:** Idee tragfähig, Nutzen deutlich kleiner als ursprünglich angegeben („nahezu die halbe HMS-Zeit“ war falsch).
 
 ---
 
-### A8. `SAMPLING_GEOMETRY`: Ersatz von `DiskQuantile` (`/tmp`-Spooling) durch exaktes 2-Stufen-IEEE-754-Radix-Histogramm im RAM
+### A8. Exakte p10-Selektion direkt aus den Band-Spools
 
 - **Code-Stellen:**
   - [sampling_geometry.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L47-L123), [Zeilen 460–466](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L460-L466), [Zeilen 534–539](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L534-L539), [Zeilen 680–682](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L680-L682), [Zeilen 735–738](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L735-L738), [Zeile 767](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp#L767)
@@ -412,16 +412,16 @@ Diese Optimierungen sollen ebenfalls **nicht** die mathematische Semantik oder B
 
 ---
 
-### B2. Interleaved 4-Stream-Layout und persistente File-Handles für `SOURCE_QUALITY_MAPS`
+### B2. Gemeinsames SQM-Dateiformat und persistente File-Handles
 
 - **Code-Stellen:** [source_quality_map_cache.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/source_quality_map_cache.cpp#L50-L183), [Zeilen 599–688](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/source_quality_map_cache.cpp#L599-L688), [forward_drizzle_v2_production.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_v2_production.cpp#L835-L869)
 - **Engpass:**
-  - `SOURCE_QUALITY_MAPS` speichert `composite`, `scale_0`, `scale_1` und `artifact` in **4 getrennten Dateien pro Frame** ($4 N$ Dateien + $4 N$ `AtomicOutput`-Staging-Verzeichnisse beim Schreiben).
-  - In `FORWARD_DRIZZLE` öffnet `read_packed_samples_into` für **jedes Band** und **jeden selektierten Frame** viermal ein neues `std::ifstream`, liest viermal den 28-Byte-Header und führt pro Speicherzeile je zwei `seekg`+`read`-Aufrufe (einmal in den `uint16`-Block, einmal in den `uint8`-Veto-Block) aus. Bei $B = 20$ Bändern und 128 selektierten Frames sind das **10.240 `open()/close()`-Zyklen** und mit dem Standard-Divisor 2 grob **eine Million** `seekg`-Aufrufe. Gleiches gilt für `VerifiedNormalizedSourceCache::read_row_intervals_into` ([normalized_source_cache.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/normalized_source_cache.cpp#L285-L298)), das `<fi>.raw` pro `(Band, Frame)` **immer** neu öffnet, nicht nur bei einem LRU-Fehltreffer: Nur `load()` → `verify_and_insert` füllt den LRU, und in Phase 9 ruft niemand `load()` auf, `resident_` bleibt leer.
+  - Der Writer persistiert jede berechnete Skala sowie `composite` und `artifact`. Beide archivierten Manifeste enthalten sechs Streams einschließlich `scale_2` und `scale_3`. M31 hat 3.870 Dateien für 645 Frames, IC434a 2.154 für 359 Frames. Der affine Provider fragt davon bis zu vier Streams ab. [Writer](../tile_compile_cpp/src/reconstruction/source_quality_map_cache.cpp) · [M31-Manifest](../runs/M31_F2_20261123_182507/cache/source_quality_maps/metadata.json) · [IC434a-Manifest](../runs/ic434a_20261123_203422/cache/source_quality_maps/metadata.json)
+  - In `FORWARD_DRIZZLE` öffnet `read_packed_samples_into` für **jedes Band** und **jeden selektierten Frame** bei vier angeforderten und vorhandenen Streams viermal ein neues `std::ifstream`, liest viermal den 28-Byte-Header und führt pro Speicherzeile je zwei `seekg`+`read`-Aufrufe (einmal in den `uint16`-Block, einmal in den `uint8`-Veto-Block) aus. Bei $B = 20$ Bändern und 128 selektierten Frames sind das **10.240 `open()/close()`-Zyklen** und mit dem Standard-Divisor 2 grob **eine Million** `seekg`-Aufrufe. Gleiches gilt für `VerifiedNormalizedSourceCache::read_row_intervals_into` ([normalized_source_cache.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/normalized_source_cache.cpp#L285-L298)), das `<fi>.raw` pro `(Band, Frame)` **immer** neu öffnet, nicht nur bei einem LRU-Fehltreffer: Nur `load()` → `verify_and_insert` füllt den LRU, und in Phase 9 ruft niemand `load()` auf, `resident_` bleibt leer.
 - **Optimierung:**
-  1. **Gebündeltes Dateiformat `SQM2` (1 Datei pro Frame):** Alle 4 Streams einer Speicherzelle `(cy, cx)` liegen direkt nebeneinander (`uint16_t qc, q0, q1, qa; uint8_t veto_mask_4bit;` = **9–10 Bytes** statt $4 \times 3 = 12$ Bytes; das Veto ist binär, 4 Bit reichen). Ein einziger Dateizugriff pro Frame und ein einziger zusammenhängender Zeilen-Read liefern sämtliche Qualitäts- und Veto-Daten. Streams können pro Frame fehlen (`has_q*`); das Format braucht dafür eine Anwesenheitsmarkierung.
+  1. **Gebündeltes Dateiformat SQM2:** Ein versioniertes Streamverzeichnis pro Frame beschreibt Identität, Anwesenheit und Lage aller gespeicherten Werte und Veto-Daten. Der Reader kann die vom Provider angeforderten Streams gemeinsam lesen. Für die Abnahme alle vorhandenen Streams einschließlich höherer Skalen mit dem bisherigen Format vergleichen. Ausgelassene Skalen und das Resume-Verhalten alter Generationen separat prüfen.
   2. **File-Descriptor-Cache mit `pread()`:** Sowohl `VerifiedNormalizedSourceCache` als auch `SourceQualityMapCacheReader` halten geöffnete Read-Only-File-Deskriptoren (`int fd`) in einem kleinen Pool und nutzen `::pread(fd, ...)` (thread-safe ohne Seek-State und ohne wiederholte Kernel-Pfadauflösung).
-- **Bewertung:** Richtig. Nutzen klein, da die Dateien im Page-Cache liegen (Millisekunden für die Opens, Größenordnung eine Sekunde Syscalls). Weniger Dateien und `.stage-*`-Verzeichnisse beschleunigen auch das Schreiben in `SOURCE_QUALITY_MAPS`.
+- **Bewertung:** Zuerst den FD-Pool im bestehenden Format messen. Die Providerzeit umfasst Öffnen, Lesen und Aufbereitung. Für die Formatentscheidung Anzahl der Opens, gelesene Bytes, Schreibzeit und Providerzeit bei vergleichbarem Page-Cache-Zustand erfassen.
 
 ---
 
@@ -430,11 +430,11 @@ Diese Optimierungen sollen ebenfalls **nicht** die mathematische Semantik oder B
 - **Code-Stellen:** [runner_phase_registration.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_phase_registration.cpp#L73-L126), [Zeilen 3691–3992](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_phase_registration.cpp#L3691-L3992), [runner_shared.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_shared.cpp#L287-L341)
 - **Engpass:**
   - Während Sektion 1 der Registrierung parallelisiert ist, läuft die komplette Nachverfeinerung (`Section 6.5`: `apply_warp` auf Proxy, bis zu 3× `detect_stars_simple`, `estimate_affine_star_refinement`, `warp_frame_with_smooth_local_model`, `compute_ncc_masked`, `estimate_smooth_local_star_refinement`, `measure_registration_residuals`) **rein seriell auf 1 Thread** über alle $N$ Frames.
-  - `measure_registration_residuals` (`runner_phase_registration.cpp:73-126`) prüft alle Sternpaare in $O(N_{\text{frame}} \cdot N_{\text{ref}})$ — aber mit `refinement_topk = clamp(star_topk, 40, 220)` (`:3699`) sind das höchstens ~48.000 Distanztests pro Aufruf, 3 Aufrufe pro Frame: Mikrosekunden. Die zitierte Stelle `runner_shared.cpp:287-341` (`count_catalog_inliers`/`refine_similarity_transform`) gehört zum Gaia-Solve im Downstream-Teil, einmal pro Lauf (Millisekunden), nicht zu dieser Schleife.
+  - `measure_registration_residuals` (`runner_phase_registration.cpp:73-126`) prüft alle Sternpaare in $O(N_{\text{frame}} \cdot N_{\text{ref}})$ — aber mit `refinement_topk = clamp(star_topk, 40, 220)` (`:3699`) sind das höchstens ~48.000 Distanztests pro Aufruf, bis zu 3 Aufrufe pro Frame. Ihr Laufzeitanteil wurde nicht isoliert gemessen. Die zitierte Stelle `runner_shared.cpp:287-341` (`count_catalog_inliers`/`refine_similarity_transform`) gehört zum Gaia-Solve im Downstream-Teil, im Solverpfad, nicht zu dieser Schleife.
 - **Optimierung:**
   - **Frame-paralleles Post-Registration-Refinement:** `ref_proxy` und `ref_stars` sind über die Schleife konstant, `global_frame_warps[fi]` und die Statistiken pro Frame werden frame-lokal beschrieben. **Die Schleife ist aber nicht strikt frame-lokal:** Jeder Frame nimmt per `make_refinement_rollback_snapshot(global_frame_warps[fi], refinement_aggregate)` einen Snapshot der **gemeinsamen** Zähler und Vektorgrößen, und `rollback_refinement_frame` setzt diese zurück (`runner_registration_refinement_state.hpp:59-110`); dazu kommen `++reg_*`-Zähler und `push_back` in `residual_medians/p90s/factors` (`:3955-3964`). Nötig sind daher Deltas pro Frame und ein umgeschriebener Rollback; ein bloßes `parallel_for_indices` genügt nicht. Die Vektoren werden nur sortiert über `residual_percentile` ausgewertet (`:4022-4030`), ein Zusammenführen in Frame-Reihenfolge ist also bit-identisch. Außerdem: `reg_timer` addiert in gemeinsame `double` (`:571-579`) — ein Data Race (nur Zeitmessung, aber UB; besteht schon in Sektion 1); `emitter.warning` im `catch` braucht einen Mutex (die Reihenfolge in `run_events.jsonl` ändert sich, die Artefakte nicht); verschachtelte OpenCV-Threads in `apply_warp` mit `ScopedOpenCvThreadLimit` begrenzen wie in Sektion 1 (`:1912`). Kein Problem sind `load_registration_proxy` (`call_once`) und RANSAC (OpenCV seedet lokal pro Aufruf; Sektion 1 läuft schon parallel).
-  - ~~**2D-Zellgitter für Nearest-Star-Suche**~~ — **gestrichen**, kein messbarer Nutzen bei ≤ 220 Sternen. Hinweis: Der Abgleich ist gierig mit `ref_used`, ein Gitter müsste die Reihenfolge der Frame-Sterne und den `<`-Tie-Break exakt halten; in `refine_similarity_transform` gilt dagegen `<=` (der letzte Index gewinnt), nicht „kleinster Index“.
-- **Bewertung:** Teilweise richtig. Parallelisierung bringt grob Kern-fachen Gewinn auf einem vermutlich zweistelligen Sekundenblock, verlangt aber Sorgfalt bei Aggregaten, Timern und Logging.
+  - ~~**2D-Zellgitter für Nearest-Star-Suche**~~ — **gestrichen**, wegen der Begrenzung auf 220 Sterne zurückgestellt. Ein Vergleich mit und ohne Gitter steht aus. Hinweis: Der Abgleich ist gierig mit `ref_used`, ein Gitter müsste die Reihenfolge der Frame-Sterne und den `<`-Tie-Break exakt halten; in `refine_similarity_transform` gilt dagegen `<=` (der letzte Index gewinnt), nicht „kleinster Index“.
+- **Bewertung:** Vor der Parallelisierung den seriellen Block separat messen. Aggregate, Timer und Logging müssen bei paralleler Verarbeitung konsistent bleiben.
 
 ---
 
@@ -448,7 +448,7 @@ Diese Optimierungen sollen ebenfalls **nicht** die mathematische Semantik oder B
   - ~~GPU-Pfad in `compute_source_quality_maps` aktivieren~~ — **nicht verlustfrei:** Die CPU-Varianz (`compute_source_local_variance`) rechnet gleitende Fenstersummen in `double` mit exakter ganzzahliger Anzahl (`source_quality_map.cpp:~220-295`); der CUDA/OpenCL-Pfad (`:297-420`) nutzt einen float32-`boxFilter` und rekonstruiert die Anzahl als `support_fraction * area` in float, was auch die Schwellen `< 3`/`>= 3` betrifft. Die Q-Karten und damit die Drizzle-Gewichtung ändern sich. Beschleunigt würde zudem nur die lokale Varianz; die Frames laufen schon parallel über Worker (`source_quality_map_cache.cpp:764-805`). Falls gewünscht, als Kategorie C mit Qualitätsvergleich führen.
   - In `b3_pass_rows` die 2 Randpixel links/rechts separieren und die innere Schleife `x = 2 .. W - 3` ohne `std::clamp` laufen lassen. In `b3_pass_cols` hängt der Clamp nur von $y$ ab und lässt sich ohnehin aus der x-Schleife herausziehen. **Die Akkumulation muss in `double` und in derselben Tap-Reihenfolge bleiben** — ein Wechsel auf `float` ändert die Ergebnisse. Ohne `-march`-Flag gibt es nur SSE2 (2 Doubles pro Vektor); AVX2/AVX-512 sind im aktuellen Build nicht verfügbar.
   - Den Hochpass `quad_green(y, x) - blurred_col` direkt während des vertikalen B3-Passes in den `std::vector<float>` für die MAD-Schätzung schreiben (eliminiert zwei temporäre Matrizen; dieselbe float-Subtraktion, bit-identisch).
-  - **Korrektur zum Paritätsvertrag:** `source_quality_cache_hash` (Schema v2, `source_quality_map_cache.cpp:392`) hasht nur Dateinamen und -größen (`fe.bytes`, `:226-229`), nicht den Pixelinhalt. Numerische Änderungen würden im Hash **nicht** auffallen, sondern das Ergebnis still verändern. Bit-Identität muss deshalb mit einem eigenen Inhaltsvergleich der `.bin`-Dateien geprüft werden.
+  - **Korrektur zum Paritätsvertrag:** `source_quality_cache_hash` (Schema v2, `source_quality_map_cache.cpp:392`) hasht Manifestmetadaten und pro Datei unter anderem Name und Länge (`fe.bytes`, `:226-229`), nicht den Pixelinhalt. Numerische Änderungen würden im Hash **nicht** auffallen, sondern das Ergebnis still verändern. Bit-Identität muss deshalb mit einem eigenen Inhaltsvergleich der `.bin`-Dateien geprüft werden.
 - **Bewertung:** GPU-Teil gestrichen (nicht verlustfrei). SIMD-Teil bit-identisch bei `double`, Nutzen gering: Der Blur läuft einmal pro Frame auf dem viertelgroßen Quad-Green-Gitter.
 
 ---
@@ -472,13 +472,13 @@ Diese Optimierungen sollen ebenfalls **nicht** die mathematische Semantik oder B
 Im Gegensatz zu Kategorie A und B hängen diese Abkürzungen von den optischen Eigenschaften des Datensatzes oder gewünschten Resume-/Diagnose-Garantien ab:
 
 1. **`reconstruction.drizzle.internal_scale: 1` statt `2` bei starkem Oversampling oder ungeditherten Serien:**
-   - Ist die PSF bereits deutlich oversampled (FWHM $\gtrsim 3{,}5\text{–}4{,}0$ Sensorpixel) oder zeigt `dither_spread_circular_px_diagnostic` in `sampling_geometry.json` keine ausreichende Subpixel-Phasenabdeckung über das $2\times 2$-CFA-Raster, liefert ein $2\times$-Zwischengitter mit anschließendem $2\times 2$-Downsampling (`output_scale: 1`) keinen realen Informationsgewinn, vervierfacht aber die interne Zellanzahl in `SAMPLING_GEOMETRY` und in den Frame-Scratch-Ebenen von `FORWARD_DRIZZLE`.
-2. **`reconstruction.drizzle.full_frame_estimator: false` (Reservoir-Standard) beibehalten, insbesondere ohne CUDA:**
-   - Der deterministische SplitMix64-Reservoir-Pfad (`reservoir_size = 64`) liest Qualitätskarten nur für das ausgewählte Frame-Subset und kommt mit einem Band-Durchlauf aus. Der 2-Pass-`pilot_full_frame`-Schätzer muss dagegen Q-Maps für **alle** Frames lesen und ist auf dem CPU-Host-Kernel laut gemessener Laufzeitwarnung ([runner_forward_drizzle.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_forward_drizzle.cpp#L638-L644)) rund 25× langsamer.
+   - Bei starkem Oversampling oder geringer Dither-Streuung beide Skalen mit identischer Eingabesequenz und gleichem `output_scale: 1` vergleichen. Skala 2 vervierfacht die interne Zellzahl. Für die Entscheidung Coverage, PSF und Elongation an denselben Sternpositionen sowie den gewählten Kandidaten und das ausgelieferte Endbild auswerten. FWHM und Dither-Diagnostik allein erlauben keine Aussage über den Informationsgewinn.
+2. **Reservoir oder Full-Frame-Schätzer anhand der effektiven Konfiguration vergleichen.**
+   - Der C++-Default für `full_frame_estimator` ist `false`. Die mitgelieferte YAML aktiviert den Full-Frame-Schätzer. Die Runner-Warnung „rund 25×“ vergleicht denselben Full-Frame-Schätzer auf CPU und CUDA. Für Reservoir gegen Full-Frame auf derselben CPU ist ein eigener Vergleich von Phasenzeit, Qualität und Kandidatenauswahl erforderlich. [Runner](../tile_compile_cpp/apps/runner_forward_drizzle.cpp) · [Programmdefaults](../tile_compile_cpp/include/tile_compile/config/configuration.hpp) · [Ausgelieferte YAML](../tile_compile_cpp/tile_compile.yaml)
 3. **Verwendung vorberechneter Master-Kalibrierframes (`bias_use_master`, `dark_use_master`, `flat_use_master`):**
    - Vermeidet bei wiederholten Läufen auf derselben Kamerasession das erneute Einlesen und Mitteln ganzer Kalibrierverzeichnisse während `SCAN_INPUT`.
-4. **`reconstruction.diagnostics.level: "minimal"` (Standard) statt `"full"`:**
-   - Spart das Ausschreiben der zusätzlichen Kontroll-FITS (`forward_drizzle_uniform_*.fit`, `forward_drizzle_multiband_*.fit`) sowie zahlreicher Vollbild-Denoise-Schutzmasken (`artifacts/protection_mask_*.fits` in [runner_downstream.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_downstream.cpp#L337-L372)).
+4. **Diagnoseumfang über `reconstruction.diagnostics.level` wählen.** Der Programmdefault ist `summary`, die mitgelieferte YAML setzt `full`. Nur diese beiden Werte akzeptiert der Validator. Maßgeblich für einen Lauf ist seine effektive Konfiguration. [Validierung](../tile_compile_cpp/src/io/config.cpp)
+   - Mit `summary` entfällt das Ausschreiben der zusätzlichen Kontroll-FITS (`forward_drizzle_uniform_*.fit`, `forward_drizzle_multiband_*.fit`) sowie zahlreicher Vollbild-Denoise-Schutzmasken (`artifacts/protection_mask_*.fits` in [runner_downstream.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/apps/runner_downstream.cpp#L337-L372)).
 5. **`reconstruction.delete_source_cache_after_run: true` bei knappem Massenspeicher:**
    - Entfernt `cache/normalized_frames` und `cache/source_quality_maps` unmittelbar nach Fertigstellung des Endbildes (deaktiviert dokumentiert `resume-reconstruction` ab `GLOBAL_QUALITY`/`FORWARD_DRIZZLE`, erhält aber die volle Downstream-Resume-Fähigkeit ab `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`).
 
@@ -486,16 +486,28 @@ Im Gegensatz zu Kategorie A und B hängen diese Abkürzungen von den optischen E
 
 ## 6. Umsetzungsfahrplan: Abhängigkeitsreihenfolge, Scope, Risiko, Blast Radius & Verifikation
 
-Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorbedingungen geordnet (ohne Zeit- oder Aufwandsschätzungen). Gestrichen gegenüber der ersten Fassung: A3.2 (nicht bit-identisch), der GPU-Teil von B4 (nicht verlustfrei), das Sterngitter aus B3 (ohne Nutzen) und der ursprüngliche In-RAM-Weg von A8 (nicht exakt).
+Die Maßnahmen sind nach statischem Befund, Kopplungsrisiko und technischen Vorbedingungen geordnet (ohne Zeit- oder Aufwandsschätzungen). Gestrichen gegenüber der ersten Fassung: A3.2 (nicht bit-identisch), der GPU-Teil von B4 (nicht verlustfrei), das Sterngitter aus B3 (bis zur Messung zurückgestellt) und der ursprüngliche In-RAM-Weg von A8 (nicht exakt).
 
-### Stufe 0: Messen
+### Stufe 0: Funktions- und Budgetfehler einplanen, Messbasis herstellen
+
+- Vor dem Subtimer-Profil 7.4 beheben. Worker-Zeit je Thread erfassen und nach dem Join summieren. Verstrichene Phasenzeit separat ausweisen.
+- 7.1 mit einer Aufnahmelücke und 7.2/7.3 an ihren Platz- bzw. Speichergrenzen als eigenständige Korrekturen prüfen.
+- Archivierte Ausgangswerte vom 23. November 2026 in Sekunden je Lauf und Phase, gerundet. Beide Läufe verwendeten OSC, CUDA-v2 und den Full-Frame-Schätzer. Die Providerzeit ist ein Teilmaß innerhalb von Forward Drizzle.
+
+| Lauf | Frames | Sampling Geometry (s) | Source Quality Maps (s) | Forward Drizzle (s) | Qualitätsdaten-Provider (s) |
+|---|---:|---:|---:|---:|---:|
+| M31 F2 | 645 | 310 | 720 | 610 | 165,7 |
+| IC434a | 359 | 562 | 365 | 669 | 135,4 |
+
+Lokale Laufartefakte: [M31-Phasen](../runs/M31_F2_20261123_182507/artifacts/forward_drizzle.json), [M31-Ereignisse](../runs/M31_F2_20261123_182507/logs/run_events.jsonl), [IC434a-Phasen](../runs/ic434a_20261123_203422/artifacts/forward_drizzle.json), [IC434a-Ereignisse](../runs/ic434a_20261123_203422/logs/run_events.jsonl).
+
 - **Inhalt:** Ein Laufzeitprofil eines echten Laufs pro Konfigurationsklasse (OSC affin mit CUDA, OSC mit lokalem Warp, MONO), mit Phasenzeiten, `VmHWM` und der σ²-Zeit in Phase 9 als eigenes Telemetriefeld.
 - **Zweck:** Für B1, B3 und B5 entscheidet erst das Profil, ob sich der Eingriff lohnt.
 
 ### Stufe 1: A2 und lokale Abkürzungen ohne Schemaänderung
 - **Inhalt:**
-  - **A2** (Geometrie-Cache in den Coverage-Workern; Zeiger explizit übergeben oder Guard pro Iteration) mit neuem Test W>1 + Cache, der `enumerate_calls()` prüft und das Ergebnis byte-gleich mit W = 1 vergleicht.
-  - **A4** (Fine auf 1, Medium auf 2 Stufen, Uniform coarse-only) **zusammen mit** der gelockerten Validierung in `fuse_multiband_channel` und dem angepassten Header-Vertrag.
+  - **A2** mit dem Mehrworker-Regressionstest aus Abschnitt A2. Die erwarteten Cache-Aufrufe und die numerische Parität separat prüfen.
+  - **A4** mit profilspezifischer Validierung und angepasstem Header-Vertrag. Abnahme für L=1…4, MONO und OSC, einschließlich fehlendem Support.
   - **A3.3** (`if (!per_channel_norm)`-Guard um `shared_samples`).
   - **B4-SIMD-Teil** (Rand/Innen getrennt, Akkumulation in `double`, Hochpass direkt in den MAD-Vektor).
 - **Betroffene Dateien:**
@@ -506,8 +518,8 @@ Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorb
   - [source_quality_proxy.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/source_quality_proxy.cpp)
 - **Risiko & Blast Radius:** Niedrig; keine Änderung an JSON-/Binärschemata, Checkpoint-Hashes oder CLI/Backend-Verträgen. Bei A4 ändert sich ein Header-Vertrag (Validierung).
 - **Pflicht-Verifikation:**
-  - Catch2-Filter: `test_sampling_geometry`, `test_drizzle_geometry_cache`, `test_forward_drizzle_geometry_scaling`, `test_atrous_decomposition`, `test_multiband_fusion`, `test_source_quality_proxy`, `test_runner_forward_drizzle`.
-  - Bit-Identität der fusionierten Ausgangsebenen. Für `SOURCE_QUALITY_MAPS` reicht `source_quality_cache_hash` **nicht** (er hasht nur Namen und Größen): Die `.bin`-Dateien inhaltlich vergleichen.
+  - Catch2-Auswahl ab `tile_compile_cpp/`: jeden Filter zunächst mit `./build/tests --list-tests FILTER` auf Treffer prüfen und anschließend mit `./build/tests FILTER` ausführen. Tags und Muster einzeln in einfache Anführungszeichen setzen. Geprüfte Mindesttreffer im vorhandenen Binary: `[geometry-cache]` 16, `[geometry-scaling]` 3, `MONO identity warp*` 1, `atrous:*` 7, `multiband:*` 5, `b3_spline_blur*` 2 und `[forward-runner]` 16. Den neu hinzukommenden A2-Test ausdrücklich auswählen.
+  - Bit-Identität der fusionierten Ausgangsebenen. Für `SOURCE_QUALITY_MAPS` reicht `source_quality_cache_hash` **nicht** (die Inhaltsbytes gehen nicht in den v2-Manifesthash ein): Die `.bin`-Dateien inhaltlich vergleichen.
 
 ---
 
@@ -527,8 +539,8 @@ Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorb
 - **Risiko & Blast Radius:** Mittel (Downstream-Resume, Registrierung). Alle dokumentierten Resume-Artefakte und Dateinamen bleiben erhalten (Hardlinks statt Löschen).
 - **Pflicht-Verifikation:**
   - Build von `tile_compile_runner` **und** `tests`.
-  - Catch2-Suites: `test_registration_cascade`, `test_registration_new_features`, `test_registration_sampling_plan`, `test_hypermetric_stretch`, `test_post_run_star_shape`, `test_runner_forward_drizzle` sowie `web_backend_cpp`-Contract-Tests.
-  - Alle Resume-Einstiege (`--from-phase ASTROMETRY|BGE|PCC|HYPERMETRIC_STRETCH`); Byte-Vergleich der Artefakte eines kompletten Laufs vorher/nachher; A7 mit `mode=ready_to_use` und aktivem Denoise.
+  - Geprüfte Catch2-Auswahl wie in Stufe 1, Mindesttreffer je Filter: `register_single_frame*` 1, `get_effective_chain_depth*` 2, `plan_hash*` 2, `hypermetric*` 17, `post-run star-shape*` 3 und `[forward-runner]` 16. Zusätzlich die Backend-Vertragstests ausführen.
+  - Resume ab ASTROMETRY, BGE, PCC und HYPERMETRIC_STRETCH sowie frischen Durchlauf vergleichen. Pixel, Masken und Kandidatenentscheidung exakt prüfen. Für A7 mit `mode=ready_to_use` und aktiver Pre-Denoise-Referenz einen isolierten hellen Pixel sowie ein räumlich ausgedehntes Highlight prüfen, einschließlich abgeleiteter Parameter und Margin-Quelle.
 
 ---
 
@@ -545,18 +557,18 @@ Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorb
   - [sampling_geometry.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/registration/sampling_geometry.cpp), [forward_drizzle_cuda_device.cu](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_cuda_device.cu)
 - **Risiko & Blast Radius:** Mittel (Speicherplan, Provenance-Vertrag).
 - **Pflicht-Verifikation:**
-  - Byte-genauer Abgleich von `run_provenance.json`, `normalization.json`, `global_metrics.json`, `global_registration.json` und `sampling_geometry.json` (`channel_neff_p10` bit-identisch zu `DiskQuantile`).
+  - In `run_provenance.json` die geordneten Manifest-Einträge und deren SHA-256 exakt vergleichen. `created_at`, Buildkennung und laufabhängige Pfade separat auf Gültigkeit prüfen. Normalisierungswerte, Gewichte, Warps, Masken und `channel_neff_p10` exakt vergleichen. Laufzeiten separat auswerten.
   - `VmHWM` gegen die Baseline.
-  - Native CUDA-Tests für `test_sampling_geometry` und `test_coverage_hotspot_profile` (mit und ohne `TC_COVERAGE_DISABLE_CUDA=1`).
+  - Native CUDA-Prüfung mit und ohne `TC_COVERAGE_DISABLE_CUDA=1`. Geprüfte Filter mit je mindestens einem Treffer: `[coverage-cuda-gather]` und `SAMPLING_GEOMETRY hotspot*`. Tatsächlich gewählten Backendpfad dokumentieren.
 
 ---
 
 ### Stufe 4: `FORWARD_DRIZZLE` v2 und Store-/Cache-Formate (nur nach Profil)
-- **Voraussetzung:** Stufen 1–3 stabil; das Profil aus Stufe 0 zeigt Phase 9 als Engpass.
+- **Voraussetzung je Maßnahme:** Für B1 die Provider-/Kernelzeiten in FORWARD_DRIZZLE, für A5 den Veto-Lese- und Hashaufwand in MULTIBAND, für B2 das Schreiben in SOURCE_QUALITY_MAPS und das Lesen im Drizzle-Provider messen. Für B5 zählen die affinen CUDA-Transfers in SAMPLING_GEOMETRY. Jede Änderung anhand ihres eigenen Phasenprofils entscheiden.
 - **Inhalt:**
   - **B1.2/B1.3** (paralleles `build_affine_samples`, σ² auf der GPU); B1.1 (Prefetch-Thread) nur für das CPU-Backend und nur, wenn das Profil es trägt.
   - **A5** (`robust_state` im Padding des Profil-Records, Schema-Bump).
-  - **B2** (`SQM2` mit Anwesenheitsmarkierung, FD-Pool mit `pread`).
+  - **B2** (`SQM2` mit Verzeichnis aller gespeicherten Streams, FD-Pool mit `pread`).
   - **B5** weitergehend (Akkumulation auf der GPU), nur für reine GPU-Bänder oder mit eingeflochtenen CPU-Beiträgen.
 - **Betroffene Dateien:**
   - [forward_drizzle_v2.hpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/include/tile_compile/reconstruction/forward_drizzle_v2.hpp), [forward_drizzle_v2_driver.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_v2_driver.cpp), [forward_drizzle_v2_production.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_v2_production.cpp), [forward_drizzle_v2_store.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_v2_store.cpp), [forward_drizzle_v2_cpu.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_v2_cpu.cpp), [forward_drizzle_cuda_device.cu](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/forward_drizzle_cuda_device.cu)
@@ -565,7 +577,7 @@ Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorb
   - [source_quality_artifact.cpp](file:///home/lux/programming/tile_compile/tile_compile_cpp/src/reconstruction/source_quality_artifact.cpp)
 - **Risiko & Blast Radius:** Mittel bis hoch (Rekonstruktionskern und On-Disk-Binärschemata).
   - Jede neue Übersetzungseinheit auf dem Drizzle-Pfad muss in die `-ffp-contract=off`-Liste in [CMakeLists.txt](file:///home/lux/programming/tile_compile/tile_compile_cpp/CMakeLists.txt#L510-L534); das gilt auch für `sampling_geometry.cpp`, sobald B5 die Summation verlagert.
-  - Formatänderungen an `band-XXXX.profiles.bin` oder `SQM` müssen die jeweilige `schema_version` inkrementieren (fail-closed bei Bestands-Runs, oder der Reader liest das alte Schema weiter). Für `ForwardDrizzleV2ProfileResult` einen `static_assert` auf 80 B ergänzen.
+  - Formatänderungen an `band-XXXX.profiles.bin` oder `SQM` müssen die jeweilige `schema_version` inkrementieren (fail-closed bei Bestands-Runs, oder der Reader liest das alte Schema weiter). Recordgröße (80 B), Feldposition und Lese-/Schreibkompatibilität von `ForwardDrizzleV2ProfileResult` gemäß 7.6 prüfen.
   - Der Hotpath-Allokationsvertrag (`v2_driver_hotpath_allocations == 0`, `v2_provider_hotpath_allocations == 0`) gilt auch mit einem zweiten Scratch-Satz; der CPU-Neustart nach Device-Fehler darf keine Zähler doppelt buchen.
 - **Pflicht-Verifikation:**
   - Komplette Catch2-Testsuite inkl. `[cuda-parity]` in `test_forward_drizzle` und `test_forward_drizzle_v2` (mit nativem GPU-Zugriff), `test_source_quality_map_cache`, `test_source_quality_artifact`, `test_runner_forward_drizzle` sowie Crash-/Band-Resume- und Device-Fallback-Injektionstests (`TILE_COMPILE_FD_V2_CUDA_FAULT_AFTER_BANDS`).
@@ -576,20 +588,20 @@ Die Maßnahmen sind nach geprüftem Nutzen, Kopplungsrisiko und technischen Vorb
 
 Diese Punkte standen nicht in der ersten Fassung; sie sind beim Prüfen der Funde aufgefallen.
 
-### 7.1 Kalibrierte Läufe haben keine Lückensegmentierung (vermutlich Fehler)
-Nach der Kalibrierung gilt `frames = calibrated_frames` (`runner_pipeline.cpp:1447`). Die Zeitsegmentierung der Registrierung liest Zeitstempel aus den Dateinamen (`parse_frame_timestamp_seconds`, `runner_phase_registration.cpp:158`, `:1028`) und verlangt, dass mindestens 80 % gelingen (`:1051`). `cal_00001.fit` enthält keinen Zeitstempel. Läufe mit Kalibrierung verlieren damit stillschweigend die Erkennung von Aufnahmelücken und die darauf beruhende Ankerwahl. Abhilfe: die Zeitstempel aus den ursprünglichen Dateinamen (oder `DATE-OBS`) neben `frames` mitführen. Das ändert das Ergebnis kalibrierter Läufe und ist daher eine bewusste Korrektur, keine Optimierung.
+### 7.1 Kalibrierte Läufe verlieren die dateinamenbasierte Lückensegmentierung
+Nach der Kalibrierung gilt `frames = calibrated_frames` (`runner_pipeline.cpp:1447`). Die Zeitsegmentierung der Registrierung liest Zeitstempel aus den Dateinamen (`parse_frame_timestamp_seconds`, `runner_phase_registration.cpp:158`, `:1028`) und verlangt, dass mindestens 80 % gelingen (`:1051`). `cal_00001.fit` enthält keinen Zeitstempel. Läufe mit Kalibrierung verlieren damit stillschweigend die Erkennung von Aufnahmelücken und die darauf beruhende Ankerwahl. Abhilfe: die Zeitstempel aus den ursprünglichen Dateinamen (oder `DATE-OBS`) neben `frames` mitführen. Das ändert das Ergebnis kalibrierter Läufe und ist daher eine bewusste Korrektur, keine Optimierung. Regressionstest mit denselben Originalaufnahmen und bekannter Aufnahmelücke jeweils mit und ohne Kalibrierung. Die erwarteten Segmentgrenzen müssen übereinstimmen, der Solver muss weiterhin kalibrierte Pixel erhalten.
 
 ### 7.2 Platz-Preflight der Coverage zählt nur eine Kopie
-`disk_needed = pixels * channels * 4 + 64 MiB` (`sampling_geometry.cpp:419-424`) rechnet mit einer Kopie der $n_{\text{eff}}$-Werte. `band_q` lebt aber bis zum Rücksprung, und seine Dateien werden erst in `~AtomicOutput` gelöscht (`include/tile_compile/core/atomic_output.hpp:42-49`). Während `absorb` liegen Band- und Kanal-Spools gleichzeitig vor, in der Spitze also etwa das Doppelte. Mit der korrigierten A8 (ohne `absorb`) entfällt das; sonst den Preflight verdoppeln oder die Band-Dateien nach dem Absorbieren löschen.
+`disk_needed = pixels * channels * 4 + 64 MiB` (`sampling_geometry.cpp:419-424`) rechnet mit einer Kopie der $n_{\text{eff}}$-Werte. `band_q` lebt aber bis zum Rücksprung, und seine Dateien werden erst in `~AtomicOutput` gelöscht (`include/tile_compile/core/atomic_output.hpp:42-49`). Während `absorb` liegen Band- und Kanal-Spools gleichzeitig vor, in der Spitze also etwa das Doppelte. Mit der korrigierten A8 (ohne `absorb`) entfällt das; beim bisherigen Verfahren beide Generationen budgetieren. Auch bei sofortigem Löschen eines absorbierten Spools ist während des Kopierens Platz für das jeweils aktuelle Band erforderlich.
 
 ### 7.3 Ungezählte Vollbild-Temporäre beim Schreiben von `reconstruction_multiband.fits`
-`to_mat(out[0..2])` (`source_quality_artifact.cpp:790-794`) legt drei weitere Vollbild-Ebenen an und verdoppelt damit kurzzeitig die Bildspitze; der Memory-Plan der Fusion rechnet sie nicht ein.
+Der OSC-Writer materialisiert mit `to_mat(out[0..2])` drei zusätzliche Vollbildebenen, zusammen 12 Byte je Canvas-Pixel. MONO schreibt zeilenweise. Für die Budgetprüfung das Maximum der gleichzeitig lebenden Puffer während Fusion und RGB-Export bestimmen. [Ausgabepfad](../tile_compile_cpp/src/reconstruction/source_quality_artifact.cpp)
 
 ### 7.4 Data Race in `reg_timer`
 `reg_timer` addiert in gemeinsame `double`-Felder (`runner_phase_registration.cpp:571-579`) und wird in der bereits parallelen Sektion 1 benutzt. Betroffen ist nur die Zeitmessung, formal ist es aber undefiniertes Verhalten. Atomare oder pro Thread geführte Zähler beheben es.
 
 ### 7.5 `source_quality_cache_hash` prüft keinen Inhalt
-Der Hash (Schema v2, `source_quality_map_cache.cpp:392`) umfasst nur Dateinamen und -größen (`:226-229`). Er erkennt fehlende oder abgeschnittene Dateien, aber keine geänderten Werte. Wer ihn als Paritätsnachweis benutzt (wie die erste Fassung bei B4), übersieht numerische Änderungen.
+Beim SQM-v2-Manifest gehen für jeden Dateieintrag Stream, Quellindex, Name und Länge in den Hash ein. Der Hash erfasst außerdem Schema-, Geometrie-, Quellen- und Konfigurationsmetadaten. Eine Inhaltsänderung bei gleicher Dateilänge bleibt bei der Größenprüfung unentdeckt. Für B4 und B2 die Kartenwerte und Veto-Bits aller Streams vergleichen.
 
 ### 7.6 Kein `static_assert` für `ForwardDrizzleV2ProfileResult`
-`ForwardDrizzleV2PixelResult` ist auf 64 B gesichert (`forward_drizzle_v2_store.cpp:42`), der 80-B-Profil-Record nicht. Da beide Records als Binärschema auf Disk liegen, sollte auch der zweite gesichert sein.
+`ForwardDrizzleV2PixelResult` ist auf 64 B gesichert (`forward_drizzle_v2_store.cpp:42`), der 80-B-Profil-Record nicht. Da beide Records als Binärschema auf Disk liegen, sollte auch der zweite gesichert sein. Für A5 zusätzlich die Lage des neuen Feldes im Record und einen Lese-/Schreibtest samt Verhalten bei alten Generationen festlegen.
