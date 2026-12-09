@@ -28,38 +28,90 @@ std::array<std::array<CfaChannel, 2>, 2> build_cfa_channel_2x2_lut(
 }
 
 // Separable [1,4,6,4,1]/16 pass along one axis, clamp-to-edge boundary.
+// Every output is the same double sum over the taps t = -2..2 in that order,
+// then / 16 and the float cast; only the clamp is taken out of the interior
+// (analysis 2026-12-08 B4), so the result is bit-identical to clamping every
+// tap.
+constexpr double kB3[5] = {1.0, 4.0, 6.0, 4.0, 1.0};
+
+inline float b3_tap_sum(float a, float b, float c, float d, float e) {
+  double sum = 0.0;
+  sum += kB3[0] * static_cast<double>(a);
+  sum += kB3[1] * static_cast<double>(b);
+  sum += kB3[2] * static_cast<double>(c);
+  sum += kB3[3] * static_cast<double>(d);
+  sum += kB3[4] * static_cast<double>(e);
+  return static_cast<float>(sum / 16.0);
+}
+
 void b3_pass_rows(const Matrix2Df &in, Matrix2Df &out) {
   const int H = static_cast<int>(in.rows());
   const int W = static_cast<int>(in.cols());
   out.resize(H, W);
-  static const double k[5] = {1.0, 4.0, 6.0, 4.0, 1.0};
+  // Interior columns [2, W - 3] need no clamp; the rest clamp each tap.
+  const int x_in0 = std::min(2, W);
+  const int x_in1 = std::max(x_in0, W - 2);
+  auto clamped = [&](const float *row, int x) {
+    auto at = [&](int xx) { return row[std::clamp(xx, 0, W - 1)]; };
+    return b3_tap_sum(at(x - 2), at(x - 1), at(x), at(x + 1), at(x + 2));
+  };
   for (int y = 0; y < H; ++y) {
-    for (int x = 0; x < W; ++x) {
-      double sum = 0.0;
-      for (int t = -2; t <= 2; ++t) {
-        const int xx = std::clamp(x + t, 0, W - 1);
-        sum += k[t + 2] * static_cast<double>(in(y, xx));
-      }
-      out(y, x) = static_cast<float>(sum / 16.0);
-    }
+    const float *row = in.data() + static_cast<std::size_t>(y) * W;
+    float *orow = out.data() + static_cast<std::size_t>(y) * W;
+    for (int x = 0; x < x_in0; ++x) orow[x] = clamped(row, x);
+    for (int x = x_in0; x < x_in1; ++x)
+      orow[x] = b3_tap_sum(row[x - 2], row[x - 1], row[x], row[x + 1],
+                           row[x + 2]);
+    for (int x = x_in1; x < W; ++x) orow[x] = clamped(row, x);
+  }
+}
+
+// Vertical pass; the clamp depends only on y, so the five source rows are
+// chosen once per output row and the x loop runs over contiguous memory.
+// `emit(y, x, blurred)` receives each output value.
+template <typename Emit>
+void b3_pass_cols_emit(const Matrix2Df &in, Emit &&emit) {
+  const int H = static_cast<int>(in.rows());
+  const int W = static_cast<int>(in.cols());
+  for (int y = 0; y < H; ++y) {
+    const float *r[5];
+    for (int t = -2; t <= 2; ++t)
+      r[t + 2] = in.data() +
+                 static_cast<std::size_t>(std::clamp(y + t, 0, H - 1)) * W;
+    for (int x = 0; x < W; ++x)
+      emit(y, x, b3_tap_sum(r[0][x], r[1][x], r[2][x], r[3][x], r[4][x]));
   }
 }
 
 void b3_pass_cols(const Matrix2Df &in, Matrix2Df &out) {
-  const int H = static_cast<int>(in.rows());
-  const int W = static_cast<int>(in.cols());
-  out.resize(H, W);
-  static const double k[5] = {1.0, 4.0, 6.0, 4.0, 1.0};
-  for (int y = 0; y < H; ++y) {
-    for (int x = 0; x < W; ++x) {
-      double sum = 0.0;
-      for (int t = -2; t <= 2; ++t) {
-        const int yy = std::clamp(y + t, 0, H - 1);
-        sum += k[t + 2] * static_cast<double>(in(yy, x));
-      }
-      out(y, x) = static_cast<float>(sum / 16.0);
-    }
-  }
+  out.resize(in.rows(), in.cols());
+  b3_pass_cols_emit(in, [&](int y, int x, float v) { out(y, x) = v; });
+}
+
+// kMadToSigma * MAD of the finite samples (reordered in place); 0 if none.
+double mad_sigma_inplace(std::vector<float> &finite) {
+  if (finite.empty()) return 0.0;
+  const double med = tile_compile::core::median_of_or_nan_inplace(finite);
+  for (float &v : finite) v = static_cast<float>(std::abs(v - med));
+  const double mad = tile_compile::core::median_of_or_nan_inplace(finite);
+  return tile_compile::core::kMadToSigma * mad;
+}
+
+// median_absolute_deviation_sigma(input - b3_spline_blur(input)) without the
+// blurred and high-pass matrices: the vertical pass writes each finite
+// float difference straight into the MAD sample vector, in the same
+// row-major order (analysis 2026-12-08 B4).
+double highpass_mad_sigma(const Matrix2Df &input) {
+  Matrix2Df rows_pass;
+  b3_pass_rows(input, rows_pass);
+  std::vector<float> finite;
+  finite.reserve(static_cast<size_t>(input.rows()) *
+                 static_cast<size_t>(input.cols()));
+  b3_pass_cols_emit(rows_pass, [&](int y, int x, float blurred) {
+    const float v = input(y, x) - blurred;
+    if (std::isfinite(v)) finite.push_back(v);
+  });
+  return mad_sigma_inplace(finite);
 }
 
 }  // namespace
@@ -79,12 +131,7 @@ double median_absolute_deviation_sigma(const Matrix2Df &values) {
       const float v = values(y, x);
       if (std::isfinite(v)) finite.push_back(v);
     }
-  if (finite.empty()) return 0.0;
-
-  const double med = tile_compile::core::median_of_or_nan_inplace(finite);
-  for (float &v : finite) v = static_cast<float>(std::abs(v - med));
-  const double mad = tile_compile::core::median_of_or_nan_inplace(finite);
-  return tile_compile::core::kMadToSigma * mad;
+  return mad_sigma_inplace(finite);
 }
 
 namespace {
@@ -132,7 +179,7 @@ SourceQualityProxyResult compute_source_quality_proxy_v1(const Matrix2Df &source
     // Plan 13.2: "MONO verwendet direkt die normalisierte L-Ebene als Proxy
     // ... ohne CFA-Interpolation."
     result.proxy_full = source;
-    result.sigma_green = median_absolute_deviation_sigma(source - b3_spline_blur(source));
+    result.sigma_green = highpass_mad_sigma(source);
     return result;
   }
 
@@ -162,7 +209,7 @@ SourceQualityProxyResult compute_source_quality_proxy_v1(const Matrix2Df &source
   // --- global sigma_green (plan 13.2 step 2), on the Quad-Green grid ---
   if (qw > 0 && qh > 0) {
     result.sigma_green =
-        median_absolute_deviation_sigma(result.quad_green - b3_spline_blur(result.quad_green));
+        highpass_mad_sigma(result.quad_green);
   }
 
   // --- full-resolution edge-aware green proxy (plan 13.2 step 3) ---

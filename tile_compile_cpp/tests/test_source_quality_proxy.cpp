@@ -9,6 +9,11 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+
 using namespace tile_compile;
 using namespace tile_compile::reconstruction;
 using Catch::Approx;
@@ -204,4 +209,80 @@ TEST_CASE("proxy 13.2: narrowband MONO uses the L plane directly with the "
 
   const Matrix2Df hp = L - b3_spline_blur(L);
   REQUIRE(r.sigma_green == Approx(median_absolute_deviation_sigma(hp)).epsilon(1e-6));
+}
+
+namespace {
+
+// The B3 blur and high-pass sigma as they were before analysis 2026-12-08 B4
+// (every tap clamped, blurred and high-pass matrices materialised): the
+// reference the rewritten passes must reproduce bit for bit.
+Matrix2Df reference_b3_pass(const Matrix2Df &in, bool rows) {
+  const int H = static_cast<int>(in.rows());
+  const int W = static_cast<int>(in.cols());
+  Matrix2Df out(H, W);
+  static const double k[5] = {1.0, 4.0, 6.0, 4.0, 1.0};
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      double sum = 0.0;
+      for (int t = -2; t <= 2; ++t) {
+        const float v = rows ? in(y, std::clamp(x + t, 0, W - 1))
+                             : in(std::clamp(y + t, 0, H - 1), x);
+        sum += k[t + 2] * static_cast<double>(v);
+      }
+      out(y, x) = static_cast<float>(sum / 16.0);
+    }
+  return out;
+}
+
+Matrix2Df reference_b3_blur(const Matrix2Df &in) {
+  return reference_b3_pass(reference_b3_pass(in, true), false);
+}
+
+bool float_bits_equal(const Matrix2Df &a, const Matrix2Df &b) {
+  return a.rows() == b.rows() && a.cols() == b.cols() &&
+         (a.size() == 0 ||
+          std::memcmp(a.data(), b.data(), sizeof(float) * a.size()) == 0);
+}
+
+Matrix2Df b4_field(int h, int w, unsigned seed, bool holes) {
+  Matrix2Df m(h, w);
+  unsigned s = seed;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      s = s * 1664525u + 1013904223u;
+      m(y, x) = 100.0f + 30.0f * std::sin(0.31f * x + 0.17f * y) +
+                static_cast<float>(s >> 8) * (1.0f / 16777216.0f) * 7.0f;
+      if (holes && (x * 5 + y * 3) % 23 == 0)
+        m(y, x) = std::numeric_limits<float>::quiet_NaN();
+      if (holes && (x + y) % 41 == 0)
+        m(y, x) = std::numeric_limits<float>::infinity();
+    }
+  return m;
+}
+
+}  // namespace
+
+TEST_CASE("b3_spline_blur and sigma_green are bit-identical to the "
+          "clamp-every-tap reference for every size, edges included "
+          "(analysis 2026-12-08 B4)") {
+  for (int h : {1, 2, 3, 4, 5, 6, 9, 17})
+    for (int w : {1, 2, 3, 4, 5, 6, 9, 31})
+      for (bool holes : {false, true}) {
+        INFO("h=" << h << " w=" << w << " holes=" << holes);
+        const Matrix2Df img = b4_field(h, w, 17u * h + w, holes);
+        REQUIRE(float_bits_equal(b3_spline_blur(img), reference_b3_blur(img)));
+        const Matrix2Df hp = img - reference_b3_blur(img);
+        const double ref_mono = median_absolute_deviation_sigma(hp);
+        const auto mono = compute_source_quality_proxy_v1(img, ColorMode::MONO,
+                                                          BayerPattern::RGGB, 0, 0);
+        REQUIRE(std::memcmp(&mono.sigma_green, &ref_mono, sizeof(double)) == 0);
+        const auto osc = compute_source_quality_proxy_v1(img, ColorMode::OSC,
+                                                         BayerPattern::GRBG, 1, 0);
+        if (osc.quad_width > 0 && osc.quad_height > 0) {
+          const Matrix2Df qhp =
+              osc.quad_green - reference_b3_blur(osc.quad_green);
+          const double ref_osc = median_absolute_deviation_sigma(qhp);
+          REQUIRE(std::memcmp(&osc.sigma_green, &ref_osc, sizeof(double)) == 0);
+        }
+      }
 }
