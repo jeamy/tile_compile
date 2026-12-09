@@ -7,7 +7,14 @@
  #include "tile_compile/core/types.hpp"
 
  #include <algorithm>
+ #include <array>
+ #include <cstring>
+ #include <limits>
+ #include <random>
  #include <vector>
+ #ifdef _OPENMP
+ #include <omp.h>
+ #endif
 
  #include <catch2/catch_approx.hpp>
  #include <catch2/catch_test_macros.hpp>
@@ -168,6 +175,59 @@
      REQUIRE(found_positive_below_bg);
      // Bright signal pixel should fill most of the range
      REQUIRE(R(50, 50) > 3000000000.0f);
+ }
+
+ TEST_CASE("suppress_isolated_chroma_speckles is bit-identical for any thread count") {
+     // The rows run in parallel (analysis 2026-12-08, PCC); one thread is the
+     // former serial order, so every thread count must give the same bytes.
+     const int h = 157, w = 211;
+     std::mt19937 rng(20261209u);
+     std::normal_distribution<float> noise(0.0f, 3.0f);
+     std::uniform_int_distribution<int> pick(0, 99);
+     tile_compile::Matrix2Df R0(h, w), G0(h, w), B0(h, w);
+     std::vector<uint8_t> mask(static_cast<size_t>(h * w), 1u);
+     for (int y = 0; y < h; ++y) {
+         for (int x = 0; x < w; ++x) {
+             R0(y, x) = 100.0f + noise(rng);
+             G0(y, x) = 120.0f + noise(rng);
+             B0(y, x) = 90.0f + noise(rng);
+             const int p = pick(rng);
+             if (p < 3) R0(y, x) += 80.0f;                       // red speckle
+             else if (p < 5) { G0(y, x) += 70.0f; B0(y, x) += 60.0f; }
+             else if (p == 5) B0(y, x) = std::numeric_limits<float>::quiet_NaN();
+             else if (p == 6) mask[static_cast<size_t>(y * w + x)] = 0u;
+         }
+     }
+     // A star-like bright blob that must stay.
+     for (int y = 70; y <= 74; ++y)
+         for (int x = 100; x <= 104; ++x) { R0(y, x) += 400.0f; G0(y, x) += 400.0f; B0(y, x) += 400.0f; }
+
+     auto run = [&](int threads, tile_compile::image::ChromaSpeckleSuppressionStats &st) {
+         tile_compile::Matrix2Df R = R0, G = G0, B = B0;
+ #ifdef _OPENMP
+         const int prev = omp_get_max_threads();
+         omp_set_num_threads(threads);
+ #else
+         (void)threads;
+ #endif
+         st = tile_compile::image::suppress_isolated_chroma_speckles_rgb_inplace(
+             R, G, B, &mask, h, w);
+ #ifdef _OPENMP
+         omp_set_num_threads(prev);
+ #endif
+         return std::array<tile_compile::Matrix2Df, 3>{R, G, B};
+     };
+     tile_compile::image::ChromaSpeckleSuppressionStats ref_st, st;
+     const auto ref = run(1, ref_st);
+     REQUIRE(ref_st.corrected_pixels > 0);
+     for (int threads : {2, 3, 8}) {
+         const auto out = run(threads, st);
+         REQUIRE(st.candidate_pixels == ref_st.candidate_pixels);
+         REQUIRE(st.corrected_pixels == ref_st.corrected_pixels);
+         for (int c = 0; c < 3; ++c)
+             REQUIRE(std::memcmp(out[c].data(), ref[c].data(),
+                                 sizeof(float) * static_cast<size_t>(h * w)) == 0);
+     }
  }
 
  TEST_CASE("suppress_isolated_chroma_speckles_fixes_single_channel_outlier") {

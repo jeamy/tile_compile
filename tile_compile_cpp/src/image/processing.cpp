@@ -375,6 +375,14 @@ ChromaSpeckleSuppressionStats suppress_isolated_chroma_speckles_rgb_inplace(
         srcG = G;
         srcB = B;
 
+        // Each pixel reads only the pass snapshot src* and writes only its
+        // own (y, x), so the rows are independent: the parallel loop gives
+        // the same pixels as the serial one, and the integer counters are
+        // summed exactly (analysis 2026-12-08: this filter was about 52 s
+        // per call on one core in PCC).
+        int pass_candidates = 0;
+        int pass_corrected = 0;
+#pragma omp parallel for schedule(dynamic, 16) reduction(+ : pass_candidates, pass_corrected)
         for (int y = kRadius; y < h - kRadius; ++y) {
             for (int x = kRadius; x < w - kRadius; ++x) {
                 if (!is_supported(srcR, srcG, srcB, y, x)) continue;
@@ -519,7 +527,7 @@ ChromaSpeckleSuppressionStats suppress_isolated_chroma_speckles_rgb_inplace(
 
                 if (similar_bad_support > 3) continue;
                 if (pass == 0) {
-                    ++stats.candidate_pixels;
+                    ++pass_candidates;
                 }
 
                 if (badR) {
@@ -531,9 +539,11 @@ ChromaSpeckleSuppressionStats suppress_isolated_chroma_speckles_rgb_inplace(
                 if (badB) {
                     B(y, x) = medB;
                 }
-                ++stats.corrected_pixels;
+                ++pass_corrected;
             }
         }
+        stats.candidate_pixels += pass_candidates;
+        stats.corrected_pixels += pass_corrected;
     }
 
     return stats;
