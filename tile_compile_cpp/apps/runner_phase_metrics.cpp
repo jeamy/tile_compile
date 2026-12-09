@@ -224,7 +224,9 @@ bool run_phase_channel_split_normalization_global_metrics(
             reset_samples(r_samples, pixel_count / 4);
             reset_samples(g_samples, pixel_count / 2);
             reset_samples(b_samples, pixel_count / 4);
-            reset_samples(shared_samples, pixel_count);
+            // shared_samples is read only without per-channel normalization
+            // (analysis 2026-12-08 A3.3); per_channel_norm holds for the run.
+            if (!per_channel_norm) reset_samples(shared_samples, pixel_count);
 
             for (int y = 0; y < img.rows(); ++y) {
               const uint8_t *mrow = bg_mask.ptr<uint8_t>(y);
@@ -239,7 +241,7 @@ bool run_phase_channel_split_normalization_global_metrics(
                   continue;
                 }
                 const int px = x & 1;
-                shared_samples.push_back(v);
+                if (!per_channel_norm) shared_samples.push_back(v);
                 if (py == r_row && px == r_col) {
                   r_samples.push_back(v);
                 } else if (py == b_row && px == b_col) {
