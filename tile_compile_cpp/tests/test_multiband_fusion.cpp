@@ -10,8 +10,10 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 
 #include <cmath>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -503,4 +505,122 @@ TEST_CASE("multiband: input validation") {
       fuse_multiband_channel({&pl, &pl, &pl, nullptr}, w, h, {2}));  // needs M
   REQUIRE_NOTHROW(
       fuse_multiband_channel({&pl, &pl, &pl, nullptr}, w, h, {1}));  // L=1 ok
+}
+
+namespace {
+
+// A plane with a fine ripple, a hole and scattered unsupported pixels, so the
+// supports differ between the profiles and shrink across levels.
+ProfilePlane a4_plane(int w, int h, float phase, int hole) {
+  std::vector<float> v(static_cast<std::size_t>(w) * h);
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const std::size_t i = static_cast<std::size_t>(y) * w + x;
+      v[i] = 30.0f + 8.0f * std::sin(0.21f * x + phase) +
+             4.0f * std::cos(0.17f * y) + ((x + y + hole) % 2 ? phase : -phase);
+      if ((x >= 5 + hole && x < 10 + hole && y >= 8 + hole && y < 14 + hole) ||
+          (3 * x + y + hole) % 31 == 0)
+        v[i] = std::numeric_limits<float>::quiet_NaN();
+    }
+  return plane_from(v, w, h);
+}
+
+AtrousDecomposition a4_decompose(const ProfilePlane &p, int w, int h, int levels,
+                                 AtrousKeep keep = {}) {
+  return atrous_decompose(p.value, p.support, w, h, levels, keep);
+}
+
+}  // namespace
+
+TEST_CASE("multiband: the channel fusion over truncated decompositions is "
+          "bit-identical to the fusion over full ones, L = 1..4 (analysis "
+          "2026-12-08 A4)") {
+  const int w = 46, h = 39;
+  const std::size_t n = static_cast<std::size_t>(w) * h;
+  const auto U = a4_plane(w, h, 0.0f, 0), R = a4_plane(w, h, 0.1f, 1),
+             F = a4_plane(w, h, 0.9f, 2), M = a4_plane(w, h, 0.5f, 3);
+  for (int L = 1; L <= 4; ++L) {
+    INFO("L = " << L);
+    // A spatially varying alpha so every Fine/Medium detail value matters.
+    std::vector<std::vector<float>> alpha(static_cast<std::size_t>(L));
+    for (int b = 0; b < L; ++b) {
+      alpha[static_cast<std::size_t>(b)].resize(n);
+      for (std::size_t i = 0; i < n; ++i)
+        alpha[static_cast<std::size_t>(b)][i] =
+            static_cast<float>((i * (b + 3)) % 11) / 10.0f;
+    }
+    const auto fu = a4_decompose(U, w, h, L), fr = a4_decompose(R, w, h, L),
+               ff = a4_decompose(F, w, h, L), fm = a4_decompose(M, w, h, L);
+    const auto full = fuse_multiband_channel(
+        MultibandChannelDecompositions{&fu, &fr, &ff, L >= 2 ? &fm : nullptr},
+        w, h, {L}, alpha);
+    // The ProfilePlane overload decomposes truncated (as the orchestrator).
+    const auto truncated = fuse_multiband_channel(
+        MultibandChannelInput{&U, &R, &F, L >= 2 ? &M : nullptr}, w, h, {L},
+        alpha);
+    require_field_bit_exact(full.value, truncated.value, "X_out");
+    REQUIRE(full.support == truncated.support);
+    REQUIRE(full.pixels_supported == truncated.pixels_supported);
+    REQUIRE(full.pixels_supported > 0);
+    REQUIRE(full.pixels_supported < static_cast<long long>(n));
+  }
+}
+
+TEST_CASE("multiband: decompositions are checked for exactly what the fusion "
+          "reads of each profile (analysis 2026-12-08 A4)") {
+  const int w = 24, h = 22, L = 3;
+  const auto pl = plane_from(smooth_field(w, h), w, h);
+  const auto u = a4_decompose(pl, w, h, L, {L + 1, true});
+  const auto r = a4_decompose(pl, w, h, L);
+  const auto f = a4_decompose(pl, w, h, 1, {1, false});
+  const auto m = a4_decompose(pl, w, h, 2, {2, false});
+  const MultibandFusionParams p{L};
+  REQUIRE_NOTHROW(fuse_multiband_channel(
+      MultibandChannelDecompositions{&u, &r, &f, &m}, w, h, p));
+
+  auto rejects = [&](const AtrousDecomposition &du, const AtrousDecomposition &dr,
+                     const AtrousDecomposition &df, const AtrousDecomposition *dm,
+                     int levels) {
+    try {
+      fuse_multiband_channel(MultibandChannelDecompositions{&du, &dr, &df, dm},
+                             w, h, {levels});
+    } catch (const std::invalid_argument &e) {
+      return std::string(e.what()) == "MULTIBAND_DECOMPOSITION_GEOMETRY";
+    }
+    return false;
+  };
+  // Uniform: its coarse is read, and it must be C_U,L of exactly L levels.
+  REQUIRE(rejects(a4_decompose(pl, w, h, L, {L + 1, false}), r, f, &m, L));
+  REQUIRE(rejects(a4_decompose(pl, w, h, 2, {3, true}), r, f, &m, L));
+  // Raw: every band and M_R,L of exactly L levels.
+  REQUIRE(rejects(u, a4_decompose(pl, w, h, L, {2, true}), f, &m, L));
+  REQUIRE(rejects(u, a4_decompose(pl, w, h, L, {1, false}), f, &m, L));
+  REQUIRE(rejects(u, a4_decompose(pl, w, h, 4), f, &m, L));
+  // Fine: band 1. Medium: band 2, at least 2 levels.
+  REQUIRE(rejects(u, r, a4_decompose(pl, w, h, 2, {2, true}), &m, L));
+  REQUIRE(rejects(u, r, f, &f, L));
+  REQUIRE_THROWS_WITH(
+      fuse_multiband_channel(MultibandChannelDecompositions{&u, &r, &f, nullptr},
+                             w, h, p),
+      "MULTIBAND_MISSING_MEDIUM");
+  REQUIRE(rejects(u, r, f, &u, L));
+  // Geometry of a read field.
+  REQUIRE(rejects(u, r, a4_decompose(plane_from(smooth_field(w, h - 1), w, h - 1),
+                                     w, h - 1, 1, {1, false}),
+                  &m, L));
+  auto short_band = r;
+  short_band.bands[1].detail.pop_back();
+  REQUIRE(rejects(u, short_band, f, &m, L));
+  // A full decomposition is a superset of every truncated one.
+  REQUIRE_NOTHROW(fuse_multiband_channel(
+      MultibandChannelDecompositions{&r, &r, &r, &r}, w, h, p));
+  // L = 1: Medium is not read, a null or truncated one is fine; Raw and
+  // Uniform must be of exactly one level.
+  const auto u1 = a4_decompose(pl, w, h, 1, {2, true});
+  const auto r1 = a4_decompose(pl, w, h, 1);
+  REQUIRE_NOTHROW(fuse_multiband_channel(
+      MultibandChannelDecompositions{&u1, &r1, &f, nullptr}, w, h, {1}));
+  REQUIRE_NOTHROW(fuse_multiband_channel(
+      MultibandChannelDecompositions{&u1, &r1, &f, &f}, w, h, {1}));
+  REQUIRE(rejects(u, r1, f, nullptr, 1));
 }

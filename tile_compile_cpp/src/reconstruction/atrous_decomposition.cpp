@@ -85,6 +85,13 @@ void masked_convolve(const std::vector<double> &value_times_mask,
 AtrousDecomposition atrous_decompose(const std::vector<float> &value,
                                      const std::vector<uint8_t> &mask,
                                      int width, int height, int levels) {
+  return atrous_decompose(value, mask, width, height, levels, AtrousKeep{});
+}
+
+AtrousDecomposition atrous_decompose(const std::vector<float> &value,
+                                     const std::vector<uint8_t> &mask,
+                                     int width, int height, int levels,
+                                     const AtrousKeep &keep) {
   if (width <= 0 || height <= 0)
     throw std::invalid_argument("ATROUS_BAD_DIMENSIONS");
   const std::size_t n = static_cast<std::size_t>(width) * height;
@@ -94,6 +101,8 @@ AtrousDecomposition atrous_decompose(const std::vector<float> &value,
     throw std::invalid_argument("ATROUS_MASK_SIZE_MISMATCH");
   if (levels < 1 || levels > 4)
     throw std::invalid_argument("ATROUS_LEVELS_OUT_OF_RANGE");
+  if (keep.first_detail_level < 1 || keep.first_detail_level > levels + 1)
+    throw std::invalid_argument("ATROUS_KEEP_OUT_OF_RANGE");
 
   // C_0, M_0.
   std::vector<double> c_prev(n, 0.0);
@@ -126,23 +135,31 @@ AtrousDecomposition atrous_decompose(const std::vector<float> &value,
                     den);
     auto &band = d.bands[static_cast<std::size_t>(j - 1)];
     band.level = j;
-    band.detail.assign(n, nanf_());
-    band.support.assign(n, 0u);
-
-    for (std::size_t i = 0; i < n; ++i) {
-      const bool den_ok = den[i] >= kAtrousDenMinFraction;
-      m_cur[i] = (m_prev[i] != 0u && den_ok) ? 1u : 0u;
-      if (den_ok) c_cur[i] = num[i] / den[i];
-      // D_j valid only on M_(j-1) && M_j.
-      if (m_prev[i] != 0u && m_cur[i] != 0u) {
-        band.support[i] = 1u;
-        band.detail[i] = static_cast<float>(c_prev[i] - c_cur[i]);
+    if (j >= keep.first_detail_level) {
+      band.detail.assign(n, nanf_());
+      band.support.assign(n, 0u);
+      for (std::size_t i = 0; i < n; ++i) {
+        const bool den_ok = den[i] >= kAtrousDenMinFraction;
+        m_cur[i] = (m_prev[i] != 0u && den_ok) ? 1u : 0u;
+        if (den_ok) c_cur[i] = num[i] / den[i];
+        // D_j valid only on M_(j-1) && M_j.
+        if (m_prev[i] != 0u && m_cur[i] != 0u) {
+          band.support[i] = 1u;
+          band.detail[i] = static_cast<float>(c_prev[i] - c_cur[i]);
+        }
+      }
+    } else {
+      for (std::size_t i = 0; i < n; ++i) {
+        const bool den_ok = den[i] >= kAtrousDenMinFraction;
+        m_cur[i] = (m_prev[i] != 0u && den_ok) ? 1u : 0u;
+        if (den_ok) c_cur[i] = num[i] / den[i];
       }
     }
     c_prev.swap(c_cur);
     m_prev.swap(m_cur);
   }
 
+  if (!keep.coarse) return d;
   d.coarse.assign(n, nanf_());
   d.coarse_support.assign(n, 0u);
   for (std::size_t i = 0; i < n; ++i)

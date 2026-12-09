@@ -11,6 +11,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <numeric>
 #include <vector>
 
@@ -172,4 +174,75 @@ TEST_CASE("atrous: levels out of [1,4] is rejected") {
   REQUIRE_THROWS(atrous_decompose(img, {}, 4, 4, 5));
   REQUIRE_NOTHROW(atrous_decompose(img, {}, 4, 4, 1));
   REQUIRE_NOTHROW(atrous_decompose(img, {}, 4, 4, 4));
+}
+
+namespace {
+
+bool float_bits_equal(const std::vector<float> &a, const std::vector<float> &b) {
+  return a.size() == b.size() &&
+         (a.empty() ||
+          std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0);
+}
+
+}  // namespace
+
+TEST_CASE("atrous: a truncated decomposition (AtrousKeep) keeps exactly the "
+          "requested fields, bit-identical to the full one (analysis "
+          "2026-12-08 A4)") {
+  const int w = 41, h = 37;
+  const std::size_t n = static_cast<std::size_t>(w) * h;
+  std::vector<float> img(n);
+  std::vector<uint8_t> mask(n, 1u);
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const std::size_t i = static_cast<std::size_t>(y) * w + x;
+      img[i] = static_cast<float>(20.0 + 7.0 * std::sin(0.37 * x) +
+                                  3.0 * std::cos(0.23 * y) +
+                                  ((x * 7 + y * 3) % 5) * 0.41);
+      if ((x >= 9 && x < 14 && y >= 5 && y < 12) || (x + 2 * y) % 29 == 0) {
+        mask[i] = 0u;
+        img[i] = std::numeric_limits<float>::quiet_NaN();
+      }
+    }
+  for (int levels = 1; levels <= 4; ++levels) {
+    const auto full = atrous_decompose(img, mask, w, h, levels);
+    for (int first = 1; first <= levels + 1; ++first)
+      for (bool coarse : {true, false}) {
+        INFO("levels=" << levels << " first_detail_level=" << first
+                       << " coarse=" << coarse);
+        const auto part =
+            atrous_decompose(img, mask, w, h, levels, AtrousKeep{first, coarse});
+        REQUIRE(part.width == w);
+        REQUIRE(part.height == h);
+        REQUIRE(part.levels == levels);
+        REQUIRE(part.bands.size() == static_cast<std::size_t>(levels));
+        for (int j = 1; j <= levels; ++j) {
+          const auto &pb = part.bands[static_cast<std::size_t>(j - 1)];
+          const auto &fb = full.bands[static_cast<std::size_t>(j - 1)];
+          REQUIRE(pb.level == j);
+          if (j < first) {
+            REQUIRE(pb.detail.empty());
+            REQUIRE(pb.support.empty());
+          } else {
+            REQUIRE(float_bits_equal(pb.detail, fb.detail));
+            REQUIRE(pb.support == fb.support);
+          }
+        }
+        if (coarse) {
+          REQUIRE(float_bits_equal(part.coarse, full.coarse));
+          REQUIRE(part.coarse_support == full.coarse_support);
+        } else {
+          REQUIRE(part.coarse.empty());
+          REQUIRE(part.coarse_support.empty());
+        }
+      }
+  }
+}
+
+TEST_CASE("atrous: AtrousKeep::first_detail_level outside [1, levels+1] is "
+          "rejected") {
+  std::vector<float> img(16, 1.0f);
+  REQUIRE_THROWS(atrous_decompose(img, {}, 4, 4, 2, AtrousKeep{0, true}));
+  REQUIRE_THROWS(atrous_decompose(img, {}, 4, 4, 2, AtrousKeep{4, true}));
+  REQUIRE_NOTHROW(atrous_decompose(img, {}, 4, 4, 2, AtrousKeep{3, true}));
 }

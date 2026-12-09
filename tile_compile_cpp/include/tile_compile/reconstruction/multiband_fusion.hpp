@@ -72,11 +72,16 @@ MultibandChannelResult fuse_multiband_channel(
     const MultibandFusionParams &params,
     const std::vector<std::vector<float>> &alpha_by_band = {});
 
-// Same fusion over ALREADY decomposed profile planes (each produced by
-// atrous_decompose with params.levels on the same width x height geometry).
-// `medium` may be null only when params.levels == 1. Lets an orchestrator
-// that already decomposed raw/fine/medium for the energy guard reuse those
-// decompositions instead of decomposing every profile a second time.
+// Same fusion over ALREADY decomposed profile planes (atrous_decompose on the
+// same width x height geometry). Each one needs only what the fusion reads of
+// it, and is checked for exactly that (MULTIBAND_DECOMPOSITION_GEOMETRY):
+//   uniform: levels == params.levels, coarse + coarse_support (no band read)
+//   raw:     levels == params.levels, every band, coarse_support
+//   fine:    levels >= 1, band 1
+//   medium:  levels >= 2, band 2; may be null only when params.levels == 1
+// A full decomposition with params.levels satisfies all four; the
+// orchestrator passes truncated ones (AtrousKeep) and reuses them from the
+// energy guard instead of decomposing every profile a second time.
 struct MultibandChannelDecompositions {
   const AtrousDecomposition *uniform = nullptr;  // required
   const AtrousDecomposition *raw = nullptr;      // required

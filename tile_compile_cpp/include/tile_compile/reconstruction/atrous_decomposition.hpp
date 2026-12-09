@@ -59,6 +59,21 @@ AtrousDecomposition atrous_decompose(const std::vector<float> &value,
                                      const std::vector<uint8_t> &mask,
                                      int width, int height, int levels);
 
+// Which outputs a caller reads. Every level up to `levels` is still computed
+// (level j smooths the coarse of level j-1); only the stores are skipped, so
+// each kept field is bit-identical to the full decomposition's. A band below
+// `first_detail_level` keeps its `level` but has empty `detail`/`support`;
+// `first_detail_level == levels + 1` keeps no band. With `coarse == false`,
+// `coarse` and `coarse_support` stay empty. `bands.size() == levels` always.
+struct AtrousKeep {
+  int first_detail_level = 1;  // [1, levels + 1]
+  bool coarse = true;
+};
+AtrousDecomposition atrous_decompose(const std::vector<float> &value,
+                                     const std::vector<uint8_t> &mask,
+                                     int width, int height, int levels,
+                                     const AtrousKeep &keep);
+
 // Max |original - (C_levels + sum_j D_j)| over the tightest common valid
 // support (M_levels). The plan (14.2) checks the reconstruction identity only
 // on the common valid support of the profile.

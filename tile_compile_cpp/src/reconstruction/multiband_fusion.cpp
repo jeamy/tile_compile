@@ -13,14 +13,40 @@ namespace {
 
 float nanf_() { return std::numeric_limits<float>::quiet_NaN(); }
 
+// What the fusion reads of each profile's decomposition (analysis 2026-12-08
+// A4): Uniform only C_U,L; Raw every detail band and M_R,L; Fine only D1;
+// Medium only D2. Fine and Medium therefore stop at level 1 and 2, Uniform
+// keeps no band. The kept fields are bit-identical to a full decomposition.
+struct DecompositionSpec {
+  int levels;
+  AtrousKeep keep;
+};
+DecompositionSpec uniform_spec(int L) { return {L, {L + 1, true}}; }
+DecompositionSpec raw_spec(int L) { return {L, {1, true}}; }
+DecompositionSpec fine_spec() { return {1, {1, false}}; }
+DecompositionSpec medium_spec() { return {2, {2, false}}; }
+
 AtrousDecomposition decompose_plane(const ProfilePlane &p, int w, int h,
-                                    int levels, const char *which) {
+                                    const DecompositionSpec &spec,
+                                    const char *which) {
   if (p.width != w || p.height != h ||
       p.value.size() != static_cast<std::size_t>(w) * h ||
       p.support.size() != static_cast<std::size_t>(w) * h)
     throw std::invalid_argument(std::string("MULTIBAND_PROFILE_GEOMETRY: ") +
                                 which);
-  return atrous_decompose(p.value, p.support, w, h, levels);
+  return atrous_decompose(p.value, p.support, w, h, spec.levels, spec.keep);
+}
+
+// Geometry of a decomposition and of its band j (1-based), checked before
+// any pixel of it is read.
+bool decomposition_shape_ok(const AtrousDecomposition &d, int w, int h) {
+  return d.width == w && d.height == h && d.levels >= 1 && d.levels <= 4 &&
+         d.bands.size() == static_cast<std::size_t>(d.levels);
+}
+bool band_ok(const AtrousDecomposition &d, int j, std::size_t n) {
+  if (j < 1 || static_cast<std::size_t>(j) > d.bands.size()) return false;
+  const auto &b = d.bands[static_cast<std::size_t>(j - 1)];
+  return b.level == j && b.detail.size() == n && b.support.size() == n;
 }
 
 // Which profile's detail band feeds level j (1-based), plan 14.3.
@@ -52,12 +78,14 @@ MultibandChannelResult fuse_multiband_channel(
     if (!a.empty() && a.size() != n)
       throw std::invalid_argument("MULTIBAND_ALPHA_MAP_SIZE");
 
-  const auto du = decompose_plane(*in.uniform, width, height, L, "uniform");
-  const auto dr = decompose_plane(*in.raw, width, height, L, "raw");
-  const auto df = decompose_plane(*in.fine, width, height, L, "fine");
+  const auto du =
+      decompose_plane(*in.uniform, width, height, uniform_spec(L), "uniform");
+  const auto dr = decompose_plane(*in.raw, width, height, raw_spec(L), "raw");
+  const auto df = decompose_plane(*in.fine, width, height, fine_spec(), "fine");
   const bool have_m = L >= 2;
   const AtrousDecomposition dm =
-      have_m ? decompose_plane(*in.medium, width, height, L, "medium")
+      have_m ? decompose_plane(*in.medium, width, height, medium_spec(),
+                               "medium")
              : AtrousDecomposition{};
   return fuse_multiband_channel(
       MultibandChannelDecompositions{&du, &dr, &df, have_m ? &dm : nullptr},
@@ -87,14 +115,22 @@ MultibandChannelResult fuse_multiband_channel(
   const AtrousDecomposition &df = *dec.fine;
   static const AtrousDecomposition kNoMedium{};
   const AtrousDecomposition &dm = dec.medium ? *dec.medium : kNoMedium;
-  for (const AtrousDecomposition *d : {&du, &dr, &df})
-    if (d->width != width || d->height != height || d->levels != L ||
-        d->coarse.size() != n || d->coarse_support.size() != n ||
-        d->bands.size() != static_cast<std::size_t>(L))
-      throw std::invalid_argument("MULTIBAND_DECOMPOSITION_GEOMETRY");
-  if (dec.medium &&
-      (dm.width != width || dm.height != height || dm.levels != L ||
-       dm.bands.size() != static_cast<std::size_t>(L)))
+  // Each profile is checked for exactly what the loop below reads of it
+  // (A4): Uniform C_U,L and M_U,L; Raw M_R,L and D_R,1..L; Fine D1; Medium
+  // D2. Uniform and Raw must be decomposed to exactly L (their coarse depends
+  // on it); Fine and Medium to at least the band they supply.
+  bool shape_ok = decomposition_shape_ok(du, width, height) &&
+                  du.levels == L && du.coarse.size() == n &&
+                  du.coarse_support.size() == n &&
+                  decomposition_shape_ok(dr, width, height) &&
+                  dr.levels == L && dr.coarse_support.size() == n &&
+                  decomposition_shape_ok(df, width, height) &&
+                  band_ok(df, 1, n);
+  for (int j = 1; shape_ok && j <= L; ++j) shape_ok = band_ok(dr, j, n);
+  if (L >= 2)  // Medium is neither read nor checked for L == 1
+    shape_ok = shape_ok && decomposition_shape_ok(dm, width, height) &&
+               band_ok(dm, 2, n);
+  if (!shape_ok)
     throw std::invalid_argument("MULTIBAND_DECOMPOSITION_GEOMETRY");
 
   MultibandChannelResult out;
@@ -172,12 +208,12 @@ std::array<const ProfilePlane *, 3> chans(const ForwardDrizzleUniformResult &p,
 // decompositions instead of re-running atrous_decompose for every band.
 std::array<AtrousDecomposition, 3> decompose_channels(
     const ForwardDrizzleUniformResult &profile, ColorMode mode, int w, int h,
-    int levels) {
+    const DecompositionSpec &spec) {
   std::array<AtrousDecomposition, 3> dec;
   const auto ch = chans(profile, mode);
   const int nch = mode == ColorMode::MONO ? 1 : 3;
   for (int c = 0; c < nch; ++c)
-    dec[c] = decompose_plane(*ch[c], w, h, levels, "profile");
+    dec[c] = decompose_plane(*ch[c], w, h, spec, "profile");
   return dec;
 }
 
@@ -235,11 +271,14 @@ MultibandResult fuse_multiband(
   // 2. energy guard + 3. B3 smoothing, per Fine/Medium band, on luma.
   // B2: decompose each profile once; the band loop below only combines and
   // the per-channel blend in step 4 reuses the same decompositions.
-  const auto uniform_dec = decompose_channels(uniform, mode, width, height, L);
-  const auto raw_dec = decompose_channels(raw, mode, width, height, L);
-  const auto fine_dec = decompose_channels(fine, mode, width, height, L);
+  // A4: each profile only as deep as the fusion reads it (DecompositionSpec).
+  const auto uniform_dec =
+      decompose_channels(uniform, mode, width, height, uniform_spec(L));
+  const auto raw_dec = decompose_channels(raw, mode, width, height, raw_spec(L));
+  const auto fine_dec =
+      decompose_channels(fine, mode, width, height, fine_spec());
   const auto medium_dec =
-      L >= 2 ? decompose_channels(medium, mode, width, height, L)
+      L >= 2 ? decompose_channels(medium, mode, width, height, medium_spec())
              : std::array<AtrousDecomposition, 3>{};
   MultibandResult out;
   out.alpha_final.assign(static_cast<std::size_t>(L), {});
