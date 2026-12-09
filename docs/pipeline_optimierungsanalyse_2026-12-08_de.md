@@ -524,6 +524,22 @@ Lokale Laufartefakte: [M31-Phasen](../runs/M31_F2_20261123_182507/artifacts/forw
 
 Die unveränderten Phasen streuen um +2 bis +4 % CPU. Das ist die Rauschgrenze dieser Messung. A3.3 liegt darunter. B4 hebt sich nur knapp ab. A2 bestätigt die Indikation aus dem archivierten Lauf deutlich. `VmHWM` 16,8 und 17,0 GiB. Inhaltlich sind beide Läufe gleich: 3082 Dateien identisch, darunter alle SQM-Streams, normalisierten Frames, `forward_drizzle_v2`-Bänder, Masken und die Pixel aller FITS-Ausgaben einschließlich `reconstruction_multiband.fits` (bei FITS nur die Datenteile verglichen). Abweichungen gibt es nur in Ressourcen- und Zeitfeldern, Build-Kennungen, aus dem Build abgeleiteten Generationsnamen sowie im Ausgabepfad und in der ASTAP-Lösezeit im Kommentar von `stacked_rgb.wcs`. Es ist ein einzelnes Laufpaar; die Streuung ist nur über die unveränderten Phasen abgeschätzt. Skripte und Protokolle liegen außerhalb des Repositorys (`~/tc-bench/2026-12-09/`: `bench.sh`, `phases.py`, `compare.py`).
 
+**Profillauf (2026-12-09), IC434a, Stand `af6f8772`**, Bedingungen wie oben, mittlere 1-min-Last etwa 19. Gesamt 1754 s Wand, 4851 CPU-s, `VmHWM` 17,0 GiB. Die GPU-Auslastung stammt aus `nvidia-smi` einmal pro Minute (GTX 1660 Ti); sie sagt nur, dass ein Kernel lief, nicht wie gut er die SMs auslastet.
+
+| Phase | Wand (s) | CPU (s) | Kerne im Mittel | GPU |
+|---|---:|---:|---:|---|
+| REGISTRATION | 115 | 462 | 4,0 | – |
+| SAMPLING_GEOMETRY | 274 | 783 | 2,9 | 76–82 % |
+| SOURCE_QUALITY_MAPS | 338 | 2119 | 6,3 | 1–18 % |
+| FORWARD_DRIZZLE | 638 | 605 | 0,95 | 100 % durchgehend |
+| MULTIBAND | 124 | 353 | 2,8 | – |
+| PCC | 126 | 125 | 1,0 | – |
+
+- **FORWARD_DRIZZLE hängt an der GPU, nicht am Host.** Die GPU ist die ganze Phase über belegt; der eine Host-Kern wartet und beliefert sie. `v2_kernel_seconds` 429 (CUDA-Events), `v2_finalize_seconds` 95, `v2_commit_seconds` 20, `v2_upload_seconds` 7,6; der Provider (`provider_quality_seconds` 127, `provider_source_seconds` 29) überlappt den Kernel. 3,05 · 10⁹ Quellsamples, 36,9 GB Qualitätsdaten hochgeladen. B1.1 und B1.2 beschleunigen nur den Host und verkürzen die Phase deshalb kaum. B1.3 (σ² auf der GPU) verlagert Arbeit auf die GPU, die schon voll ist; es lohnt nur, wenn der Upload den Kernel bremst. Der nächste Schritt ist ein Kernelprofil (`nsys`/`ncu` sind installiert), kein Umbau des Hosts.
+- **B3:** Der serielle Block nach der Registrierung (Section 6.5) läuft etwa 40 s auf 1,2 Kernen (CPU-Rate aus den 2-s-Stichproben), davon `local_refinement_s` 9 s. Die Subtimer: `registration_s` 70 s; über die Threads summiert `star_detection_s` 40 s und `proxy_build_s` 14 s. Frame-paralleles Refinement könnte höchstens etwa 35 s sparen, rund 2 % des Laufs.
+- **B5:** SAMPLING_GEOMETRY nutzt im Mittel 2,9 von 8 Kernen bei 76–82 % GPU. Das passt zum globalen CUDA-Mutex: Die Worker warten aufeinander.
+- **PCC** läuft vollständig seriell (126 s auf einem Kern) und ist in der Analyse nicht behandelt.
+
 - **Inhalt:** Ein Laufzeitprofil eines echten Laufs pro Konfigurationsklasse (OSC affin mit CUDA, OSC mit lokalem Warp, MONO), mit Phasenzeiten, `VmHWM` und der σ²-Zeit in Phase 9 als eigenes Telemetriefeld.
 - **Zweck:** Für B1, B3 und B5 entscheidet erst das Profil, ob sich der Eingriff lohnt.
 
@@ -547,7 +563,7 @@ Die unveränderten Phasen streuen um +2 bis +4 % CPU. Das ist die Rauschgrenze d
 ---
 
 ### Stufe 2: Downstream-I/O und Star-Refinement
-- **Stand 2026-12-09:** A6 und A7 nach der Messung zurückgestellt (siehe dort). Über B3 entscheidet das Subtimer-Profil von REGISTRATION (`global_registration.json`, `diag.subtimers`, seit 5a914fa1 geschrieben) aus einem Profillauf auf IC434a; derselbe Lauf liefert die Zeiten für B1.
+- **Stand 2026-12-09:** A6 und A7 nach der Messung zurückgestellt (siehe dort). Über B3 entscheidet das Subtimer-Profil von REGISTRATION (`global_registration.json`, `diag.subtimers`, seit 5a914fa1 geschrieben) aus einem Profillauf auf IC434a; derselbe Lauf liefert die Zeiten für B1. Der Profillauf ist gemessen (Stufe 0, „Profillauf“): B3 könnte höchstens etwa 35 s sparen, und FORWARD_DRIZZLE ist durch die GPU begrenzt, nicht durch den Host.
 - **Voraussetzung:** Stufe 1 abgeschlossen.
 - **Inhalt:**
   - **A6.3** (`stacked_rgb_bge.fits` als Hardlink, Masken einmal laden) und **A6.4** (kein PCC-Reload, wenn BGE im selben Aufruf lief).
