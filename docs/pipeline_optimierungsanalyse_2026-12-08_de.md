@@ -363,6 +363,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - Zu 5: Optionales In-Memory-Durchreichen für frische Komplettläufe, mit den von `STACKING` transformierten Ebenen (alle Persistenzdateien für `resume-reconstruction` bleiben erhalten).
 - **Ersparnis:** Je ein Schreib- und/oder Lesevorgang von 3 Ebenen (~100 MB bei 4K) pro Punkt; die Kopie in Punkt 2 läuft bereits kernelseitig (`copy_file_range`/`sendfile`). Klein gegenüber der Rechenzeit.
 - **Bewertung:** Punkte 2–5 sachlich richtig, Punkt 1 braucht eine API-Änderung. Nutzen klein. Punkte 3 und 4 sind risikoarm und können früh umgesetzt werden.
+- **Gemessen, zurückgestellt (2026-12-09):** Auf IC434a (Messung von Stufe 1) brauchen ASTROMETRY 9 s, BGE 21 s, PCC 126 s und STACKING 1 s Wandzeit von 1980 s. Jeder Punkt spart einen Schreib- oder Lesevorgang von etwa 100 MB, deutlich unter 1 % der Laufzeit, und jeder braucht zur Prüfung einen Resume-Vergleich. Punkt 4 ist zudem nicht nur ein Reload: `io::read_fits_rgb` ersetzt auch `rgb.header`, aus dem der Header der PCC-Ausgabe (`out_hdr`) entsteht; ohne Reload könnte sich dieser Header ändern. A6 wird deshalb nicht umgesetzt, solange kein Profil I/O in diesen Phasen als relevant ausweist. Auffällig ist dagegen PCC selbst: 126 s Wandzeit bei 125 CPU-s, also seriell.
 
 ---
 
@@ -379,6 +380,7 @@ Die Maßnahmen dieser Kategorie sollen **exakte Abkürzungen** sein: **bit-ident
   - Exakt nur, wenn dieselben Pixelausdrücke in derselben Übersetzungseinheit wiederverwendet werden. `hypermetric_stretch.cpp` steht nicht in der `-ffp-contract=off`-Liste; auf x86 ohne `-march` gibt es keine FMA, auf aarch64 könnte eine umgebaute Schleife anders kontrahieren — die Datei dann in die Liste aufnehmen.
 - **Ersparnis:** Bei aktiver Pre-Denoise-Referenz entfallen mehrere Ausgabepässe. Ihr Anteil an der gesamten HMS-Laufzeit ist ungemessen. Die drei Vollbildkopien entfallen nur bei Skalierung im Durchlauf.
 - **Bewertung:** Idee tragfähig, Nutzen deutlich kleiner als ursprünglich angegeben („nahezu die halbe HMS-Zeit“ war falsch).
+- **Gemessen, zurückgestellt (2026-12-09):** HYPERMETRIC_STRETCH braucht auf IC434a insgesamt 2,3 s Wandzeit (Messung von Stufe 1). A7 wird nicht umgesetzt.
 
 ---
 
@@ -545,6 +547,7 @@ Die unveränderten Phasen streuen um +2 bis +4 % CPU. Das ist die Rauschgrenze d
 ---
 
 ### Stufe 2: Downstream-I/O und Star-Refinement
+- **Stand 2026-12-09:** A6 und A7 nach der Messung zurückgestellt (siehe dort). Über B3 entscheidet das Subtimer-Profil von REGISTRATION (`global_registration.json`, `diag.subtimers`, seit 5a914fa1 geschrieben) aus einem Profillauf auf IC434a; derselbe Lauf liefert die Zeiten für B1.
 - **Voraussetzung:** Stufe 1 abgeschlossen.
 - **Inhalt:**
   - **A6.3** (`stacked_rgb_bge.fits` als Hardlink, Masken einmal laden) und **A6.4** (kein PCC-Reload, wenn BGE im selben Aufruf lief).
