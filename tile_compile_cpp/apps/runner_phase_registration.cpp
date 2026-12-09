@@ -4088,14 +4088,9 @@ bool run_phase_registration_prewarp(
   global_reg_extra["diag"]["reg_blind_chain_anchor_strong_cc"] =
       kBlindChainStrongAnchorCc;
 
-  if (global_reg_status == "ok") {
-    try {
-      write_global_registration_artifact(global_reg_scale);
-    } catch (...) {
-    }
-  }
-
-  // T7: report registration/normalization subtimers.
+  // T7: report registration/normalization subtimers. Filled before the
+  // artifact is written; they were set after it and never reached the file
+  // (analysis 2026-12-08, stage 0).
   {
     auto &st = global_reg_extra["diag"]["subtimers"];
     st["probe_s"] = reg_subtimers.probe_s.load();
@@ -4109,6 +4104,14 @@ bool run_phase_registration_prewarp(
     st["thread_summed"] = {"fits_read_s", "proxy_build_s",
                            "star_detection_s"};
   }
+
+  if (global_reg_status == "ok") {
+    try {
+      write_global_registration_artifact(global_reg_scale);
+    } catch (...) {
+    }
+  }
+
 
 
 

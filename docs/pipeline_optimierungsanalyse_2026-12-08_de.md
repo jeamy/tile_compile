@@ -623,6 +623,8 @@ Der OSC-Writer materialisiert mit `to_mat(out[0..2])` drei zusätzliche Vollbild
 
 **Umgesetzt (2026-12-09):** Die Felder von `RegistrationSubtimers` sind `std::atomic<double>`, der `ScopedTimer` addiert mit `fetch_add` (relaxed). `fits_read_s`, `proxy_build_s` und `star_detection_s` laufen in den Frame-Loadern der Registrierungs-Worker und enthalten daher die über alle Threads summierte Zeit, die die verstrichene Zeit übersteigen kann; `diag.subtimers.thread_summed` nennt diese drei Felder. Die übrigen Felder messen auf einem Thread. Die verstrichene Zeit der Phase steht weiterhin in den Phasenereignissen.
 
+**Nachtrag (2026-12-09):** Die Subtimer erreichten `global_registration.json` bisher nie. Der T7-Block füllte `global_reg_extra["diag"]["subtimers"]` erst nach `write_global_registration_artifact`, und danach wird das Objekt nicht mehr geschrieben. Der Block steht jetzt vor dem Schreiben, die Werte stehen unter `extra.diag.subtimers`. Kein Test fährt die Registrierungsphase; sichtbar wird es im nächsten Lauf.
+
 ### 7.5 `source_quality_cache_hash` prüft keinen Inhalt
 Beim SQM-v2-Manifest gehen für jeden Dateieintrag Stream, Quellindex, Name und Länge in den Hash ein. Der Hash erfasst außerdem Schema-, Geometrie-, Quellen- und Konfigurationsmetadaten. Eine Inhaltsänderung bei gleicher Dateilänge bleibt bei der Größenprüfung unentdeckt. Für B4 und B2 die Kartenwerte und Veto-Bits aller Streams vergleichen.
 
