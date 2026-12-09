@@ -1576,6 +1576,17 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
       return 1;
     }
 
+    // Step times of the PCC phase, reported in phase_end as timing_seconds
+    // (analysis 2026-12-08: PCC ran serially for about 126 s on IC434a).
+    core::json pcc_timing = core::json::object();
+    auto pcc_lap_t0 = std::chrono::steady_clock::now();
+    auto pcc_lap = [&](const char *step) {
+      const auto now = std::chrono::steady_clock::now();
+      pcc_timing[step] =
+          std::chrono::duration<double>(now - pcc_lap_t0).count();
+      pcc_lap_t0 = now;
+    };
+
     double search_r = wcs.search_radius_deg();
     std::string source = cfg.pcc.source;
     tile_compile::runner::PCCCatalogQueryResult catalog =
@@ -1583,6 +1594,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
             wcs, cfg.pcc, std::cout, "[PCC][resume]");
     std::string used_source = catalog.used_source;
     std::vector<astro::GaiaStar> stars = std::move(catalog.stars);
+    pcc_lap("catalog_query_s");
 
     if (stars.empty()) {
       emitter.phase_end(run_id, Phase::PCC, "skipped",
@@ -1610,6 +1622,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                  "output canvas mask ("
               << pcc_cfg.output_mask_cols << "x" << pcc_cfg.output_mask_rows
               << ")" << std::endl;
+    pcc_lap("masks_s");
 
     if (pcc_cfg.radii_mode == "auto_fwhm") {
       load_seeing_fwhm_if_needed();
@@ -1630,8 +1643,10 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                 << pcc_auto_fwhm_source
                 << " (F=" << F << ")" << std::endl;
     }
+    pcc_lap("auto_fwhm_s");
 
     auto result = astro::run_pcc(rgb.R, rgb.G, rgb.B, wcs, stars, pcc_cfg);
+    pcc_lap("run_pcc_s");
 
     if (!result.success) {
       emitter.phase_end(run_id, Phase::PCC, "skipped",
@@ -1701,11 +1716,13 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         }
       }
     }
+    pcc_lap("predenoise_state_s");
 
     const auto chroma_speckle_stats =
         image::suppress_isolated_chroma_speckles_rgb_inplace(
             rgb.R, rgb.G, rgb.B, &pcc_cfg.common_valid_mask,
             pcc_cfg.common_mask_rows, pcc_cfg.common_mask_cols);
+    pcc_lap("speckle_suppressor_s");
     if (chroma_speckle_stats.corrected_pixels > 0) {
       std::cout << "[PCC][resume] Post-PCC chroma speckle suppressor corrected "
                 << chroma_speckle_stats.corrected_pixels
@@ -1759,6 +1776,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         std::cout << "[CHROMA_DENOISE] applied post_pcc (chroma-only)"
                   << std::endl;
     }
+    pcc_lap("chroma_denoise_s");
 
     const fs::path pcc_r_path = run_dir / "outputs" / "pcc_R.fit";
     const fs::path pcc_g_path = run_dir / "outputs" / "pcc_G.fit";
@@ -1797,6 +1815,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         io::write_fits_float(predenoise_b_path, pcc_predenoise_B, out_hdr);
       }
     }
+    pcc_lap("write_outputs_s");
 
     core::json matrix_json = core::json::array();
     for (int r = 0; r < 3; ++r) {
@@ -1824,7 +1843,8 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                         chroma_speckle_stats.candidate_pixels},
                        {"matrix", matrix_json},
                        {"source", used_source},
-                       {"input_rgb", pcc_input_rgb_path.string()}},
+                       {"input_rgb", pcc_input_rgb_path.string()},
+                       {"timing_seconds", pcc_timing}},
                       log_file);
 
     if (abort_if_runtime_limit_exceeded("PCC")) {
