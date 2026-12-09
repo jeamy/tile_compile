@@ -560,21 +560,27 @@ bool run_phase_registration_prewarp(
     PhaseRegistrationContext &out) {
   config::RegistrationConfig registration_cfg = cfg.registration;
 
-  // T7: registration/normalization subtimers. Wall-clock accumulators for the
-  // main sub-phases, reported in global_reg_extra["diag"]["subtimers"].
+  // T7: registration/normalization subtimers, reported in
+  // global_reg_extra["diag"]["subtimers"]. The frame loaders (fits_read_s,
+  // proxy_build_s, star_detection_s) run on the registration workers, so
+  // the slots are atomic (analysis 2026-12-08, 7.4) and those three hold the
+  // time summed over all threads, which can exceed the elapsed time; the
+  // other slots are timed on one thread.
   struct RegistrationSubtimers {
-    double probe_s = 0, fits_read_s = 0, proxy_build_s = 0,
-           star_detection_s = 0, registration_s = 0, anchor_selection_s = 0,
-           affine_refinement_s = 0, local_refinement_s = 0;
+    std::atomic<double> probe_s{0}, fits_read_s{0}, proxy_build_s{0},
+        star_detection_s{0}, registration_s{0}, anchor_selection_s{0},
+        affine_refinement_s{0}, local_refinement_s{0};
   } reg_subtimers;
   using reg_clock = std::chrono::steady_clock;
-  auto reg_timer = [&](double &slot) {
+  auto reg_timer = [&](std::atomic<double> &slot) {
     struct ScopedTimer {
-      double &s;
+      std::atomic<double> &s;
       reg_clock::time_point t0;
-      ScopedTimer(double &slot) : s(slot), t0(reg_clock::now()) {}
+      ScopedTimer(std::atomic<double> &slot) : s(slot), t0(reg_clock::now()) {}
       ~ScopedTimer() {
-        s += std::chrono::duration<double>(reg_clock::now() - t0).count();
+        s.fetch_add(
+            std::chrono::duration<double>(reg_clock::now() - t0).count(),
+            std::memory_order_relaxed);
       }
     };
     return ScopedTimer(slot);
@@ -4092,14 +4098,16 @@ bool run_phase_registration_prewarp(
   // T7: report registration/normalization subtimers.
   {
     auto &st = global_reg_extra["diag"]["subtimers"];
-    st["probe_s"] = reg_subtimers.probe_s;
-    st["fits_read_s"] = reg_subtimers.fits_read_s;
-    st["proxy_build_s"] = reg_subtimers.proxy_build_s;
-    st["star_detection_s"] = reg_subtimers.star_detection_s;
-    st["registration_s"] = reg_subtimers.registration_s;
-    st["anchor_selection_s"] = reg_subtimers.anchor_selection_s;
-    st["affine_refinement_s"] = reg_subtimers.affine_refinement_s;
-    st["local_refinement_s"] = reg_subtimers.local_refinement_s;
+    st["probe_s"] = reg_subtimers.probe_s.load();
+    st["fits_read_s"] = reg_subtimers.fits_read_s.load();
+    st["proxy_build_s"] = reg_subtimers.proxy_build_s.load();
+    st["star_detection_s"] = reg_subtimers.star_detection_s.load();
+    st["registration_s"] = reg_subtimers.registration_s.load();
+    st["anchor_selection_s"] = reg_subtimers.anchor_selection_s.load();
+    st["affine_refinement_s"] = reg_subtimers.affine_refinement_s.load();
+    st["local_refinement_s"] = reg_subtimers.local_refinement_s.load();
+    st["thread_summed"] = {"fits_read_s", "proxy_build_s",
+                           "star_detection_s"};
   }
 
 

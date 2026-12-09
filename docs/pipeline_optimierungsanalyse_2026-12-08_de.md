@@ -607,6 +607,8 @@ Der OSC-Writer materialisiert mit `to_mat(out[0..2])` drei zusätzliche Vollbild
 ### 7.4 Data Race in `reg_timer`
 `reg_timer` addiert in gemeinsame `double`-Felder (`runner_phase_registration.cpp:571-579`) und wird in der bereits parallelen Sektion 1 benutzt. Betroffen ist nur die Zeitmessung, formal ist es aber undefiniertes Verhalten. Atomare oder pro Thread geführte Zähler beheben es.
 
+**Umgesetzt (2026-12-09):** Die Felder von `RegistrationSubtimers` sind `std::atomic<double>`, der `ScopedTimer` addiert mit `fetch_add` (relaxed). `fits_read_s`, `proxy_build_s` und `star_detection_s` laufen in den Frame-Loadern der Registrierungs-Worker und enthalten daher die über alle Threads summierte Zeit, die die verstrichene Zeit übersteigen kann; `diag.subtimers.thread_summed` nennt diese drei Felder. Die übrigen Felder messen auf einem Thread. Die verstrichene Zeit der Phase steht weiterhin in den Phasenereignissen.
+
 ### 7.5 `source_quality_cache_hash` prüft keinen Inhalt
 Beim SQM-v2-Manifest gehen für jeden Dateieintrag Stream, Quellindex, Name und Länge in den Hash ein. Der Hash erfasst außerdem Schema-, Geometrie-, Quellen- und Konfigurationsmetadaten. Eine Inhaltsänderung bei gleicher Dateilänge bleibt bei der Größenprüfung unentdeckt. Für B4 und B2 die Kartenwerte und Veto-Bits aller Streams vergleichen.
 
