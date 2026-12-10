@@ -617,6 +617,11 @@ endif()
 add_executable(tile_compile_cli apps/cli_main.cpp)
 target_link_libraries(tile_compile_cli PRIVATE tile_compile_lib)
 
+# Developer bench: rebuilds only the SOURCE_QUALITY_MAPS cache of an existing
+# run into another directory, for profiling (not installed).
+add_executable(sqm_bench apps/sqm_bench.cpp)
+target_link_libraries(sqm_bench PRIVATE tile_compile_lib)
+
 if(CLI11_FOUND)
     target_link_libraries(tile_compile_cli PRIVATE CLI11::CLI11)
     target_compile_definitions(tile_compile_cli PRIVATE HAVE_CLI11)
