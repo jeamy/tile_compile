@@ -2136,6 +2136,7 @@ bool ForwardDrizzleV2CpuKernel::end_pilot() {
     std::vector<Ch> chs(static_cast<std::size_t>(nch));
     std::vector<unsigned int> kept_order;
     std::vector<VoteEntry> votes;
+    std::vector<std::uint8_t> refresh_scratch;
     kept_order.reserve(slots);
     votes.reserve(static_cast<std::size_t>(slots) *
                   static_cast<std::size_t>(nch));
@@ -2183,8 +2184,13 @@ bool ForwardDrizzleV2CpuKernel::end_pilot() {
         if (c.bd.bimodal_rejected > 0) {
           acc_bimodal_rejected += c.bd.bimodal_rejected;
           ++acc_bimodal_pixels;
+          // Freeze bounds recomputed on the post-veto accepted set, but leave
+          // that set itself alone (the device twin d_recompute_bounds does
+          // not sweep either): one clip pass on a copy yields exactly those
+          // bounds, and its accept/reject sweep is discarded.
+          refresh_scratch = c.accepted;
           const auto refreshed = cpu_sigma_clip_passes(
-              c.cands, c.accepted, /*robust_passes=*/1, im.cfg.sigma_low,
+              c.cands, refresh_scratch, /*robust_passes=*/1, im.cfg.sigma_low,
               im.cfg.sigma_high);
           c.bd.lower = refreshed.lower;
           c.bd.upper = refreshed.upper;

@@ -9485,7 +9485,8 @@ FullFrameRun run_full_frame(const Fixture &f, std::uint64_t n, double sigma,
                             bool shared_frame_rejection = true,
                             bool bimodal_veto = false,
                             double bimodal_veto_gap_sigma = 2.5,
-                            double clip_sigma = 4.0, int cpu_workers = 0) {
+                            double clip_sigma = 4.0, int cpu_workers = 0,
+                            int tail_tenth = -1, double tail_shift = 0.0) {
   const int nc = f.plan.canvas_width_native;
   const int nr = f.plan.canvas_height_native;
   const std::size_t nplane = static_cast<std::size_t>(nc) * nr;
@@ -9552,6 +9553,7 @@ FullFrameRun run_full_frame(const Fixture &f, std::uint64_t n, double sigma,
         double v = static_cast<double>(base(y, x)) +
                    sigma * ff_noise(fr + noise_seed * 1000003ULL, x, y);
         if (static_cast<int>(fr % 10) < outlier_tenths) v += outlier_shift;
+        if (static_cast<int>(fr % 10) == tail_tenth) v += tail_shift;
         img(y, x) = static_cast<float>(v);
       }
     REQUIRE(kernel.accumulate_frame(a6, img.data(), nullptr, fr, nullptr,
@@ -9958,6 +9960,58 @@ TEST_CASE("forward drizzle v2 bimodal veto CUDA matches the CPU oracle",
             gpu.stats.bimodal_veto_rejected_candidates);
     REQUIRE(cpu.stats.bimodal_veto_pixels == gpu.stats.bimodal_veto_pixels);
     REQUIRE(cpu.stats.bimodal_veto_rejected_candidates > 0);
+  }
+}
+
+// A third, milder population (one frame in ten at +6) next to the vetoed
+// minority (three in ten at +16) under clip_sigma 8: the mixture's MAD admits
+// all three, the veto drops the +16 side, and the majority's own MAD then
+// puts the +6 frames outside the refreshed bounds. The pilot keeps its
+// post-veto accepted set (the refresh only freezes new bounds), so the
+// pilot's +6 candidates stay in the full-frame sums while the non-pilot ones
+// are rejected -- on both backends alike. Observed on IC434a (2026-12-10):
+// the CPU refresh also swept the pilot, which the device does not, and n_eff
+// differed at about 0.1 % of the pixels.
+TEST_CASE("forward drizzle v2 bimodal veto refresh leaves the pilot's "
+          "accepted set alone, CUDA equals the CPU oracle",
+          "[forward-drizzle-v2][bimodal-veto][full-frame][cuda-parity]") {
+  if (!forward_drizzle_cuda_runtime_available()) {
+    SUCCEED("CUDA device unavailable");
+    return;
+  }
+  const auto f = sfr_fixture(ColorMode::OSC, /*outlier_frame=*/5);
+  const std::uint64_t n = 200;
+  for (const bool sfr : {false, true}) {
+    const auto cpu = run_full_frame(f, n, 1.0, 3, 16.0, true, 1, false, sfr,
+                                    true, 2.5, 8.0, 0, 3, 6.0);
+    const auto gpu = run_full_frame(f, n, 1.0, 3, 16.0, true, 1, true, sfr,
+                                    true, 2.5, 8.0, 0, 3, 6.0);
+    REQUIRE(cpu.results.size() == gpu.results.size());
+    int full_px = 0;
+    for (std::size_t i = 0; i < cpu.results.size(); ++i) {
+      const auto &a = cpu.results[i];
+      const auto &b = gpu.results[i];
+      INFO("sfr " << sfr << " record " << i);
+      REQUIRE(a.robust_state == b.robust_state);
+      REQUIRE(a.contributors == b.contributors);
+      if (a.robust_state == kStatePilotFull) ++full_px;
+      if (std::isfinite(a.value))
+        REQUIRE(std::fabs(a.value - b.value) <=
+                1e-9 * (1.0 + std::fabs(a.value)));
+      REQUIRE(std::fabs(a.n_eff - b.n_eff) <= 1e-9 * (1.0 + a.n_eff));
+      REQUIRE(cpu.profiles[i].uniform.support ==
+              gpu.profiles[i].uniform.support);
+      REQUIRE(std::fabs(cpu.profiles[i].uniform.weight_sum -
+                        gpu.profiles[i].uniform.weight_sum) <=
+              1e-5f * (1.0f + cpu.profiles[i].uniform.weight_sum));
+    }
+    REQUIRE(full_px > 5);
+    REQUIRE(cpu.stats.bimodal_veto_pixels > 0);
+    REQUIRE(cpu.stats.bimodal_veto_pixels == gpu.stats.bimodal_veto_pixels);
+    REQUIRE(cpu.stats.bimodal_veto_rejected_candidates ==
+            gpu.stats.bimodal_veto_rejected_candidates);
+    REQUIRE(cpu.stats.full_frame_accepted == gpu.stats.full_frame_accepted);
+    REQUIRE(cpu.stats.full_frame_rejected == gpu.stats.full_frame_rejected);
   }
 }
 
