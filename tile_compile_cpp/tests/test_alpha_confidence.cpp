@@ -6,7 +6,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
@@ -127,4 +129,75 @@ TEST_CASE("alpha confidence: geometric weight B skews the percentiles") {
   auto f = compute_alpha_confidence_channel(v);
   // p50 near 0.1 (heavy), p90 near 0.9 -> large separation -> saturates.
   REQUIRE(f.a_separation > 0.99);
+}
+
+namespace {
+// The device's weighted Hazen percentile (d_hazen_percentile in
+// forward_drizzle_cuda_device.cu): a stable insertion sort by value, then the
+// same CDF walk.
+double insertion_hazen(std::vector<double> v, std::vector<double> w,
+                       double p) {
+  const int n = static_cast<int>(v.size());
+  for (int i = 1; i < n; ++i) {
+    const double x = v[i], y = w[i];
+    int j = i;
+    while (j > 0 && v[j - 1] > x) {
+      v[j] = v[j - 1];
+      w[j] = w[j - 1];
+      --j;
+    }
+    v[j] = x;
+    w[j] = y;
+  }
+  double total = 0.0;
+  for (double x : w) total += x;
+  if (!(total > 0.0)) return v[0];
+  double cum = 0.0, prev_cdf = 0.0, prev_val = v[0];
+  for (int k = 0; k < n; ++k) {
+    cum += w[k];
+    const double cdf = (cum - 0.5 * w[k]) / total;
+    if (p <= cdf) {
+      if (k == 0 || cdf <= prev_cdf) return v[k];
+      const double frac = std::clamp((p - prev_cdf) / (cdf - prev_cdf), 0.0, 1.0);
+      return prev_val + frac * (v[k] - prev_val);
+    }
+    prev_cdf = cdf;
+    prev_val = v[k];
+  }
+  return v[n - 1];
+}
+}  // namespace
+
+// Real frame metadata repeats residual factors (many frames share one), and
+// the reservoir weights differ: where the percentile lands next to a tied
+// group, the weight of the group's last entry moves the interpolation. The
+// host must order ties like the device for any count (std::sort is stable
+// only below 16 elements). Observed on IC434a (2026-12-10) as a_registration
+// differing between cpu_v2 and cuda_v2 in 3.8 % of the profile records.
+TEST_CASE("weighted_percentile orders tied values like the device's "
+          "insertion sort for any count") {
+  std::uint64_t s = 0x9e3779b97f4a7c15ULL;
+  auto next = [&]() {
+    s ^= s << 13;
+    s ^= s >> 7;
+    s ^= s << 17;
+    return s;
+  };
+  int mismatches_possible = 0;
+  for (int trial = 0; trial < 400; ++trial) {
+    const int n = 5 + static_cast<int>(next() % 120);
+    std::vector<double> v(n), w(n);
+    for (int i = 0; i < n; ++i) {
+      v[i] = 0.25 * static_cast<double>(next() % 6);  // heavy ties
+      w[i] = 0.05 + static_cast<double>(next() % 1000) / 1000.0;
+    }
+    for (const double p : {0.10, 0.20, 0.50, 0.90}) {
+      const double ref = insertion_hazen(v, w, p);
+      REQUIRE(weighted_percentile(v, w, p) == ref);
+      const auto both = weighted_percentiles(v, w, std::vector<double>{p, 0.5});
+      REQUIRE(both[0] == ref);
+    }
+    if (n > 16) ++mismatches_possible;
+  }
+  REQUIRE(mismatches_possible > 100);
 }

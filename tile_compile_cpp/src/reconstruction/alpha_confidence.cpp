@@ -28,14 +28,19 @@ double weighted_percentile(std::span<const double> values,
 
   std::vector<std::size_t> idx(values.size());
   std::iota(idx.begin(), idx.end(), std::size_t{0});
-  std::sort(idx.begin(), idx.end(),
-            [&](std::size_t a, std::size_t b) { return values[a] < values[b]; });
+  // Stable: tied values keep their input order, so the Hazen CDF walk (whose
+  // interpolation depends on the weight of the last tied entry) matches the
+  // device's insertion sort (d_hazen_percentile) for any n. std::sort is only
+  // stable below its insertion-sort threshold (16 elements in libstdc++).
+  std::stable_sort(idx.begin(), idx.end(), [&](std::size_t a, std::size_t b) {
+    return values[a] < values[b];
+  });
 
-  double total = 0.0;
-  for (double w : weights) {
+  for (double w : weights)
     if (!(w >= 0.0)) throw std::invalid_argument("WEIGHTED_PERCENTILE_WEIGHT");
-    total += w;
-  }
+  // Summed in sorted order, like the device: the total enters every CDF step.
+  double total = 0.0;
+  for (std::size_t i : idx) total += weights[i];
   if (!(total > 0.0)) return values[idx.front()];
 
   // Hazen plotting position: CDF at sample k is (cum_k - w_k/2) / total.
@@ -68,14 +73,19 @@ std::vector<double> weighted_percentiles(std::span<const double> values,
 
   std::vector<std::size_t> idx(values.size());
   std::iota(idx.begin(), idx.end(), std::size_t{0});
-  std::sort(idx.begin(), idx.end(),
-            [&](std::size_t a, std::size_t b) { return values[a] < values[b]; });
+  // Stable: tied values keep their input order, so the Hazen CDF walk (whose
+  // interpolation depends on the weight of the last tied entry) matches the
+  // device's insertion sort (d_hazen_percentile) for any n. std::sort is only
+  // stable below its insertion-sort threshold (16 elements in libstdc++).
+  std::stable_sort(idx.begin(), idx.end(), [&](std::size_t a, std::size_t b) {
+    return values[a] < values[b];
+  });
 
-  double total = 0.0;
-  for (double w : weights) {
+  for (double w : weights)
     if (!(w >= 0.0)) throw std::invalid_argument("WEIGHTED_PERCENTILE_WEIGHT");
-    total += w;
-  }
+  // Summed in sorted order, like the device: the total enters every CDF step.
+  double total = 0.0;
+  for (std::size_t i : idx) total += weights[i];
   if (!(total > 0.0)) {
     std::fill(out.begin(), out.end(), values[idx.front()]);
     return out;

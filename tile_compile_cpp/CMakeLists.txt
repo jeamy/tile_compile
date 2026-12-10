@@ -526,6 +526,9 @@ if(NOT MSVC)
         # P1/P2 geometry cache: replays the exact leaf-bbox clamp + cell loop
         # the enumerator uses, so it MUST share the FP-contraction contract.
         src/reconstruction/drizzle_geometry_cache.cpp
+        # The v2 alpha factors (weighted Hazen percentiles, smoothsteps) have
+        # a device twin in d_reduce_profiles; same contract.
+        src/reconstruction/alpha_confidence.cpp
         # The parity tests re-implement the CPU reference inline; they must be
         # pinned identically to the path they validate.
         tests/test_forward_drizzle.cpp
