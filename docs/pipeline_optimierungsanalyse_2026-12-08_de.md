@@ -476,6 +476,18 @@ Diese Optimierungen sollen ebenfalls **nicht** die mathematische Semantik oder B
   2. Stack-Stichproben im Benchmark `bench: coverage m31-like` (48 Frames, 8 Worker) zeigten danach den Mutex als Engpass: 38 % der Worker-Proben in `futex_wait`, 22 % im CPU-Footprint-Pass, 20 % in der Faltung, etwa 10 % im Gather, davon gut die Hälfte im Host-`memcpy` aus dem gemeinsamen Pinned-Puffer — innerhalb des Locks.
   3. `561d27ca`: Jeder Worker registriert seinen `gathered`-Puffer pro Band per `cudaHostRegister`; der Download geht direkt hinein, das `memcpy` im Lock entfällt (dieselben Bytes, nur ein anderes Ziel der DMA). Benchmark 35,0 → 25,3 s. Voller Lauf auf IC434a (`3fb7e8dd`, mittlere Last 27,5 gegen 29,8): SAMPLING_GEOMETRY 375 → 243 s Wand, 851 → 787 CPU-s. Inhalt gegen den Lauf mit Schritt 1: 3078 Dateien identisch, alle Bänder, Masken und Pixel; die übrigen Abweichungen kommen von den späteren Resumes auf diesem Lauf (angehängte Denoise-Durchgänge, Generationsnamen, Zeitfelder, siehe 7.7).
   - Weiter offen: eigene Streams und Device-Puffer je Worker (ohne Mutex) und die Akkumulation auf der GPU.
+- **Vergleich mit und ohne GPU (2026-12-10, `3fb7e8dd`, IC434a, 8 Kerne, mittlere Last 34,6 gegen 33,6; ohne GPU mit `CUDA_VISIBLE_DEVICES=`):**
+
+  | Phase | mit GPU: Wand / CPU-s | ohne GPU: Wand / CPU-s |
+  |---|---|---|
+  | SCAN_INPUT bis REGISTRATION | 284 / 807 | 289 / 804 |
+  | SAMPLING_GEOMETRY | 277 / 849 | 703 / 3722 |
+  | SOURCE_QUALITY_MAPS | 627 / 2696 | 617 / 2729 |
+  | FORWARD_DRIZZLE | 662 / 495 | 4009 / 14782 |
+  | MULTIBAND bis HYPERMETRIC_STRETCH | 255 / 535 | 200 / 498 |
+  | Gesamt | 2186 / 5598 | 5894 / 22749 |
+
+  Die GTX 1660 Ti macht FORWARD_DRIZZLE 6,1-mal und SAMPLING_GEOMETRY 2,5-mal schneller, den ganzen Lauf 2,7-mal. Die Phasen ohne GPU-Anteil sind gleich schnell. Mit GPU entfallen jetzt 29 % der Wandzeit auf SOURCE_QUALITY_MAPS und 30 % auf FORWARD_DRIZZLE, dessen Kernel die Karte zu 96,6 % auslasten. Weitere Gewinne sind also eher auf der CPU-Seite zu holen als auf dieser Karte. Die Coverage (Spools, $n_{\text{eff}}$) ist auf beiden Wegen byte-gleich, die Drizzle-Bänder nicht, siehe 7.8.
 
 ---
 
@@ -659,3 +671,6 @@ Beim SQM-v2-Manifest gehen für jeden Dateieintrag Stream, Quellindex, Name und 
 
 ### 7.7 Resume ab FORWARD_DRIZZLE leert den Kontext des Geometrieprofils
 Ein Resume ab FORWARD_DRIZZLE schreibt `artifacts/forward_drizzle_geometry_profile.json` am Ende der Phase neu (`runner_forward_drizzle.cpp:903`). Da SAMPLING_GEOMETRY dabei nicht läuft, stehen in `context` dann `canvas_width_native`, `canvas_height_native`, `internal_scale`, `prepared_frames`, `prepared_local_frames`, `resolved_chunk_rows`, `source_width` und `source_height` auf 0 (beobachtet 2026-12-10 auf IC434a, Lauf `3fb7e8dd`). Nur Diagnose, kein Einfluss auf Pixel; der Kontext sollte aber aus dem Plan kommen oder beim Resume erhalten bleiben.
+
+### 7.8 FORWARD_DRIZZLE v2: CPU und CUDA auf echten Daten nicht bit-gleich
+Beim Vergleich mit und ohne GPU (2026-12-10, `3fb7e8dd`, IC434a, siehe B5) unterscheiden sich 64 der 70 Bänder (`band-XXXX.bin` und `.profiles.bin`) zwischen `cuda_v2` und `cpu_v2`, obwohl der Paritätsvertrag (Abschnitt 1, Punkt 1) bit-gleiche Entscheidungen verlangt. Die Coverage davor ist byte-gleich. In `forward_drizzle_raw_*` weichen 0,08 bis 0,12 % der Pixel ab (R: 8420 von 13,4 Mio.), dort aber deutlich: Median 0,72, p99 7,6, maximal 70 bei einem Pixelmedian von 3,7; 3348 Pixel um mehr als 1. Die Abweichungen liegen gehäuft an den Rändern des Feldes (oberste und unterste Zeilen, linke und rechte Spalten), also dort, wo wenige Frames beitragen. Das deutet auf gekippte Clipping- oder Veto-Entscheidungen bei kleiner Stichprobe hin, nicht auf Rundung. Nachgelagert (BGE, PCC, Denoise) unterscheiden sich dann fast alle Pixel geringfügig. Die `[cuda-parity]`-Tests laufen auf kleinen synthetischen Daten und fangen das nicht. Nächster Schritt: für ein abweichendes Pixel, etwa (152, 536) in R, die Beiträge, Gewichte und Clipping-Entscheidungen beider Backends ausgeben und vergleichen. Ergebnisse: `~/tc-bench/2026-12-09/gpucpu_compare.txt`, Läufe unter `/media/tc_500/tc-gpucpu-2026-12-10/`.
