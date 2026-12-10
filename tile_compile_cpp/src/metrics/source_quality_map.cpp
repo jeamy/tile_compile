@@ -75,6 +75,11 @@ std::vector<float> finite_values(const Matrix2Df &m) {
 // Stack-allocated window buffer — avoids heap allocation in hot path.
 // Max window diameter = 2*R+1; R_max=4 => 9x9=81 values.
 constexpr int kMaxWindowR = 8;
+// Vertical sliding-window passes run over blocks of this many columns and read
+// the row-major matrices along their rows; each column still receives the same
+// additions in the same order as a column-by-column sweep, so the sums are
+// bit-identical. A column-by-column sweep touches a new cache line per element.
+constexpr int kColumnBlock = 256;
 constexpr int kMaxWindowN = (2 * kMaxWindowR + 1) * (2 * kMaxWindowR + 1);
 
 struct WindowBuf {
@@ -259,35 +264,43 @@ Matrix2Df local_variance_linear(const Matrix2Df &m, int r) {
 
   Matrix2Df out(rows, cols);
   out.setConstant(nan_value());
+  // Vertical pass in column blocks, read along the rows (see kColumnBlock).
 #pragma omp parallel for schedule(static)
-  for (int x = 0; x < cols; ++x) {
-    double sum = 0.0;
-    double square_sum = 0.0;
-    double count = 0.0;
+  for (int x0 = 0; x0 < cols; x0 += kColumnBlock) {
+    const int w = std::min(kColumnBlock, cols - x0);
+    std::array<double, kColumnBlock> sum{}, square_sum{}, count{};
     for (int y = 0; y <= std::min(radius, rows - 1); ++y) {
-      sum += horizontal_sum(y, x);
-      square_sum += horizontal_square_sum(y, x);
-      count += horizontal_count(y, x);
+      for (int i = 0; i < w; ++i) {
+        sum[i] += horizontal_sum(y, x0 + i);
+        square_sum[i] += horizontal_square_sum(y, x0 + i);
+        count[i] += horizontal_count(y, x0 + i);
+      }
     }
     for (int y = 0; y < rows; ++y) {
-      if (count > 0.0 && count < 3.0) {
-        out(y, x) = 0.0f;
-      } else if (count >= 3.0) {
-        const double mean = sum / count;
-        out(y, x) = static_cast<float>(
-            std::max(0.0, square_sum / count - mean * mean));
+      for (int i = 0; i < w; ++i) {
+        if (count[i] > 0.0 && count[i] < 3.0) {
+          out(y, x0 + i) = 0.0f;
+        } else if (count[i] >= 3.0) {
+          const double mean = sum[i] / count[i];
+          out(y, x0 + i) = static_cast<float>(
+              std::max(0.0, square_sum[i] / count[i] - mean * mean));
+        }
       }
       const int add_y = y + radius + 1;
       if (add_y < rows) {
-        sum += horizontal_sum(add_y, x);
-        square_sum += horizontal_square_sum(add_y, x);
-        count += horizontal_count(add_y, x);
+        for (int i = 0; i < w; ++i) {
+          sum[i] += horizontal_sum(add_y, x0 + i);
+          square_sum[i] += horizontal_square_sum(add_y, x0 + i);
+          count[i] += horizontal_count(add_y, x0 + i);
+        }
       }
       const int remove_y = y - radius;
       if (remove_y >= 0) {
-        sum -= horizontal_sum(remove_y, x);
-        square_sum -= horizontal_square_sum(remove_y, x);
-        count -= horizontal_count(remove_y, x);
+        for (int i = 0; i < w; ++i) {
+          sum[i] -= horizontal_sum(remove_y, x0 + i);
+          square_sum[i] -= horizontal_square_sum(remove_y, x0 + i);
+          count[i] -= horizontal_count(remove_y, x0 + i);
+        }
       }
     }
   }
@@ -462,16 +475,22 @@ LocalMeanResult local_mean_and_count(const Matrix2Df &m, int r) {
   result.mean.setConstant(nan_value());
   result.count.setZero();
 #pragma omp parallel for schedule(static)
-  for (int x = 0; x < cols; ++x) {
-    double s = 0.0, c = 0.0;
-    for (int y = 0; y <= std::min(r, rows - 1); ++y) { s += hsum(y, x); c += hcnt(y, x); }
+  for (int x0 = 0; x0 < cols; x0 += kColumnBlock) {
+    const int w = std::min(kColumnBlock, cols - x0);
+    std::array<double, kColumnBlock> s{}, c{};
+    for (int y = 0; y <= std::min(r, rows - 1); ++y)
+      for (int i = 0; i < w; ++i) { s[i] += hsum(y, x0 + i); c[i] += hcnt(y, x0 + i); }
     for (int y = 0; y < rows; ++y) {
-      result.count(y, x) = static_cast<float>(c);
-      if (c > 0.0) result.mean(y, x) = static_cast<float>(s / c);
+      for (int i = 0; i < w; ++i) {
+        result.count(y, x0 + i) = static_cast<float>(c[i]);
+        if (c[i] > 0.0) result.mean(y, x0 + i) = static_cast<float>(s[i] / c[i]);
+      }
       const int yadd = y + r + 1;
-      if (yadd < rows) { s += hsum(yadd, x); c += hcnt(yadd, x); }
+      if (yadd < rows)
+        for (int i = 0; i < w; ++i) { s[i] += hsum(yadd, x0 + i); c[i] += hcnt(yadd, x0 + i); }
       const int yrem = y - r;
-      if (yrem >= 0) { s -= hsum(yrem, x); c -= hcnt(yrem, x); }
+      if (yrem >= 0)
+        for (int i = 0; i < w; ++i) { s[i] -= hsum(yrem, x0 + i); c[i] -= hcnt(yrem, x0 + i); }
     }
   }
   return result;
@@ -538,34 +557,41 @@ LocalMeanPairResult local_mean_pair_and_count(
   result.second_mean.setConstant(nan_value());
   result.count.setZero();
 #pragma omp parallel for schedule(static)
-  for (int x = 0; x < cols; ++x) {
-    double first_sum = 0.0;
-    double second_sum = 0.0;
-    double count = 0.0;
+  for (int x0 = 0; x0 < cols; x0 += kColumnBlock) {
+    const int w = std::min(kColumnBlock, cols - x0);
+    std::array<double, kColumnBlock> first_sum{}, second_sum{}, count{};
     for (int y = 0; y <= std::min(r, rows - 1); ++y) {
-      first_sum += first_hsum(y, x);
-      second_sum += second_hsum(y, x);
-      count += hcnt(y, x);
+      for (int i = 0; i < w; ++i) {
+        first_sum[i] += first_hsum(y, x0 + i);
+        second_sum[i] += second_hsum(y, x0 + i);
+        count[i] += hcnt(y, x0 + i);
+      }
     }
     for (int y = 0; y < rows; ++y) {
-      result.count(y, x) = static_cast<float>(count);
-      if (count > 0.0) {
-        result.first_mean(y, x) =
-            static_cast<float>(first_sum / count);
-        result.second_mean(y, x) =
-            static_cast<float>(second_sum / count);
+      for (int i = 0; i < w; ++i) {
+        result.count(y, x0 + i) = static_cast<float>(count[i]);
+        if (count[i] > 0.0) {
+          result.first_mean(y, x0 + i) =
+              static_cast<float>(first_sum[i] / count[i]);
+          result.second_mean(y, x0 + i) =
+              static_cast<float>(second_sum[i] / count[i]);
+        }
       }
       const int yadd = y + r + 1;
       if (yadd < rows) {
-        first_sum += first_hsum(yadd, x);
-        second_sum += second_hsum(yadd, x);
-        count += hcnt(yadd, x);
+        for (int i = 0; i < w; ++i) {
+          first_sum[i] += first_hsum(yadd, x0 + i);
+          second_sum[i] += second_hsum(yadd, x0 + i);
+          count[i] += hcnt(yadd, x0 + i);
+        }
       }
       const int yrem = y - r;
       if (yrem >= 0) {
-        first_sum -= first_hsum(yrem, x);
-        second_sum -= second_hsum(yrem, x);
-        count -= hcnt(yrem, x);
+        for (int i = 0; i < w; ++i) {
+          first_sum[i] -= first_hsum(yrem, x0 + i);
+          second_sum[i] -= second_hsum(yrem, x0 + i);
+          count[i] -= hcnt(yrem, x0 + i);
+        }
       }
     }
   }

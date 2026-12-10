@@ -15,6 +15,8 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <vector>
 
 using namespace tile_compile;
 using namespace tile_compile::reconstruction;
@@ -177,4 +179,59 @@ TEST_CASE("M5 artifact_confidence is a source-geometry map in [0,1] on its "
     }
   }
   REQUIRE(finite_count > 0);
+}
+
+namespace {
+
+// FNV-1a over the bytes of every map of a result, NaN canonicalised.
+std::uint64_t quality_maps_digest(const SourceQualityMapResult &r) {
+  std::uint64_t h = 1469598103934665603ull;
+  const auto mix = [&](const Matrix2Df &m) {
+    for (int i = 0; i < m.size(); ++i) {
+      const float v = m.data()[i];
+      const std::uint32_t b = std::isnan(v) ? 0x7fc00000u : std::bit_cast<std::uint32_t>(v);
+      for (int k = 0; k < 4; ++k) {
+        h ^= (b >> (8 * k)) & 0xffu;
+        h *= 1099511628211ull;
+      }
+    }
+  };
+  mix(r.q_map);
+  mix(r.artifact_confidence);
+  for (const auto &s : r.scale_maps) mix(s.psi);
+  return h;
+}
+
+}  // namespace
+
+// Pins every byte of the quality maps on a frame wider than the column blocks
+// of the vertical box-filter passes (256), with NaN holes and a masked region,
+// at two window radii. The digests were taken from the column-by-column
+// sweep the blocked passes replaced; they must not change.
+TEST_CASE("M5 quality maps keep their bytes across the blocked vertical passes") {
+  const int w = 613, h = 529;
+  Matrix2Df frame = synthetic_frame(w, h);
+  std::uint32_t s = 0x9e3779b9u;
+  const auto next = [&] {
+    s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+    return s;
+  };
+  for (int i = 0; i < frame.size(); ++i) {
+    frame.data()[i] += static_cast<float>(next() % 2000) * 0.004f;
+    if (next() % 97 == 0) frame.data()[i] = std::numeric_limits<float>::quiet_NaN();
+  }
+  for (int y = 300; y < 340; ++y)
+    for (int x = 250; x < 300; ++x) frame(y, x) = std::numeric_limits<float>::quiet_NaN();
+  std::vector<uint8_t> mask(static_cast<size_t>(w) * h, 1u);
+  for (int y = 40; y < 120; ++y)
+    for (int x = 500; x < 613; ++x) mask[static_cast<size_t>(y) * w + x] = 0u;
+
+  config::ReconstructionQualityPyramidConfig cfg;
+  const auto a = compute_source_quality_maps(frame, mask, w, h, cfg);
+  REQUIRE(a.diagnostics.computed_scales == 3);
+  cfg.base_window_px = 7;
+  const auto b = compute_source_quality_maps(frame, mask, w, h, cfg);
+  REQUIRE(b.diagnostics.computed_scales == 3);
+  CHECK(quality_maps_digest(a) == 0xfd6558f8516eb6f6ull);
+  CHECK(quality_maps_digest(b) == 0x47a78759118662b8ull);
 }
