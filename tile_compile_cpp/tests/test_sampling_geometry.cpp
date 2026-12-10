@@ -15,7 +15,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace tile_compile;
@@ -710,6 +712,44 @@ TEST_CASE("coverage scatter: parity passes are bit-identical to the gather",
         static_cast<int>(BayerPattern::RGGB), 0, 0, false, bs.data()));
     CAPTURE(ty);
     REQUIRE(bs == bg);
+  }
+}
+
+// SAMPLING_GEOMETRY asks the device only for a frame's column window
+// (analysis 2026-12-08, B5). A cell's sum must not depend on the window: the
+// windowed plane equals the same columns of the full-width plane bit for bit,
+// on the gather and on the scatter kernel.
+TEST_CASE("coverage CUDA plane: a column window equals the full-width columns",
+          "[drizzle-audit][coverage-cuda-window]") {
+  if (!reconstruction::forward_drizzle_cuda_runtime_available())
+    return;
+  const double a[6] = {1.28, 0, -6, 0, 1.28, -4};
+  const double inv[6] = {1.0 / 1.28, 0, 6.0 / 1.28, 0, 1.0 / 1.28, 4.0 / 1.28};
+  const int W = 72, rows = 5, ch = 3;
+  for (bool force_gather : {true, false}) {
+    if (force_gather) setenv("TC_COVERAGE_FORCE_GATHER", "1", 1);
+    for (int ty : {0, 17, 40}) {
+      std::vector<double> full(static_cast<size_t>(ch) * W * rows);
+      REQUIRE(reconstruction::forward_drizzle_cuda_affine_coverage_gather(
+          a, inv, 1, 0.4, 0, ty, W, rows, 60, 44,
+          static_cast<int>(BayerPattern::RGGB), 0, 0, false, full.data()));
+      for (auto [x0, cols] : {std::pair{0, 72}, std::pair{0, 9},
+                              std::pair{11, 30}, std::pair{50, 22},
+                              std::pair{71, 1}}) {
+        CAPTURE(force_gather, ty, x0, cols);
+        std::vector<double> win(static_cast<size_t>(ch) * cols * rows, -1.0);
+        REQUIRE(reconstruction::forward_drizzle_cuda_affine_coverage_gather(
+            a, inv, 1, 0.4, x0, ty, cols, rows, 60, 44,
+            static_cast<int>(BayerPattern::RGGB), 0, 0, false, win.data()));
+        for (int c = 0; c < ch; ++c)
+          for (int r = 0; r < rows; ++r)
+            REQUIRE(std::memcmp(
+                        win.data() + (static_cast<size_t>(c) * rows + r) * cols,
+                        full.data() + (static_cast<size_t>(c) * rows + r) * W + x0,
+                        sizeof(double) * static_cast<size_t>(cols)) == 0);
+      }
+    }
+    if (force_gather) unsetenv("TC_COVERAGE_FORCE_GATHER");
   }
 }
 

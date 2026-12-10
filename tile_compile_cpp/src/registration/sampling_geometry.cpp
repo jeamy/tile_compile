@@ -202,13 +202,17 @@ public:
 };
 
 // T6b: affine GPU gather for the coverage CFA pass. Returns true when the
-// per-cell B plane (channel-major, `channels * canvas_w * rows` doubles) was
-// produced on the device; false if the caller should fall back to the CPU
-// `rasterize_drizzle_stripe`. out_b[static_cast<size_t>(c) * n + i] holds the
-// same value the CPU path accumulates into B[c][i] --- the kernel scans each
-// cell's source neighbourhood in canonical (sy, sx) order, so the per-cell
-// sums are bit-identical. It moves only the B plane
-// (~canvas_w*rows*channels*8B) and uploads nothing (coverage is
+// per-cell B plane of the column window [x_begin, x_begin + cols) of the band
+// (channel-major, `channels * cols * rows` doubles) was produced on the
+// device; false if the caller should fall back to the CPU
+// `rasterize_drizzle_stripe`. out_b[c * cols * rows + r * cols + (x -
+// x_begin)] holds the same value the CPU path accumulates into B[c][r * W +
+// x] --- the gather kernel scans each cell's source neighbourhood in
+// canonical (sy, sx) order, and the scatter kernel adds one droplet per
+// parity launch in a fixed launch order, so a cell's sum does not depend on
+// the window and is bit-identical. It moves only the window's B plane
+// (~cols*rows*channels*8B; analysis 2026-12-08 B5: the full band width was
+// computed and downloaded for every frame) and uploads nothing (coverage is
 // geometry-only).
 //
 // Thread safety: a static mutex serializes the device call across OpenMP
@@ -216,12 +220,15 @@ public:
 // buffers). TC_COVERAGE_DISABLE_CUDA forces the CPU path (parity tests).
 bool gather_coverage_stripe_cuda_affine(
     const RegistrationSamplingPlan &plan, const FrameSamplingTransform &f,
-    int internal_scale, float pixfrac, int y_begin, int rows, int canvas_w,
-    double *out_b, int channels) {
+    int internal_scale, float pixfrac, int y_begin, int rows, int x_begin,
+    int cols, double *out_b, int channels) {
   if (f.has_smooth_local_model) return false;  // local-warp: CPU only
+  if (cols <= 0) return false;
   if (std::getenv("TC_COVERAGE_DISABLE_CUDA") != nullptr) return false;
-  const auto dev_mem = reconstruction::forward_drizzle_cuda_device_memory();
-  if (dev_mem.free_bytes == 0) return false;  // no CUDA device
+  // Device presence is asked once per process, not once per (band, frame).
+  static const bool have_device =
+      reconstruction::forward_drizzle_cuda_device_memory().free_bytes != 0;
+  if (!have_device) return false;  // no CUDA device
 
   const auto &s2c = f.source_to_canvas;
   WarpMatrix inv;
@@ -241,7 +248,7 @@ bool gather_coverage_stripe_cuda_affine(
   std::lock_guard<std::mutex> lk(cuda_mutex);
   return reconstruction::forward_drizzle_cuda_affine_coverage_gather(
       affine6, inv6, internal_scale, static_cast<double>(pixfrac) / 2.0,
-      /*target_x_begin=*/0, y_begin, canvas_w, rows, plan.source_width,
+      x_begin, y_begin, cols, rows, plan.source_width,
       plan.source_height, static_cast<int>(plan.bayer_pattern),
       plan.cfa_origin_x, plan.cfa_origin_y, mono, out_b);
 }
@@ -568,7 +575,8 @@ GeometricCoverageResult compute_geometric_coverage(
     }
     std::vector<uint32_t> footprint_count(n, 0);
     std::vector<uint8_t> touched(n, 0);
-    // Channel-major B plane filled by the CUDA coverage gather; per-frame.
+    // Channel-major B plane of a frame's column window, filled by the CUDA
+    // coverage gather; per-frame, at most the full band.
     std::vector<double> gathered(static_cast<size_t>(channels) * n);
     for (size_t fi = 0; fi < prepared.frames.size(); ++fi) {
       const auto *f = prepared.frames[fi];
@@ -588,8 +596,8 @@ GeometricCoverageResult compute_geometric_coverage(
         // available; serialized inside the helper. Bit-identical: the kernel
         // scans each cell's source neighbourhood in canonical order.
         cuda_used = gather_coverage_stripe_cuda_affine(
-            plan, *f, internal_scale, pixfrac, y, rows, W, gathered.data(),
-            channels);
+            plan, *f, internal_scale, pixfrac, y, rows, fx0, win_w,
+            gathered.data(), channels);
         if (!cuda_used) {
           // T6: accumulator reset --- per-frame B[c] clear, windowed to the
           // frame's canvas box (outside it every entry stays 0).
@@ -622,19 +630,26 @@ GeometricCoverageResult compute_geometric_coverage(
             pixfrac);
         reconstruction::geomstats::ScopedGeometryTimer _t;
         long long emitted = 0;
+        const size_t win_cells =
+            static_cast<size_t>(rows) * static_cast<size_t>(win_w);
         for (int c = 0; c < channels; ++c) {
-          const double *src =
-              cuda_used ? gathered.data() + static_cast<size_t>(c) * n
-                        : B[c].data();
           for (int r = 0; r < rows; ++r) {
             const size_t i0 = static_cast<size_t>(r) * W + fx0;
-            for (size_t i = i0; i < i0 + static_cast<size_t>(win_w); ++i)
-              if (src[i] > 0) {
+            // The device plane is window-local; the CPU plane is full width.
+            const double *row_src =
+                cuda_used ? gathered.data() + static_cast<size_t>(c) * win_cells +
+                                static_cast<size_t>(r) * win_w
+                          : B[c].data() + i0;
+            for (size_t k = 0; k < static_cast<size_t>(win_w); ++k) {
+              const double v = row_src[k];
+              if (v > 0) {
+                const size_t i = i0 + k;
                 ++count[c][i];
-                w[c][i] += src[i];
-                w2[c][i] += src[i] * src[i];
+                w[c][i] += v;
+                w2[c][i] += v * v;
                 emitted += cuda_used ? 1 : 0;
               }
+            }
           }
         }
         // Same accounting the CPU path gets inside the leaf enumerator: one
