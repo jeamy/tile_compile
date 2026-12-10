@@ -12,6 +12,8 @@ bool forward_drizzle_cuda_affine_coverage_gather(
     int, int, int, bool, double *) {
   return false;
 }
+bool forward_drizzle_cuda_host_register(void *, std::size_t) { return false; }
+void forward_drizzle_cuda_host_unregister(void *) {}
 bool forward_drizzle_cuda_local_dense_scatter(
     const double *, const ForwardDrizzleV2LocalWarp &, int, double, int, int,
     int, int, const float *, int, int, int, bool, int, int, double *,

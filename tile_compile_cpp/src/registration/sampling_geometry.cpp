@@ -576,8 +576,19 @@ GeometricCoverageResult compute_geometric_coverage(
     std::vector<uint32_t> footprint_count(n, 0);
     std::vector<uint8_t> touched(n, 0);
     // Channel-major B plane of a frame's column window, filled by the CUDA
-    // coverage gather; per-frame, at most the full band.
+    // coverage gather; per-frame, at most the full band. Page-locked for the
+    // band so the gather downloads into it directly, without the host copy
+    // under its lock (B5); unregistered before the vector goes away.
     std::vector<double> gathered(static_cast<size_t>(channels) * n);
+    struct HostRegistration {
+      void *p = nullptr;
+      ~HostRegistration() { reconstruction::forward_drizzle_cuda_host_unregister(p); }
+    } gathered_registration;
+    if (std::getenv("TC_COVERAGE_DISABLE_CUDA") == nullptr &&
+        reconstruction::forward_drizzle_cuda_runtime_available() &&
+        reconstruction::forward_drizzle_cuda_host_register(
+            gathered.data(), gathered.size() * sizeof(double)))
+      gathered_registration.p = gathered.data();
     for (size_t fi = 0; fi < prepared.frames.size(); ++fi) {
       const auto *f = prepared.frames[fi];
       const FrameCanvasBox &fb = frame_boxes[fi];

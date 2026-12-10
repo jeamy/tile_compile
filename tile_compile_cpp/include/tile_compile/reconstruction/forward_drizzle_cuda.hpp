@@ -57,6 +57,15 @@ bool forward_drizzle_cuda_affine_coverage_gather(
     int target_rows, int source_w, int source_h, int bayer_pattern,
     int cfa_origin_x, int cfa_origin_y, bool mono, double *out_b);
 
+// Page-locks a host buffer (cudaHostRegister) so the coverage gather downloads
+// into it directly instead of through its shared pinned staging plane and a
+// host memcpy under the caller's lock (analysis 2026-12-08, B5). Best effort:
+// false leaves the buffer pageable and the gather takes the staging path.
+// Every successful register needs a matching unregister before the buffer
+// is freed.
+bool forward_drizzle_cuda_host_register(void *p, std::size_t bytes);
+void forward_drizzle_cuda_host_unregister(void *p);
+
 // --- Forward-Drizzle-v2 Gate-8: local warp descriptor ---------------------
 //
 // The persisted SmoothLocalWarpModel plus the frozen inversion/subdivision

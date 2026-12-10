@@ -2284,9 +2284,19 @@ bool forward_drizzle_cuda_affine_coverage_gather(
     ok = cudaGetLastError() == cudaSuccess;
   }
   // Download on the same stream (ordered after the launches) and wait for
-  // this call's work only; the pinned bounce buffer keeps the copy a true
-  // DMA transfer.
-  double *dst = h_b != nullptr ? h_b : out_b;
+  // this call's work only. A caller buffer page-locked by
+  // forward_drizzle_cuda_host_register takes the DMA directly; otherwise the
+  // pinned bounce buffer keeps the copy a true DMA transfer and a host
+  // memcpy follows.
+  bool out_pinned = false;
+  {
+    cudaPointerAttributes attr{};
+    if (cudaPointerGetAttributes(&attr, out_b) == cudaSuccess)
+      out_pinned = attr.type == cudaMemoryTypeHost;
+    else
+      cudaGetLastError();
+  }
+  double *dst = out_pinned ? out_b : (h_b != nullptr ? h_b : out_b);
   ok = ok &&
        cudaMemcpyAsync(dst, d_b, plane_bytes, cudaMemcpyDeviceToHost,
                        cov_stream) == cudaSuccess;
@@ -2385,6 +2395,20 @@ bool forward_drizzle_cuda_local_dense_scatter(
     if (out_discarded) *out_discarded = scalars[1];
   }
   return ok;
+}
+
+bool forward_drizzle_cuda_host_register(void *p, std::size_t bytes) {
+  if (p == nullptr || bytes == 0) return false;
+  if (cudaHostRegister(p, bytes, cudaHostRegisterDefault) != cudaSuccess) {
+    cudaGetLastError();
+    return false;
+  }
+  return true;
+}
+
+void forward_drizzle_cuda_host_unregister(void *p) {
+  if (p == nullptr) return;
+  if (cudaHostUnregister(p) != cudaSuccess) cudaGetLastError();
 }
 
 CudaDeviceMemory forward_drizzle_cuda_device_memory() {
