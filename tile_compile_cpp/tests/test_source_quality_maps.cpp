@@ -9,9 +9,11 @@
 
 #include "tile_compile/reconstruction/source_quality_maps.hpp"
 #include "tile_compile/metrics/source_quality_map.hpp"
+#include "tile_compile/metrics/robust_stats.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -234,4 +236,68 @@ TEST_CASE("M5 quality maps keep their bytes across the blocked vertical passes")
   REQUIRE(b.diagnostics.computed_scales == 3);
   CHECK(quality_maps_digest(a) == 0xfd6558f8516eb6f6ull);
   CHECK(quality_maps_digest(b) == 0x47a78759118662b8ull);
+}
+
+namespace {
+
+// The selection median_select_finite replaced: nth_element + max_element.
+float nth_element_median(std::vector<float> v) {
+  const size_t mid = v.size() / 2;
+  std::nth_element(v.begin(), v.begin() + mid, v.end());
+  const float upper = v[mid];
+  if (v.size() % 2 != 0) return upper;
+  const float lower = *std::max_element(v.begin(), v.begin() + mid);
+  return 0.5f * (lower + upper);
+}
+
+}  // namespace
+
+TEST_CASE("median_select_finite equals the nth_element median bit for bit") {
+  std::uint32_t s = 0x2545f491u;
+  const auto next = [&] {
+    s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+    return s;
+  };
+  const auto check = [&](std::vector<float> v) {
+    const float want = nth_element_median(v);
+    std::vector<float> w = v;
+    const float got = metrics::median_select_finite(w);
+    INFO("n=" << v.size() << " want=" << want << " got=" << got);
+    REQUIRE(std::bit_cast<std::uint32_t>(got) == std::bit_cast<std::uint32_t>(want));
+    // Callers select again on the same buffer: it must stay a permutation.
+    std::sort(v.begin(), v.end());
+    std::sort(w.begin(), w.end());
+    REQUIRE(v == w);
+  };
+  std::vector<float> empty;
+  REQUIRE(std::isnan(metrics::median_select_finite(empty)));
+  for (const size_t n : {1u, 2u, 3u, 4095u, 4096u, 4097u, 5000u, 65536u, 200001u}) {
+    std::vector<float> v(n);
+    // spread over many exponents, both signs, no -0
+    for (auto &x : v) {
+      const float m = static_cast<float>(next() % 1000000) / 997.0f - 400.0f;
+      x = (next() % 4 == 0) ? m * 1e-30f : m;
+      if (x == 0.0f) x = 0.0f;
+    }
+    check(v);
+    // heavy ties, few distinct values (ties straddling the middle)
+    for (auto &x : v) x = static_cast<float>(next() % 5) * 0.25f;
+    check(v);
+    // all equal
+    std::fill(v.begin(), v.end(), 3.5f);
+    check(v);
+    // narrow range: one exponent, ties in the low key bits only
+    for (auto &x : v) x = 1000.0f + static_cast<float>(next() % 64) * 0.0001220703125f;
+    check(v);
+    // subnormals and negatives around zero
+    for (auto &x : v) {
+      const std::uint32_t mant = next() % 2048u + 1u;
+      const float sub = std::bit_cast<float>(mant);
+      x = (next() % 2) ? sub : -sub;
+    }
+    check(v);
+    // the two middle ranks in different top bins, with empty bins between
+    for (size_t i = 0; i < n; ++i) v[i] = (i < n / 2) ? -1.0e10f : 7.0e20f;
+    check(v);
+  }
 }

@@ -95,10 +95,6 @@ struct WindowBuf {
   const float *end() const { return data.data() + n; }
 };
 
-float finite_median(const Matrix2Df &m) {
-  return core::median_of_or_nan(finite_values(m));
-}
-
 void fill_window(const Matrix2Df &m, int cx, int cy, int r, WindowBuf &buf) {
   buf.clear();
   const int rows = static_cast<int>(m.rows());
@@ -451,8 +447,6 @@ LocalMeanResult local_mean_and_count(const Matrix2Df &m, int r) {
   // Horizontal pass
   Matrix2Df hsum(rows, cols);
   Matrix2Df hcnt(rows, cols);
-  hsum.setConstant(0.0f);
-  hcnt.setConstant(0.0f);
 #pragma omp parallel for schedule(static)
   for (int y = 0; y < rows; ++y) {
     double s = 0.0;
@@ -473,7 +467,6 @@ LocalMeanResult local_mean_and_count(const Matrix2Df &m, int r) {
   // Vertical pass
   LocalMeanResult result{Matrix2Df(rows, cols), Matrix2Df(rows, cols)};
   result.mean.setConstant(nan_value());
-  result.count.setZero();
 #pragma omp parallel for schedule(static)
   for (int x0 = 0; x0 < cols; x0 += kColumnBlock) {
     const int w = std::min(kColumnBlock, cols - x0);
@@ -506,9 +499,9 @@ LocalMeanPairResult local_mean_pair_and_count(
     const Matrix2Df &first, const Matrix2Df &second, int r) {
   const int rows = static_cast<int>(first.rows());
   const int cols = static_cast<int>(first.cols());
-  Matrix2Df first_hsum = Matrix2Df::Zero(rows, cols);
-  Matrix2Df second_hsum = Matrix2Df::Zero(rows, cols);
-  Matrix2Df hcnt = Matrix2Df::Zero(rows, cols);
+  Matrix2Df first_hsum (rows, cols);
+  Matrix2Df second_hsum (rows, cols);
+  Matrix2Df hcnt (rows, cols);
 
 #pragma omp parallel for schedule(static)
   for (int y = 0; y < rows; ++y) {
@@ -555,7 +548,6 @@ LocalMeanPairResult local_mean_pair_and_count(
       Matrix2Df(rows, cols), Matrix2Df(rows, cols), Matrix2Df(rows, cols)};
   result.first_mean.setConstant(nan_value());
   result.second_mean.setConstant(nan_value());
-  result.count.setZero();
 #pragma omp parallel for schedule(static)
   for (int x0 = 0; x0 < cols; x0 += kColumnBlock) {
     const int w = std::min(kColumnBlock, cols - x0);
@@ -615,8 +607,6 @@ Matrix2Df phi_snr(const Matrix2Df &img, const Matrix2Df &bg,
   // Signal = local_mean(max(img - bg, 0), r).
   Matrix2Df sig_img(rows, cols);
   Matrix2Df abs_dev(rows, cols);
-  sig_img.setConstant(nan_value());
-  abs_dev.setConstant(nan_value());
   const auto np = static_cast<std::ptrdiff_t>(img.size());
   const float *img_data = img.data();
   const float *bg_data = bg.data();
@@ -684,7 +674,6 @@ Matrix2Df phi_artifact(const Matrix2Df &img, const Matrix2Df &blur, int r,
 
   // Step 1: high-pass residual hp = img - blur (where blur = local_mean).
   Matrix2Df hp(img.rows(), img.cols());
-  hp.setConstant(nan_value());
   float *hp_data = hp.data();
 #pragma omp simd
   for (std::ptrdiff_t i = 0; i < n; ++i) {
@@ -697,7 +686,6 @@ Matrix2Df phi_artifact(const Matrix2Df &img, const Matrix2Df &blur, int r,
 
   // Step 2: local robust scale = 1.4826 * local_mean(|hp|, r).
   Matrix2Df abs_hp(img.rows(), img.cols());
-  abs_hp.setConstant(nan_value());
   float *abs_hp_data = abs_hp.data();
 #pragma omp simd
   for (std::ptrdiff_t i = 0; i < n; ++i) {
@@ -710,7 +698,6 @@ Matrix2Df phi_artifact(const Matrix2Df &img, const Matrix2Df &blur, int r,
   // not the total window size. We track this via local_mean_and_count on both
   // the outlier indicator and the finite-hp indicator separately.
   Matrix2Df outlier_ind(img.rows(), img.cols());
-  outlier_ind.setConstant(nan_value());
   const float *mean_abs_data = mean_abs.data();
   float *outlier_data = outlier_ind.data();
 #pragma omp simd
@@ -751,9 +738,13 @@ Matrix2Df phi_artifact(const Matrix2Df &img, const Matrix2Df &blur, int r,
   return out;
 }
 
-Matrix2Df robust_zscore(const Matrix2Df &m) {
+// `median_out` (optional) receives the median of the finite values, NaN if
+// there are none: the value finite_median(m) returns (both take
+// 0.5f*(lo+hi) of the (n/2-1)-th and n/2-th order statistics for even n).
+Matrix2Df robust_zscore(const Matrix2Df &m, float *median_out = nullptr) {
   Matrix2Df out(m.rows(), m.cols());
   out.setConstant(nan_value());
+  if (median_out) *median_out = nan_value();
   // P4: Compute median and MAD directly from finite_values without calling
   // robust_zscore_eps_scale, which would redundantly re-filter (finite_only)
   // and allocate another vector. We reuse the already-filtered values vector
@@ -761,26 +752,17 @@ Matrix2Df robust_zscore(const Matrix2Df &m) {
   auto values = finite_values(m);
   if (values.empty())
     return out;
-  const float med = [&] {
-    const size_t mid = values.size() / 2;
-    std::nth_element(values.begin(), values.begin() + mid, values.end());
-    const float upper = values[mid];
-    if (values.size() % 2 != 0) return upper;
-    const float lower = *std::max_element(values.begin(), values.begin() + mid);
-    return 0.5f * (lower + upper);
-  }();
-  // Compute MAD from the same values (need a copy since nth_element mutates).
-  std::vector<float> devs(values.size());
-  for (size_t i = 0; i < values.size(); ++i)
-    devs[i] = std::abs(values[i] - med);
-  const float mad = [&] {
-    const size_t mid = devs.size() / 2;
-    std::nth_element(devs.begin(), devs.begin() + mid, devs.end());
-    const float upper = devs[mid];
-    if (devs.size() % 2 != 0) return upper;
-    const float lower = *std::max_element(devs.begin(), devs.begin() + mid);
-    return 0.5f * (lower + upper);
-  }();
+  // Exact selections (median_select_finite). Neither sharp (max(0, .) or the
+  // literal 0) nor snr (non-negative mean over a positive sigma) nor the
+  // absolute deviations hold -0, so the radix path picks the same bits as
+  // nth_element would; the same holds for eps_noise(img) and eps_scale(hp):
+  // downsample_valid_mean and the box means sum from +0.0 (never -0), and
+  // img - blur is -0 only for -0 - +0.
+  const float med = median_select_finite(values);
+  if (median_out) *median_out = med;
+  // MAD on the same buffer: the selection only needs the multiset.
+  for (float &v : values) v = std::abs(v - med);
+  const float mad = median_select_finite(values);
   if (!(mad > 0.0f) || !std::isfinite(mad)) {
     // All values collapse to 0 z-score.
     const auto n = static_cast<std::ptrdiff_t>(m.size());
@@ -828,11 +810,13 @@ void accumulate_log_psi(const Matrix2Df &psi_src, Matrix2Dd &log_sum,
   }
 }
 
+// sharp_median / snr_median receive finite_median(sharp) / finite_median(snr).
 Matrix2Df compute_psi(const Matrix2Df &sharp, const Matrix2Df &snr,
                       const Matrix2Df &artifact,
-                      const config::ReconstructionQualityPyramidConfig &cfg) {
-  const Matrix2Df z_sharp = robust_zscore(sharp);
-  const Matrix2Df z_snr = robust_zscore(snr);
+                      const config::ReconstructionQualityPyramidConfig &cfg,
+                      float &sharp_median, float &snr_median) {
+  const Matrix2Df z_sharp = robust_zscore(sharp, &sharp_median);
+  const Matrix2Df z_snr = robust_zscore(snr, &snr_median);
   Matrix2Df out(sharp.rows(), sharp.cols());
   out.setConstant(nan_value());
 #pragma omp parallel for collapse(2) schedule(static)
@@ -1032,21 +1016,21 @@ SourceQualityMapResult compute_source_quality_map(
     result.diagnostics.scene_dependent_snr =
         result.diagnostics.scene_dependent_snr || scene_dependent;
 
-    const auto summary_start = std::chrono::steady_clock::now();
+    // The summaries are the medians robust_zscore selects inside compute_psi
+    // (the same values finite_median(sharp) / finite_median(snr) return).
+    const auto psi_accumulate_start = std::chrono::steady_clock::now();
+    float sharp_median = nan_value(), snr_median = nan_value();
+    const Matrix2Df psi =
+        compute_psi(sharp, snr, artifact, cfg, sharp_median, snr_median);
     if (s == 0) {
-      result.diagnostics.sharpness_p50 = finite_median(sharp);
+      result.diagnostics.sharpness_p50 = sharp_median;
       result.diagnostics.g_sharp_summary = result.diagnostics.sharpness_p50;
-      result.diagnostics.g_snr_summary = finite_median(snr);
+      result.diagnostics.g_snr_summary = snr_median;
     }
     if (s == 1) {
-      result.diagnostics.snr_p50 = finite_median(snr);
+      result.diagnostics.snr_p50 = snr_median;
       result.diagnostics.g_snr_summary = result.diagnostics.snr_p50;
     }
-    result.diagnostics.timing_summary_seconds +=
-        elapsed_since(summary_start);
-
-    const auto psi_accumulate_start = std::chrono::steady_clock::now();
-    const Matrix2Df psi = compute_psi(sharp, snr, artifact, cfg);
     // Upsample ONCE per scale; both the hook (if attached) and the
     // log-accumulation below consume this same array instead of each
     // re-running the identical bilinear interpolation.
