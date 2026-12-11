@@ -3,6 +3,7 @@
 //  sections 9.2, 9.3, 9.5, 26).
 
 #include "tile_compile/registration/sampling_geometry.hpp"
+#include "../src/registration/coverage_quantile.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -11,6 +12,7 @@
 #include "tile_compile/reconstruction/forward_drizzle_cuda.hpp"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -61,6 +63,34 @@ config::ReconstructionCoverageGateConfig lenient_gate(int min_frames = 1) {
 }
 
 } // namespace
+
+TEST_CASE("Coverage p10 over band spools matches the sorted float population",
+          "[coverage-quantile]") {
+  std::vector<float> values;
+  SECTION("empty") {}
+  SECTION("singleton") { values = {1.25f}; }
+  SECTION("integer rank with ties") { values = {5, 4, 3, 2, 1, 1, 1, 2, 3, 4, 0}; }
+  SECTION("adjacent ranks in different high buckets") {
+    values = {2.125f, 0, 3, 4, 5, 6, 7, 8, 9, 10};
+  }
+  SECTION("distinct low bits within one high bucket, multiple read blocks") {
+    for (uint32_t i = 0; i < 18000; ++i)
+      values.push_back(std::bit_cast<float>(0x40000000u + (17999 - i)));
+  }
+  std::deque<registration::detail::CoverageSpool> bands(4);
+  for (size_t i = 0; i < values.size(); ++i)
+    bands[i % 3].add(values[i]); // the fourth band stays empty
+  std::sort(values.begin(), values.end());
+  double expected = 0;
+  if (!values.empty()) {
+    const double rank = 0.1 * static_cast<double>(values.size() - 1);
+    const size_t lo = static_cast<size_t>(std::floor(rank));
+    const double a = values[lo], b = values[static_cast<size_t>(std::ceil(rank))];
+    expected = a + (b - a) * (rank - lo);
+  }
+  REQUIRE(std::bit_cast<uint64_t>(registration::detail::coverage_p10(bands)) ==
+          std::bit_cast<uint64_t>(expected));
+}
 
 TEST_CASE("MONO identity warp, single frame: full coverage (plan 9.2)") {
   RegistrationSamplingPlan plan;

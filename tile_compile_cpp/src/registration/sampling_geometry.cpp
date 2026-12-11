@@ -4,7 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "tile_compile/core/atomic_output.hpp"
+#include "coverage_quantile.hpp"
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_cache.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_stats.hpp"
@@ -14,7 +14,6 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cstdio>
 #include <iostream>
 #include <cstdlib>
 #include <filesystem>
@@ -44,84 +43,6 @@ double percentile_double(std::vector<double> values, double pct) {
   const double frac = idx - static_cast<double>(lo);
   return values[lo] * (1.0 - frac) + values[hi] * frac;
 }
-
-// Exact float order statistics with bounded RAM. Positive finite float bit
-// patterns preserve numeric order. Four sequential radix passes select a rank;
-// no full-canvas n_eff vector or sort copy is resident.
-class DiskQuantile {
-  core::AtomicOutput spool{std::filesystem::temp_directory_path() /
-                           "drizzle-quantile"};
-  struct CloseFile {
-    void operator()(FILE *f) const { std::fclose(f); }
-  };
-  std::unique_ptr<FILE, CloseFile> file{
-      std::fopen(spool.path().string().c_str(), "w+b")};
-  size_t count = 0;
-  float select(size_t rank) {
-    uint32_t prefix = 0, mask = 0;
-    std::array<uint32_t, 4096> buffer{};
-    for (int shift = 24; shift >= 0; shift -= 8) {
-      if (std::fflush(file.get()) || std::fseek(file.get(), 0, SEEK_SET))
-        throw std::runtime_error("COVERAGE_TEMP_IO");
-      std::array<size_t, 256> bins{};
-      size_t n;
-      while ((n = std::fread(buffer.data(), sizeof(uint32_t), buffer.size(),
-                             file.get())))
-        for (size_t i = 0; i < n; ++i)
-          if ((buffer[i] & mask) == prefix)
-            ++bins[(buffer[i] >> shift) & 255];
-      if (std::ferror(file.get()))
-        throw std::runtime_error("COVERAGE_TEMP_IO");
-      int bin = 0;
-      while (bin < 255 && rank >= bins[bin]) {
-        rank -= bins[bin];
-        ++bin;
-      }
-      prefix |= static_cast<uint32_t>(bin) << shift;
-      mask |= 255u << shift;
-    }
-    return std::bit_cast<float>(prefix);
-  }
-
-public:
-  DiskQuantile() {
-    if (!file)
-      throw std::runtime_error("COVERAGE_TEMP_IO: cannot create spool");
-  }
-  void add(float v) {
-    if (!std::isfinite(v) || v < 0 ||
-        std::fwrite(&v, sizeof(v), 1, file.get()) != 1)
-      throw std::runtime_error(
-          "COVERAGE_TEMP_IO: invalid value or write failure");
-    ++count;
-  }
-  // Fold every value previously add()-ed to `src` into this quantile. The
-  // radix-select rank (select()) is a function of the multiset only, so the
-  // merge order across stripes does not change p10() bit-for-bit --- this is
-  // what lets O1 give each stripe worker its own spool.
-  void absorb(DiskQuantile &src) {
-    if (std::fflush(src.file.get()) ||
-        std::fseek(src.file.get(), 0, SEEK_SET))
-      throw std::runtime_error("COVERAGE_TEMP_IO");
-    std::array<float, 4096> buffer{};
-    size_t n;
-    while ((n = std::fread(buffer.data(), sizeof(float), buffer.size(),
-                           src.file.get())))
-      for (size_t i = 0; i < n; ++i)
-        add(buffer[i]);
-    if (std::ferror(src.file.get()))
-      throw std::runtime_error("COVERAGE_TEMP_IO");
-  }
-  double p10() {
-    if (!count)
-      return 0;
-    const double rank = 0.1 * static_cast<double>(count - 1);
-    const size_t lo = static_cast<size_t>(std::floor(rank)),
-                 hi = static_cast<size_t>(std::ceil(rank));
-    const double a = select(lo), b = lo == hi ? a : select(hi);
-    return a + (b - a) * (rank - lo);
-  }
-};
 
 // Connected components on two scanlines. Components touching outside the
 // independent reference footprint are boundary loss, not interior holes.
@@ -426,8 +347,9 @@ GeometricCoverageResult compute_geometric_coverage(
       });
   const auto space =
       std::filesystem::space(std::filesystem::temp_directory_path());
-  const size_t disk_needed =
-      pixels * channels * sizeof(float) + 64 * 1024 * 1024;
+  // Bands partition the canvas. No second (per-channel) spool is created.
+  const uintmax_t disk_needed =
+      static_cast<uintmax_t>(pixels) * channels * sizeof(float) + 64 * 1024 * 1024;
   if (space.available < disk_needed)
     throw std::runtime_error(
         "COVERAGE_TEMP_SPACE: insufficient quantile spool space");
@@ -465,13 +387,10 @@ GeometricCoverageResult compute_geometric_coverage(
         plan.canvas_height_native, internal_scale, memory.rows, memory.height,
         N, local_n);
   }
-  std::array<std::unique_ptr<DiskQuantile>, 3> quantiles;
   std::array<std::unique_ptr<StripeHoles>, 3> holes;
   std::array<size_t, 3> supported{};
-  for (int c = 0; c < channels; ++c) {
-    quantiles[c] = std::make_unique<DiskQuantile>();
+  for (int c = 0; c < channels; ++c)
     holes[c] = std::make_unique<StripeHoles>(memory.width);
-  }
   auto &gate = result.gate;
   gate.valid_frame_count = N;
   gate.estimated_peak_bytes = memory.estimated_peak_bytes;
@@ -539,11 +458,9 @@ GeometricCoverageResult compute_geometric_coverage(
   if (suppress_geom)
     reconstruction::geomstats::registry().enabled = false;
 
-  std::vector<std::array<std::unique_ptr<DiskQuantile>, 3>> band_q(
-      static_cast<size_t>(band_count));
-  for (auto &bq : band_q)
-    for (int c = 0; c < channels; ++c)
-      bq[c] = std::make_unique<DiskQuantile>();
+  std::array<std::deque<detail::CoverageSpool>, 3> band_q;
+  for (int c = 0; c < channels; ++c)
+    band_q[c].resize(band_count);
   std::vector<std::array<size_t, 3>> band_supported(
       static_cast<size_t>(band_count), std::array<size_t, 3>{});
   std::vector<long long> band_analysis_px(static_cast<size_t>(band_count), 0);
@@ -704,7 +621,7 @@ GeometricCoverageResult compute_geometric_coverage(
           (*counts[c])[offset + i] = count[c][i];
         if (reference) {
           band_supported[static_cast<size_t>(s)][c] += support[c][i];
-          band_q[static_cast<size_t>(s)][c]->add(
+          band_q[c][s].add(
               w2[c][i] > 0 ? static_cast<float>(w[c][i] * w[c][i] / w2[c][i])
                            : 0.0f);
         }
@@ -760,15 +677,12 @@ GeometricCoverageResult compute_geometric_coverage(
 
   reconstruction::geomstats::registry().enabled = geom_was_enabled;
 
-  // Deterministic reduction in band order (the DiskQuantile merge is
-  // order-independent regardless, integer sums trivially so).
+  // Deterministic reduction in band order.
   for (int s = 0; s < band_count; ++s) {
     gate.analysis_pixels +=
         static_cast<int>(band_analysis_px[static_cast<size_t>(s)]);
-    for (int c = 0; c < channels; ++c) {
+    for (int c = 0; c < channels; ++c)
       supported[c] += band_supported[static_cast<size_t>(s)][c];
-      quantiles[c]->absorb(*band_q[static_cast<size_t>(s)][c]);
-    }
   }
 
   // T6: hole detection + quantile merge subtimer.
@@ -797,7 +711,7 @@ GeometricCoverageResult compute_geometric_coverage(
         gate.analysis_pixels
             ? static_cast<double>(supported[c]) / gate.analysis_pixels
             : 0;
-    const double neff = quantiles[c]->p10();
+    const double neff = detail::coverage_p10(band_q[c]);
     const long long hole = holes[c]->result();
     gate.supported_fraction[c] = coverage;
     gate.channel_neff_p10[c] = neff;
