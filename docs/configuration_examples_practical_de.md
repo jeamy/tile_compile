@@ -418,7 +418,7 @@ luma_denoise:
   `luma_denoise.star_protection.local_background_px: 12` schneidet gegen
   einen lokalen Hintergrund und das lokale Rauschen: Nur Quellen schmaler
   als etwa 24 px gelten als Sterne, verrauschte Stackränder nicht mehr.
-- **Ungleiche Abdeckung (`wavelet.local_noise`, Standard aus):** Bei Stacks,
+- **Ungleiche Abdeckung (`wavelet.local_noise`, Standard an seit 13.12.2026):** Bei Stacks,
   deren Ränder oder Mosaiknähte weniger Frames haben, ist das Rauschen dort
   höher. Mit einer bildweiten Schwelle bleibt diese Region unterentrauscht,
   und `structure_protection` hält ihr Rauschen für Struktur.

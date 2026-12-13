@@ -411,7 +411,7 @@ luma_denoise:
   `luma_denoise.star_protection.local_background_px: 12` cuts against a
   local background and the local noise: only sources narrower than about
   24 px count as stars, and noisy stack edges no longer do.
-- **Uneven coverage (`wavelet.local_noise`, off by default):** in stacks
+- **Uneven coverage (`wavelet.local_noise`, on by default since 2026-12-13):** in stacks
   whose edges or mosaic seams have fewer frames the noise is higher there.
   With one image-wide threshold that region stays under-denoised, and
   `structure_protection` takes its noise for structure.

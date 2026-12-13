@@ -140,7 +140,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1
-    local_noise: false
+    local_noise: true
   # Edge-preserving bilateral pass after the wavelet stage. Off in the
   # recommended setup (little gain, more detail loss). sigma_range is a
   # multiple of the measured noise sigma, not an absolute value.

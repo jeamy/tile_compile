@@ -100,7 +100,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1
-    local_noise: false
+    local_noise: true
 chroma_denoise:
   enabled: false
   color_space: ycbcr_linear
