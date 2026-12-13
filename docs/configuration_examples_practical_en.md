@@ -380,6 +380,7 @@ luma_denoise:
     enabled: true
     threshold_sigma: 6
     dilate_px: 8
+    local_background_px: 0   # 12 for bright nebula/galaxy cores
   structure_protection:
     enabled: true
     gradient_percentile: 90
@@ -388,6 +389,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1.0
+    local_noise: true
 ```
 
 - **Background:** the previous architecture had a luminance denoise stage
@@ -416,8 +418,10 @@ luma_denoise:
   With one image-wide threshold that region stays under-denoised, and
   `structure_protection` takes its noise for structure.
   `luma_denoise.wavelet.local_noise: true` estimates the noise per 64 px
-  block and thresholds each region at its own level. On evenly covered
-  images the option changes practically nothing.
+  block on sky pixels (bright nebula cores do not count) and thresholds each
+  region at its own level. On evenly covered images the option changes
+  practically nothing. `false` restores the image-wide threshold (the
+  behaviour up to 2026-12-13).
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

@@ -18,7 +18,14 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   tuning note 4 below before turning it on),
   `luma_denoise.enabled: false` (default off — new luminance denoise stage,
   runs once on the post-stack linear RGB before BGE/PCC/HMS; the pipeline
-  had no luma denoise of its own before this),
+  had no luma denoise of its own before this; when enabled,
+  `luma_denoise.wavelet.local_noise: true` (default since 2026-12-13)
+  thresholds each region at its own sky noise, and
+  `luma_denoise.star_protection.local_background_px: 0` keeps the image-wide
+  star cut -- set 12 for bright nebula or galaxy cores so they are not
+  protected like stars),
+  `reconstruction.drizzle.output_scale: 1` (the only value: the forward
+  drizzle v2 delivery stores on the native grid, validation refuses 2),
   `runtime_limits.memory_budget: 16384`.
   Use this file to diff your own configuration against current production
   values.

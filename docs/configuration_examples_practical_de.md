@@ -386,6 +386,7 @@ luma_denoise:
     enabled: true
     threshold_sigma: 6
     dilate_px: 8
+    local_background_px: 0   # 12 for bright nebula/galaxy cores
   structure_protection:
     enabled: true
     gradient_percentile: 90
@@ -394,6 +395,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1.0
+    local_noise: true
 ```
 
 - **Hintergrund:** Die vorherige Architektur hatte eine Luminanz-Denoise-Stufe,
@@ -423,8 +425,10 @@ luma_denoise:
   höher. Mit einer bildweiten Schwelle bleibt diese Region unterentrauscht,
   und `structure_protection` hält ihr Rauschen für Struktur.
   `luma_denoise.wavelet.local_noise: true` schätzt das Rauschen je 64-px-Block
-  und schwellt jede Region nach ihrem eigenen Wert. Bei gleichmäßiger
-  Abdeckung ändert die Option praktisch nichts.
+  auf Himmelspixeln (helle Nebelkerne zählen nicht mit) und schwellt jede
+  Region nach ihrem eigenen Wert. Bei gleichmäßiger Abdeckung ändert die
+  Option praktisch nichts. `false` stellt die bildweite Schwelle wieder her
+  (das Verhalten bis 13.12.2026).
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml
