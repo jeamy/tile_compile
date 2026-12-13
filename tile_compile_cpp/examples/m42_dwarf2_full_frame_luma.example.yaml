@@ -123,6 +123,7 @@ luma_denoise:
     enabled: true
     threshold_sigma: 6
     dilate_px: 8
+    local_background_px: 0
   # High-gradient structure (edges, dust lanes) is protected; the percentile
   # sets how much of the gradient histogram counts as structure.
   structure_protection:

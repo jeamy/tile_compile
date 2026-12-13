@@ -224,6 +224,7 @@ struct LumaResult {
   std::array<ClassError, 3> before, after;
   double flux_ratio_min = 1e9, flux_ratio_max = 0.0; // bright stars, after/truth
   double fwhm_ratio_max = 0.0, peak_ratio_min = 1e9; // bright stars, after/before
+  double star_protected = 0.0;                        // star_protected_fraction, mean
 };
 
 template <typename Scale, typename Keep>
@@ -237,6 +238,7 @@ LumaResult run_luma(const config::LumaDenoiseConfig &cfg, Scale scale, Keep keep
     Rgb den = noisy;
     const auto stats = recon::luma_denoise_rgb_inplace(den.r, den.g, den.b, cfg);
     REQUIRE(stats.applied);
+    out.star_protected += stats.star_protected_fraction / kSeeds.size();
     const auto b = errors(noisy, truth, cls, sigma_y, luma_of, keep);
     const auto a = errors(den, truth, cls, sigma_y, luma_of, keep);
     for (int c = 0; c < 3; ++c) {
@@ -361,7 +363,8 @@ TEST_CASE("denoise ground truth: without star protection luma_denoise "
   // better unprotected (0.44 against 0.83 sigma): star_protection's 6 sigma
   // luma cut catches the 10 sigma nebula core and its filament, so with the
   // defaults that region is barely denoised (10 % of the image is
-  // star-protected, the 12 stars alone need about 2 %).
+  // star-protected, the 12 stars alone need about 2 %; see the
+  // local_background_px case below).
   CHECK(off.after[kFlat].rms < on.after[kFlat].rms);
   CHECK(off.after[kStar].rms > off.before[kStar].rms * 1.1);
   CHECK(off.after[kStar].bias > 0.15);
@@ -424,4 +427,32 @@ TEST_CASE("denoise ground truth: chroma_denoise lowers the colour error and "
   CHECK(r.after[kStar].rms < r.before[kStar].rms * 0.95);
   CHECK(std::abs(r.after[kStar].bias) < 0.05);
   CHECK(r.luma_change_max < 0.01);
+}
+
+
+TEST_CASE("denoise ground truth: star_protection.local_background_px keeps the "
+          "nebula core out of the star mask",
+          "[denoise-ground-truth][luma-denoise]") {
+  auto local = luma_default();
+  local.star_protection.local_background_px = 12;
+  const LumaResult l = run_luma(local, uniform, everywhere);
+  const LumaResult g = run_luma(luma_default(), uniform, everywhere);
+  INFO("image-wide: " << describe(g) << " star-protected " << g.star_protected
+                      << "\nlocal: " << describe(l) << " star-protected " << l.star_protected);
+  // star-protected share 10 % -> 5 %; structure 0.83 -> 0.55 sigma (0.52
+  // without any star protection); sky 0.36 either way
+  CHECK(g.star_protected > 0.09);
+  CHECK(l.star_protected < 0.07);
+  CHECK(l.after[kStructure].rms < 0.62);
+  CHECK(l.after[kStructure].rms < g.after[kStructure].rms * 0.8);
+  CHECK(std::abs(l.after[kStructure].bias) < 0.08);
+  CHECK(l.after[kFlat].rms < 0.45);
+  // stars as with the image-wide cut: 0.93 sigma, flux 0.994..1.013,
+  // FWHM x1.006, peak x0.998
+  CHECK(l.after[kStar].rms < l.before[kStar].rms * 1.02);
+  CHECK(std::abs(l.after[kStar].bias) < 0.12);
+  CHECK(l.flux_ratio_min > 0.975);
+  CHECK(l.flux_ratio_max < 1.025);
+  CHECK(l.fwhm_ratio_max < 1.015);
+  CHECK(l.peak_ratio_min > 0.985);
 }

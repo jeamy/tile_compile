@@ -120,6 +120,7 @@ luma_denoise:
     enabled: true
     threshold_sigma: 6
     dilate_px: 8    # must cover the full PSF (core+wings), same reasoning as chroma_denoise's
+    local_background_px: 0
   structure_protection:
     enabled: true
     gradient_percentile: 90   # protects nebula filaments/edges from being smoothed

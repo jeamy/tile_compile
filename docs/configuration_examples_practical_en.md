@@ -404,6 +404,13 @@ luma_denoise:
   faint nebula detail (e.g. in M42) from being blurred by the wavelet
   soft-thresholding -- check a crop preview before enabling on
   structure-rich targets.
+- **Bright nebula and galaxy cores (`star_protection.local_background_px`,
+  default 0):** the star cut lies `threshold_sigma` above the image-wide sky
+  median; a bright core (M42, M31) clears it by its brightness alone, is
+  protected like a star and stays a sharply bounded, undenoised island.
+  `luma_denoise.star_protection.local_background_px: 12` cuts against a
+  local background and the local noise: only sources narrower than about
+  24 px count as stars, and noisy stack edges no longer do.
 - **Uneven coverage (`wavelet.local_noise`, off by default):** in stacks
   whose edges or mosaic seams have fewer frames the noise is higher there.
   With one image-wide threshold that region stays under-denoised, and

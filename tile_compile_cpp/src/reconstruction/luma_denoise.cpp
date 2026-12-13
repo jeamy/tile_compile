@@ -5,6 +5,7 @@
 #include <opencv2/opencv.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace tile_compile::reconstruction {
@@ -50,6 +51,71 @@ cv::Mat local_noise_scale(const cv::Mat& detail, const cv::Mat& noise_mask) {
   return scale;
 }
 
+/// @brief local_noise_scale of the finest detail of `y`, measured on sky.
+/// @details Only valid pixels at most 3 robust sigma above the median enter
+/// the block estimate. A bright nebula core or star field would otherwise
+/// read its structure and its own photon noise as noise, raise the threshold
+/// there up to the clamp and smooth real detail (measured on a real M42
+/// stack: the Trapezium stars changed visibly). A block that is mostly
+/// bright takes the median scale; the noise of the coverage is the sky's.
+cv::Mat sky_noise_scale(const cv::Mat& y, const cv::Mat& valid) {
+  const float med = percentile_from_mat(y, 50.0f, valid);
+  const float sig = robust_sigma_mad_from_mat(y, valid);
+  cv::Mat sky;
+  cv::compare(y, med + 3.0f * sig, sky, cv::CMP_LE);
+  sky.setTo(0, valid == 0);
+  return local_noise_scale(y - masked_gaussian_blur(y, valid, 0.75), sky);
+}
+
+/// @brief Local background for the star cut: a morphological opening.
+/// @details Opening with a square of side 2r+1 removes every source that the
+/// square does not fit into (stars up to that size) and keeps what is broader
+/// (nebula and galaxy cores, gradients). The input is smoothed lightly first
+/// so that the opening's minimum is not taken from single noise pixels, and
+/// the result is smoothed at r/2 to remove the blocks the square leaves.
+/// Invalid pixels take the valid median so they neither erode nor dilate
+/// into the valid area.
+cv::Mat star_local_background(const cv::Mat& y, const cv::Mat& valid, int r) {
+  cv::Mat src = masked_gaussian_blur(y, valid, 1.0);
+  src.setTo(percentile_from_mat(y, 50.0f, valid), valid == 0);
+  const int k = 2 * r + 1;
+  const cv::Mat ker = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(k, k));
+  cv::Mat bg;
+  cv::morphologyEx(src, bg, cv::MORPH_OPEN, ker, cv::Point(-1, -1), 1,
+                   cv::BORDER_REPLICATE);
+  const double s = std::max(1.0, 0.5 * r);
+  cv::GaussianBlur(bg, bg, cv::Size(0, 0), s, s, cv::BORDER_REFLECT_101);
+  return bg;
+}
+
+/// @brief Fills the holes of a binary mask (CV_32F, 0/1) up to `max_area`
+/// pixels. A star whose flat core is wider than the opening of
+/// star_local_background counts as background inside and leaves only a ring
+/// in the local cut; filling closes it.
+void fill_small_holes(cv::Mat& mask, double max_area) {
+  cv::Mat holes;
+  cv::compare(mask, 0.5f, holes, cv::CMP_LT); // 255 where not star
+  cv::Mat labels, comp, centroids;
+  const int n = cv::connectedComponentsWithStats(holes, labels, comp, centroids,
+                                                 4, CV_32S);
+  std::vector<std::uint8_t> fill(static_cast<size_t>(n), 0);
+  for (int i = 1; i < n; ++i) {
+    const int x = comp.at<int>(i, cv::CC_STAT_LEFT);
+    const int y = comp.at<int>(i, cv::CC_STAT_TOP);
+    const int w = comp.at<int>(i, cv::CC_STAT_WIDTH);
+    const int h = comp.at<int>(i, cv::CC_STAT_HEIGHT);
+    const bool touches_border =
+        x == 0 || y == 0 || x + w == mask.cols || y + h == mask.rows;
+    fill[i] = !touches_border && comp.at<int>(i, cv::CC_STAT_AREA) <= max_area;
+  }
+  for (int row = 0; row < mask.rows; ++row) {
+    const int* lr = labels.ptr<int>(row);
+    float* mr = mask.ptr<float>(row);
+    for (int col = 0; col < mask.cols; ++col)
+      if (fill[lr[col]]) mr[col] = 1.0f;
+  }
+}
+
 /// @brief Builds the star/structure protection mask for luma denoise.
 /// @details Mirrors chroma_denoise's build_protection_mask (star_protection
 /// + structure_protection only. Broad smooth emission remains in the final
@@ -66,12 +132,35 @@ cv::Mat build_protection_mask(const cv::Mat& y,
   const double pixels = static_cast<double>(cv::countNonZero(valid));
 
   if (cfg.star_protection.enabled) {
+    // The cut is made against a background: image-wide (sky median) by
+    // default, or local (local_background_px > 0) so that a bright smooth
+    // nebula or galaxy core, which clears the image-wide cut by its own
+    // brightness, is not taken for a star.
     const float sigma = robust_sigma_mad_from_mat(y, valid);
     const float sky_median = percentile_from_mat(y, 50.0f, valid);
     const float thr = sky_median + cfg.star_protection.threshold_sigma *
                                       (sigma + 1.0e-6f);
     cv::Mat stars;
-    cv::threshold(y, stars, thr, 1.0, cv::THRESH_BINARY);
+    const int r = cfg.star_protection.local_background_px;
+    if (r <= 0) {
+      cv::threshold(y, stars, thr, 1.0, cv::THRESH_BINARY);
+    } else {
+      // The local cut: threshold_sigma above an opening, against the local
+      // noise, so that a noisier stretch (a stack edge with less coverage)
+      // does not turn into stars.
+      cv::Mat detect = y - star_local_background(y, valid, r);
+      cv::Mat scale = noise_scale;
+      if (scale.empty())
+        scale = sky_noise_scale(y, valid);
+      if (!scale.empty()) cv::divide(detect, scale, detect);
+      const float s_loc = robust_sigma_mad_from_mat(detect, valid);
+      const float level = percentile_from_mat(detect, 50.0f, valid);
+      cv::threshold(detect, stars,
+                    level + cfg.star_protection.threshold_sigma * (s_loc + 1.0e-6f),
+                    1.0, cv::THRESH_BINARY);
+      stars.setTo(0.0f, valid == 0);
+      fill_small_holes(stars, static_cast<double>(6 * r + 1) * (6 * r + 1));
+    }
     stars.convertTo(stars, CV_32F);
     stars.setTo(0.0f, valid == 0);
     if (cfg.star_protection.dilate_px > 0) {
@@ -442,7 +531,7 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   cv::Mat noise_scale;
   if (cfg.wavelet.enabled && cfg.wavelet.local_noise)
     noise_scale =
-        local_noise_scale(Y - masked_gaussian_blur(Y, valid, 0.75), valid);
+        sky_noise_scale(Y, valid);
 
   cv::Mat protect =
       build_protection_mask(Y, valid, cfg, noise_scale, &stats, diagnostics);

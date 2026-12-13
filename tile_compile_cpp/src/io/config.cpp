@@ -523,6 +523,9 @@ Config Config::from_yaml(const YAML::Node &node) {
             sp["threshold_sigma"].as<float>();
       if (yaml_has_value(sp["dilate_px"]))
         cfg.luma_denoise.star_protection.dilate_px = sp["dilate_px"].as<int>();
+      if (yaml_has_value(sp["local_background_px"]))
+        cfg.luma_denoise.star_protection.local_background_px =
+            sp["local_background_px"].as<int>();
     }
 
     if (yaml_has_value(ld["structure_protection"])) {
@@ -1297,6 +1300,8 @@ YAML::Node Config::to_yaml() const {
       luma_denoise.star_protection.threshold_sigma;
   node["luma_denoise"]["star_protection"]["dilate_px"] =
       luma_denoise.star_protection.dilate_px;
+  node["luma_denoise"]["star_protection"]["local_background_px"] =
+      luma_denoise.star_protection.local_background_px;
   node["luma_denoise"]["structure_protection"]["enabled"] =
       luma_denoise.structure_protection.enabled;
   node["luma_denoise"]["structure_protection"]["gradient_percentile"] =
@@ -1969,6 +1974,11 @@ void Config::validate() const {
       luma_denoise.star_protection.dilate_px > 100) {
     throw ValidationError("luma_denoise.star_protection.dilate_px must be in [0,100]");
   }
+  if (luma_denoise.star_protection.local_background_px < 0 ||
+      luma_denoise.star_protection.local_background_px > 256) {
+    throw ValidationError(
+        "luma_denoise.star_protection.local_background_px must be in [0,256]");
+  }
   if (luma_denoise.structure_protection.gradient_percentile < 0.0f ||
       luma_denoise.structure_protection.gradient_percentile > 100.0f) {
     throw ValidationError(
@@ -2474,7 +2484,8 @@ std::string get_schema_json() {
                       "star_protection":{"type":"object","properties":{
                         "enabled":{"type":"boolean"},
                         "threshold_sigma":{"type":"number","exclusiveMinimum":0},
-                        "dilate_px":{"type":"integer","minimum":0,"maximum":100}}},
+                        "dilate_px":{"type":"integer","minimum":0,"maximum":100},
+                        "local_background_px":{"type":"integer","minimum":0,"maximum":256,"default":0}}},
                       "structure_protection":{"type":"object","properties":{
                         "enabled":{"type":"boolean"},
                         "gradient_percentile":{"type":"number","minimum":0,"maximum":100}}},

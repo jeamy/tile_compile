@@ -565,6 +565,12 @@ properties:
             maximum: 100
             description: 'Dilation radius (px) after star detection; must cover the full PSF including wings. Recommended: 8.'
             default: 8
+          local_background_px:
+            type: integer
+            minimum: 0
+            maximum: 256
+            description: 'Star cut against a local background instead of the image-wide sky median: radius r (px) of a morphological opening with a square of side 2r+1; the cut is threshold_sigma above it, measured against the local noise. Only sources narrower than about 2r count as stars, so a bright nebula or galaxy core is no longer protected wholesale and left undenoised. r should exceed the radius of the largest star core; 0 keeps the image-wide cut. Recommended for bright nebulae and galaxies: 12. Default: 0.'
+            default: 0
       structure_protection:
         type: object
         properties:

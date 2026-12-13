@@ -189,6 +189,7 @@ luma_denoise:
   luma_guard_strength: 0.85
   star_protection:
     dilate_px: 8
+    local_background_px: 0
     enabled: true
     threshold_sigma: 6
   structure_protection:

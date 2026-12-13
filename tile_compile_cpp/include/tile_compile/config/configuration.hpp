@@ -250,6 +250,21 @@ struct LumaDenoiseConfig {
     bool enabled = true;
     float threshold_sigma = 6.0f;
     int dilate_px = 8;
+    // 0: the cut is threshold_sigma above the image-wide sky median, so a
+    // nebula or galaxy core brighter than that is protected like a star and
+    // left undenoised. > 0: the cut is above a local background (an opening
+    // with a square of side 2r+1, r = local_background_px), so only sources
+    // narrower than about 2r are taken for stars, against the local noise
+    // (a noisier stack edge does not turn into stars). r should exceed the
+    // radius of the largest star core; a saturated core wider than the
+    // opening leaves a ring, which is filled. Measured on
+    // tests/test_denoise_ground_truth.cpp (10 sigma nebula core): r 12 gives
+    // a structure error of 0.55 instead of 0.83 sigma (0.52 without star
+    // protection) at the same star error, flux, FWHM and peak; the
+    // protected share falls from 10 % to 5 %. On real stacks the M31 and
+    // M42 cores and the noisy canvas edges leave the star mask, more faint
+    // stars enter it.
+    int local_background_px = 0;
   } star_protection;
 
   struct StructureProtectionConfig {
@@ -286,9 +301,13 @@ struct LumaDenoiseConfig {
     float boost = 0.0f;
     // Off: one noise sigma per level for the whole image (the previous
     // behaviour). On: the threshold follows the local noise, estimated per
-    // 64 px block from the finest detail level of the valid pixels, so a
-    // region with less coverage (stack edges, mosaic seams) or more shot
-    // noise is thresholded at its own sigma instead of the image-wide one.
+    // 64 px block from the finest detail level of the sky pixels (valid and
+    // at most 3 robust sigma above the median), so a region with less
+    // coverage (stack edges, mosaic seams) is thresholded at its own sigma
+    // instead of the image-wide one. A bright nebula core is not measured:
+    // its structure and photon noise would read as noise, and on a real M42
+    // stack the Trapezium stars were smoothed; a mostly bright block takes
+    // the median scale.
     // The same scale normalises the structure-protection gradient, which
     // would otherwise protect the noisier region wholesale. Measured on the
     // ground-truth fixture (tests/test_denoise_ground_truth.cpp) with one
@@ -296,8 +315,14 @@ struct LumaDenoiseConfig {
     // half drops from 0.62 to 0.39 of its local sigma; a uniform image
     // reaches 0.36 and is unchanged by the option. The price: the quieter
     // half is no longer thresholded at the mixed image-wide sigma, so its
-    // sky error rises from 0.29 to 0.36 of its sigma (the uniform level). The
-    // bilateral stage and star_protection keep their image-wide sigma.
+    // sky error rises from 0.29 to 0.36 of its sigma (the uniform level). On
+    // real stacks with uneven coverage (ic434a mosaic, rotated M42) the
+    // high-pass sky noise of the noisiest tenth of the blocks falls to 0.22
+    // instead of 0.44 / 0.39 of its input, the quietest third keeps 0.22
+    // instead of 0.19; an evenly covered M31 stack barely changes. The
+    // bilateral stage keeps its image-wide sigma, and so does star_protection
+    // unless its local_background_px is set (that cut measures its own local
+    // noise).
     bool local_noise = false;
   } wavelet;
 

@@ -410,6 +410,14 @@ luma_denoise:
   oder feine, schwache Nebeldetails (z. B. bei M42) durch das Wavelet-
   Soft-Thresholding weichgezeichnet werden — vor einer Aktivierung an
   strukturreichen Zielen die Crop-Vorschau prüfen.
+- **Helle Nebel- und Galaxienkerne (`star_protection.local_background_px`,
+  Standard 0):** Der Sternschnitt liegt `threshold_sigma` über dem
+  bildweiten Himmelsmedian; ein heller Kern (M42, M31) überschreitet ihn
+  allein durch seine Helligkeit, wird wie ein Stern geschützt und bleibt als
+  scharf begrenzte, nicht entrauschte Insel stehen.
+  `luma_denoise.star_protection.local_background_px: 12` schneidet gegen
+  einen lokalen Hintergrund und das lokale Rauschen: Nur Quellen schmaler
+  als etwa 24 px gelten als Sterne, verrauschte Stackränder nicht mehr.
 - **Ungleiche Abdeckung (`wavelet.local_noise`, Standard aus):** Bei Stacks,
   deren Ränder oder Mosaiknähte weniger Frames haben, ist das Rauschen dort
   höher. Mit einer bildweiten Schwelle bleibt diese Region unterentrauscht,

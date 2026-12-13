@@ -139,6 +139,7 @@ luma_denoise:
     enabled: true
     threshold_sigma: 6
     dilate_px: 8
+    local_background_px: 0
   structure_protection:
     enabled: true
     gradient_percentile: 90
