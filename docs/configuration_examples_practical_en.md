@@ -404,6 +404,13 @@ luma_denoise:
   faint nebula detail (e.g. in M42) from being blurred by the wavelet
   soft-thresholding -- check a crop preview before enabling on
   structure-rich targets.
+- **Uneven coverage (`wavelet.local_noise`, off by default):** in stacks
+  whose edges or mosaic seams have fewer frames the noise is higher there.
+  With one image-wide threshold that region stays under-denoised, and
+  `structure_protection` takes its noise for structure.
+  `luma_denoise.wavelet.local_noise: true` estimates the noise per 64 px
+  block and thresholds each region at its own level. On evenly covered
+  images the option changes practically nothing.
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

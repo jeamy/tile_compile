@@ -128,6 +128,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1.0
+    local_noise: false
 
 chroma_denoise:
   # Off by default (opt-in), same as luma_denoise above -- enabled here to

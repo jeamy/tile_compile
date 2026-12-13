@@ -410,6 +410,13 @@ luma_denoise:
   oder feine, schwache Nebeldetails (z. B. bei M42) durch das Wavelet-
   Soft-Thresholding weichgezeichnet werden — vor einer Aktivierung an
   strukturreichen Zielen die Crop-Vorschau prüfen.
+- **Ungleiche Abdeckung (`wavelet.local_noise`, Standard aus):** Bei Stacks,
+  deren Ränder oder Mosaiknähte weniger Frames haben, ist das Rauschen dort
+  höher. Mit einer bildweiten Schwelle bleibt diese Region unterentrauscht,
+  und `structure_protection` hält ihr Rauschen für Struktur.
+  `luma_denoise.wavelet.local_noise: true` schätzt das Rauschen je 64-px-Block
+  und schwellt jede Region nach ihrem eigenen Wert. Bei gleichmäßiger
+  Abdeckung ändert die Option praktisch nichts.
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml

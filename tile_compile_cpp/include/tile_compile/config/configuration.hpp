@@ -284,6 +284,21 @@ struct LumaDenoiseConfig {
     // faint real nebula structure at ~1.5x noise sigma per pixel cannot be
     // boosted at a fine scale without amplifying noise by the same factor).
     float boost = 0.0f;
+    // Off: one noise sigma per level for the whole image (the previous
+    // behaviour). On: the threshold follows the local noise, estimated per
+    // 64 px block from the finest detail level of the valid pixels, so a
+    // region with less coverage (stack edges, mosaic seams) or more shot
+    // noise is thresholded at its own sigma instead of the image-wide one.
+    // The same scale normalises the structure-protection gradient, which
+    // would otherwise protect the noisier region wholesale. Measured on the
+    // ground-truth fixture (tests/test_denoise_ground_truth.cpp) with one
+    // half at twice the noise: the residual error on flat sky in the noisy
+    // half drops from 0.62 to 0.39 of its local sigma; a uniform image
+    // reaches 0.36 and is unchanged by the option. The price: the quieter
+    // half is no longer thresholded at the mixed image-wide sigma, so its
+    // sky error rises from 0.29 to 0.36 of its sigma (the uniform level). The
+    // bilateral stage and star_protection keep their image-wide sigma.
+    bool local_noise = false;
   } wavelet;
 
   // Edge-preserving spatial smoothing applied after the wavelet stage, same

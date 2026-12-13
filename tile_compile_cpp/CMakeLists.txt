@@ -696,6 +696,7 @@ if(BUILD_TESTS)
             tests/test_autobge.cpp
             tests/test_chroma_denoise.cpp
             tests/test_luma_denoise.cpp
+            tests/test_denoise_ground_truth.cpp
             tests/test_utils.cpp
             tests/test_fits.cpp
             tests/test_fits_hdu_selection.cpp

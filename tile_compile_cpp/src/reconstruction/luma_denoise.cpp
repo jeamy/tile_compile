@@ -11,6 +11,45 @@ namespace tile_compile::reconstruction {
 namespace {
 using namespace denoise_detail;
 
+/// @brief Relative local noise scale (1 = the image-wide sigma) from one
+/// detail level.
+/// @details Robust sigma per block over the pixels of `noise_mask`, divided
+/// by the robust sigma over all of them, bilinearly interpolated between
+/// block centres. A block with less than a quarter of its pixels in the mask
+/// takes the median scale of the measured blocks. The scale is clamped to
+/// [0.25, 4]. Returns an empty Mat when nothing can be measured.
+cv::Mat local_noise_scale(const cv::Mat& detail, const cv::Mat& noise_mask) {
+  const float global = robust_sigma_mad_from_mat(detail, noise_mask);
+  if (!(global > 0.0f)) return {};
+  constexpr int block = 64; // px; a block holds ~4000 samples
+  const int by = std::max(1, (detail.rows + block / 2) / block);
+  const int bx = std::max(1, (detail.cols + block / 2) / block);
+  cv::Mat grid(by, bx, CV_32F, cv::Scalar(-1.0f));
+  std::vector<float> measured;
+  for (int j = 0; j < by; ++j) {
+    const int y0 = j * detail.rows / by, y1 = (j + 1) * detail.rows / by;
+    for (int i = 0; i < bx; ++i) {
+      const int x0 = i * detail.cols / bx, x1 = (i + 1) * detail.cols / bx;
+      const cv::Rect roi(x0, y0, x1 - x0, y1 - y0);
+      const cv::Mat mask = noise_mask(roi);
+      if (cv::countNonZero(mask) * 4 < roi.area()) continue;
+      const float sigma = robust_sigma_mad_from_mat(detail(roi), mask);
+      if (!(sigma > 0.0f)) continue;
+      const float scale = std::clamp(sigma / global, 0.25f, 4.0f);
+      grid.at<float>(j, i) = scale;
+      measured.push_back(scale);
+    }
+  }
+  if (measured.empty()) return {};
+  const float fill = tile_compile::core::median_of(measured);
+  for (int j = 0; j < by; ++j)
+    for (int i = 0; i < bx; ++i)
+      if (grid.at<float>(j, i) < 0.0f) grid.at<float>(j, i) = fill;
+  cv::Mat scale;
+  cv::resize(grid, scale, detail.size(), 0.0, 0.0, cv::INTER_LINEAR);
+  return scale;
+}
+
 /// @brief Builds the star/structure protection mask for luma denoise.
 /// @details Mirrors chroma_denoise's build_protection_mask (star_protection
 /// + structure_protection only. Broad smooth emission remains in the final
@@ -20,6 +59,7 @@ using namespace denoise_detail;
 cv::Mat build_protection_mask(const cv::Mat& y,
                               const cv::Mat& valid,
                               const config::LumaDenoiseConfig& cfg,
+                              const cv::Mat& noise_scale,
                               LumaDenoiseStats* stats,
                               LumaDenoiseDiagnostics* diagnostics) {
   cv::Mat mask = cv::Mat::zeros(y.size(), CV_32F);
@@ -61,6 +101,10 @@ cv::Mat build_protection_mask(const cv::Mat& y,
     cv::Sobel(y_grad, gx, CV_32F, 1, 0, 3);
     cv::Sobel(y_grad, gy, CV_32F, 0, 1, 3);
     cv::magnitude(gx, gy, mag);
+    // A gradient is significant against its own neighbourhood's noise: with
+    // an image-wide threshold a noisier region would be protected wholesale
+    // and left undenoised.
+    if (!noise_scale.empty()) cv::divide(mag, noise_scale, mag);
     const float med = percentile_from_mat(mag, 50.0f, valid);
     const float sig = robust_sigma_mad_from_mat(cv::abs(mag - med), valid);
     const float p = std::max(
@@ -185,7 +229,8 @@ cv::Mat build_protection_mask(const cv::Mat& y,
 /// applied here to luma instead of a chroma plane.
 void denoise_luma_plane_inplace(cv::Mat& y,
                                 const config::LumaDenoiseConfig::WaveletConfig& cfg,
-                                const cv::Mat& valid, const cv::Mat& protect) {
+                                const cv::Mat& valid, const cv::Mat& protect,
+                                const cv::Mat& noise_scale) {
   if (!cfg.enabled) return;
   cv::Mat approximation = y.clone();
   std::vector<cv::Mat> details;
@@ -205,6 +250,7 @@ void denoise_luma_plane_inplace(cv::Mat& y,
     const float tau = cfg.threshold_scale * sigma_n;
     cv::Mat ratio;
     cv::divide(tau, cv::abs(detail) + 1.0e-12f, ratio);
+    if (!noise_scale.empty()) ratio = ratio.mul(noise_scale);
     cv::pow(ratio, cfg.soft_k, ratio);
     cv::Mat gain = 1.0f - ratio;
     cv::max(gain, 0.0f, gain);
@@ -215,6 +261,7 @@ void denoise_luma_plane_inplace(cv::Mat& y,
       // plain denoised gain above, never boosted.
       cv::Mat boost_ratio;
       cv::divide(2.0f * tau, cv::abs(detail) + 1.0e-12f, boost_ratio);
+      if (!noise_scale.empty()) boost_ratio = boost_ratio.mul(noise_scale);
       cv::Mat extra = 1.0f - boost_ratio;
       cv::max(extra, 0.0f, extra);
       gain += extra * cfg.boost;
@@ -389,7 +436,16 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   stats.valid_pixels = valid_pixels;
   stats.input_luma_sigma = high_frequency_sigma(Y, valid);
 
-  cv::Mat protect = build_protection_mask(Y, valid, cfg, &stats, diagnostics);
+  // White noise has the same local-to-global ratio on every wavelet level,
+  // so the finest detail, where structure contributes least, sets it for the
+  // thresholds of all levels and for the structure-protection gradient.
+  cv::Mat noise_scale;
+  if (cfg.wavelet.enabled && cfg.wavelet.local_noise)
+    noise_scale =
+        local_noise_scale(Y - masked_gaussian_blur(Y, valid, 0.75), valid);
+
+  cv::Mat protect =
+      build_protection_mask(Y, valid, cfg, noise_scale, &stats, diagnostics);
   if (protection_mask_out != nullptr) {
     protection_mask_out->resize(r.rows(), r.cols());
     cv::Mat out_view(r.rows(), r.cols(), CV_32F, protection_mask_out->data());
@@ -397,7 +453,8 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   }
 
   cv::Mat Y_denoised = Y.clone();
-  denoise_luma_plane_inplace(Y_denoised, cfg.wavelet, valid, protect);
+  denoise_luma_plane_inplace(Y_denoised, cfg.wavelet, valid, protect,
+                             noise_scale);
   denoise_luma_bilateral_inplace(Y_denoised, cfg.bilateral, valid, protect);
 
   cv::Mat base_weight = 1.0f - cfg.luma_guard_strength * protect;

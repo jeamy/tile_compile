@@ -559,6 +559,8 @@ Config Config::from_yaml(const YAML::Node &node) {
         cfg.luma_denoise.wavelet.soft_k = w["soft_k"].as<float>();
       if (yaml_has_value(w["boost"]))
         cfg.luma_denoise.wavelet.boost = w["boost"].as<float>();
+      if (yaml_has_value(w["local_noise"]))
+        cfg.luma_denoise.wavelet.local_noise = w["local_noise"].as<bool>();
     }
 
     if (yaml_has_value(ld["bilateral"])) {
@@ -1310,6 +1312,8 @@ YAML::Node Config::to_yaml() const {
   node["luma_denoise"]["wavelet"]["threshold_scale"] =
       luma_denoise.wavelet.threshold_scale;
   node["luma_denoise"]["wavelet"]["soft_k"] = luma_denoise.wavelet.soft_k;
+  node["luma_denoise"]["wavelet"]["local_noise"] =
+      luma_denoise.wavelet.local_noise;
   node["luma_denoise"]["bilateral"]["enabled"] = luma_denoise.bilateral.enabled;
   node["luma_denoise"]["bilateral"]["sigma_spatial"] =
       luma_denoise.bilateral.sigma_spatial;
@@ -2479,7 +2483,8 @@ std::string get_schema_json() {
                         "enabled":{"type":"boolean"},
                         "levels":{"type":"integer","minimum":1,"maximum":8},
                         "threshold_scale":{"type":"number","exclusiveMinimum":0},
-                        "soft_k":{"type":"number","exclusiveMinimum":0}}},
+                        "soft_k":{"type":"number","exclusiveMinimum":0},
+                        "local_noise":{"type":"boolean","default":false}}},
                       "bilateral":{"type":"object","description":"Edge-preserving spatial smoothing applied after the wavelet stage. The wavelet reconstruction always adds back its coarsest approximation level unmodified, which still carries real background noise no amount of wavelet levels/threshold_scale removes; bilateral targets that residual directly. Off by default.","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "sigma_spatial":{"type":"number","exclusiveMinimum":0,"maximum":64},
