@@ -5,10 +5,14 @@
 // .. MULTIBAND) with frames synthesised from an analytic ground-truth scene,
 // then checks the plan section 3.2 synthetic gates against that ground truth:
 //
-//   * photometric aperture-flux scatter < 0.5 % on the G/luma plane
-//     (< 2 % on the sparse R/B CFA planes -- sampling-limited, see below)
-//   * star centroid error               < 0.1 output px (median, all channels)
-//   * multiband is not a FWHM regression against raw-forward-drizzle
+//   * star centroid error < 0.1 output px on every star (bright and faint)
+//   * aperture flux: per-channel systematic bounded, every bright star within
+//     0.75 % of it (0.5 % with clipping off), kernel-only systematic < 0.2 %
+//   * raw FWHM within 2 % of the analytic expectation; multiband is not a
+//     FWHM regression against raw
+// on two geometries: the native grid with pixfrac 1.0 and the production
+// default (internal_scale 2, output_scale 1, pixfrac 0.8), the latter also
+// with clipping off to separate kernel error from clipping bias.
 //
 // The synthesiser is deliberately INDEPENDENT of the reconstruction kernel
 // (plan 21.2): stars are analytic Gaussians whose observed profile is obtained
@@ -29,11 +33,13 @@
 //                       GBRG Bayer sampling.
 //                       DEFERRED: local warp field, spatially variable PSF,
 //                       hotpix/cosmic rays, known-bad frames, RGGB/BGGR/GRBG,
-//                       MONO one-plane fixture.
+//                       MONO one-plane fixture, output_scale 2 (the
+//                       delivered v2 path rejects it).
 //   21.3 metrics      : flux error, centroid error, matched FWHM (multiband vs
 //                       raw).
 //                       DEFERRED: MTF50, background RMS vs GT, colour difference,
-//                       seam/support error, bootstrap CIs.
+//                       seam/support error, bootstrap CIs, a scene with detail
+//                       for multiband to recover (here it matches raw).
 // The deferred items are tracked in the M9 open list of the Entwicklungsprotokoll.
 
 #include "../apps/runner_forward_drizzle.hpp"
@@ -108,11 +114,15 @@ Scene make_scene(int W, int H) {
   sc.W = W;
   sc.H = H;
   // Deterministic star field: a spread of subpixel positions, fluxes and
-  // colours. Bright stars (index < 8) are the photometry/centroid sample.
+  // colours. Bright stars (index < 8) are the photometry/centroid sample;
+  // faint ones (index >= 8) carry the centroid gate at lower SNR. They sit at
+  // least 25 px from any bright star, outside its 14 px aperture; a bright
+  // star's wing can still reach a faint star's background annulus (16-21 px),
+  // which is why the faint flux bound is only a sanity check.
   const double px[] = {31.35, 118.7, 74.15, 46.8, 132.25, 92.6, 58.4, 104.9,
-                       26.6,  140.1, 83.3,  67.75, 49.5,  123.4};
+                       24.0,  140.1, 83.3,  67.75, 49.5,  123.4};
   const double py[] = {40.6,  33.25, 71.5,  118.8, 96.4,  128.15, 54.9, 88.35,
-                       109.7, 121.6, 21.4,  142.3, 79.1,  61.2};
+                       146.0, 121.6, 21.4,  142.3, 79.1,  61.2};
   // Bright sample (index < 8) is deliberately very high SNR: the plan 3.2
   // synthetic flux gate (< 0.5 %) is a statement about reconstruction-method
   // error, so photon shot noise on these stars must sit well below it.
@@ -262,7 +272,9 @@ Meas measure_star(const Matrix2Df &img, double x_true, double y_true,
                   double r_ap = 14.0) {
   Meas m;
   const double bg = annulus_background(img, x_true, y_true, r_ap + 2.0, r_ap + 7.0);
-  double sum = 0, sx = 0, sy = 0, s2 = 0;
+  // Flux sums every pixel (noise is symmetric about the background); the
+  // centroid and second moment weight only positive residuals.
+  double flux = 0, sum = 0, sx = 0, sy = 0, s2 = 0;
   const int lo_x = std::max(0, int(std::floor(x_true - r_ap)));
   const int hi_x = std::min(int(img.cols()) - 1, int(std::ceil(x_true + r_ap)));
   const int lo_y = std::max(0, int(std::floor(y_true - r_ap)));
@@ -274,6 +286,7 @@ Meas measure_star(const Matrix2Df &img, double x_true, double y_true,
       if (d > r_ap || !std::isfinite(img(y, x)))
         continue;
       const double v = double(img(y, x)) - bg;
+      flux += v;
       if (v <= 0.0)
         continue;
       sum += v;
@@ -283,7 +296,7 @@ Meas measure_star(const Matrix2Df &img, double x_true, double y_true,
     }
   if (sum <= 0.0)
     return m;
-  m.flux = sum;
+  m.flux = flux;
   m.cx = sx / sum;
   m.cy = sy / sum;
   // Gaussian FWHM from the second moment: sigma^2 = <r^2>/2.
@@ -300,6 +313,13 @@ double median(std::vector<double> v) {
   return v[v.size() / 2];
 }
 
+struct FixtureOptions {
+  int internal_scale = 1;
+  int output_scale = 1;
+  double pixfrac = 1.0;
+  std::string reconstruction_extra; // appended under `reconstruction:`
+};
+
 struct Fixture {
   core::AtomicOutput staging{fs::temp_directory_path() / "fd-synth-quality"};
   fs::path dir = staging.path();
@@ -310,12 +330,12 @@ struct Fixture {
   int nframes = 36;
   int W = 176, H = 176;
 
-  Fixture() {
+  explicit Fixture(const FixtureOptions &opt = {}) {
     fs::create_directories(dir / "artifacts");
     fs::create_directories(dir / "logs");
     scene = make_scene(W, H);
 
-    const std::string yaml = R"(astrometry:
+    std::string yaml = R"(astrometry:
   enabled: false
 bge:
   method: none
@@ -330,9 +350,9 @@ runtime_limits:
   memory_budget: 64
 reconstruction:
   drizzle:
-    internal_scale: 1
-    output_scale: 1
-    pixfrac: 1.0
+    internal_scale: @IS@
+    output_scale: @OS@
+    pixfrac: @PF@
     memory_budget_mb: 64
     chunk_rows: 24
   coverage_gate:
@@ -343,6 +363,17 @@ reconstruction:
   diagnostics:
     level: full
 )";
+    auto subst = [&yaml](const std::string &key, const std::string &val) {
+      yaml.replace(yaml.find(key), key.size(), val);
+    };
+    subst("@IS@", std::to_string(opt.internal_scale));
+    subst("@OS@", std::to_string(opt.output_scale));
+    {
+      std::ostringstream pf;
+      pf << opt.pixfrac;
+      subst("@PF@", pf.str());
+    }
+    yaml += opt.reconstruction_extra;
     core::write_text_atomic(dir / "config.yaml", yaml);
     cfg = config::Config::from_yaml_text(yaml);
 
@@ -355,8 +386,8 @@ reconstruction:
     plan.source_height = plan.canvas_height_native = H;
     plan.color_mode = ColorMode::OSC;
     plan.bayer_pattern = BayerPattern::GBRG;
-    plan.internal_scale = 1;
-    plan.output_scale = 1;
+    plan.internal_scale = opt.internal_scale;
+    plan.output_scale = opt.output_scale;
 
     cache = std::make_unique<runner::RunnerFrameCache>(
         dir / "cache/normalized_frames", nframes, H, W);
@@ -398,12 +429,47 @@ reconstruction:
   }
 };
 
-} // namespace
+// ---- gates ------------------------------------------------------------------
 
-TEST_CASE("forward drizzle synthetic quality: aperture flux and centroid match "
-          "the analytic ground truth (plan 3.2 / 21)",
-          "[synthetic-quality]") {
-  Fixture f;
+// Observed FWHM the RAW candidate should reproduce: the scene PSF convolved
+// with the source pixel box and a pixel-sized drop footprint (sigma^2 += 1/12
+// each). Measured raw FWHM sits within 1 % of it for pixfrac 1.0 and 0.8.
+double expected_raw_fwhm(const Scene &sc) {
+  const double s = sc.sigma_eff();
+  return 2.3548200 * std::sqrt(s * s + 2.0 / 12.0);
+}
+
+struct Gates {
+  // bright sample (index < 8), per channel
+  double flux_systematic;   // |median(measured/true) - 1|
+  double flux_star_max_dev; // max over stars |ratio/median - 1|
+  double centroid_median;   // output px, all channels
+  double centroid_max;      // output px, all channels
+  // faint sample (index >= 8), per channel
+  double faint_centroid_max;
+  double faint_flux_max_dev; // |measured/true - 1| per star
+};
+
+// Library-default clipping (3 sigma). Clipping trims the steep, dithered wings
+// of a well-sampled star: about -1 % aperture flux on the sparse R/B planes and
+// -0.3..-0.5 % on G at this PSF, measured on both geometries (the noclip
+// case shows the kernel itself conserves flux to 0.03 %). The systematic gate
+// bounds that loss; the per-star gate is the plan's 0.5 % plus the clipping's
+// sub-pixel-phase dependence (measured max 0.44 %).
+constexpr Gates kClippedGates{0.015, 0.0075, 0.05, 0.1, 0.1, 0.06};
+// Clipping off: the drizzle kernel alone. Measured systematic <= 0.03 %,
+// per-star max 0.18 %.
+constexpr Gates kNoClipGates{0.002, 0.005, 0.05, 0.1, 0.1, 0.06};
+
+const std::string kNoClipYaml = R"(  clipping:
+    clip_sigma_low: 1000
+    clip_sigma_high: 1000
+    shared_frame_rejection: false
+    bimodal_veto: false
+)";
+
+void check_quality(const FixtureOptions &opt, const Gates &g) {
+  Fixture f(opt);
   std::ostringstream log;
   const bool ok = f.run(log);
   if (!ok)
@@ -416,10 +482,10 @@ TEST_CASE("forward drizzle synthetic quality: aperture flux and centroid match "
 
   // Flux / centroid gates are measured on the RAW forward-drizzle candidate:
   // that is the flux-faithful path (the drizzle kernel's area identity),
-  // whereas multiband deliberately redistributes local detail. FWHM is the
-  // multiband-vs-raw comparison.
-  std::vector<double> centroid_err;                 // output px, all channels
-  std::array<std::vector<double>, 3> flux_ratio;    // per channel: measured/true
+  // whereas multiband deliberately redistributes local detail. FWHM is checked
+  // absolutely on raw and as multiband-vs-raw.
+  std::vector<double> centroid_err;              // output px, all channels
+  std::array<std::vector<double>, 3> flux_ratio; // per channel: measured/true
   std::vector<double> fwhm_raw, fwhm_mb;
 
   for (int c = 0; c < 3; ++c) {
@@ -433,59 +499,83 @@ TEST_CASE("forward drizzle synthetic quality: aperture flux and centroid match "
     REQUIRE(mb.cols() == f.W);
 
     for (size_t si = 0; si < f.scene.stars.size(); ++si) {
-      if (si >= 8)
-        break; // bright photometry/centroid sample only
       const auto &st = f.scene.stars[si];
       const double f_true = cc[c] == CfaChannel::R   ? st.flux_r
                             : cc[c] == CfaChannel::B ? st.flux_b
-                                                    : st.flux_g;
+                                                     : st.flux_g;
       const Meas mraw = measure_star(raw, st.x, st.y);
-      const Meas mmb = measure_star(mb, st.x, st.y);
       REQUIRE(mraw.ok);
+      const double cerr = std::hypot(mraw.cx - st.x, mraw.cy - st.y);
+      if (si >= 8) {
+        // Faint sample: the plan's centroid gate at lower SNR, and a flux
+        // sanity bound (background/noise-limited, not a photometry gate).
+        INFO(ch[c] << " faint star " << si << " centroid=" << cerr
+                   << " flux ratio=" << mraw.flux / f_true);
+        CHECK(cerr < g.faint_centroid_max);
+        CHECK(std::abs(mraw.flux / f_true - 1.0) < g.faint_flux_max_dev);
+        continue;
+      }
+      const Meas mmb = measure_star(mb, st.x, st.y);
       REQUIRE(mmb.ok);
       flux_ratio[c].push_back(mraw.flux / f_true);
-      centroid_err.push_back(std::hypot(mraw.cx - st.x, mraw.cy - st.y));
+      centroid_err.push_back(cerr);
       fwhm_raw.push_back(mraw.fwhm);
       fwhm_mb.push_back(mmb.fwhm);
     }
   }
 
-  // ---- centroid: plan 3.2 absolute gate (synthetic warps) ------------------
+  // ---- centroid: plan 3.2 gate (< 0.1 output px) on every star -------------
   const double centroid_med = median(centroid_err);
-  INFO("median centroid error (output px) = " << centroid_med);
-  REQUIRE(centroid_med < 0.1);
+  const double centroid_max = *std::max_element(centroid_err.begin(), centroid_err.end());
+  INFO("centroid error (output px) median=" << centroid_med << " max=" << centroid_max);
+  CHECK(centroid_med < g.centroid_median);
+  CHECK(centroid_max < g.centroid_max);
 
-  // ---- flux: plan 3.2 photometric gate ------------------------------------
-  // A common systematic (3x3 box integration + finite aperture) is divided out;
-  // the photometric error is the residual per-star scatter about the channel's
-  // own median ratio. The G plane is the OSC luma carrier and the one aperture
-  // photometry (PCC) actually uses -- it must meet the plan's 0.5 %. R and B
-  // are the sparse CFA planes sampled on a 2-px sub-lattice; their per-star
-  // scatter is sampling-limited, not a reconstruction error, and is held to a
-  // looser 2 %. All three must be free of a large systematic (aperture wide
-  // enough that flux is conserved).
-  auto scatter = [](const std::vector<double> &r) {
-    const double m = median(r);
-    std::vector<double> d;
-    for (double v : r)
-      d.push_back(std::abs(v / m - 1.0));
-    return median(d);
-  };
+  // ---- flux: systematic per channel and every star's deviation from it -----
   for (int c = 0; c < 3; ++c) {
     REQUIRE(flux_ratio[c].size() == 8u);
     const double med = median(flux_ratio[c]);
-    const double sc = scatter(flux_ratio[c]);
-    INFO(ch[c] << " flux ratio median=" << med << " scatter=" << sc);
-    REQUIRE(std::abs(med - 1.0) < 0.05);
-    REQUIRE(sc < (c == 1 ? 0.005 : 0.02));
+    double max_dev = 0.0;
+    for (double r : flux_ratio[c])
+      max_dev = std::max(max_dev, std::abs(r / med - 1.0));
+    INFO(ch[c] << " flux ratio median=" << med << " max star deviation=" << max_dev);
+    CHECK(std::abs(med - 1.0) < g.flux_systematic);
+    CHECK(max_dev < g.flux_star_max_dev);
   }
 
-  // ---- FWHM: multiband is not a regression against raw --------------------
+  // ---- FWHM: raw against the analytic expectation, multiband against raw ---
   // Plan 3.2 asks for multiband >= 5 % better on matched real stars; that
-  // comparison needs the prewarp uniform/raw reference. On this
-  // smooth analytic set multiband has little detail to recover, so the fixture
-  // only guards against a regression.
+  // comparison needs the prewarp uniform/raw reference. On this smooth
+  // analytic set multiband has nothing to recover (it matches raw to 0.1 %),
+  // so the fixture only guards against a regression; it cannot tell a working
+  // multiband from a pass-through.
   const double med_raw = median(fwhm_raw), med_mb = median(fwhm_mb);
-  INFO("median FWHM raw=" << med_raw << " multiband=" << med_mb);
-  REQUIRE(med_mb <= med_raw * 1.02);
+  const double expected = expected_raw_fwhm(f.scene);
+  INFO("median FWHM raw=" << med_raw << " multiband=" << med_mb
+                          << " expected raw=" << expected);
+  CHECK(std::abs(med_raw / expected - 1.0) < 0.02);
+  CHECK(med_mb <= med_raw * 1.02);
+}
+
+} // namespace
+
+// Output scale 2 is not covered: the delivered v2 path rejects it
+// (FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED), although the config accepts it.
+
+TEST_CASE("forward drizzle synthetic quality: native grid, pixfrac 1.0 "
+          "(plan 3.2 / 21)",
+          "[synthetic-quality]") {
+  check_quality({1, 1, 1.0, ""}, kClippedGates);
+}
+
+TEST_CASE("forward drizzle synthetic quality: production geometry, internal "
+          "scale 2, pixfrac 0.8 (plan 3.2 / 21)",
+          "[synthetic-quality]") {
+  check_quality({2, 1, 0.8, ""}, kClippedGates);
+}
+
+TEST_CASE("forward drizzle synthetic quality: clipping off, the kernel "
+          "conserves aperture flux (plan 3.2 / 21)",
+          "[synthetic-quality]") {
+  check_quality({2, 1, 0.8, kNoClipYaml}, kNoClipGates);
 }
