@@ -64,7 +64,9 @@ erzeugen. Bei grenzwertiger Abdeckung sind die dokumentierten Abhilfen global
 `internal_scale` / `output_scale` in `reconstruction.drizzle`:
 
 - **1 / 1** — Rekonstruktion in nativer Auflösung.
-- **2 / 2** — 2× übersampelte Rekonstruktion und Ausgabe.
+- **2 / 2** — 2× übersampelte Ausgabe: nicht umgesetzt. Die ausgelieferte
+  Forward-Drizzle-v2-Strecke speichert auf dem nativen Raster; die Prüfung
+  der Konfiguration lehnt `output_scale: 2` ab.
 - **2 / 1** (Produktionsstandard) — Rekonstruktion intern in 2×, dann ein
   einzelner deterministischer 2×2-Flächenmittelwert auf native Ausgabe. Der
   empfohlene Modus für kritisch abgetastete Sternfelder.

@@ -51,7 +51,7 @@ TEST_CASE("reconstruction: a full block round-trips through parse (plan 6.1)") {
       "  common_overlap_required_fraction: 0.9\n"
       "  diagnostics:\n    level: full\n"
       "  drizzle:\n"
-      "    internal_scale: 2\n    output_scale: 2\n    kernel: square\n"
+      "    internal_scale: 2\n    output_scale: 1\n    kernel: square\n"
       "    pixfrac: 0.75\n    robust_passes: 3\n    min_clip_contributors: 6\n"
       "    chunk_rows: 128\n    chunk_halo_rows: 4\n    memory_budget_mb: 2048\n"
       "  clipping:\n"
@@ -80,7 +80,7 @@ TEST_CASE("reconstruction: a full block round-trips through parse (plan 6.1)") {
   REQUIRE(r.delete_source_cache_after_run == true);
   REQUIRE(r.common_overlap_required_fraction == 0.9f);
   REQUIRE(r.diagnostics.level == "full");
-  REQUIRE(r.drizzle.output_scale == 2);
+  REQUIRE(r.drizzle.output_scale == 1);
   REQUIRE(r.drizzle.pixfrac == 0.75f);
   REQUIRE(r.drizzle.min_clip_contributors == 6);
   REQUIRE(r.drizzle.chunk_halo_rows == 4);
@@ -126,6 +126,9 @@ TEST_CASE("reconstruction: validation rejects contract violations (plan 6.3)") {
 
   expect_reject("reconstruction:\n  drizzle:\n    internal_scale: 3\n");
   expect_reject("reconstruction:\n  drizzle:\n    internal_scale: 1\n    output_scale: 2\n");
+  // 2/2 is refused as well: the forward drizzle v2 delivery stores on the
+  // native output grid only (FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED at plan time)
+  expect_reject("reconstruction:\n  drizzle:\n    internal_scale: 2\n    output_scale: 2\n");
   expect_reject("reconstruction:\n  drizzle:\n    kernel: gaussian\n");
   expect_reject("reconstruction:\n  drizzle:\n    pixfrac: 1.5\n");
   expect_reject("reconstruction:\n  drizzle:\n    pixfrac: 0.0\n");

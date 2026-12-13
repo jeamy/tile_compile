@@ -1052,7 +1052,7 @@ Controls the Laplacian pyramid for the local quality maps (Source Quality Maps) 
 | `reconstruction.delete_source_cache_after_run` | boolean | `false` | Deletes the source/normalization cache after a successful run (disk space). |
 | `reconstruction.diagnostics.level` | enum | `summary` | Diagnostics verbosity: `summary`, `full`. |
 | `reconstruction.drizzle.internal_scale` | integer | `2` | Internal working scale of the drizzle grid (`1` or `2`). |
-| `reconstruction.drizzle.output_scale` | integer | `1` | Output raster relative to the internal grid (`1` or `2`, `<= internal_scale`). |
+| `reconstruction.drizzle.output_scale` | integer | `1` | Output raster; only `1` (native grid). The delivered forward drizzle v2 path stores on the native output grid; `2` is not implemented and is refused when the configuration is validated, instead of when the drizzle run is planned (`FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED`). |
 | `reconstruction.drizzle.kernel` | enum | `square` | Drizzle kernel; currently only `square`. |
 | `reconstruction.drizzle.pixfrac` | number | `0.8` | Drop-shrink factor of contributions `(0, 1]`. |
 | `reconstruction.drizzle.robust_passes` | integer | `2` | Robust reprojection passes `[1, 6]` (migrated from `clip_iterations`). |

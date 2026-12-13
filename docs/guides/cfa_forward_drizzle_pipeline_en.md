@@ -62,7 +62,9 @@ coverage is marginal the documented remedies are a global `pixfrac = 1.0` or
 `internal_scale` / `output_scale` in `reconstruction.drizzle`:
 
 - **1 / 1** — native-resolution reconstruction.
-- **2 / 2** — 2× supersampled reconstruction and output.
+- **2 / 2** — 2× supersampled output: not implemented. The delivered forward
+  drizzle v2 path stores on the native grid; configuration validation refuses
+  `output_scale: 2`.
 - **2 / 1** (production default) — reconstruct at internal 2×, then a single
   deterministic 2×2 area-average to native output. This is the recommended mode
   for critically sampled star fields.

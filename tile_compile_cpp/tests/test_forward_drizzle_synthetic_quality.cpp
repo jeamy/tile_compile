@@ -33,8 +33,8 @@
 //                       GBRG Bayer sampling.
 //                       DEFERRED: local warp field, spatially variable PSF,
 //                       hotpix/cosmic rays, known-bad frames, RGGB/BGGR/GRBG,
-//                       MONO one-plane fixture, output_scale 2 (the
-//                       delivered v2 path rejects it).
+//                       MONO one-plane fixture (output_scale 2 is refused by
+//                       the configuration: the v2 path does not implement it).
 //   21.3 metrics      : flux error, centroid error, matched FWHM (multiband vs
 //                       raw).
 //                       DEFERRED: MTF50, background RMS vs GT, colour difference,
@@ -74,11 +74,11 @@ struct Star {
 struct Scene {
   int W = 0, H = 0;
   std::vector<Star> stars;
-  // The R/B Bayer sub-lattice samples every 2nd pixel on both axes, so the
-  // observed PSF must be wide enough (here FWHM ~6.9 canvas px) that those
-  // channels are not undersampled -- a sharper PSF makes the R/B aperture flux
-  // depend on sub-lattice phase, which is a CFA sampling limit, not a
-  // reconstruction error, and would defeat the flux gate for the wrong reason.
+  // The R/B Bayer sub-lattice samples every 2nd pixel on both axes. With 36
+  // dithered frames that does not make the R/B aperture flux depend on the
+  // sub-lattice phase: without clipping every star stays within 0.2 % down to
+  // FWHM 3.3 px. What a sharper PSF does change is the clipping loss (see the
+  // sharp-PSF cases at the end). The default keeps FWHM ~6.9 canvas px.
   double sigma_psf = 2.90;       // canvas px  (FWHM ~6.9 px)
   double sigma_intrinsic = 0.35; // canvas px (keeps stars off a pure delta)
   double sky = 5.0;              // flat
@@ -318,6 +318,7 @@ struct FixtureOptions {
   int output_scale = 1;
   double pixfrac = 1.0;
   std::string reconstruction_extra; // appended under `reconstruction:`
+  double sigma_psf = 2.90;          // scene PSF sigma, canvas px
 };
 
 struct Fixture {
@@ -334,6 +335,7 @@ struct Fixture {
     fs::create_directories(dir / "artifacts");
     fs::create_directories(dir / "logs");
     scene = make_scene(W, H);
+    scene.sigma_psf = opt.sigma_psf;
 
     std::string yaml = R"(astrometry:
   enabled: false
@@ -448,6 +450,7 @@ struct Gates {
   // faint sample (index >= 8), per channel
   double faint_centroid_max;
   double faint_flux_max_dev; // |measured/true - 1| per star
+  double fwhm_raw_rel = 0.02; // |raw FWHM / expected - 1|
 };
 
 // Library-default clipping (3 sigma). Clipping trims the steep, dithered wings
@@ -468,7 +471,15 @@ const std::string kNoClipYaml = R"(  clipping:
     bimodal_veto: false
 )";
 
-void check_quality(const FixtureOptions &opt, const Gates &g) {
+struct Quality {
+  std::array<double, 3> flux_median{};  // per channel, bright sample: measured/true
+  std::array<double, 3> flux_max_dev{}; // per channel: max |ratio/median - 1|
+  double centroid_median = 0, centroid_max = 0;  // bright, output px
+  double faint_centroid_max = 0, faint_flux_max_dev = 0;
+  double fwhm_raw = 0, fwhm_multiband = 0, fwhm_expected = 0;
+};
+
+Quality measure_quality(const FixtureOptions &opt) {
   Fixture f(opt);
   std::ostringstream log;
   const bool ok = f.run(log);
@@ -484,6 +495,7 @@ void check_quality(const FixtureOptions &opt, const Gates &g) {
   // that is the flux-faithful path (the drizzle kernel's area identity),
   // whereas multiband deliberately redistributes local detail. FWHM is checked
   // absolutely on raw and as multiband-vs-raw.
+  Quality q;
   std::vector<double> centroid_err;              // output px, all channels
   std::array<std::vector<double>, 3> flux_ratio; // per channel: measured/true
   std::vector<double> fwhm_raw, fwhm_mb;
@@ -509,10 +521,9 @@ void check_quality(const FixtureOptions &opt, const Gates &g) {
       if (si >= 8) {
         // Faint sample: the plan's centroid gate at lower SNR, and a flux
         // sanity bound (background/noise-limited, not a photometry gate).
-        INFO(ch[c] << " faint star " << si << " centroid=" << cerr
-                   << " flux ratio=" << mraw.flux / f_true);
-        CHECK(cerr < g.faint_centroid_max);
-        CHECK(std::abs(mraw.flux / f_true - 1.0) < g.faint_flux_max_dev);
+        q.faint_centroid_max = std::max(q.faint_centroid_max, cerr);
+        q.faint_flux_max_dev =
+            std::max(q.faint_flux_max_dev, std::abs(mraw.flux / f_true - 1.0));
         continue;
       }
       const Meas mmb = measure_star(mb, st.x, st.y);
@@ -523,44 +534,61 @@ void check_quality(const FixtureOptions &opt, const Gates &g) {
       fwhm_mb.push_back(mmb.fwhm);
     }
   }
-
-  // ---- centroid: plan 3.2 gate (< 0.1 output px) on every star -------------
-  const double centroid_med = median(centroid_err);
-  const double centroid_max = *std::max_element(centroid_err.begin(), centroid_err.end());
-  INFO("centroid error (output px) median=" << centroid_med << " max=" << centroid_max);
-  CHECK(centroid_med < g.centroid_median);
-  CHECK(centroid_max < g.centroid_max);
-
-  // ---- flux: systematic per channel and every star's deviation from it -----
+  q.centroid_median = median(centroid_err);
+  q.centroid_max = *std::max_element(centroid_err.begin(), centroid_err.end());
   for (int c = 0; c < 3; ++c) {
     REQUIRE(flux_ratio[c].size() == 8u);
-    const double med = median(flux_ratio[c]);
-    double max_dev = 0.0;
+    q.flux_median[c] = median(flux_ratio[c]);
     for (double r : flux_ratio[c])
-      max_dev = std::max(max_dev, std::abs(r / med - 1.0));
-    INFO(ch[c] << " flux ratio median=" << med << " max star deviation=" << max_dev);
-    CHECK(std::abs(med - 1.0) < g.flux_systematic);
-    CHECK(max_dev < g.flux_star_max_dev);
+      q.flux_max_dev[c] = std::max(q.flux_max_dev[c], std::abs(r / q.flux_median[c] - 1.0));
   }
+  q.fwhm_raw = median(fwhm_raw);
+  q.fwhm_multiband = median(fwhm_mb);
+  q.fwhm_expected = expected_raw_fwhm(f.scene);
+  return q;
+}
 
+std::string describe(const Quality &q) {
+  char buf[512];
+  std::snprintf(buf, sizeof buf,
+                "flux median R %.4f G %.4f B %.4f, max star dev R %.4f G %.4f B %.4f; "
+                "centroid median %.4f max %.4f; faint centroid max %.4f flux dev %.4f; "
+                "FWHM raw %.3f multiband %.3f expected %.3f",
+                q.flux_median[0], q.flux_median[1], q.flux_median[2], q.flux_max_dev[0],
+                q.flux_max_dev[1], q.flux_max_dev[2], q.centroid_median, q.centroid_max,
+                q.faint_centroid_max, q.faint_flux_max_dev, q.fwhm_raw, q.fwhm_multiband,
+                q.fwhm_expected);
+  return buf;
+}
+
+Quality check_quality(const FixtureOptions &opt, const Gates &g) {
+  const Quality q = measure_quality(opt);
+  INFO(describe(q));
+  // ---- centroid: plan 3.2 gate (< 0.1 output px) on every star -------------
+  CHECK(q.centroid_median < g.centroid_median);
+  CHECK(q.centroid_max < g.centroid_max);
+  CHECK(q.faint_centroid_max < g.faint_centroid_max);
+  CHECK(q.faint_flux_max_dev < g.faint_flux_max_dev);
+  // ---- flux: systematic per channel and every star's deviation from it -----
+  for (int c = 0; c < 3; ++c) {
+    CHECK(std::abs(q.flux_median[c] - 1.0) < g.flux_systematic);
+    CHECK(q.flux_max_dev[c] < g.flux_star_max_dev);
+  }
   // ---- FWHM: raw against the analytic expectation, multiband against raw ---
   // Plan 3.2 asks for multiband >= 5 % better on matched real stars; that
   // comparison needs the prewarp uniform/raw reference. On this smooth
   // analytic set multiband has nothing to recover (it matches raw to 0.1 %),
   // so the fixture only guards against a regression; it cannot tell a working
   // multiband from a pass-through.
-  const double med_raw = median(fwhm_raw), med_mb = median(fwhm_mb);
-  const double expected = expected_raw_fwhm(f.scene);
-  INFO("median FWHM raw=" << med_raw << " multiband=" << med_mb
-                          << " expected raw=" << expected);
-  CHECK(std::abs(med_raw / expected - 1.0) < 0.02);
-  CHECK(med_mb <= med_raw * 1.02);
+  CHECK(std::abs(q.fwhm_raw / q.fwhm_expected - 1.0) < g.fwhm_raw_rel);
+  CHECK(q.fwhm_multiband <= q.fwhm_raw * 1.02);
+  return q;
 }
 
 } // namespace
 
-// Output scale 2 is not covered: the delivered v2 path rejects it
-// (FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED), although the config accepts it.
+// Output scale 2 is not covered: the delivered v2 path does not implement it
+// (FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED) and the configuration refuses it.
 
 TEST_CASE("forward drizzle synthetic quality: native grid, pixfrac 1.0 "
           "(plan 3.2 / 21)",
@@ -578,4 +606,55 @@ TEST_CASE("forward drizzle synthetic quality: clipping off, the kernel "
           "conserves aperture flux (plan 3.2 / 21)",
           "[synthetic-quality]") {
   check_quality({2, 1, 0.8, kNoClipYaml}, kNoClipGates);
+}
+
+
+// ---- a sharper PSF: the clipping loss grows --------------------------------
+//
+// Measured aperture flux of the bright sample (median measured/true, R/G/B),
+// production geometry (2/1, pixfrac 0.8), against the scene FWHM:
+//
+//   FWHM   clip 3 sigma (library)   clip 4 sigma (tile_compile.yaml)   off
+//   3.3    0.943 0.977 0.945        0.969 0.989 0.971                  >= 0.999
+//   4.2    0.970 0.987 0.971        0.986 0.994 0.986                  >= 0.999
+//   5.1    0.982 0.991 0.981        0.992 0.996 0.992                  >= 0.9995
+//   6.9    0.992 0.995 0.991        0.997 0.998 0.997                  >= 0.9998
+//
+// Sigma clipping trims a star's steep, dithered core and wings, and more so
+// the steeper they are; R and B, sampled on the sparse sub-lattice, lose about
+// twice what G loses. That is a colour error of every star (R/G and B/G about
+// -0.8 % at FWHM 4.2 with 4 sigma, -1.7 % with 3 sigma; -2 % and -3.4 % at
+// FWHM 3.3) which PCC, fitting star colours, carries into the whole image. The kernel alone conserves flux at
+// every FWHM. The raw FWHM without clipping lies 1.8 % (FWHM 4.2) to 3 % (3.3)
+// above the analytic expectation; clipping narrows it.
+
+constexpr double kSharpSigmaPsf = 1.7; // FWHM ~4.2 canvas px
+
+const std::string kClip4Yaml = R"(  clipping:
+    clip_sigma_low: 4
+    clip_sigma_high: 4
+)";
+
+TEST_CASE("forward drizzle synthetic quality: sharp PSF (FWHM 4.2), clipping "
+          "at 4 sigma loses about 1.4 % on R/B and 0.6 % on G",
+          "[synthetic-quality]") {
+  // Measured: flux 0.986/0.994/0.986, max star deviation 0.6 %, centroid
+  // median 0.016 max 0.035, raw FWHM 4.236 against 4.199.
+  constexpr Gates g{0.02, 0.01, 0.05, 0.1, 0.1, 0.06, 0.02};
+  const Quality q = check_quality({2, 1, 0.8, kClip4Yaml, kSharpSigmaPsf}, g);
+  INFO(describe(q));
+  // The loss is real, not noise, and larger on the sparse R/B planes.
+  CHECK(q.flux_median[0] < 0.995);
+  CHECK(q.flux_median[2] < 0.995);
+  CHECK(q.flux_median[0] < q.flux_median[1]);
+  CHECK(q.flux_median[2] < q.flux_median[1]);
+}
+
+TEST_CASE("forward drizzle synthetic quality: sharp PSF (FWHM 4.2), clipping "
+          "off, the kernel still conserves aperture flux",
+          "[synthetic-quality]") {
+  // Measured: flux 0.9996/0.9998/0.9994, max star deviation 0.17 %, raw FWHM
+  // 4.276 against 4.199 (+1.8 %).
+  constexpr Gates g{0.002, 0.005, 0.05, 0.1, 0.1, 0.06, 0.03};
+  check_quality({2, 1, 0.8, kNoClipYaml, kSharpSigmaPsf}, g);
 }

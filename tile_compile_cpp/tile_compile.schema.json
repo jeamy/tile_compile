@@ -937,9 +937,9 @@
             "output_scale": {
               "type": "integer",
               "enum": [
-                1,
-                2
+                1
               ],
+              "description": "Output raster relative to the native grid. Only 1: the forward drizzle v2 delivery stores on the native output grid; 2 is not implemented and is refused when the configuration is validated.",
               "default": 1
             },
             "kernel": {

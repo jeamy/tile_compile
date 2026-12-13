@@ -1073,7 +1073,7 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 | `reconstruction.delete_source_cache_after_run` | boolean | `false` | Loescht den Quell-/Normalisierungs-Cache nach erfolgreichem Lauf (Plattenplatz). |
 | `reconstruction.diagnostics.level` | enum | `summary` | Diagnoseumfang: `summary`, `full`. |
 | `reconstruction.drizzle.internal_scale` | integer | `2` | Interner Arbeits-Scale des Drizzle-Grids (`1` oder `2`). |
-| `reconstruction.drizzle.output_scale` | integer | `1` | Ausgaberaster relativ zum internen Grid (`1` oder `2`, `<= internal_scale`). |
+| `reconstruction.drizzle.output_scale` | integer | `1` | Ausgaberaster; nur `1` (natives Raster). Die ausgelieferte Forward-Drizzle-v2-Strecke speichert auf dem nativen Ausgaberaster; `2` ist nicht umgesetzt und wird schon bei der Prüfung der Konfiguration abgelehnt, statt erst beim Planen des Drizzle-Laufs (`FDV2_PROD_OUTPUT_SCALE_UNSUPPORTED`). |
 | `reconstruction.drizzle.kernel` | enum | `square` | Drizzle-Kernel; aktuell nur `square`. |
 | `reconstruction.drizzle.pixfrac` | number | `0.8` | Tropfen-Schrumpffaktor der Beitraege `(0, 1]`. |
 | `reconstruction.drizzle.robust_passes` | integer | `2` | Robuste Reprojektions-Durchlaeufe `[1, 6]` (migriert von `clip_iterations`). |
