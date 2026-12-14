@@ -389,14 +389,14 @@ reconstruction:
     pixfrac: 0.6
     robust_passes: 4
     min_clip_contributors: 5
-    # See tile_compile.yaml: needs clip 4/4, multiband enabled, CUDA recommended.
+    # See tile_compile.yaml: needs a wide symmetric clip (5/5 there), multiband enabled, CUDA recommended.
     full_frame_estimator: true
     chunk_rows: 0
     chunk_halo_rows: -1
     memory_budget_mb: 0
   clipping:
-    clip_sigma_low: 4.0
-    clip_sigma_high: 4.0
+    clip_sigma_low: 5.0
+    clip_sigma_high: 5.0
   coverage_gate:
     min_frames: 2
     min_supported_fraction: 0.995

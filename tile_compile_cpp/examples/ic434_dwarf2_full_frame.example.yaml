@@ -1,10 +1,9 @@
 # IC 434 (Horsehead Nebula / Flame Nebula region, Alnitak), DWARF II, OSC -- 359 x 15 s lights, gain 80.
 #
-# The shipped tile_compile.yaml default plus the calibration this dataset needs,
-# with three changes since 2026-12-14: clip bounds 5/5 instead of 4/4, and
-# luma_denoise and chroma_denoise on. These are the settings of the run
+# The shipped tile_compile.yaml default (clip bounds 5/5 since 2026-12-14) plus
+# the calibration this dataset needs, with luma_denoise and chroma_denoise on. These are the settings of the run
 # ic434a_20261123_203422, which the current code reproduces bit for bit.
-# Measured on the finished image against the plain default (clip 4/4, no
+# Measured on the finished image against the earlier default (clip 4/4, no
 # denoise): sky noise 0.0083 -> 0.0015, nebula SNR 2.0 -> 11.6, star FWHM and
 # colour unchanged; clip 5/5 alone gives 9 % less pixel noise in the linear stack.
 # Real dark master used on this dataset: 15 s / gain 80. Adapt the placeholder
@@ -284,7 +283,7 @@ reconstruction:
     robust_passes: 4
     min_clip_contributors: 5
     # All frames (not only the ~64 hash-selected reservoir frames) determine the
-    # value. Needs the wide symmetric clip below (4/4), reconstruction.multiband.
+    # value. Needs the wide symmetric clip below (5/5), reconstruction.multiband.
     # enabled and, for sane runtimes, a CUDA device (host kernel ~25x slower).
     full_frame_estimator: true
     chunk_rows: 0

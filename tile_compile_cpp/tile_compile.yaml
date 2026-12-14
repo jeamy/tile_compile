@@ -280,15 +280,18 @@ reconstruction:
     robust_passes: 4
     min_clip_contributors: 5
     # All frames (not only the ~64 hash-selected reservoir frames) determine the
-    # value. Needs the wide symmetric clip below (4/4), reconstruction.multiband.
+    # value. Needs the wide symmetric clip below (5/5), reconstruction.multiband.
     # enabled and, for sane runtimes, a CUDA device (host kernel ~25x slower).
     full_frame_estimator: true
     chunk_rows: 0
     chunk_halo_rows: -1
     memory_budget_mb: 0
   clipping:
-    clip_sigma_low: 4
-    clip_sigma_high: 4
+    # 5/5 since 2026-12-14 (was 4/4): measured on M42, IC434 and M31, 4/4 gave
+    # 9-13 % more pixel noise in the linear stack and cut 1.5-2.5 % of the star
+    # flux (up to 7.6 % on single stars); 5/5 let no satellite trail through on M31.
+    clip_sigma_low: 5
+    clip_sigma_high: 5
     shared_frame_rejection: true
     shared_frame_rejection_consensus: 0.5
     # See docs/dynamic_boost_implementierungsplan_2026-09-19_de.md: a coherent

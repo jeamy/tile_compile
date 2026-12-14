@@ -33,9 +33,12 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
 
   **Shipped defaults:** `tile_compile.yaml` and this file now enable
   `reconstruction.drizzle.full_frame_estimator: true` with
-  `reconstruction.clipping.clip_sigma_low/high: 4/4` (code and schema default
-  stay `false` and `3.0`, so configs that omit the keys keep the legacy
-  behaviour). The mode needs `reconstruction.multiband.enabled`, costs about
+  `reconstruction.clipping.clip_sigma_low/high: 5/5` (4/4 until 2026-12-14;
+  code and schema default stay `false` and `3.0`, so configs that omit the
+  keys keep the legacy behaviour). Measured on M42, IC434 and M31, 4/4 gave
+  9-13 % more pixel noise in the linear stack and cut 1.5-2.5 % of the star
+  flux (up to 7.6 % on single stars); with 5/5 no satellite trail came
+  through on M31. The mode needs `reconstruction.multiband.enabled`, costs about
   +65 to +70 % FORWARD_DRIZZLE time and is ~25x slower on the host kernel, so
   keep it for CUDA runs; the runner warns when no CUDA device is used.
 
@@ -49,15 +52,14 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   10 s, gain 60; M31, 645 lights, gain 80) with the pilot + full-frame
   estimator enabled: `reconstruction.drizzle.full_frame_estimator: true` and
   the wide, symmetric clip bounds it needs (`reconstruction.clipping.
-  clip_sigma_low` / `clip_sigma_high` both `4`; `5` in the M42 profiles,
-  see below). All frames, not only the
+  clip_sigma_low` / `clip_sigma_high` both `5`). All frames, not only the
   hash-selected reservoir (about 64 per pixel), determine the pixel value.
   Against a matched control with the same config and
   `full_frame_estimator: false`: M42 sky sigma 1.47 to 0.57, faint-nebula
   contrast in the HMS product 5.9/6.4 to 12.6/14.0; M31 sky sigma 2.26 to
   0.95, faint outer-arm contrast 4.2/4.0 to 8.4/8.0. The mode costs about
   +65 to +70 % FORWARD_DRIZZLE time (Q maps for all frames); it is off in
-  the code/schema defaults but enabled (with clip 4/4) in the shipped
+  the code/schema defaults but enabled (with clip 5/5) in the shipped
   `tile_compile.yaml`. Adapt the placeholder
   paths (`/path/to/...` for the dark master and the astap/siril data) before
   running. Background and measurements:
@@ -71,22 +73,31 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   sky noise of the HMS product drops by 43 % against the reference and the
   nebula SNR rises from 19 to 34; star width, colour and the core stay as
   they were.
+  Since 2026-12-14 the M31 profiles use the settings of the run
+  `M31_F2_20261123_182507` (`pixfrac: 1`, clip `5/5`, luma and chroma
+  denoise on, chroma after PCC, colour-cast correction off) with
+  `target_bg: 0.12`; the current code reproduces that run bit for bit. With
+  the same post-processing, `pixfrac: 0.8` + clip `4/4` gave sky noise
+  +26 % and outer-arm SNR 20.9 -> 15.1. The earlier M31 post-processing
+  (chroma denoise on the linear image with extended-source protection and
+  large-scale bias, colour-cast correction, PCC chroma 0.7) lowered the sky
+  noise further but flattened the dust lanes by 18 %.
 
 - `m42_dwarf2_full_frame.demo.yaml`, `m31_dwarf2_full_frame.demo.yaml`
   Ready-to-run copies of the two profiles above with the dark master and
   astap/siril paths of the development machine filled in; otherwise
   identical. They started as the configs of the 2026-09-27 CUDA validation
-  runs (backend `cuda_v2`, chroma and luma denoise off); the M42 demo has
-  followed the M42 profile's changes of 2026-12-13. The paths exist only
+  runs (backend `cuda_v2`, chroma and luma denoise off); both have
+  followed their profile's changes of 2026-12-13/14. The paths exist only
   on that machine; elsewhere start from the `.example.yaml` files.
 
 - `ic434_dwarf2_full_frame.example.yaml`, `ic434_dwarf2_full_frame.demo.yaml`
   Third reference dataset (IC 434 / Horsehead-Flame region, Alnitak; 359 x 15 s,
-  gain 80): the shipped `tile_compile.yaml` default plus the calibration this
-  dataset needs (dark master) and, since 2026-12-14, clip bounds 5/5 with
+  gain 80): the shipped `tile_compile.yaml` default (clip 5/5) plus the
+  calibration this dataset needs (dark master) and, since 2026-12-14,
   `luma_denoise` and `chroma_denoise` on -- the settings of the run
   `ic434a_20261123_203422`, which the current code reproduces bit for bit.
-  Against the plain default (clip 4/4, no denoise) the finished image has
+  Against the earlier default (clip 4/4, no denoise) the finished image has
   sky noise 0.0083 -> 0.0015 and nebula SNR 2.0 -> 11.6, star FWHM and colour
   unchanged. The `.demo.yaml` has the
   machine-specific paths of the development box filled in; elsewhere start
@@ -94,8 +105,8 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
 
 - `m42_dwarf2_full_frame_luma.example.yaml`, `m31_dwarf2_full_frame_luma.example.yaml`
   The two profiles above with the recommended `luma_denoise` stage enabled:
-  wavelet + `extended_source_protection`, bilateral off (the M42 profile has
-  luma denoise on since 2026-12-13 as well, without
+  wavelet + `extended_source_protection`, bilateral off (the M42 and M31
+  profiles have luma denoise on since 2026-12-13/14 as well, without
   `extended_source_protection`). Each `luma_denoise`
   block is commented parameter by parameter. Against the same profile without
   luma denoise: sky sigma x0.44 on both targets; faint-structure contrast in
