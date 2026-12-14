@@ -19,8 +19,9 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   `luma_denoise.enabled: false` (default off — new luminance denoise stage,
   runs once on the post-stack linear RGB before BGE/PCC/HMS; the pipeline
   had no luma denoise of its own before this; when enabled,
-  `luma_denoise.wavelet.local_noise: true` (default since 2026-12-13)
-  thresholds each region at its own sky noise, and
+  `luma_denoise.wavelet.local_noise: false` (default; `true` thresholds each
+  region at its own sky noise, but cost nebula SNR on the finished IC434
+  image, 11.6 -> 9.9), and
   `luma_denoise.star_protection.local_background_px: 0` keeps the image-wide
   star cut -- set 12 for bright nebula or galaxy cores so they are not
   protected like stars),
@@ -81,10 +82,13 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
 
 - `ic434_dwarf2_full_frame.example.yaml`, `ic434_dwarf2_full_frame.demo.yaml`
   Third reference dataset (IC 434 / Horsehead-Flame region, Alnitak; 359 x 15 s,
-  gain 80): the plain shipped `tile_compile.yaml` default plus only the
-  calibration this dataset needs (dark master). Unlike the M42/M31 profiles
-  above, nothing else is overridden -- this is what "just use the shipped
-  defaults" produces on a third object. The `.demo.yaml` has the
+  gain 80): the shipped `tile_compile.yaml` default plus the calibration this
+  dataset needs (dark master) and, since 2026-12-14, clip bounds 5/5 with
+  `luma_denoise` and `chroma_denoise` on -- the settings of the run
+  `ic434a_20261123_203422`, which the current code reproduces bit for bit.
+  Against the plain default (clip 4/4, no denoise) the finished image has
+  sky noise 0.0083 -> 0.0015 and nebula SNR 2.0 -> 11.6, star FWHM and colour
+  unchanged. The `.demo.yaml` has the
   machine-specific paths of the development box filled in; elsewhere start
   from the `.example.yaml` and adapt its placeholder paths.
 

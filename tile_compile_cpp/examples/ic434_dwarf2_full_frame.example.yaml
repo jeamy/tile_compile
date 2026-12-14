@@ -1,7 +1,12 @@
 # IC 434 (Horsehead Nebula / Flame Nebula region, Alnitak), DWARF II, OSC -- 359 x 15 s lights, gain 80.
 #
-# This is the shipped tile_compile.yaml default (full-frame estimator + clip 4/4)
-# plus the calibration this dataset needs; everything else is the plain default.
+# The shipped tile_compile.yaml default plus the calibration this dataset needs,
+# with three changes since 2026-12-14: clip bounds 5/5 instead of 4/4, and
+# luma_denoise and chroma_denoise on. These are the settings of the run
+# ic434a_20261123_203422, which the current code reproduces bit for bit.
+# Measured on the finished image against the plain default (clip 4/4, no
+# denoise): sky noise 0.0083 -> 0.0015, nebula SNR 2.0 -> 11.6, star FWHM and
+# colour unchanged; clip 5/5 alone gives 9 % less pixel noise in the linear stack.
 # Real dark master used on this dataset: 15 s / gain 80. Adapt the placeholder
 # paths below (dark master, astap/siril data) and the host-specific paths in
 # tile_compile.yaml's astap_data_dir/siril_catalog_dir before running elsewhere.
@@ -80,7 +85,7 @@ global_metrics:
     roundness: 0.1
     star_count: 0
 chroma_denoise:
-  enabled: false
+  enabled: true
   color_space: ycbcr_linear
   apply_stage: post_pcc
   protect_luma: true
@@ -117,7 +122,7 @@ chroma_denoise:
     blur_sigma: 24
     strength: 1
 luma_denoise:
-  enabled: false
+  enabled: true
   luma_guard_strength: 0.85
   blend_amount: 0.85
   star_protection:
@@ -137,7 +142,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1
-    local_noise: true
+    local_noise: false
   bilateral:
     enabled: false
     sigma_spatial: 1.5
@@ -286,8 +291,8 @@ reconstruction:
     chunk_halo_rows: -1
     memory_budget_mb: 0
   clipping:
-    clip_sigma_low: 4
-    clip_sigma_high: 4
+    clip_sigma_low: 5
+    clip_sigma_high: 5
     shared_frame_rejection: true
     shared_frame_rejection_consensus: 0.5
     # See docs/dynamic_boost_implementierungsplan_2026-09-19_de.md: a coherent

@@ -299,8 +299,8 @@ struct LumaDenoiseConfig {
     // faint real nebula structure at ~1.5x noise sigma per pixel cannot be
     // boosted at a fine scale without amplifying noise by the same factor).
     float boost = 0.0f;
-    // Off: one noise sigma per level for the whole image (the behaviour up to
-    // 2026-12-13). On (default): the threshold follows the local noise, estimated per
+    // Off: one noise sigma per level for the whole image (the previous
+    // behaviour). On: the threshold follows the local noise, estimated per
     // 64 px block from the finest detail level of the sky pixels (valid and
     // at most 3 robust sigma above the median), so a region with less
     // coverage (stack edges, mosaic seams) is thresholded at its own sigma
@@ -323,9 +323,7 @@ struct LumaDenoiseConfig {
     // bilateral stage keeps its image-wide sigma, and so does star_protection
     // unless its local_background_px is set (that cut measures its own local
     // noise).
-    // Default on since 2026-12-13; a configuration without the key now gets
-    // the local threshold (set it false for the image-wide one).
-    bool local_noise = true;
+    bool local_noise = false;
   } wavelet;
 
   // Edge-preserving spatial smoothing applied after the wavelet stage, same

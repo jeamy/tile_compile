@@ -2471,7 +2471,7 @@ std::string get_schema_json() {
                         "levels":{"type":"integer","minimum":1,"maximum":8},
                         "threshold_scale":{"type":"number","exclusiveMinimum":0},
                         "soft_k":{"type":"number","exclusiveMinimum":0},
-                        "local_noise":{"type":"boolean","default":true}}},
+                        "local_noise":{"type":"boolean","default":false}}},
                       "bilateral":{"type":"object","description":"Edge-preserving spatial smoothing applied after the wavelet stage. The wavelet reconstruction always adds back its coarsest approximation level unmodified, which still carries real background noise no amount of wavelet levels/threshold_scale removes; bilateral targets that residual directly. Off by default.","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "sigma_spatial":{"type":"number","exclusiveMinimum":0,"maximum":64},

@@ -389,7 +389,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1.0
-    local_noise: true
+    local_noise: false
 ```
 
 - **Background:** the previous architecture had a luminance denoise stage
@@ -413,15 +413,16 @@ luma_denoise:
   `luma_denoise.star_protection.local_background_px: 12` cuts against a
   local background and the local noise: only sources narrower than about
   24 px count as stars, and noisy stack edges no longer do.
-- **Uneven coverage (`wavelet.local_noise`, on by default since 2026-12-13):** in stacks
+- **Uneven coverage (`wavelet.local_noise`, off by default):** in stacks
   whose edges or mosaic seams have fewer frames the noise is higher there.
   With one image-wide threshold that region stays under-denoised, and
   `structure_protection` takes its noise for structure.
   `luma_denoise.wavelet.local_noise: true` estimates the noise per 64 px
   block on sky pixels (bright nebula cores do not count) and thresholds each
   region at its own level. On evenly covered images the option changes
-  practically nothing. `false` restores the image-wide threshold (the
-  behaviour up to 2026-12-13).
+  practically nothing. On the finished IC434 image it lowered the nebula SNR
+  from 11.6 to 9.9, because the quieter, larger part of the sky is smoothed
+  less; it is therefore off again since 2026-12-14.
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

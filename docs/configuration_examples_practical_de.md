@@ -395,7 +395,7 @@ luma_denoise:
     levels: 3
     threshold_scale: 1.5
     soft_k: 1.0
-    local_noise: true
+    local_noise: false
 ```
 
 - **Hintergrund:** Die vorherige Architektur hatte eine Luminanz-Denoise-Stufe,
@@ -420,15 +420,16 @@ luma_denoise:
   `luma_denoise.star_protection.local_background_px: 12` schneidet gegen
   einen lokalen Hintergrund und das lokale Rauschen: Nur Quellen schmaler
   als etwa 24 px gelten als Sterne, verrauschte Stackränder nicht mehr.
-- **Ungleiche Abdeckung (`wavelet.local_noise`, Standard an seit 13.12.2026):** Bei Stacks,
+- **Ungleiche Abdeckung (`wavelet.local_noise`, Standard aus):** Bei Stacks,
   deren Ränder oder Mosaiknähte weniger Frames haben, ist das Rauschen dort
   höher. Mit einer bildweiten Schwelle bleibt diese Region unterentrauscht,
   und `structure_protection` hält ihr Rauschen für Struktur.
   `luma_denoise.wavelet.local_noise: true` schätzt das Rauschen je 64-px-Block
   auf Himmelspixeln (helle Nebelkerne zählen nicht mit) und schwellt jede
   Region nach ihrem eigenen Wert. Bei gleichmäßiger Abdeckung ändert die
-  Option praktisch nichts. `false` stellt die bildweite Schwelle wieder her
-  (das Verhalten bis 13.12.2026).
+  Option praktisch nichts. Am fertigen IC434-Bild senkte sie das Nebel-SNR
+  von 11,6 auf 9,9, weil der ruhigere, größere Teil des Himmels schwächer
+  geglättet wird; deshalb ist sie seit 14.12.2026 wieder aus.
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml

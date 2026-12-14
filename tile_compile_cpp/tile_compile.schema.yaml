@@ -631,8 +631,8 @@ properties:
             default: 1.0
           local_noise:
             type: boolean
-            description: 'Threshold each region at its own noise level instead of one image-wide sigma per level. The local noise is estimated per 64 px block from the finest detail level and also normalises the structure_protection gradient. Use for stacks with uneven coverage (edges, mosaic seams, strong dither/rotation), where the noisier part is otherwise left under-denoised. No effect on an evenly covered image. The local noise is measured on sky pixels only (a bright nebula core takes the median scale). The bilateral stage keeps its image-wide sigma. Default: true (false before 2026-12-13).'
-            default: true
+            description: 'Threshold each region at its own noise level instead of one image-wide sigma per level. The local noise is estimated per 64 px block from the finest detail level and also normalises the structure_protection gradient. Use for stacks with uneven coverage (edges, mosaic seams, strong dither/rotation), where the noisier part is otherwise left under-denoised. No effect on an evenly covered image. The bilateral stage and star_protection keep their image-wide sigma. Default: false.'
+            default: false
       bilateral:
         type: object
         description: 'Edge-preserving spatial smoothing applied after the wavelet stage. Off by default. The wavelet reconstruction always adds back its coarsest Gaussian-pyramid approximation level unmodified -- that band still carries real background noise no amount of wavelet levels/threshold_scale removes; this stage targets that residual directly instead of pushing wavelet levels past where structure_protection can reliably keep real, low-contrast nebula texture intact.'

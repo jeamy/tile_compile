@@ -376,11 +376,9 @@ TEST_CASE("denoise ground truth: wavelet.local_noise thresholds a noisier "
           "[denoise-ground-truth][luma-denoise]") {
   auto local = luma_default();
   local.wavelet.local_noise = true;
-  auto global = luma_default();
-  global.wavelet.local_noise = false;
 
   // Evenly covered image: the option changes nothing (0.357 -> 0.356 sigma).
-  const LumaResult u0 = run_luma(global, uniform, everywhere);
+  const LumaResult u0 = run_luma(luma_default(), uniform, everywhere);
   const LumaResult u1 = run_luma(local, uniform, everywhere);
   INFO("uniform global: " << describe(u0) << "\nuniform local: " << describe(u1));
   for (int c = 0; c < 3; ++c)
@@ -391,7 +389,7 @@ TEST_CASE("denoise ground truth: wavelet.local_noise thresholds a noisier "
   // Noisy half, errors in units of the quiet half's sigma (input 2.0): the
   // image-wide threshold leaves 1.23, the local one 0.77; an image that is
   // uniformly this noisy reaches 0.72.
-  const LumaResult g_right = run_luma(global, halves, right_half);
+  const LumaResult g_right = run_luma(luma_default(), halves, right_half);
   const LumaResult l_right = run_luma(local, halves, right_half);
   INFO("right global: " << describe(g_right) << "\nright local: " << describe(l_right));
   CHECK(l_right.after[kFlat].rms < 0.90);

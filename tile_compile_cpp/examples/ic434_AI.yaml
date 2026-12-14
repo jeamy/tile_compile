@@ -188,7 +188,7 @@ luma_denoise:
     enabled: true
     levels: 3
     soft_k: 1
-    local_noise: true
+    local_noise: false
     threshold_scale: 1.5
 normalization:
   enabled: true
