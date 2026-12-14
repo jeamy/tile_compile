@@ -1,5 +1,11 @@
 # Maßstabsselektiver Kontrast (`hypermetric_stretch.large_scale_contrast`) an M42: Test 2026-09-27
 
+> **Entfernt am 2026-12-13.** `hypermetric_stretch.large_scale_contrast` ist nicht mehr im Code; eine
+> alte Config mit dem Block lädt und verwirft ihn mit Warnung. Nachgeprüft am Forward-Drizzle-Stack
+> derselben M42-Daten schnitt die Stufe dunkle Löcher in den Nebel. Nach deren Behebung brannte `amount`
+> 2 den Kern in den Clip: 42 % der zentralen 500×500 px bei ≥ 98 % des Kanalmaximums, ohne die Stufe
+> 0,1 %. Bei IC 434 legte sie einen Hof um Alnitak. Die Untersuchung unten bleibt als Historie.
+
 Stand: 2026-09-27. Anlass: Nutzer bemängelte, schwache Nebelstruktur (M42) hebe sich im gestreckten
 Bild kaum vom Himmel ab. Getestet auf einer Kopie des Laufs `20260927_161504_810fb3ed`
 (`input_dir /media/tc_ssd/M42_02.2026_lights_all`, 610 Frames, Backend `cuda_v2`, Voll-Frame-Schätzer

@@ -1,6 +1,7 @@
-# Variant of m42_dwarf2_full_frame.example.yaml with the recommended
-# luma_denoise stage enabled (see the luma_denoise block for what it does and
-# the measured effect on M42). Everything else is identical to that profile.
+# Variant of m42_dwarf2_full_frame.example.yaml with the luma_denoise stage
+# documented in full and extended_source_protection on (see the luma_denoise
+# block for what it does and the measured effect on M42). Everything else is
+# identical to that profile, which has luma_denoise on as well since 2026-12-13.
 #
 # M42 (Orion Nebula), DWARF II, OSC -- 610 x 10 s lights, gain 60.
 #
@@ -14,11 +15,18 @@
 #
 # Requirements / caveats (see docs/dynamic_boost_implementierungsplan_2026-09-19_de.md):
 #  - It needs wide, symmetric clip bounds: reconstruction.clipping.clip_sigma_low
-#    and clip_sigma_high both 4. With the older asymmetric 2/4 the gain is small
+#    and clip_sigma_high both 5. With the older asymmetric 2/4 the gain is small
 #    and the estimator carries the clip's upward bias.
 #  - It reads source-quality maps for all frames and needs more device time
 #    (FORWARD_DRIZZLE about +65 % on this dataset); default off in tile_compile.yaml.
 #  - Adapt the machine-specific paths below (dark master, astap/siril data).
+#
+# Settings measured on 2026-12-13 against the reference run M42_20260928_230036:
+# pixfrac 1, clip bounds 5/5 and hypermetric_stretch.target_bg 0.12 reproduce that
+# run bit for bit; pixfrac 0.8 with clip 4/4 gave 23 % more pixel noise in the
+# linear stack at the same FWHM, target_bg 0.14 a brighter, noisier sky.
+# luma_denoise on top lowers the sky noise of the HMS product by 43 % and raises
+# the nebula SNR from 19 to 34, with star width, colour and core unchanged.
 #
 output:
   registered_dir: registered
@@ -284,7 +292,7 @@ hypermetric_stretch:
   fallback_profile: Sony IMX415 (DWARF II)
   adaptive_anchor: true
   params_from_pre_denoise: true # stretch parameters from the state without denoise
-  target_bg: 0.14
+  target_bg: 0.12
   protect_b: 6
   convergence_power: 4
   log_d_mode: fixed
@@ -332,7 +340,7 @@ reconstruction:
     internal_scale: 2
     output_scale: 1
     kernel: square
-    pixfrac: 0.8
+    pixfrac: 1
     robust_passes: 4
     min_clip_contributors: 5
     full_frame_estimator: true
@@ -340,8 +348,8 @@ reconstruction:
     chunk_halo_rows: -1
     memory_budget_mb: 0
   clipping:
-    clip_sigma_low: 4
-    clip_sigma_high: 4
+    clip_sigma_low: 5
+    clip_sigma_high: 5
     shared_frame_rejection: true
     shared_frame_rejection_consensus: 0.5
     # See docs/dynamic_boost_implementierungsplan_2026-09-19_de.md: a coherent

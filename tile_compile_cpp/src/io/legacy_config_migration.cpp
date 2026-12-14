@@ -46,6 +46,9 @@ constexpr std::pair<const char*, const char*> kRemovedSubKeys[] = {
     {"registration", "blind_chain_drift_threshold_px"},  // no blind chains are built
     {"registration", "prewarp_interpolation"},  // prewarp always used cubic (2026-11-23)
     {"registration", "pre_debayer_method"},     // no demosaic step read it (2026-11-23)
+    // Removed 2026-12-13: with amount 2 it burnt the M42 core into the clip
+    // (42 % of the central 500x500 px at >= 98 % of the channel maximum).
+    {"hypermetric_stretch", "large_scale_contrast"},
 };
 
 // Removed keys two levels deep: {block, sub-block, key}. The plan-11.8 step-8

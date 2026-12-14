@@ -6,19 +6,8 @@
 # paths below (dark master, astap/siril data) and the host-specific paths in
 # tile_compile.yaml's astap_data_dir/siril_catalog_dir before running elsewhere.
 #
-# large_scale_contrast note (2026-09-27/29): tried enabled on this dataset
-# (amount 2.0/chroma_amount 1.0). It caused a soft halo around the bright star
-# Alnitak; three rounds of fixes in src/image/large_scale_contrast.cpp closed a
-# star-wing-survives-the-coarse-median bug, a dead-zone-with-no-value bug at the
-# exclusion boundary, and a too-narrow-for-a-merged-star-cluster reach bug. Even
-# after all three, a direct comparison against an earlier run of this same
-# target with the option off (ic434_20260926_214932, judged "nearly perfect" by
-# the user) showed enabling it was the only functional config difference and
-# the on-run still looked soft/blotchy overall -- so this profile ships with it
-# OFF, matching the current tile_compile.yaml default. The bug fixes stay in
-# the code for whenever the feature is revisited. See
-# docs/m42_large_scale_contrast_20260927_de.md and the 2026-09-28/29
-# large_scale_contrast commits for the full write-up.
+# hypermetric_stretch.large_scale_contrast was removed on 2026-12-13: on this
+# dataset it put a glow around Alnitak, on M42 it burnt the core into the clip.
 #
 output:
   registered_dir: registered
@@ -270,18 +259,6 @@ hypermetric_stretch:
     object_sigma: 3.0
     brightness_bins: 8
     neutralize_sky: false
-  # Scale-selective contrast: lifts only the large-scale sky structure (dust lanes, reflection
-  # nebulae) of the stretched image, without amplifying noise, stars or fine detail:
-  # I' = I + amount * (LS(I) - sky). sigma_px is the scale of the "large" component,
-  # remove_vignette keeps a radially symmetric component (vignette, radial glow) out of the boost,
-  # chroma_amount does the same for the colour differences R-G and B-G (0 = colour unchanged).
-  # Off (matches tile_compile.yaml's current default); see the file header for why.
-  large_scale_contrast:
-    enabled: false
-    amount: 2.0
-    sigma_px: 48.0
-    chroma_amount: 1.0
-    remove_vignette: true
   write_channels: false
   output_rgb: stacked_rgb_hms.fits
 runtime_limits:

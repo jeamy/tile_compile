@@ -150,12 +150,6 @@ hypermetric_stretch:
   fixed_color_strategy: 0
   fixed_log_d: 2
   highlight_ceiling_percentile: 100
-  large_scale_contrast:
-    amount: 1
-    chroma_amount: 0
-    enabled: false
-    remove_vignette: true
-    sigma_px: 48
   linear_expansion: 0
   local_contrast:
     enabled: false

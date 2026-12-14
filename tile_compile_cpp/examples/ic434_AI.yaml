@@ -149,12 +149,6 @@ hypermetric_stretch:
   fallback_profile: Sony IMX415 (DWARF II)
   fixed_color_strategy: 0
   fixed_log_d: 3.5
-  large_scale_contrast:
-    amount: 2
-    chroma_amount: 1
-    enabled: false
-    remove_vignette: true
-    sigma_px: 48
   linear_expansion: 0
   log_d_mode: fixed
   mode: ready_to_use

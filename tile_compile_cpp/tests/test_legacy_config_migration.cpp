@@ -225,6 +225,26 @@ TEST_CASE("migration strips the unused registration.prewarp_interpolation and "
   REQUIRE_FALSE(out["registration"]["pre_debayer_method"]);
 }
 
+TEST_CASE("migration strips the removed hypermetric_stretch.large_scale_contrast") {
+  // Removed 2026-12-13 (it burnt the M42 core into the clip); an old config
+  // with the block, even with values the old validation rejected, loads, and
+  // the rest of hypermetric_stretch is kept.
+  const std::string yaml =
+      "hypermetric_stretch:\n  target_bg: 0.14\n  large_scale_contrast:\n"
+      "    enabled: true\n    amount: 9\n    sigma_px: 48\n";
+  YAML::Node n = load(yaml);
+  ConfigMigrationReport report;
+  REQUIRE_NOTHROW(migrate_legacy_config_node(n, report));
+  REQUIRE(has(report.stripped_keys, "hypermetric_stretch.large_scale_contrast"));
+  REQUIRE_FALSE(n["hypermetric_stretch"]["large_scale_contrast"]);
+
+  ConfigMigrationReport r2;
+  const auto cfg = Config::from_yaml_text_migrated(yaml, r2);
+  REQUIRE_NOTHROW(cfg.validate());
+  REQUIRE(cfg.hypermetric_stretch.target_bg == 0.14f);
+  REQUIRE_FALSE(cfg.to_yaml()["hypermetric_stretch"]["large_scale_contrast"]);
+}
+
 TEST_CASE("migration is a no-op on an already-clean config (plan 6.5)") {
   YAML::Node n = load(
       "normalization:\n  enabled: true\n"
