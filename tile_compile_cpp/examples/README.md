@@ -67,8 +67,12 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   Since 2026-12-13 the M42 profiles use the settings of the reference run
   `M42_20260928_230036`: `pixfrac: 1`, clip `5/5`,
   `hypermetric_stretch.target_bg: 0.12`, and `luma_denoise` on. Without luma
-  denoise these reproduce that run bit for bit; the earlier `pixfrac: 0.8`
-  with clip `4/4` had 23 % more pixel noise in the linear stack at the same
+  denoise these reproduced that run bit for bit up to commit 9383278f; since
+  the registration fix of 2026-12-15 (anchor warps composed in the right
+  order) 103 of the 610 frames lie more than 1 px from that run's
+  registration, all with a higher correlation (frames 110-118: 0.63-0.78 ->
+  0.97), and the figures below were measured before the fix. The earlier
+  `pixfrac: 0.8` with clip `4/4` had 23 % more pixel noise in the linear stack at the same
   FWHM, and `target_bg: 0.14` a brighter, noisier sky. With luma denoise the
   sky noise of the HMS product drops by 43 % against the reference and the
   nebula SNR rises from 19 to 34; star width, colour and the core stay as
@@ -76,7 +80,9 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   Since 2026-12-14 the M31 profiles use the settings of the run
   `M31_F2_20261123_182507` (`pixfrac: 1`, clip `5/5`, luma and chroma
   denoise on, chroma after PCC, colour-cast correction off) with
-  `target_bg: 0.12`; the current code reproduces that run bit for bit. With
+  `target_bg: 0.12`; the code up to commit 9383278f reproduced that run bit
+  for bit, since the registration fix of 2026-12-15 the frames differ by at
+  most 0.24 px (correlation +-0.0007). With
   the same post-processing, `pixfrac: 0.8` + clip `4/4` gave sky noise
   +26 % and outer-arm SNR 20.9 -> 15.1. The earlier M31 post-processing
   (chroma denoise on the linear image with extended-source protection and
@@ -96,7 +102,11 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   gain 80): the shipped `tile_compile.yaml` default (clip 5/5) plus the
   calibration this dataset needs (dark master) and, since 2026-12-14,
   `luma_denoise` and `chroma_denoise` on -- the settings of the run
-  `ic434a_20261123_203422`, which the current code reproduces bit for bit.
+  `ic434a_20261123_203422`, which the code up to commit 9383278f reproduced
+  bit for bit; since the registration fix of 2026-12-15, 32 of the 359 frames
+  lie more than 1 px from that run's registration, all with a higher
+  correlation (frames 11-17: 0.61 -> 0.88), and the figures below were
+  measured before the fix.
   Against the earlier default (clip 4/4, no denoise) the finished image has
   sky noise 0.0083 -> 0.0015 and nebula SNR 2.0 -> 11.6, star FWHM and colour
   unchanged. The `.demo.yaml` has the

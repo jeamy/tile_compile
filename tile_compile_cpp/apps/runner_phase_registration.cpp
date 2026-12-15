@@ -1660,9 +1660,15 @@ bool run_phase_registration_prewarp(
                           registration::scale_translation_warp(
                               global_frame_warps[static_cast<size_t>(anchor_idx)],
                               proxy_scale());
+                      // Both warps are inverse maps for apply_warp:
+                      // w_anchor_proxy takes reference coordinates to anchor
+                      // coordinates, sfr.reg.warp anchor coordinates to the
+                      // moving frame's. The reference-to-moving warp therefore
+                      // applies the anchor's warp first:
+                      // W = sfr.reg.warp o w_anchor_proxy.
                       const WarpMatrix w_global_proxy =
-                          concatenate_affine_warps(sfr.reg.warp,
-                                                   w_anchor_proxy);
+                          concatenate_affine_warps(w_anchor_proxy,
+                                                   sfr.reg.warp);
                       if (!w_global_proxy.allFinite()) {
                         continue;
                       }
