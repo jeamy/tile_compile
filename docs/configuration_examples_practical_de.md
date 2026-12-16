@@ -446,6 +446,18 @@ luma_denoise:
     wavelet:
       noise_source: effective_support
   ```
+
+  Dieselbe Karte nutzt der lokale Kontrast von HMS: Mit
+  `local_noise_shrink` wird an unterdeckten Rändern das Überschussrauschen
+  vor der Anhebung vom Detail abgezogen; der Kern bleibt bitgleich.
+
+  ```yaml
+  hypermetric_stretch:
+    local_contrast:
+      enabled: true
+      local_noise_shrink: true
+      detail_noise_k: 1.0
+  ```
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml

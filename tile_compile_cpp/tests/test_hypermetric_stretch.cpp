@@ -645,4 +645,106 @@ TEST_CASE("hypermetric_frozen_params_give_the_reference_transfer_curve") {
   REQUIRE(ignored_diag.params_source == "image");
   for (int c = 0; c < 3; ++c) REQUIRE((ignored[c] - own[c]).cwiseAbs().maxCoeff() == 0.0f);
 }
+
+namespace {
+// Linear stack: a broad nebula over the left half (opens the local-contrast
+// gate there), noise three times higher in the leftmost 48 columns, whose
+// coverage map says so.
+struct HmsScene {
+  tile_compile::Matrix2Df R, G, B, n_eff;
+};
+HmsScene hms_scene(int W = 256, int H = 192) {
+  HmsScene s{tile_compile::Matrix2Df(H, W), tile_compile::Matrix2Df(H, W),
+             tile_compile::Matrix2Df(H, W), tile_compile::Matrix2Df(H, W)};
+  std::mt19937 rng(99);
+  std::normal_distribution<float> n(0.0f, 1.0f);
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      const float dx = x - 70.0f, dy = y - 96.0f;
+      const float v = 0.02f + 0.03f * std::exp(-(dx * dx + dy * dy) / 5000.0f);
+      const float sigma = 0.0008f * (x < 48 ? 3.0f : 1.0f);
+      s.R(y, x) = v + sigma * n(rng);
+      s.G(y, x) = v + sigma * n(rng);
+      s.B(y, x) = v + sigma * n(rng);
+      s.n_eff(y, x) = x < 48 ? 30.0f / 9.0f : 30.0f;
+    }
+  return s;
+}
+struct HmsOut {
+  tile_compile::Matrix2Df R, G, B;
+  tile_compile::image::HyperMetricStretchDiagnostics diag;
+};
+HmsOut run_hms(const HmsScene &s, bool shrink,
+               const tile_compile::image::SupportMaps *maps) {
+  HmsOut o{s.R, s.G, s.B, {}};
+  tile_compile::image::HyperMetricStretchConfig cfg;
+  cfg.local_contrast.enabled = true;
+  cfg.local_contrast.strength = 1.0f;
+  cfg.local_contrast.radius_px = 12.0f;
+  cfg.local_contrast.local_noise_shrink = shrink;
+  o.diag = tile_compile::image::run_hypermetric_stretch_rgb(
+      o.R, o.G, o.B, cfg, nullptr, 0, 0, nullptr, nullptr, maps);
+  return o;
+}
+} // namespace
+
+TEST_CASE("hms local_noise_shrink leaves the covered core unchanged",
+          "[hms][local-noise-shrink]") {
+  const HmsScene s = hms_scene();
+  const int H = static_cast<int>(s.R.rows()), W = static_cast<int>(s.R.cols());
+  const HmsOut off = run_hms(s, false, nullptr);
+  REQUIRE(off.diag.success);
+  REQUIRE(off.diag.local_noise_shrink_status == "off");
+
+  // Uniform coverage: on is exactly off.
+  const tile_compile::Matrix2Df flat = tile_compile::Matrix2Df::Constant(H, W, 30.0f);
+  const auto uniform = tile_compile::image::build_support_maps_from_neff(flat, nullptr, nullptr);
+  const HmsOut on_uniform = run_hms(s, true, &uniform);
+  REQUIRE(on_uniform.diag.local_noise_shrink_status == "applied");
+  REQUIRE(on_uniform.diag.detail_noise_core > 0.0f);
+  REQUIRE(on_uniform.diag.support_source == "effective_support");
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) REQUIRE(on_uniform.G(y, x) == off.G(y, x));
+
+  // Under-covered edge: only pixels with s > 1 change, and their detail
+  // (the local-contrast boost of noise) is smaller.
+  const auto maps = tile_compile::image::build_support_maps_from_neff(s.n_eff, nullptr, nullptr);
+  const HmsOut on = run_hms(s, true, &maps);
+  REQUIRE(on.diag.local_noise_shrink_status == "applied");
+  REQUIRE(on.diag.low_support_pixel_fraction > 0.1);
+  int changed = 0;
+  double rms_on = 0.0, rms_off = 0.0;
+  int n = 0;
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      if (!(maps.s(y, x) > 1.0f)) {
+        REQUIRE(on.R(y, x) == off.R(y, x));
+        REQUIRE(on.G(y, x) == off.G(y, x));
+        REQUIRE(on.B(y, x) == off.B(y, x));
+      } else if (on.G(y, x) != off.G(y, x)) {
+        ++changed;
+      }
+      if (x >= 4 && x < 36 && y >= 4 && y < H - 4) {
+        // High-pass of the output: pixel minus its 3x3 mean.
+        auto hp = [&](const tile_compile::Matrix2Df &m) {
+          float acc = 0.0f;
+          for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) acc += m(y + dy, x + dx);
+          return m(y, x) - acc / 9.0f;
+        };
+        rms_on += hp(on.G) * hp(on.G);
+        rms_off += hp(off.G) * hp(off.G);
+        ++n;
+      }
+    }
+  REQUIRE(changed > 0);
+  REQUIRE(std::sqrt(rms_on / n) < std::sqrt(rms_off / n));
+
+  // Without maps nothing changes.
+  const HmsOut none = run_hms(s, true, nullptr);
+  REQUIRE(none.diag.local_noise_shrink_status == "no_support");
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) REQUIRE(none.G(y, x) == off.G(y, x));
+}
+
 #endif

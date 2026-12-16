@@ -100,6 +100,10 @@ struct HyperMetricStretchConfig {
   float shadow_convergence = 0.0f;
   float linear_expansion = 0.0f;
   float highlight_ceiling_percentile = 100.0f;
+  // Same fields and defaults as the runner's hypermetric_stretch.local_contrast;
+  // local_noise_shrink uses the image fallback of image::build_support_maps
+  // (a raw stack has no coverage map).
+  tile_compile::config::HyperMetricStretchConfig::LocalContrastConfig local_contrast;
   bool write_channels = false;
   std::string output_rgb = "stacked_rgb_hms.fits";
 };

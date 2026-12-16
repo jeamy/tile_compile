@@ -1245,6 +1245,16 @@ properties:
             maximum: 3
             default: 0.6
             description: 'Strength of the boost, [0, 3]. Default: 0.6.'
+          local_noise_shrink:
+            type: boolean
+            default: false
+            description: 'Before the boost, soft-shrink detail by the excess noise of under-covered areas over the fully covered core: t = detail_noise_k * sigma_d,core * sqrt(max(s^2 - 1, 0)), with s from the coverage map (outputs/effective_support.fits, else the local sky noise of the linear image). The core (s = 1) stays unchanged. Default: false.'
+          detail_noise_k:
+            type: number
+            exclusiveMinimum: 0
+            maximum: 10
+            default: 1.0
+            description: 'Multiple of the excess noise taken off the detail with local_noise_shrink, (0, 10]. Default: 1.0.'
       write_channels:
         type: boolean
         description: 'When true, writes individual R, G, B channel files in addition to the RGB output. Default: false.'

@@ -438,6 +438,18 @@ luma_denoise:
     wavelet:
       noise_source: effective_support
   ```
+
+  HMS local contrast uses the same map: with `local_noise_shrink` the excess
+  noise at under-covered edges is taken off the detail before the boost; the
+  core stays bit-identical.
+
+  ```yaml
+  hypermetric_stretch:
+    local_contrast:
+      enabled: true
+      local_noise_shrink: true
+      detail_noise_k: 1.0
+  ```
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

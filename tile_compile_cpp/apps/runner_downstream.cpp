@@ -344,11 +344,19 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
   // built once from the linear image before any denoise and shared by
   // luma_denoise and HMS. From outputs/effective_support.fits (derived from
   // the v2 store for older runs), else from the local sky noise of the image.
-  auto support_maps_needed = [&]() -> bool {
-    return cfg.luma_denoise.enabled && cfg.luma_denoise.wavelet.enabled &&
-           cfg.luma_denoise.wavelet.noise_source == "effective_support";
+  auto hms_needs_support_maps = [&]() -> bool {
+    const auto &lc = cfg.hypermetric_stretch.local_contrast;
+    return cfg.hypermetric_stretch.enabled && lc.enabled && lc.local_noise_shrink;
   };
-  auto ensure_support_maps = [&]() -> const image::SupportMaps & {
+  auto support_maps_needed = [&]() -> bool {
+    return (cfg.luma_denoise.enabled && cfg.luma_denoise.wavelet.enabled &&
+            cfg.luma_denoise.wavelet.noise_source == "effective_support") ||
+           hms_needs_support_maps();
+  };
+  // `R/G/B`: the linear image the image fallback is measured on (before any
+  // denoise; the HMS resume passes the pre-denoise PCC state when it has it).
+  auto ensure_support_maps_from = [&](const Matrix2Df &lin_R, const Matrix2Df &lin_G,
+                                      const Matrix2Df &lin_B) -> const image::SupportMaps & {
     if (support_maps) return *support_maps;
     image::SupportMaps maps;
     std::vector<std::uint8_t> overlap;
@@ -361,8 +369,19 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
               rgb.B, overlap, overlap_rows, overlap_cols, overlap_error))
         overlap.clear();
     }
-    const std::vector<std::uint8_t> *canvas =
-        denoise_mask_loaded ? &denoise_valid_mask : nullptr;
+    std::vector<std::uint8_t> canvas_local;
+    const std::vector<std::uint8_t> *canvas = nullptr;
+    if (denoise_mask_loaded) {
+      canvas = &denoise_valid_mask;
+    } else {
+      int canvas_rows = static_cast<int>(rgb.R.rows());
+      int canvas_cols = static_cast<int>(rgb.R.cols());
+      std::string canvas_error;
+      if (tile_compile::runner::load_canvas_mask_for_rgb(
+              run_dir / "outputs" / "canvas_mask.fits", rgb.R, rgb.G, rgb.B,
+              canvas_local, canvas_rows, canvas_cols, canvas_error))
+        canvas = &canvas_local;
+    }
     const std::vector<std::uint8_t> *overlap_ptr =
         overlap.empty() ? nullptr : &overlap;
     const fs::path n_eff_path =
@@ -378,8 +397,9 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         support_maps_note = std::string("effective_support_unreadable: ") + e.what();
       }
     }
-    if (!maps.available()) {
-      const Matrix2Df luma = (0.25f * rgb.R + 0.5f * rgb.G + 0.25f * rgb.B).eval();
+    if (!maps.available() && lin_R.rows() == rgb.R.rows() &&
+        lin_R.cols() == rgb.R.cols()) {
+      const Matrix2Df luma = (0.25f * lin_R + 0.5f * lin_G + 0.25f * lin_B).eval();
       maps = image::build_support_maps_from_image(luma, canvas, overlap_ptr);
     }
     support_maps = std::move(maps);
@@ -398,6 +418,9 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
               << (support_maps_note.empty() ? "" : " note=" + support_maps_note)
               << std::endl;
     return *support_maps;
+  };
+  auto ensure_support_maps = [&]() -> const image::SupportMaps & {
+    return ensure_support_maps_from(rgb.R, rgb.G, rgb.B);
   };
   // Diagnostic only (reconstruction.diagnostics.level == "full"): the
   // combined protection mask (star_protection/structure_protection/
@@ -1213,11 +1236,19 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         predenoise_reason = "reference_size_mismatch";
       }
     }
+    // The maps go to the main pass only, never to the reference stretch.
+    const image::SupportMaps *hms_support = nullptr;
+    if (hms_needs_support_maps()) {
+      hms_support = have_pcc_predenoise
+                        ? &ensure_support_maps_from(pcc_predenoise_R, pcc_predenoise_G,
+                                                    pcc_predenoise_B)
+                        : &ensure_support_maps();
+    }
     auto hms_diag = image::run_hypermetric_stretch_rgb(
         rgb.R, rgb.G, rgb.B, hms_cfg, &pcc_cfg.common_valid_mask,
         pcc_cfg.common_mask_rows, pcc_cfg.common_mask_cols,
         &pcc_cfg.output_valid_mask,
-        use_reference ? &ref_diag.derived : nullptr);
+        use_reference ? &ref_diag.derived : nullptr, hms_support);
     if (!hms_diag.success) {
       hms_emitter.phase_end(run_id, Phase::HYPERMETRIC_STRETCH, "error",
                             {{"reason", "stretch_failed"},
@@ -1287,6 +1318,10 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
          {"highlight_ceiling_percentile", hms_diag.highlight_ceiling_percentile},
          {"black_clip_percent", hms_diag.black_clip_percent},
          {"white_clip_percent", hms_diag.white_clip_percent},
+         {"local_noise_shrink", hms_diag.local_noise_shrink_status},
+         {"support_source", hms_diag.support_source},
+         {"low_support_pixel_fraction", hms_diag.low_support_pixel_fraction},
+         {"detail_noise_core", hms_diag.detail_noise_core},
          {"params_source", hms_diag.params_source == "frozen"
                                ? "pre_denoise_reference" : "image"},
          {"params_from_pre_denoise", predenoise_reason},

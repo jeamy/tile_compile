@@ -839,7 +839,11 @@ void apply_linear_expansion(Matrix2Df &L, float factor,
 void apply_local_contrast(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
                           const HyperMetricStretchConfig::LocalContrastConfig &cfg,
                           const std::vector<uint8_t> *output_mask,
-                          int mask_rows, int mask_cols) {
+                          int mask_rows, int mask_cols,
+                          const SupportMaps *support = nullptr,
+                          HyperMetricStretchDiagnostics *diag = nullptr) {
+  if (diag && cfg.local_noise_shrink)
+    diag->local_noise_shrink_status = "local_contrast_off";
   if (!cfg.enabled || cfg.strength <= 0.0f) return;
   const int rows = static_cast<int>(R.rows());
   const int cols = static_cast<int>(R.cols());
@@ -910,6 +914,83 @@ void apply_local_contrast(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
     cv::GaussianBlur(spatial_gate, spatial_gate, cv::Size(0, 0), feather, feather,
                      cv::BORDER_REFLECT_101);
   }
+  // local_noise_shrink (plan part 2, §2.2.4): soft-shrink detail by the
+  // excess noise of under-covered areas over the core. Noise adds in
+  // quadrature: detail carries sigma_d,core in the core and s * sigma_d,core
+  // at the edge, so only sqrt(s^2 - 1) of it is excess. Pixels with s == 1
+  // keep their detail exactly.
+  if (cfg.local_noise_shrink) {
+    const bool usable = support && support->available() &&
+                        support->s.rows() == rows && support->s.cols() == cols;
+    if (diag) {
+      diag->local_noise_shrink_status = usable ? "no_core_sky" : "no_support";
+      if (usable) {
+        diag->support_source = support->source;
+        diag->low_support_pixel_fraction = support->low_support_pixel_fraction;
+      }
+    }
+    if (usable) {
+      const float u_full = support->full_support_fraction;
+      auto core = [&](int y, int x) {
+        return mask_valid(output_mask, mask_rows, mask_cols, y, x) &&
+               support->u(y, x) >= u_full;
+      };
+      // Sky of the unsmoothed stretched Y over the core (not the sky sigma
+      // of spatial_gate, which belongs to Ywide and would let star wings in).
+      std::vector<float> core_y;
+      core_y.reserve(static_cast<size_t>(rows) * cols / 4);
+      for (int y = 0; y < rows; ++y) {
+        const float *yr = Y.ptr<float>(y);
+        for (int x = 0; x < cols; ++x)
+          if (core(y, x) && std::isfinite(yr[x])) core_y.push_back(yr[x]);
+      }
+      if (!core_y.empty()) {
+        const float sky_med_y = median(core_y);
+        std::vector<float> dev;
+        dev.reserve(core_y.size());
+        for (float v : core_y) dev.push_back(std::abs(v - sky_med_y));
+        const float sky_sigma_y = 1.4826f * median(std::move(dev));
+        const float sky_cut = sky_med_y + 3.0f * sky_sigma_y;
+        auto collect = [&](bool use_gate) {
+          std::vector<float> vals;
+          for (int y = 0; y < rows; ++y) {
+            const float *yr = Y.ptr<float>(y);
+            const float *dr = detail.ptr<float>(y);
+            const float *gr = spatial_gate.ptr<float>(y);
+            for (int x = 0; x < cols; ++x) {
+              if (!core(y, x) || !(yr[x] <= sky_cut) || !std::isfinite(dr[x])) continue;
+              if (use_gate && !(gr[x] < 0.05f)) continue;
+              vals.push_back(dr[x]);
+            }
+          }
+          return vals;
+        };
+        std::vector<float> sky_detail = collect(true);
+        if (sky_detail.size() < 1024) sky_detail = collect(false);
+        if (sky_detail.size() >= 16) {
+          const float dmed = median(sky_detail);
+          for (float &v : sky_detail) v = std::abs(v - dmed);
+          const float sigma_d = 1.4826f * median(std::move(sky_detail));
+          if (diag) {
+            diag->detail_noise_core = sigma_d;
+            diag->local_noise_shrink_status = "applied";
+          }
+          const float k = cfg.detail_noise_k;
+          for (int y = 0; y < rows; ++y) {
+            float *dr = detail.ptr<float>(y);
+            for (int x = 0; x < cols; ++x) {
+              const float s = support->s(y, x);
+              if (!(s > 1.0f)) continue;
+              const float t = k * sigma_d * std::sqrt(s * s - 1.0f);
+              const float a = std::abs(dr[x]) - t;
+              dr[x] = a > 0.0f ? std::copysign(a, dr[x]) : 0.0f;
+            }
+          }
+        }
+      }
+    }
+  }
+
   cv::Mat delta = detail.mul(spatial_gate) * cfg.strength;
 
   cv::Mat R_new = Rm + delta;
@@ -1013,7 +1094,8 @@ HyperMetricStretchDiagnostics run_hypermetric_stretch_rgb(
     const HyperMetricStretchConfig &cfg,
     const std::vector<uint8_t> *statistics_mask, int mask_rows, int mask_cols,
     const std::vector<uint8_t> *output_mask,
-    const HyperMetricDerivedParams *frozen) {
+    const HyperMetricDerivedParams *frozen,
+    const SupportMaps *support) {
   HyperMetricStretchDiagnostics diag;
   if (frozen != nullptr && !frozen->valid) frozen = nullptr;
   diag.params_source = frozen != nullptr ? "frozen" : "image";
@@ -1221,7 +1303,7 @@ HyperMetricStretchDiagnostics run_hypermetric_stretch_rgb(
                             output_mask, mask_rows, mask_cols,
                             cfg.highlight_ceiling_percentile, &diag, frozen);
     apply_local_contrast(R, G, B, cfg.local_contrast, output_mask, mask_rows,
-                         mask_cols);
+                         mask_cols, support, &diag);
     soft_clip(R, 0.98f, 2.0f);
     soft_clip(G, 0.98f, 2.0f);
     soft_clip(B, 0.98f, 2.0f);

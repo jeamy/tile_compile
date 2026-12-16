@@ -116,6 +116,35 @@ int main() {
                "the denoised preview gets the output floors, scale and midtone of the pre-denoise state");
         EXPECT(scaling(no_ref) != scaling(plain),
                "without the reference the denoised preview derives other output scaling");
+
+        // Coverage maps (plan part 2): local_contrast with local_noise_shrink
+        // takes outputs/effective_support.fits, and a map written later
+        // invalidates the cached proxy.
+        const nlohmann::json shrink = {
+            {"mode", "ready_to_use"},
+            {"local_contrast", {{"enabled", true}, {"radius_px", 8.0},
+                                {"local_noise_shrink", true}, {"detail_noise_k", 1.0}}}};
+        const auto before_map = tile_compile::web::create_hme_preview(root / "plain", shrink);
+        EXPECT(before_map.ok, "local_contrast preview renders");
+        EXPECT(before_map.diagnostics.value("support_source", "") == "local_sky_noise",
+               "without effective_support.fits the image fallback is used");
+        std::vector<float> n_eff(kSize * kSize, 30.0f);
+        for (int y = 0; y < kSize; ++y)
+            for (int x = 0; x < 20; ++x) n_eff[y * kSize + x] = 3.0f;
+        write_fits(root / "plain" / "outputs" / "effective_support.fits", n_eff, 1);
+        const auto with_map = tile_compile::web::create_hme_preview(root / "plain", shrink);
+        EXPECT(with_map.ok, "preview with coverage map renders");
+        EXPECT(with_map.diagnostics.value("support_source", "") == "effective_support",
+               "a coverage map written later replaces the cached proxy");
+        EXPECT(with_map.diagnostics.value("local_noise_shrink", "") == "applied",
+               "local_noise_shrink is applied in the preview");
+        const auto bad_k = tile_compile::web::create_hme_preview(
+            root / "plain", {{"local_contrast", {{"detail_noise_k", 0.0}}}});
+        EXPECT(!bad_k.ok && bad_k.status == 400, "detail_noise_k must be positive");
+        const auto bad_ceiling = tile_compile::web::create_hme_preview(
+            root / "plain", {{"highlight_ceiling_percentile", 50.0}});
+        EXPECT(!bad_ceiling.ok && bad_ceiling.status == 400,
+               "highlight_ceiling_percentile is validated");
         fs::remove_all(root);
     } catch (const std::exception& e) {
         std::cerr << "FAIL: exception: " << e.what() << "\n";

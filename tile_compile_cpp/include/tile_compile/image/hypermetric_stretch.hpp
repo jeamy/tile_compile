@@ -2,6 +2,7 @@
 
 #include "tile_compile/config/configuration.hpp"
 #include "tile_compile/core/types.hpp"
+#include "tile_compile/image/support_maps.hpp"
 
 #include <array>
 #include <string>
@@ -68,6 +69,14 @@ struct HyperMetricStretchDiagnostics {
   // "image" when derived from the stretched image, "frozen" when taken from
   // the `frozen` argument.
   std::string params_source = "image";
+  // local_contrast.local_noise_shrink (plan part 2, §2.2.4): the maps used
+  // ("effective_support", "local_sky_noise" or "disabled"), their share of
+  // under-covered pixels, the core detail noise sigma_d,core and the status
+  // ("off", "applied", "no_support", "no_core_sky", "local_contrast_off").
+  std::string support_source = "disabled";
+  double low_support_pixel_fraction = 0.0;
+  float detail_noise_core = 0.0f;
+  std::string local_noise_shrink_status = "off";
   HyperMetricDerivedParams derived;
   std::string error_message;
 };
@@ -86,12 +95,15 @@ float hypermetric_solve_log_d(std::vector<float> luma_sample,
 // frozen: parameters of an earlier run (its diagnostics' `derived`) to use
 // instead of deriving them from R/G/B; ignored unless frozen->valid. They must
 // come from an image of the same scene and pipeline state with the same cfg.
+// support: the maps of image::build_support_maps (R's shape) for
+// local_contrast.local_noise_shrink; nothing else uses them.
 HyperMetricStretchDiagnostics run_hypermetric_stretch_rgb(
     Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
     const HyperMetricStretchConfig &cfg,
     const std::vector<uint8_t> *statistics_mask = nullptr, int mask_rows = 0,
     int mask_cols = 0,
     const std::vector<uint8_t> *output_mask = nullptr,
-    const HyperMetricDerivedParams *frozen = nullptr);
+    const HyperMetricDerivedParams *frozen = nullptr,
+    const SupportMaps *support = nullptr);
 
 } // namespace tile_compile::image

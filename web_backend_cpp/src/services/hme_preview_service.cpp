@@ -1,6 +1,7 @@
 #include "services/hme_preview_service.hpp"
 
 #include "tile_compile/image/hypermetric_stretch.hpp"
+#include "tile_compile/image/support_maps.hpp"
 
 #include "fits_plane_io.hpp"
 #include <fitsio.h>
@@ -32,6 +33,10 @@ struct Proxy {
     Matrix2Df pre_r, pre_g, pre_b;
     std::vector<uint8_t> statistics_mask;
     std::vector<uint8_t> output_mask;
+    // Plan part 2 (§2.2.2): coverage maps built once at full resolution, then
+    // reduced like the image; proxy_scale = proxy rows / input rows.
+    image::SupportMaps support;
+    double proxy_scale = 1.0;
     std::string source;
     std::string signature;
 };
@@ -85,6 +90,20 @@ std::vector<uint8_t> resize_mask(const std::vector<uint8_t>& input, int input_ro
         for (int x = 0; x < cols; ++x)
             result[static_cast<size_t>(y) * cols + x] = resized.at<uint8_t>(y, x);
     return result;
+}
+
+// INTER_AREA of an all-1 neighbourhood may land a rounding step off 1; the
+// fully covered core must keep s == 1 exactly.
+void reduce_support(image::SupportMaps& maps, int rows, int cols) {
+    maps.u = resize_matrix(maps.u, rows, cols);
+    maps.s = resize_matrix(maps.s, rows, cols);
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < cols; ++x) {
+            float& s = maps.s(y, x);
+            if (!(s > 1.0f + 1.0e-5f)) s = 1.0f;
+            float& u = maps.u(y, x);
+            u = std::clamp(u, 0.0f, 1.0f);
+        }
 }
 
 std::vector<fs::path> predenoise_paths(const fs::path& outputs) {
@@ -164,6 +183,27 @@ Proxy load_proxy(const fs::path& run_dir) {
     if (proxy.statistics_mask.empty()) proxy.statistics_mask.assign(pixels, 1u);
     if (proxy.output_mask.empty()) proxy.output_mask.assign(pixels, 1u);
 
+    // The runner's maps: from outputs/effective_support.fits, else from the
+    // local sky noise of the linear image before denoise (the pre-denoise PCC
+    // state when the run kept it).
+    const fs::path support_path = outputs / "effective_support.fits";
+    if (fs::exists(support_path)) {
+        long sw = 0, sh = 0, sp = 0;
+        const auto values = read_fits_plane(support_path, 1, sw, sh, sp);
+        if (sw == w && sh == h)
+            proxy.support = image::build_support_maps_from_neff(
+                to_matrix(values, w, h), &proxy.output_mask, &proxy.statistics_mask);
+        source_paths.push_back(support_path);
+    }
+    if (!proxy.support.available()) {
+        const Matrix2Df& lr = proxy.has_predenoise ? proxy.pre_r : proxy.r;
+        const Matrix2Df& lg = proxy.has_predenoise ? proxy.pre_g : proxy.g;
+        const Matrix2Df& lb = proxy.has_predenoise ? proxy.pre_b : proxy.b;
+        const Matrix2Df luma = (0.25f * lr + 0.5f * lg + 0.25f * lb).eval();
+        proxy.support = image::build_support_maps_from_image(
+            luma, &proxy.output_mask, &proxy.statistics_mask);
+    }
+
     const int max_edge = std::max(proxy.r.rows(), proxy.r.cols());
     if (max_edge > kMaxProxyEdge) {
         const int input_rows = proxy.r.rows();
@@ -183,6 +223,8 @@ Proxy load_proxy(const fs::path& run_dir) {
                                             rows, cols);
         proxy.output_mask = resize_mask(proxy.output_mask, input_rows, input_cols,
                                         rows, cols);
+        if (proxy.support.available()) reduce_support(proxy.support, rows, cols);
+        proxy.proxy_scale = static_cast<double>(rows) / input_rows;
     }
     proxy.signature = file_signature(source_paths);
     return proxy;
@@ -205,6 +247,9 @@ std::shared_ptr<const Proxy> get_proxy(const fs::path& run_dir) {
     }
     const auto pre_paths = predenoise_paths(outputs);
     if (all_exist(pre_paths)) sources.insert(sources.end(), pre_paths.begin(), pre_paths.end());
+    // A coverage map written later (resume) must invalidate the proxy.
+    if (fs::exists(outputs / "effective_support.fits"))
+        sources.push_back(outputs / "effective_support.fits");
     const std::string signature = file_signature(sources);
     {
         std::lock_guard<std::mutex> lock(cache_mutex);
@@ -248,6 +293,22 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
         cfg.color_grip = value<float>(params, "color_grip", cfg.color_grip);
         cfg.shadow_convergence = value<float>(params, "shadow_convergence", cfg.shadow_convergence);
         cfg.linear_expansion = value<float>(params, "linear_expansion", cfg.linear_expansion);
+        cfg.highlight_ceiling_percentile = value<float>(
+            params, "highlight_ceiling_percentile", cfg.highlight_ceiling_percentile);
+        if (params.contains("local_contrast")) {
+            const auto& lc = params.at("local_contrast");
+            if (!lc.is_object()) {
+                result.status = 400;
+                result.error = "local_contrast must be an object";
+                return result;
+            }
+            auto& c = cfg.local_contrast;
+            c.enabled = value<bool>(lc, "enabled", c.enabled);
+            c.radius_px = value<float>(lc, "radius_px", c.radius_px);
+            c.strength = value<float>(lc, "strength", c.strength);
+            c.local_noise_shrink = value<bool>(lc, "local_noise_shrink", c.local_noise_shrink);
+            c.detail_noise_k = value<float>(lc, "detail_noise_k", c.detail_noise_k);
+        }
         std::vector<std::string> invalid;
         auto invalid_enum = [&invalid](const char* name, const std::string& actual,
                                        const char* expected) {
@@ -274,6 +335,12 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
         invalid_number("color_grip", cfg.color_grip, 0.f, 1.f);
         invalid_number("shadow_convergence", cfg.shadow_convergence, 0.f, 3.f);
         invalid_number("linear_expansion", cfg.linear_expansion, 0.f, 1.f);
+        invalid_number("highlight_ceiling_percentile", cfg.highlight_ceiling_percentile, 90.f, 100.f);
+        invalid_number("local_contrast.strength", cfg.local_contrast.strength, 0.f, 3.f);
+        if (!(cfg.local_contrast.radius_px > 0.0f) || cfg.local_contrast.radius_px > 256.0f)
+            invalid_number("local_contrast.radius_px", cfg.local_contrast.radius_px, 1.0e-6f, 256.f);
+        if (!(cfg.local_contrast.detail_noise_k > 0.0f) || cfg.local_contrast.detail_noise_k > 10.0f)
+            invalid_number("local_contrast.detail_noise_k", cfg.local_contrast.detail_noise_k, 1.0e-6f, 10.f);
         if (!invalid.empty()) {
             std::ostringstream message;
             message << "Invalid HMS parameter value" << (invalid.size() > 1 ? "s: " : ": ");
@@ -307,9 +374,15 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
                 &proxy.output_mask);
         }
         const bool frozen = use_pre && ref_diag.success && ref_diag.derived.valid;
+        // The detail scale is physical: on a reduced proxy the radius shrinks
+        // with it. The maps go to the main pass only, like in the runner.
+        image::HyperMetricStretchConfig main_cfg = cfg;
+        main_cfg.local_contrast.radius_px = static_cast<float>(
+            std::max(1.0, cfg.local_contrast.radius_px * proxy.proxy_scale));
         auto diag = image::run_hypermetric_stretch_rgb(
-            r, g, b, cfg, &proxy.statistics_mask, r.rows(), r.cols(),
-            &proxy.output_mask, frozen ? &ref_diag.derived : nullptr);
+            r, g, b, main_cfg, &proxy.statistics_mask, r.rows(), r.cols(),
+            &proxy.output_mask, frozen ? &ref_diag.derived : nullptr,
+            proxy.support.available() ? &proxy.support : nullptr);
         if (!diag.success) { result.status = 400; result.error = diag.error_message; return result; }
 
         cv::Mat rgb(r.rows(), r.cols(), CV_8UC3);
@@ -325,6 +398,9 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
             {"log_d", diag.log_d}, {"star_pressure", diag.star_pressure},
             {"black_clip_percent", diag.black_clip_percent}, {"white_clip_percent", diag.white_clip_percent},
             {"params_source", frozen ? "pre_denoise_reference" : "image"},
+            {"local_noise_shrink", diag.local_noise_shrink_status},
+            {"support_source", proxy.support.source},
+            {"proxy_scale", proxy.proxy_scale},
             {"output_scaling", {{"floor_r", diag.derived.floor_r}, {"floor_g", diag.derived.floor_g},
                                 {"floor_b", diag.derived.floor_b}, {"scale", diag.derived.scale},
                                 {"mtf_midtone", diag.derived.mtf_applied ? diag.derived.mtf_midtone : 0.0f}}}};

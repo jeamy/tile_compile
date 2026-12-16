@@ -771,6 +771,13 @@ struct HyperMetricStretchConfig {
     bool enabled = false;
     float radius_px = 40.0f;
     float strength = 0.6f;
+    // Plan part 2 (§2.2.4): before the boost, detail is soft-shrunk by the
+    // excess noise of under-covered areas over the core,
+    // t = detail_noise_k * sigma_d,core * sqrt(max(s^2 - 1, 0)), with s the
+    // noise scale of image::build_support_maps (exactly 1 in the fully
+    // covered core, which stays unchanged).
+    bool local_noise_shrink = false;
+    float detail_noise_k = 1.0f;
   } local_contrast;
   // Adaptive average-neutral colour-cast correction applied to the stretched
   // RGB (see image/color_cast_correction.hpp). Off by default.

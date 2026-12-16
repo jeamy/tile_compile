@@ -228,6 +228,18 @@ void validate(const Config& config) {
     throw ValidationError(
         "preprocessing.hypermetric_stretch.highlight_ceiling_percentile must be in [90,100]");
   }
+  {
+    const auto& lc = config.hypermetric_stretch.local_contrast;
+    if (!(lc.radius_px > 0.0f) || lc.radius_px > 256.0f)
+      throw ValidationError(
+          "preprocessing.hypermetric_stretch.local_contrast.radius_px must be in (0,256]");
+    if (!(lc.strength >= 0.0f) || lc.strength > 3.0f)
+      throw ValidationError(
+          "preprocessing.hypermetric_stretch.local_contrast.strength must be in [0,3]");
+    if (!(lc.detail_noise_k > 0.0f) || lc.detail_noise_k > 10.0f)
+      throw ValidationError(
+          "preprocessing.hypermetric_stretch.local_contrast.detail_noise_k must be in (0,10]");
+  }
   if (config.hypermetric_stretch.output_rgb.empty()) {
     throw ValidationError("preprocessing.hypermetric_stretch.output_rgb must not be empty");
   }

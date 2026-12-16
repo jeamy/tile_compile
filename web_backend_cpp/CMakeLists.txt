@@ -244,6 +244,8 @@ set(BACKEND_SOURCES
     src/services/hme_preview_service.cpp
     src/services/bge_preview_service.cpp
     ../tile_compile_cpp/src/image/hypermetric_stretch.cpp
+    ../tile_compile_cpp/src/image/support_maps.cpp
+    ../tile_compile_cpp/src/image/masked_blur.cpp
     ../tile_compile_cpp/src/image/autobge.cpp
     ../tile_compile_cpp/src/image/background_extraction.cpp
     ../tile_compile_cpp/src/core/utils.cpp
@@ -566,6 +568,8 @@ if(BUILD_TESTS)
     add_executable(web_backend_cpp_hme_preview tests/test_hme_preview.cpp
         src/services/hme_preview_service.cpp
         ../tile_compile_cpp/src/image/hypermetric_stretch.cpp
+        ../tile_compile_cpp/src/image/support_maps.cpp
+        ../tile_compile_cpp/src/image/masked_blur.cpp
         ../tile_compile_cpp/src/core/utils.cpp
     )
     target_include_directories(web_backend_cpp_hme_preview PRIVATE

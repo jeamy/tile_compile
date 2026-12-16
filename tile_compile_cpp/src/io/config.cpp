@@ -1080,6 +1080,12 @@ Config Config::from_yaml(const YAML::Node &node) {
       if (yaml_has_value(lc["strength"]))
         cfg.hypermetric_stretch.local_contrast.strength =
             lc["strength"].as<float>();
+      if (yaml_has_value(lc["local_noise_shrink"]))
+        cfg.hypermetric_stretch.local_contrast.local_noise_shrink =
+            lc["local_noise_shrink"].as<bool>();
+      if (yaml_has_value(lc["detail_noise_k"]))
+        cfg.hypermetric_stretch.local_contrast.detail_noise_k =
+            lc["detail_noise_k"].as<float>();
     }
     if (yaml_has_value(h["color_cast_correction"])) {
       auto cc = h["color_cast_correction"];
@@ -1508,6 +1514,10 @@ YAML::Node Config::to_yaml() const {
       hypermetric_stretch.local_contrast.radius_px;
   node["hypermetric_stretch"]["local_contrast"]["strength"] =
       hypermetric_stretch.local_contrast.strength;
+  node["hypermetric_stretch"]["local_contrast"]["local_noise_shrink"] =
+      hypermetric_stretch.local_contrast.local_noise_shrink;
+  node["hypermetric_stretch"]["local_contrast"]["detail_noise_k"] =
+      hypermetric_stretch.local_contrast.detail_noise_k;
   {
     const auto &c = hypermetric_stretch.color_cast_correction;
     auto n = node["hypermetric_stretch"]["color_cast_correction"];
@@ -2354,6 +2364,11 @@ void Config::validate() const {
     throw ValidationError(
         "hypermetric_stretch.local_contrast.strength must be in [0,3]");
   }
+  if (!(hypermetric_stretch.local_contrast.detail_noise_k > 0.0f) ||
+      hypermetric_stretch.local_contrast.detail_noise_k > 10.0f) {
+    throw ValidationError(
+        "hypermetric_stretch.local_contrast.detail_noise_k must be in (0,10]");
+  }
   {
     const auto &c = hypermetric_stretch.color_cast_correction;
     if (!(c.max_amount > 0.0f && c.max_amount <= 1.0f))
@@ -2579,7 +2594,9 @@ std::string get_schema_json() {
                       "local_contrast":{"type":"object","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "radius_px":{"type":"number","exclusiveMinimum":0,"maximum":256},
-                        "strength":{"type":"number","minimum":0,"maximum":3}}},
+                        "strength":{"type":"number","minimum":0,"maximum":3},
+                        "local_noise_shrink":{"type":"boolean","default":false},
+                        "detail_noise_k":{"type":"number","exclusiveMinimum":0,"maximum":10,"default":1.0}}},
                       "color_cast_correction":{"type":"object","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "max_amount":{"type":"number","exclusiveMinimum":0,"maximum":1},

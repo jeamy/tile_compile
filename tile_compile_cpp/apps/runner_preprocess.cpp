@@ -425,6 +425,15 @@ prep::Config parse_preprocessing_config(const json& j) {
     cfg.hypermetric_stretch.highlight_ceiling_percentile =
         json_float(h, "highlight_ceiling_percentile",
                    cfg.hypermetric_stretch.highlight_ceiling_percentile);
+    if (h.contains("local_contrast") && h["local_contrast"].is_object()) {
+      const auto& lc = h["local_contrast"];
+      auto& c = cfg.hypermetric_stretch.local_contrast;
+      c.enabled = json_bool(lc, "enabled", c.enabled);
+      c.radius_px = json_float(lc, "radius_px", c.radius_px);
+      c.strength = json_float(lc, "strength", c.strength);
+      c.local_noise_shrink = json_bool(lc, "local_noise_shrink", c.local_noise_shrink);
+      c.detail_noise_k = json_float(lc, "detail_noise_k", c.detail_noise_k);
+    }
     cfg.hypermetric_stretch.write_channels =
         json_bool(h, "write_channels", cfg.hypermetric_stretch.write_channels);
     cfg.hypermetric_stretch.output_rgb =
@@ -542,6 +551,13 @@ json config_to_json(const prep::Config& cfg) {
           {"linear_expansion", cfg.hypermetric_stretch.linear_expansion},
           {"highlight_ceiling_percentile",
            cfg.hypermetric_stretch.highlight_ceiling_percentile},
+          {"local_contrast", {
+              {"enabled", cfg.hypermetric_stretch.local_contrast.enabled},
+              {"radius_px", cfg.hypermetric_stretch.local_contrast.radius_px},
+              {"strength", cfg.hypermetric_stretch.local_contrast.strength},
+              {"local_noise_shrink", cfg.hypermetric_stretch.local_contrast.local_noise_shrink},
+              {"detail_noise_k", cfg.hypermetric_stretch.local_contrast.detail_noise_k},
+          }},
           {"write_channels", cfg.hypermetric_stretch.write_channels},
           {"output_rgb", cfg.hypermetric_stretch.output_rgb},
       }},
@@ -1684,9 +1700,19 @@ PreprocessPostprocessResult run_preprocess_postprocess(
         hms_cfg.linear_expansion = cfg.hypermetric_stretch.linear_expansion;
         hms_cfg.highlight_ceiling_percentile =
             cfg.hypermetric_stretch.highlight_ceiling_percentile;
+        hms_cfg.local_contrast = cfg.hypermetric_stretch.local_contrast;
         hms_cfg.write_channels = cfg.hypermetric_stretch.write_channels;
         hms_cfg.output_rgb = cfg.hypermetric_stretch.output_rgb;
-        const auto hms_diag = image::run_hypermetric_stretch_rgb(rgb.R, rgb.G, rgb.B, hms_cfg);
+        // A raw stack has no coverage map: local_noise_shrink takes the local
+        // sky noise of the linear HMS input (plan part 2, §2.2.1 fallback).
+        image::SupportMaps hms_support;
+        if (hms_cfg.local_contrast.enabled && hms_cfg.local_contrast.local_noise_shrink) {
+          const Matrix2Df luma = (0.25f * rgb.R + 0.5f * rgb.G + 0.25f * rgb.B).eval();
+          hms_support = image::build_support_maps_from_image(luma, nullptr, nullptr);
+        }
+        const auto hms_diag = image::run_hypermetric_stretch_rgb(
+            rgb.R, rgb.G, rgb.B, hms_cfg, nullptr, 0, 0, nullptr, nullptr,
+            hms_support.available() ? &hms_support : nullptr);
         fs::path hms_out(hms_cfg.output_rgb);
         if (hms_out.is_relative()) hms_out = output_dir / hms_out;
         const fs::path hms_diag_path = artifact_dir / "hms_diagnostics.json";
@@ -1708,6 +1734,10 @@ PreprocessPostprocessResult run_preprocess_postprocess(
               {"convergence_power", hms_diag.convergence_power},
               {"color_strategy", hms_diag.color_strategy},
               {"color_grip", hms_diag.color_grip},
+              {"local_noise_shrink", hms_diag.local_noise_shrink_status},
+              {"support_source", hms_diag.support_source},
+              {"low_support_pixel_fraction", hms_diag.low_support_pixel_fraction},
+              {"detail_noise_core", hms_diag.detail_noise_core},
               {"input", hms_input.string()},
               {"output", hms_out.string()},
           };

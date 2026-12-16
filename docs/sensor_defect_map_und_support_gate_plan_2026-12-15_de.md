@@ -1042,8 +1042,33 @@ laesst sich anhand von Commit `863b5986` eindeutig entscheiden:
      ueberall ist das ganze Bild bitgleich, auch mit
      `local_background_px > 0`, Bilateral und Guard.
 
-**Offen in 3A:** `hypermetric_stretch.local_contrast.local_noise_shrink`
-(2a), die Vorschau (`hme_preview_service`) und `runner_preprocess`.
+- **`hypermetric_stretch.local_contrast.local_noise_shrink`** und
+  `detail_noise_k` (2a), wie in §2.2.4 beschrieben. Die Pixel mit `s == 1`
+  werden nicht beruehrt, deshalb ist der Kern auch mit eingeschalteter Option
+  bitgleich (Test). Die Karten gehen nur an den HMS-Hauptpass, nicht an den
+  Referenz-Stretch. Beim HMS-Resume misst der Bild-Fallback auf
+  `pcc_predenoise_*`, wenn vorhanden. Diagnose im `phase_end` von
+  HYPERMETRIC_STRETCH: `local_noise_shrink`, `support_source`,
+  `low_support_pixel_fraction`, `detail_noise_core`.
+
+- **Vorschau (`hme_preview_service`):** parst und validiert jetzt
+  `highlight_ceiling_percentile` (die GUI sendet den Wert schon, er wurde
+  bisher ignoriert) und `local_contrast.*`. Die Karten entstehen einmal in
+  voller Aufloesung beim Laden des Proxys (aus `effective_support.fits`, sonst
+  Bild-Fallback auf dem Vor-Denoise-Zustand, falls vorhanden). Sie werden mit
+  `INTER_AREA` verkleinert; Werte bis `1 + 1e-5` werden wieder exakt 1, damit
+  der Kern unberuehrt bleibt. Die Datei geht in die Proxy-Signatur ein, und
+  `radius_px` wird mit `proxy_scale` multipliziert.
+- **`runner_preprocess`:** `local_contrast` ist komplett im Preprocess-Vertrag
+  (gleiche Felder und Defaults wie der Runner, validiert, im Echo). Ein
+  Raw-Stack hat keine Deckungskarte, also nimmt `local_noise_shrink` den
+  Bild-Fallback auf dem linearen HMS-Eingang.
+
+**Offen:**
+- Bedienelemente fuer `local_contrast` in der HMS-Vorschau der GUI
+  (`web_frontend_v3/js/components/hms-preview.js`).
+- Die Verifikation an realen Rotations- und Mosaik-Stacks (IC434a, gedrehtes
+  M42). Sie entscheidet ueber Stufe 3B.
 
 ## Abhaengigkeitsreihenfolge & Querschnittspflichten
 

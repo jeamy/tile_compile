@@ -90,4 +90,26 @@ TEST_CASE("preprocessing_contract_validates_manual_frame_overrides") {
 }
 #else
 int tile_compile_tests_preprocessing_contract_stub() { return 0; }
+TEST_CASE("preprocessing_contract_local_contrast_matches_runner_and_is_validated") {
+  prep::Config cfg;
+  const tile_compile::config::HyperMetricStretchConfig runner;
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.enabled == runner.local_contrast.enabled);
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.radius_px == runner.local_contrast.radius_px);
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.strength == runner.local_contrast.strength);
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.local_noise_shrink ==
+          runner.local_contrast.local_noise_shrink);
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.detail_noise_k ==
+          runner.local_contrast.detail_noise_k);
+  REQUIRE_NOTHROW(prep::validate(cfg));
+  auto bad = cfg;
+  bad.hypermetric_stretch.local_contrast.detail_noise_k = 0.0f;
+  REQUIRE_THROWS_AS(prep::validate(bad), tile_compile::ValidationError);
+  bad = cfg;
+  bad.hypermetric_stretch.local_contrast.radius_px = 300.0f;
+  REQUIRE_THROWS_AS(prep::validate(bad), tile_compile::ValidationError);
+  bad = cfg;
+  bad.hypermetric_stretch.local_contrast.strength = -1.0f;
+  REQUIRE_THROWS_AS(prep::validate(bad), tile_compile::ValidationError);
+}
+
 #endif
