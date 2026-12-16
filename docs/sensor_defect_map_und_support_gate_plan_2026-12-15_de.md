@@ -1070,6 +1070,46 @@ laesst sich anhand von Commit `863b5986` eindeutig entscheiden:
 - Die Verifikation an realen Rotations- und Mosaik-Stacks (IC434a, gedrehtes
   M42). Sie entscheidet ueber Stufe 3B.
 
+**Analyse ohne Run (Schritt 3, rein lesend; 2026-12-16):** Das Werkzeug
+`support_noise_check` (`apps/support_noise_check.cpp`) leitet `n_eff` aus dem
+v2-Store eines fertigen Laufs ab und baut daraus die Karten. Es vergleicht die
+vorhergesagte Rauschzunahme `sqrt(1/u)` mit dem gemessenen lokalen
+Himmelsrauschen des Multiband-Bildes (Luma aus
+`forward_drizzle_multiband_*.fit`, vor jedem Denoise). Gemessen wird an den
+Mitten der 64-px-Bloecke, einmal auf dem feinsten Detail und einmal auf einem
+groben Band (Gauss σ 2 minus σ 8). Der Run-Ordner wird nur gelesen.
+
+IC434 (359 Frames, Lauf `20261216_211313_4caef6c9` aus
+`runs/tc_ssd_2026-12-16`, Runner 9398ea1f): `N_ref = 201,9`, 28,3 % des
+Canvas mit `u < 0,85` (Bild-Fallback: 29,0 %).
+
+| `u` | Bloecke | gemessen fein | vorhergesagt | `s` Bild-Fallback | gemessen grob |
+|---|---:|---:|---:|---:|---:|
+| 0,00–0,10 | 67 | 3,51 | 4,03 | 3,17 | 2,73 |
+| 0,10–0,20 | 98 | 2,82 | 2,48 | 2,56 | 2,21 |
+| 0,20–0,35 | 162 | 1,96 | 1,84 | 1,81 | 1,71 |
+| 0,35–0,50 | 92 | 1,60 | 1,56 | 1,47 | 1,37 |
+| 0,50–0,70 | 158 | 1,31 | 1,30 | 1,21 | 1,16 |
+| 0,70–0,85 | 102 | 1,14 | 1,14 | 1,05 | 1,09 |
+| 0,85–1,00 | 1718 | 1,00 | 1,02 | 1,00 | 0,97 |
+
+- **Feines Rauschen:** `n_eff` sagt es in der unterdeckten Zone gut vorher:
+  Korrelation der Logarithmen 0,947, Median gemessen/vorhergesagt 1,03 (Kern
+  0,98). Die Annahme von Stufe 3A traegt also auch fuer das per Multiband
+  fusionierte Bild. Unter `u = 0,1` liegt die Vorhersage hoeher als die
+  Messung, die Messung ist dort aber auf 4 begrenzt, ebenso `s`.
+- **Bild-Fallback gegen `n_eff`:** In der unterdeckten Zone liegt die
+  Korrelation bei 0,933 und `s_img/s_neff` im Median bei 1,03. Im Kern haben
+  1,4 % der Bloecke `s_img > 1`.
+- **Grobes Rauschen:** Es steigt am Rand schwaecher als vorhergesagt (bei
+  `u < 0,1` auf 2,7 statt 4,0; Korrelation 0,66), denn auf dieser Skala
+  mischen sich echte Struktur und die Bandgewichte der Multiband-Fusion ein.
+  Diese Daten geben keinen Anlass fuer eine zusaetzliche Grobdaempfung (3B).
+  Ob Mottling sichtbar bleibt, zeigt erst das Bild eines Laufs mit
+  `noise_source: effective_support` (Freigabe noetig).
+- Das gedrehte M42 folgt, sobald der laufende Batch in `runs/tc_ssd_2026-12-16`
+  dort angekommen ist.
+
 ## Abhaengigkeitsreihenfolge & Querschnittspflichten
 
 1. **Schritt 1 — Konfiguration, Serialisierung, Parser & Schema-Synchronisation**

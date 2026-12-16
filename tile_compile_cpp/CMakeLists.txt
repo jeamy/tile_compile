@@ -624,6 +624,11 @@ target_link_libraries(tile_compile_cli PRIVATE tile_compile_lib)
 add_executable(sqm_bench apps/sqm_bench.cpp)
 target_link_libraries(sqm_bench PRIVATE tile_compile_lib)
 
+# Developer check: compares the n_eff of an existing run's v2 store with the
+# measured sky noise of its fused image (reads the run only, not installed).
+add_executable(support_noise_check apps/support_noise_check.cpp)
+target_link_libraries(support_noise_check PRIVATE tile_compile_lib)
+
 if(CLI11_FOUND)
     target_link_libraries(tile_compile_cli PRIVATE CLI11::CLI11)
     target_compile_definitions(tile_compile_cli PRIVATE HAVE_CLI11)
