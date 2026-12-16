@@ -482,6 +482,8 @@ set(LIB_SOURCES
     src/reconstruction/chroma_denoise.cpp
     src/reconstruction/luma_denoise.cpp
     src/reconstruction/denoise_common.cpp
+    src/image/masked_blur.cpp
+    src/image/support_maps.cpp
     src/pipeline/adaptive_tile_grid.cpp
     src/preprocessing/contract.cpp
     src/astrometry/wcs.cpp
@@ -696,6 +698,7 @@ if(BUILD_TESTS)
             tests/test_autobge.cpp
             tests/test_chroma_denoise.cpp
             tests/test_luma_denoise.cpp
+            tests/test_support_maps.cpp
             tests/test_denoise_ground_truth.cpp
             tests/test_utils.cpp
             tests/test_fits.cpp

@@ -2,6 +2,7 @@
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/metrics/psf_fit.hpp"
 #include "denoise_common.hpp"
+#include "tile_compile/image/support_maps.hpp"
 #include <opencv2/opencv.hpp>
 #include <algorithm>
 #include <cmath>
@@ -12,60 +13,7 @@ namespace tile_compile::reconstruction {
 namespace {
 using namespace denoise_detail;
 
-/// @brief Relative local noise scale (1 = the image-wide sigma) from one
-/// detail level.
-/// @details Robust sigma per block over the pixels of `noise_mask`, divided
-/// by the robust sigma over all of them, bilinearly interpolated between
-/// block centres. A block with less than a quarter of its pixels in the mask
-/// takes the median scale of the measured blocks. The scale is clamped to
-/// [0.25, 4]. Returns an empty Mat when nothing can be measured.
-cv::Mat local_noise_scale(const cv::Mat& detail, const cv::Mat& noise_mask) {
-  const float global = robust_sigma_mad_from_mat(detail, noise_mask);
-  if (!(global > 0.0f)) return {};
-  constexpr int block = 64; // px; a block holds ~4000 samples
-  const int by = std::max(1, (detail.rows + block / 2) / block);
-  const int bx = std::max(1, (detail.cols + block / 2) / block);
-  cv::Mat grid(by, bx, CV_32F, cv::Scalar(-1.0f));
-  std::vector<float> measured;
-  for (int j = 0; j < by; ++j) {
-    const int y0 = j * detail.rows / by, y1 = (j + 1) * detail.rows / by;
-    for (int i = 0; i < bx; ++i) {
-      const int x0 = i * detail.cols / bx, x1 = (i + 1) * detail.cols / bx;
-      const cv::Rect roi(x0, y0, x1 - x0, y1 - y0);
-      const cv::Mat mask = noise_mask(roi);
-      if (cv::countNonZero(mask) * 4 < roi.area()) continue;
-      const float sigma = robust_sigma_mad_from_mat(detail(roi), mask);
-      if (!(sigma > 0.0f)) continue;
-      const float scale = std::clamp(sigma / global, 0.25f, 4.0f);
-      grid.at<float>(j, i) = scale;
-      measured.push_back(scale);
-    }
-  }
-  if (measured.empty()) return {};
-  const float fill = tile_compile::core::median_of(measured);
-  for (int j = 0; j < by; ++j)
-    for (int i = 0; i < bx; ++i)
-      if (grid.at<float>(j, i) < 0.0f) grid.at<float>(j, i) = fill;
-  cv::Mat scale;
-  cv::resize(grid, scale, detail.size(), 0.0, 0.0, cv::INTER_LINEAR);
-  return scale;
-}
-
-/// @brief local_noise_scale of the finest detail of `y`, measured on sky.
-/// @details Only valid pixels at most 3 robust sigma above the median enter
-/// the block estimate. A bright nebula core or star field would otherwise
-/// read its structure and its own photon noise as noise, raise the threshold
-/// there up to the clamp and smooth real detail (measured on a real M42
-/// stack: the Trapezium stars changed visibly). A block that is mostly
-/// bright takes the median scale; the noise of the coverage is the sky's.
-cv::Mat sky_noise_scale(const cv::Mat& y, const cv::Mat& valid) {
-  const float med = percentile_from_mat(y, 50.0f, valid);
-  const float sig = robust_sigma_mad_from_mat(y, valid);
-  cv::Mat sky;
-  cv::compare(y, med + 3.0f * sig, sky, cv::CMP_LE);
-  sky.setTo(0, valid == 0);
-  return local_noise_scale(y - masked_gaussian_blur(y, valid, 0.75), sky);
-}
+using tile_compile::image::sky_noise_scale;
 
 /// @brief Local background for the star cut: a morphological opening.
 /// @details Opening with a square of side 2r+1 removes every source that the
