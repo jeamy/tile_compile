@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -23,6 +24,120 @@ namespace core = tile_compile::core;
 namespace image = tile_compile::image;
 namespace io = tile_compile::io;
 namespace metrics = tile_compile::metrics;
+
+namespace {
+
+/// Pilot frames of the static defect map, read from the calibrated inputs.
+class FitsPilotFrameSource : public image::PilotFrameSource {
+public:
+  FitsPilotFrameSource(const std::vector<std::filesystem::path> &frames,
+                       std::vector<size_t> indices)
+      : frames_(frames), indices_(std::move(indices)) {
+    const auto [w, h, naxis] = io::get_fits_dimensions(frames_[indices_.front()]);
+    (void)naxis;
+    width_ = w;
+    height_ = h;
+  }
+  size_t count() const override { return indices_.size(); }
+  int width() const override { return width_; }
+  int height() const override { return height_; }
+  Matrix2Df read(size_t k) override {
+    return io::read_fits_pixels_float(frames_[indices_[k]]);
+  }
+  Matrix2Df read_rows(size_t k, int row0, int rows) override {
+    return io::read_fits_rows_float(frames_[indices_[k]], row0, rows);
+  }
+  size_t frame_index(size_t k) const override { return indices_[k]; }
+
+private:
+  const std::vector<std::filesystem::path> &frames_;
+  std::vector<size_t> indices_;
+  int width_ = 0;
+  int height_ = 0;
+};
+
+void append_bytes(std::string &out, const void *p, size_t n) {
+  out.append(static_cast<const char *>(p), n);
+}
+
+/// artifacts/static_defect_map.json and .bin (sorted y, x, type, z_score;
+/// little-endian int32, int32, int8, float32 after an 8-byte tag and a uint32
+/// count).
+void write_static_defect_artifacts(const std::filesystem::path &run_dir,
+                                   const config::StaticDefectMapConfig &cfg,
+                                   const image::StaticDefectMapResult &r,
+                                   const std::vector<size_t> &pilots) {
+  const auto dir = run_dir / "artifacts";
+  std::filesystem::create_directories(dir);
+  const auto &st = r.stats;
+  core::json transforms = core::json::array();
+  for (const auto &t : r.transforms)
+    transforms.push_back({{"frame_index", t.frame_index},
+                          {"theta_deg", t.theta * 180.0 / CV_PI},
+                          {"tx", t.tx},
+                          {"ty", t.ty},
+                          {"valid_tiles", t.valid_tiles},
+                          {"inlier_tiles", t.inlier_tiles},
+                          {"model", t.rigid ? "rigid" : "translation"},
+                          {"anchor_pilot", t.anchor_pilot},
+                          {"measured", t.measured}});
+  core::json sigma_med = core::json::array(), med = core::json::array();
+  for (int g = 0; g < st.parities; ++g) {
+    sigma_med.push_back(st.sigma_med[static_cast<size_t>(g)]);
+    med.push_back(st.med_zmed[static_cast<size_t>(g)]);
+  }
+  core::json j = {
+      {"schema_version", 1},
+      {"status", st.status},
+      {"reason", st.reason},
+      {"pilot_frames", st.pilot_frames},
+      {"pilot_frame_indices", pilots},
+      {"proxy_step", st.proxy_step},
+      {"stripe_rows", st.stripe_rows},
+      {"stripes", st.stripes},
+      {"transforms", transforms},
+      {"d_min_px", st.d_min},
+      {"d_max_px", st.d_max},
+      {"zone_fraction",
+       {{"rest", st.rest_zone_fraction},
+        {"transition", st.transition_zone_fraction},
+        {"moving", st.moving_zone_fraction}}},
+      {"sigma_med", sigma_med},
+      {"median_z_med", med},
+      {"candidates", st.candidates},
+      {"rejected",
+       {{"rest_zone", st.rest_zone_rejected},
+        {"isolation", st.isolation_rejected},
+        {"dust", st.dust_rejected},
+        {"presence", st.presence_rejected}}},
+      {"hot", st.hot},
+      {"cold", st.cold},
+      {"config",
+       {{"sigma_threshold", cfg.sigma_threshold},
+        {"min_presence_fraction", cfg.min_presence_fraction},
+        {"isolation_ratio_min", cfg.isolation_ratio_min},
+        {"isolation_ratio_slow_drift", cfg.isolation_ratio_slow_drift},
+        {"min_drift_px", cfg.min_drift_px},
+        {"min_frames", cfg.min_frames},
+        {"max_probe_frames", cfg.max_probe_frames},
+        {"max_defect_fraction", cfg.max_defect_fraction},
+        {"max_defect_density", cfg.max_defect_density},
+        {"correct_cold", cfg.correct_cold}}}};
+  if (!r.hash.empty()) j["defect_map_hash"] = r.hash;
+  std::string bin("TCSDM1\0\0", 8);
+  const uint32_t n = static_cast<uint32_t>(r.pixels.size());
+  append_bytes(bin, &n, sizeof(n));
+  for (const auto &p : r.pixels) {
+    append_bytes(bin, &p.y, sizeof(p.y));
+    append_bytes(bin, &p.x, sizeof(p.x));
+    append_bytes(bin, &p.type, sizeof(p.type));
+    append_bytes(bin, &p.z_score, sizeof(p.z_score));
+  }
+  core::write_text_atomic(dir / "static_defect_map.bin", bin);
+  core::write_text_atomic(dir / "static_defect_map.json", j.dump(2));
+}
+
+}  // namespace
 
 /// @brief Runs phase channel split normalization global metrics.
 /// @details Part of the channel metadata, normalization, and global-metrics phase implementation; this helper keeps the implementation
@@ -128,11 +243,75 @@ bool run_phase_channel_split_normalization_global_metrics(
     }
   }
 
+  // Static defect map: one pilot scan before any frame is normalized, then
+  // an in-memory repair of every frame before background estimation, the
+  // normalized-frame cache and the registration proxy.
+  out.static_defect_pixels.clear();
+  out.defect_map_hash.clear();
+  out.static_defect_osc = (detected_mode == ColorMode::OSC);
+  {
+    const auto &sdm = cfg.stacking.static_defect_map;
+    const auto json_path = run_dir / "artifacts" / "static_defect_map.json";
+    const auto bin_path = run_dir / "artifacts" / "static_defect_map.bin";
+    if (!sdm.enabled) {
+      std::error_code ec;
+      std::filesystem::remove(json_path, ec);
+      std::filesystem::remove(bin_path, ec);
+    } else {
+      try {
+        const auto pilots =
+            core::sample_indices(frames.size(), sdm.max_probe_frames);
+        image::StaticDefectMapResult result;
+        if (detected_mode != ColorMode::OSC && detected_mode != ColorMode::MONO) {
+          result.stats.status = "skipped_color_mode";
+          result.stats.reason = "only raw CFA (OSC) and MONO frames";
+        } else if (pilots.empty()) {
+          result.stats.status = "skipped_insufficient_frames";
+        } else {
+          FitsPilotFrameSource source(frames, pilots);
+          const size_t budget =
+              static_cast<size_t>(std::max(1, cfg.runtime_limits.memory_budget)) << 20;
+          result = image::build_static_defect_map(
+              source, sdm, detected_mode == ColorMode::OSC, detected_bayer_str,
+              budget);
+        }
+        write_static_defect_artifacts(run_dir, sdm, result, pilots);
+        std::cout << "[NORMALIZATION] static_defect_map: " << result.stats.status
+                  << " hot=" << result.stats.hot << " cold=" << result.stats.cold
+                  << " candidates=" << result.stats.candidates << std::endl;
+        if (result.stats.status == "capped" ||
+            result.stats.status == "vetoed_excessive_candidates" ||
+            result.stats.status.rfind("skipped", 0) == 0) {
+          emitter.warning(run_id,
+                          "static_defect_map: " + result.stats.status + " (" +
+                              std::to_string(result.stats.candidates) +
+                              " candidates) " + result.stats.reason,
+                          log_file);
+        }
+        out.static_defect_pixels = std::move(result.pixels);
+        out.defect_map_hash = result.hash;
+      } catch (const std::exception &e) {
+        const std::string msg =
+            std::string("NORMALIZATION: static_defect_map failed: ") + e.what();
+        emitter.phase_end(run_id, Phase::NORMALIZATION, "error",
+                          {{"error", msg}}, log_file);
+        emitter.run_end(run_id, false, "error", log_file, {{"message", msg}});
+        return false;
+      }
+    }
+  }
+  auto repair_defects = [&](Matrix2Df &img) {
+    if (!out.static_defect_pixels.empty() && img.size() > 0)
+      image::apply_static_defect_map_inplace(img, out.static_defect_pixels,
+                                             out.static_defect_osc);
+  };
+
   auto load_or_build_normalized = [&](size_t frame_index) -> Matrix2Df {
     if (out.frame_cache && out.frame_cache->has_normalized(frame_index)) {
       return out.frame_cache->load_normalized(frame_index);
     }
     Matrix2Df img = io::read_fits_pixels_float(frames[frame_index]);
+    repair_defects(img);
     if (img.size() > 0) {
       image::apply_normalization_inplace(img, norm_scales[frame_index],
                                          detected_mode, detected_bayer_str, 0,
@@ -182,6 +361,7 @@ bool run_phase_channel_split_normalization_global_metrics(
       const auto &path = frames[i];
       try {
         Matrix2Df img = io::read_fits_pixels_float(path);
+        repair_defects(img);
 
         image::NormalizationScales s;
         {

@@ -52,6 +52,9 @@ struct StackingConfig {
   float cosmetic_correction_sigma = 5.0f;
   bool per_frame_cosmetic_correction = false;
   float per_frame_cosmetic_correction_sigma = 5.0f;
+  // Same contract as the runner's stacking.static_defect_map; applied in
+  // CFA_CHANNEL_PREP before the normalized-frame cache is written.
+  tile_compile::config::StaticDefectMapConfig static_defect_map;
 };
 
 struct CalibrationConfig {

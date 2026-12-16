@@ -652,6 +652,15 @@ stacking:
   per_frame_cosmetic_correction_sigma: 5.0
 ```
 
+Alternativ erkennt die statische Defektkarte solche Pixel aus der Drift
+zwischen den Frames und korrigiert nur die gelisteten Positionen:
+
+```yaml
+stacking:
+  static_defect_map:
+    enabled: true
+```
+
 ---
 
 ## Audit-Hinweis zu entfernten Parametern

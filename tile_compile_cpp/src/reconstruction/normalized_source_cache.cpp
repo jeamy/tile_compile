@@ -36,12 +36,16 @@ json context(const registration::RegistrationSamplingPlan &plan) {
   json entries = json::array();
   for (const auto &[index,id] : frames)
     entries.push_back({{"source_index",index},{"frame_id",id}});
-  return {{"source_identity_hash",plan.source_identity_hash},
+  json ctx = {{"source_identity_hash",plan.source_identity_hash},
       {"width",plan.source_width},{"height",plan.source_height},
       {"color_mode",static_cast<int>(plan.color_mode)},
       {"bayer_pattern",static_cast<int>(plan.bayer_pattern)},
       {"cfa_origin_x",plan.cfa_origin_x},{"cfa_origin_y",plan.cfa_origin_y},
       {"encoding","ieee754-float32-le-row-major"},{"frames",entries}};
+  // The repaired content of the frames is not in the metadata above; absent
+  // when no static defect map was applied, so existing manifests are unchanged.
+  if (!plan.defect_map_hash.empty()) ctx["defect_map_hash"] = plan.defect_map_hash;
+  return ctx;
 }
 size_t frame_bytes(int width,int height) {
   const uint64_t count = static_cast<uint64_t>(width)*height;

@@ -101,6 +101,10 @@ struct RegistrationSamplingPlan {
 
     // Canonical hash over the native sampling geometry only (see compute_plan_hash).
     std::string source_identity_hash; // input manifest and effective calibration/normalization config
+    // SHA-256 of the static defect map applied to the normalized frames
+    // (stacking.static_defect_map); empty when none was applied. Omitted from
+    // the JSON and from plan_hash when empty, so existing plans keep their hash.
+    std::string defect_map_hash;
     std::string plan_hash;
 };
 

@@ -255,6 +255,30 @@ std::string out_of_scope_changes(
   return bad;
 }
 
+// stacking.static_defect_map changes the content of the normalized frames
+// (repaired before normalization), but "stacking" is an allowed resume
+// section and RegistrationSamplingPlan comes from disk on a resume: without
+// this check a changed map would be ignored silently.
+void check_same_static_defect_map(const config::Config &orig,
+                                  const config::Config &cur) {
+  if (!(orig.stacking.static_defect_map == cur.stacking.static_defect_map))
+    throw std::runtime_error(
+        "STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION: stacking.static_defect_map "
+        "differs from the original run; it is applied before normalization, so "
+        "a new run from NORMALIZATION is required");
+}
+
+config::Config parse_migrated_config(const std::string &yaml_text,
+                                     const std::string &which) {
+  config::ConfigMigrationReport migration;
+  try {
+    return config::Config::from_yaml_text_migrated(yaml_text, migration);
+  } catch (const std::exception &e) {
+    throw std::runtime_error("FORWARD_STAGE_CONFIG_UNPARSEABLE: " + which +
+                             " config: " + e.what());
+  }
+}
+
 json validate_provenance(const fs::path &dir,
                          const registration::RegistrationSamplingPlan &plan,
                          const std::string &resume_from) {
@@ -274,9 +298,11 @@ json validate_provenance(const fs::path &dir,
     const std::string orig_yaml = original_run_config_yaml(dir,provenance);
     if (orig_yaml.empty())
       throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
+    const std::string cur_yaml = core::read_text(dir/"config.yaml");
+    check_same_static_defect_map(parse_migrated_config(orig_yaml, "original run"),
+                                 parse_migrated_config(cur_yaml, "current"));
     const auto before = config_sections_of_yaml(orig_yaml, "original run");
-    const auto after = config_sections_of_yaml(
-        core::read_text(dir/"config.yaml"), "current");
+    const auto after = config_sections_of_yaml(cur_yaml, "current");
     const std::string bad = out_of_scope_changes(
         before, after, allowed_reconstruction_resume_sections(resume_from));
     if (!bad.empty())
@@ -295,6 +321,11 @@ json validate_provenance(const fs::path &dir,
     throw std::runtime_error("FORWARD_STAGE_INVALID_SAMPLING_PLAN: "+error);
   return provenance;
 }
+}
+
+void require_same_static_defect_map(const config::Config &orig,
+                                    const config::Config &cur) {
+  check_same_static_defect_map(orig, cur);
 }
 
 bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &cfg,
@@ -1473,6 +1504,7 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
   config::ConfigMigrationReport orig_migration;
   const auto orig = config::Config::from_yaml_text_migrated(
       orig_yaml,orig_migration);
+  tile_compile::runner::require_same_static_defect_map(orig, cfg);
   const auto &allowed = allowed_resume_sections(
       phase_upper=="HMS" ? "HYPERMETRIC_STRETCH" : phase_upper);
   const std::string bad = tile_compile::runner::out_of_scope_changes(

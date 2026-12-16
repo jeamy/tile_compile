@@ -27,6 +27,9 @@ bool is_fits_image_path(const fs::path& path);
 
 FitsHeader read_fits_header(const fs::path& path);
 Matrix2Df read_fits_pixels_float(const fs::path& path);
+// Rows [row0, row0 + rows) of the first image plane (also tile-compressed
+// .fit.fz), as a rows x width matrix; for memory-bounded stripe passes.
+Matrix2Df read_fits_rows_float(const fs::path& path, int row0, int rows);
 std::pair<Matrix2Df, FitsHeader> read_fits_float(const fs::path& path);
 
 struct RGBImage {

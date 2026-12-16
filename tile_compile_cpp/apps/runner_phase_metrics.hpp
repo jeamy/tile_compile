@@ -4,6 +4,7 @@
 #include "tile_compile/core/events.hpp"
 #include "tile_compile/core/types.hpp"
 #include "tile_compile/image/normalization.hpp"
+#include "tile_compile/image/static_defect_map.hpp"
 #include "tile_compile/metrics/metrics.hpp"
 
 #include <filesystem>
@@ -51,6 +52,11 @@ struct PhaseMetricsContext {
   float output_bg_g = 0.0f;
   /// Blue-channel background reference measured during normalization.
   float output_bg_b = 0.0f;
+  /// Static defect map (stacking.static_defect_map) applied to every frame
+  /// before normalization; empty when disabled, skipped or vetoed.
+  std::vector<image::StaticDefectPixel> static_defect_pixels;
+  bool static_defect_osc = false;
+  std::string defect_map_hash;
 };
 
 /// Execute metadata channel handling, per-frame normalization, and global metrics.

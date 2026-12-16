@@ -612,6 +612,9 @@ bool run_preprocess_pipeline(
     // so we can call run_phase_channel_split_normalization_global_metrics.
     config::Config shim_cfg;
     shim_cfg.normalization.enabled      = true;
+    // The static defect map must reach CFA_CHANNEL_PREP's normalization pass,
+    // which writes the repaired frames into cache/normalized_frames.
+    shim_cfg.stacking.static_defect_map = cfg.stacking.static_defect_map;
     shim_cfg.normalization.mode         = cfg.stacking.normalization; // e.g. "addscale"
     shim_cfg.normalization.per_channel  = (out.color_mode == tile_compile::ColorMode::OSC);
     shim_cfg.global_metrics.weights.background = 0.25f;
@@ -677,6 +680,14 @@ bool run_preprocess_pipeline(
     out.frame_cc.assign(n_frames, 0.0f);
     out.frame_has_data.assign(n_frames, 0);
 
+    // Raw-frame fallbacks (cache miss) get the same static defect repair as
+    // the cached frames, which CFA_CHANNEL_PREP already repaired.
+    auto repair_defects = [&](Matrix2Df &img) {
+        if (!metrics_ctx.static_defect_pixels.empty() && img.size() > 0)
+            image::apply_static_defect_map_inplace(
+                img, metrics_ctx.static_defect_pixels, metrics_ctx.static_defect_osc);
+    };
+
     // Build registration proxy for reference frame
     auto load_proxy = [&](size_t fi) -> Matrix2Df {
         try {
@@ -686,6 +697,7 @@ bool run_preprocess_pipeline(
                 return make_proxy(img, out.color_mode, out.bayer_pattern);
             }
             img = io::read_fits_pixels_float(out.effective_frames[fi]);
+            repair_defects(img);
             if (img.size() > 0) {
                 image::apply_normalization_inplace(
                     img, out.norm_scales[fi],
@@ -859,6 +871,7 @@ bool run_preprocess_pipeline(
                 // already normalized
             } else {
                 img = io::read_fits_pixels_float(out.effective_frames[fi]);
+                repair_defects(img);
                 if (img.size() > 0) {
                     image::apply_normalization_inplace(
                         img, out.norm_scales[fi],

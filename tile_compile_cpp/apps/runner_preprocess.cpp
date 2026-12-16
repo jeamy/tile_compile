@@ -74,6 +74,20 @@ int json_int(const json& j, const std::string& key, int fallback) {
   return j.contains(key) && j[key].is_number_integer() ? j[key].get<int>() : fallback;
 }
 
+json static_defect_map_json(const tile_compile::config::StaticDefectMapConfig& d) {
+  return {{"enabled", d.enabled},
+          {"sigma_threshold", d.sigma_threshold},
+          {"min_presence_fraction", d.min_presence_fraction},
+          {"isolation_ratio_min", d.isolation_ratio_min},
+          {"isolation_ratio_slow_drift", d.isolation_ratio_slow_drift},
+          {"min_drift_px", d.min_drift_px},
+          {"min_frames", d.min_frames},
+          {"max_probe_frames", d.max_probe_frames},
+          {"max_defect_fraction", d.max_defect_fraction},
+          {"max_defect_density", d.max_defect_density},
+          {"correct_cold", d.correct_cold}};
+}
+
 bool json_bool(const json& j, const std::string& key, bool fallback) {
   return j.contains(key) && j[key].is_boolean() ? j[key].get<bool>() : fallback;
 }
@@ -151,6 +165,22 @@ prep::Config parse_preprocessing_config(const json& j) {
     cfg.stacking.per_frame_cosmetic_correction_sigma =
         json_float(s, "per_frame_cosmetic_correction_sigma",
                    cfg.stacking.per_frame_cosmetic_correction_sigma);
+    if (s.contains("static_defect_map") && s["static_defect_map"].is_object()) {
+      const auto& sd = s["static_defect_map"];
+      auto& d = cfg.stacking.static_defect_map;
+      d.enabled = json_bool(sd, "enabled", d.enabled);
+      d.sigma_threshold = json_float(sd, "sigma_threshold", d.sigma_threshold);
+      d.min_presence_fraction = json_float(sd, "min_presence_fraction", d.min_presence_fraction);
+      d.isolation_ratio_min = json_float(sd, "isolation_ratio_min", d.isolation_ratio_min);
+      d.isolation_ratio_slow_drift =
+          json_float(sd, "isolation_ratio_slow_drift", d.isolation_ratio_slow_drift);
+      d.min_drift_px = json_float(sd, "min_drift_px", d.min_drift_px);
+      d.min_frames = json_int(sd, "min_frames", d.min_frames);
+      d.max_probe_frames = json_int(sd, "max_probe_frames", d.max_probe_frames);
+      d.max_defect_fraction = json_float(sd, "max_defect_fraction", d.max_defect_fraction);
+      d.max_defect_density = json_float(sd, "max_defect_density", d.max_defect_density);
+      d.correct_cold = json_bool(sd, "correct_cold", d.correct_cold);
+    }
     if (s.contains("sigma_clip") && s["sigma_clip"].is_object()) {
       const auto& sc = s["sigma_clip"];
       cfg.rejection.low = json_float(sc, "sigma_low", cfg.rejection.low);
@@ -480,6 +510,7 @@ json config_to_json(const prep::Config& cfg) {
           {"cosmetic_correction_sigma", cfg.stacking.cosmetic_correction_sigma},
           {"per_frame_cosmetic_correction", cfg.stacking.per_frame_cosmetic_correction},
           {"per_frame_cosmetic_correction_sigma", cfg.stacking.per_frame_cosmetic_correction_sigma},
+          {"static_defect_map", static_defect_map_json(cfg.stacking.static_defect_map)},
       }},
       {"postprocess", {
           {"astrometry", cfg.postprocess.astrometry},
@@ -1111,6 +1142,7 @@ PreprocessStackResult run_preprocess_stacking(
       {"cosmetic_correction_sigma", cfg.stacking.cosmetic_correction_sigma},
       {"per_frame_cosmetic_correction", cfg.stacking.per_frame_cosmetic_correction},
       {"per_frame_cosmetic_correction_sigma", cfg.stacking.per_frame_cosmetic_correction_sigma},
+      {"static_defect_map", static_defect_map_json(cfg.stacking.static_defect_map)},
       {"output_linear", result.stacked_linear_path.string()},
       {"accepted_indices", accepted},
       {"weights", weights},

@@ -485,6 +485,41 @@ Cold-Pixel) in unregistrierten Sensor-Koordinaten **vor** Hintergrundschaetzung,
     explizit klarstellen (oder fuer kosmische Einzeltreffer optional auch in
     `NORMALIZATION` anbieten).
 
+### 1.3 Umsetzungsstand Teil 1 (2026-12-16) und Abweichungen vom Modell
+
+Teil 1 ist umgesetzt (Dateien wie in 1.2, Tests in
+`tile_compile_cpp/tests/test_static_defect_map.cpp`). Abweichungen und
+Praezisierungen, die sich aus den synthetischen Tests ergaben:
+
+1. **Rauschzuschlag im Isolationstest:** `z / max(nbmax - 2.0, thr/ratio) >= ratio`
+   (`kIsolationNoiseAllowance = 2.0`). Ohne den Zuschlag fielen schwache
+   Warmpixel (z knapp ueber der Schwelle) in rund 30 % der Faelle durch, weil
+   das Rauschen der Nachbarn allein `nbmax > z/4` erzeugt.
+2. **Antwortschwelle der Phasenkorrelation:** statt fest `0.05` jetzt
+   `max(0.12, 26/sqrt(Kachelflaeche))`. Gemessen: Rauschkacheln erreichen bei
+   64x64 bis 0.30, Sternkacheln >= 0.75.
+3. **Konsistenzregel der Kachelanpassung:** ein Modell gilt nur mit
+   mindestens 2 Inlier-Kacheln und mindestens der Haelfte der gueltigen
+   Kacheln; sonst ist der Frame unvermessen (Identitaet). Damit liefern
+   unterabgetastete Sterne (FWHM <= 1.4 px), die der 3x3-Median im
+   Drift-Proxy entfernt, keine Scheindrift (vorher bis 117 px), sondern die
+   Ruhezone: keine Hotpixel-Suche, also kein Sternverlust.
+4. **Re-Anker und erzwungene Rotation:** gemessen wird gegen den Anker, solange
+   die Bewegung an den Ecken < 16 px und < 2 Grad bleibt; sonst wird das Paar
+   (k-1, k) verkettet und k wird neuer Anker. Ist einmal eine Rotation
+   gesichert, wird fuer alle Folgeframes starr angepasst (sonst
+   unterschaetzte Rotation bei grossem Feld).
+5. **Streifenpass vereinheitlicht:** derselbe Code fuer Voll- und
+   Streifenlauf (ein Streifen, wenn alles ins Budget passt); kein
+   Ringpuffer-Streaming einzelner Frames. Ein Frame, der allein das Budget
+   sprengt, ergibt `skipped_memory_budget`.
+6. **Statistik von `z_med` ueber ein Ganzzahl-Histogramm** (Einheit 1/128)
+   statt Radix ueber Fliesskomma; bitgleich reproduzierbar, gleicher
+   Median/MAD auf dem quantisierten Gitter.
+7. **Testziele:** Wiederfindung >= 95 % (nicht 100 %) in Szenen mit 60
+   Sternen; Positionen direkt an Sternspuren scheitern absichtlich am
+   Isolations- bzw. Staubtest.
+
 ## Teil 2: Support-/n_eff-gestuetzte Unterdeckungsbehandlung (`luma_denoise` & `hypermetric_stretch`)
 
 ### 2.1 Architekturentscheidung (Variante B + 2a als Primaerpfad, 2b optional)

@@ -509,6 +509,43 @@ Matrix2Df read_fits_pixels_float(const fs::path& path) {
     }
 }
 
+/// @brief Reads a band of rows of the first image plane.
+/// @details fits_read_pix from pixel {1, row0 + 1, 1}; CFITSIO decompresses
+/// only the tiles of a tile-compressed image that the band touches.
+Matrix2Df read_fits_rows_float(const fs::path& path, int row0, int rows) {
+    fitsfile* fptr = nullptr;
+    int status = 0;
+
+    if (fits_open_file(&fptr, path.string().c_str(), READONLY, &status)) {
+        throw FitsError("Cannot open FITS file: " + path.string());
+    }
+
+    int naxis = 0;
+    long naxes[3] = {0, 0, 0};
+    int bitpix = 0;
+
+    if (!move_to_first_image_hdu(fptr, bitpix, naxis, naxes, status) || naxis < 2) {
+        fits_close_file(fptr, &status);
+        throw FitsError("Cannot read FITS image parameters: " + path.string());
+    }
+    if (row0 < 0 || rows <= 0 || static_cast<long>(row0) + rows > naxes[1]) {
+        fits_close_file(fptr, &status);
+        throw FitsError("FITS row range out of bounds: " + path.string());
+    }
+
+    Matrix2Df data(rows, naxes[0]);
+    long fpixel[3] = {1, static_cast<long>(row0) + 1, 1};
+    fits_read_pix(fptr, TFLOAT, fpixel, naxes[0] * static_cast<long>(rows), nullptr,
+                  data.data(), nullptr, &status);
+    if (status) {
+        int close_status = 0;
+        fits_close_file(fptr, &close_status);
+        throw FitsError("Cannot read FITS pixel rows: " + path.string());
+    }
+    fits_close_file(fptr, &status);
+    return data;
+}
+
 /// @brief Reads fits rgb.
 /// @details Part of CFITSIO-backed FITS header/image read and write helpers; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,

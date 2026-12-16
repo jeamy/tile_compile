@@ -9,6 +9,10 @@ bool run_forward_drizzle_stages(const std::string &run_id, const config::Config 
     const fs::path &run_dir, const registration::RegistrationSamplingPlan &sampling,
     RunnerFrameCache *fresh_cache, core::EventEmitter &emitter, std::ostream &log,
     const std::string &resume_from = "");
+// Throws STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION when the two configs differ
+// in stacking.static_defect_map (used by both resume paths).
+void require_same_static_defect_map(const config::Config &orig,
+                                    const config::Config &cur);
 }
 int resume_forward_drizzle_command(const std::string &run_dir,
                                   const std::string &from_phase);

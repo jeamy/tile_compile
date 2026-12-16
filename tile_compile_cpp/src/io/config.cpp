@@ -1102,6 +1102,21 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.stacking.per_frame_cosmetic_correction = st["per_frame_cosmetic_correction"].as<bool>();
     if (yaml_has_value(st["per_frame_cosmetic_correction_sigma"]))
       cfg.stacking.per_frame_cosmetic_correction_sigma = st["per_frame_cosmetic_correction_sigma"].as<float>();
+    if (yaml_has_value(st["static_defect_map"])) {
+      auto sd = st["static_defect_map"];
+      auto &d = cfg.stacking.static_defect_map;
+      if (yaml_has_value(sd["enabled"])) d.enabled = sd["enabled"].as<bool>();
+      if (yaml_has_value(sd["sigma_threshold"])) d.sigma_threshold = sd["sigma_threshold"].as<float>();
+      if (yaml_has_value(sd["min_presence_fraction"])) d.min_presence_fraction = sd["min_presence_fraction"].as<float>();
+      if (yaml_has_value(sd["isolation_ratio_min"])) d.isolation_ratio_min = sd["isolation_ratio_min"].as<float>();
+      if (yaml_has_value(sd["isolation_ratio_slow_drift"])) d.isolation_ratio_slow_drift = sd["isolation_ratio_slow_drift"].as<float>();
+      if (yaml_has_value(sd["min_drift_px"])) d.min_drift_px = sd["min_drift_px"].as<float>();
+      if (yaml_has_value(sd["min_frames"])) d.min_frames = sd["min_frames"].as<int>();
+      if (yaml_has_value(sd["max_probe_frames"])) d.max_probe_frames = sd["max_probe_frames"].as<int>();
+      if (yaml_has_value(sd["max_defect_fraction"])) d.max_defect_fraction = sd["max_defect_fraction"].as<float>();
+      if (yaml_has_value(sd["max_defect_density"])) d.max_defect_density = sd["max_defect_density"].as<float>();
+      if (yaml_has_value(sd["correct_cold"])) d.correct_cold = sd["correct_cold"].as<bool>();
+    }
   }
 
   if (node["runtime_limits"]) {
@@ -1590,6 +1605,21 @@ YAML::Node Config::to_yaml() const {
       stacking.per_frame_cosmetic_correction;
   node["stacking"]["per_frame_cosmetic_correction_sigma"] =
       stacking.per_frame_cosmetic_correction_sigma;
+  {
+    const auto &d = stacking.static_defect_map;
+    auto n = node["stacking"]["static_defect_map"];
+    n["enabled"] = d.enabled;
+    n["sigma_threshold"] = d.sigma_threshold;
+    n["min_presence_fraction"] = d.min_presence_fraction;
+    n["isolation_ratio_min"] = d.isolation_ratio_min;
+    n["isolation_ratio_slow_drift"] = d.isolation_ratio_slow_drift;
+    n["min_drift_px"] = d.min_drift_px;
+    n["min_frames"] = d.min_frames;
+    n["max_probe_frames"] = d.max_probe_frames;
+    n["max_defect_fraction"] = d.max_defect_fraction;
+    n["max_defect_density"] = d.max_defect_density;
+    n["correct_cold"] = d.correct_cold;
+  }
 
   node["runtime_limits"]["hard_abort_hours"] = runtime_limits.hard_abort_hours;
   node["runtime_limits"]["parallel_workers"] =
@@ -1715,6 +1745,30 @@ void ReconstructionConfig::validate() const {
   req(common_overlap_required_fraction >= 0.0f &&
           common_overlap_required_fraction <= 1.0f,
       "common_overlap_required_fraction must be in [0, 1]");
+}
+
+void StaticDefectMapConfig::validate(const std::string &p) const {
+  {
+    const auto &d = *this;
+    if (!(d.sigma_threshold > 0.0f))
+      throw ValidationError(p + "sigma_threshold must be > 0");
+    if (!(d.min_presence_fraction > 0.0f && d.min_presence_fraction <= 1.0f))
+      throw ValidationError(p + "min_presence_fraction must be in (0,1]");
+    if (!(d.isolation_ratio_min >= 1.0f))
+      throw ValidationError(p + "isolation_ratio_min must be >= 1");
+    if (!(d.isolation_ratio_slow_drift >= d.isolation_ratio_min))
+      throw ValidationError(p + "isolation_ratio_slow_drift must be >= isolation_ratio_min");
+    if (!(d.min_drift_px > 0.0f))
+      throw ValidationError(p + "min_drift_px must be > 0");
+    if (d.min_frames < 3)
+      throw ValidationError(p + "min_frames must be >= 3");
+    if (d.max_probe_frames < d.min_frames || d.max_probe_frames > 255)
+      throw ValidationError(p + "max_probe_frames must be in [min_frames,255]");
+    if (!(d.max_defect_fraction > 0.0f && d.max_defect_fraction <= 0.25f))
+      throw ValidationError(p + "max_defect_fraction must be in (0,0.25]");
+    if (!(d.max_defect_density > 0.0f && d.max_defect_density <= 1.0f))
+      throw ValidationError(p + "max_defect_density must be in (0,1]");
+  }
 }
 
 void Config::validate() const {
@@ -2316,6 +2370,7 @@ void Config::validate() const {
     throw ValidationError(
         "stacking.per_frame_cosmetic_correction_sigma must be > 0");
   }
+  stacking.static_defect_map.validate("stacking.static_defect_map.");
   if (runtime_limits.hard_abort_hours <= 0.0f) {
     throw ValidationError("runtime_limits.hard_abort_hours must be > 0");
   }
@@ -2526,7 +2581,19 @@ std::string get_schema_json() {
                       "output_rgb":{"type":"string"} } },
     "stacking": { "type":"object",
       "properties": { "per_frame_cosmetic_correction":{"type":"boolean"},
-                      "per_frame_cosmetic_correction_sigma":{"type":"number","exclusiveMinimum":0} } },
+                      "per_frame_cosmetic_correction_sigma":{"type":"number","exclusiveMinimum":0},
+                      "static_defect_map":{"type":"object","properties":{
+                        "enabled":{"type":"boolean","default":false},
+                        "sigma_threshold":{"type":"number","exclusiveMinimum":0,"default":3.8},
+                        "min_presence_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.6},
+                        "isolation_ratio_min":{"type":"number","minimum":1,"default":4.0},
+                        "isolation_ratio_slow_drift":{"type":"number","minimum":1,"default":8.0},
+                        "min_drift_px":{"type":"number","exclusiveMinimum":0,"default":2.0},
+                        "min_frames":{"type":"integer","minimum":3,"default":8},
+                        "max_probe_frames":{"type":"integer","minimum":3,"maximum":255,"default":32},
+                        "max_defect_fraction":{"type":"number","exclusiveMinimum":0,"maximum":0.25,"default":0.005},
+                        "max_defect_density":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.25},
+                        "correct_cold":{"type":"boolean","default":true}}} } },
     "runtime_limits": { "type":"object",
       "properties": { "hard_abort_hours":{"type":"number","exclusiveMinimum":0},
                       "parallel_workers":{"type":"integer","minimum":1},

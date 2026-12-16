@@ -344,6 +344,15 @@ bool write_registration_sampling_plan(
   const std::string identity=provenance.at("input_manifest").at("sha256").get<std::string>()+":"+
                              provenance.at("config").at("sha256").get<std::string>();
   plan.source_identity_hash=core::sha256_bytes(std::vector<uint8_t>(identity.begin(),identity.end()));
+  // The static defect map NORMALIZATION applied (if any) is part of the
+  // normalized frames' content and therefore of the cache identity.
+  {
+    const fs::path sdm = run_dir / "artifacts" / "static_defect_map.json";
+    if (fs::exists(sdm)) {
+      const auto j = core::json::parse(core::read_text(sdm));
+      plan.defect_map_hash = j.value("defect_map_hash", std::string());
+    }
+  }
 
   const float det_min = registration_cfg.reject_scale_min * registration_cfg.reject_scale_min;
   const float det_max = registration_cfg.reject_scale_max * registration_cfg.reject_scale_max;

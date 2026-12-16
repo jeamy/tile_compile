@@ -2109,6 +2109,80 @@
           "exclusiveMinimum": 0,
           "description": "Sigma-Schwelle fuer per_frame_cosmetic_correction. Niedrigerer Wert = aggressiver. Default: 5.0. Fuer Seestar/OSC empfohlen: 5.0.",
           "default": 5.0
+        },
+        "static_defect_map": {
+          "type": "object",
+          "description": "Cross-Frame Static-Defect-Map im Sensorraum (Plan docs/sensor_defect_map_und_support_gate_plan_2026-12-15_de.md, Teil 1). Artefakte: artifacts/static_defect_map.json und .bin.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Statische Defektkarte im Sensorraum ein/aus. Sucht ortsfeste Einzeldefekte (Hot-/Cold-Pixel) aus bis zu max_probe_frames ueber die Session verteilten Pilotframes und repariert sie in jedem Frame VOR Hintergrundschaetzung, normalized_frames-Cache und Registrierungs-Proxy (NORMALIZATION bzw. CFA_CHANNEL_PREP). Hot-Pixel werden nur dort gesucht, wo der Himmel ueber die Pilotframes mindestens min_drift_px gewandert ist (lokale Verschiebungskarte), damit stehende Sterne nie als Defekt gelten. Eine Aenderung erfordert einen neuen Lauf ab NORMALIZATION (Resume bricht mit STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION ab). Default: false.",
+              "default": false
+            },
+            "sigma_threshold": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Erkennungsschwelle auf z_score (zeitlicher Median der rauschnormierten Residuen, je Bayer-Paritaet empirisch normiert). Default: 3.8.",
+              "default": 3.8
+            },
+            "min_presence_fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "Anteil der Pilotframes, in denen das Einzelbild-Residuum dasselbe Vorzeichen wie der Median haben muss (gegen kosmische Treffer/Satelliten). Bereich (0,1]. Default: 0.6.",
+              "default": 0.6
+            },
+            "isolation_ratio_min": {
+              "type": "number",
+              "minimum": 1,
+              "description": "Isolationsverhaeltnis in der bewegten Zone (Drift >= 2*min_drift_px): z_score des Kandidaten gegenueber dem staerksten der acht direkten Nachbarn (abzueglich einer Rauschzugabe von 2). Default: 4.0.",
+              "default": 4.0
+            },
+            "isolation_ratio_slow_drift": {
+              "type": "number",
+              "minimum": 1,
+              "description": "Isolationsverhaeltnis im Uebergangsband (min_drift_px <= Drift < 2*min_drift_px), wo langsam wandernde Sterne den Median noch tragen. Muss >= isolation_ratio_min sein. Default: 8.0.",
+              "default": 8.0
+            },
+            "min_drift_px": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Mindest-Verschiebung des Himmels (Sensorpixel, Maximum ueber die Pilotframes). Darunter (Ruhezone) keine Hot-Erkennung; Cold-Erkennung bleibt aktiv. Default: 2.0.",
+              "default": 2.0
+            },
+            "min_frames": {
+              "type": "integer",
+              "minimum": 3,
+              "description": "Mindestzahl Eingangsframes; darunter wird die Karte nicht gebaut (status skipped_insufficient_frames). Default: 8.",
+              "default": 8
+            },
+            "max_probe_frames": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 255,
+              "description": "Hoechstzahl Pilotframes, gleichmaessig ueber die Session gewaehlt. Muss >= min_frames sein. Default: 32.",
+              "default": 32
+            },
+            "max_defect_fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 0.25,
+              "description": "Obergrenze reparierter Defekte als Anteil aller Sensorpixel; darueber werden die staerksten repariert (status capped). Mehr als das Vierfache an Kandidaten verwirft den Pass (status vetoed_excessive_candidates). Default: 0.005.",
+              "default": 0.005
+            },
+            "max_defect_density": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "Hoechster Kandidatenanteil eines 32x32-Blocks; darueber wird der Pass verworfen (deutet auf einen defekten Kalibrationsmaster). Default: 0.25.",
+              "default": 0.25
+            },
+            "correct_cold": {
+              "type": "boolean",
+              "description": "Cold-Pixel (negativer Exzess, kein dunkler Staubfleck) ebenfalls reparieren. Default: true.",
+              "default": true
+            }
+          }
         }
       }
     },

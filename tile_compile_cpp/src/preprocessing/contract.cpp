@@ -163,6 +163,7 @@ void validate(const Config& config) {
   if (config.stacking.per_frame_cosmetic_correction_sigma <= 0.0f) {
     throw ValidationError("preprocessing.stacking.per_frame_cosmetic_correction_sigma must be > 0");
   }
+  config.stacking.static_defect_map.validate("preprocessing.stacking.static_defect_map.");
   if (config.calibration.use_bias && config.calibration.bias_use_master &&
       config.calibration.bias_master.empty()) {
     throw ValidationError("preprocessing.calibration.bias_master must be set when bias_use_master=true");

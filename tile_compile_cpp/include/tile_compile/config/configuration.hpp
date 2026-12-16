@@ -542,9 +542,35 @@ struct ReconstructionConfig {
   void validate() const;
 };
 
+// Cross-frame static defect map in sensor space (hot and cold single-site
+// defects), built once from up to max_probe_frames pilot frames before
+// NORMALIZATION and repaired in memory in every frame before background
+// estimation, the normalized-frame cache and the registration proxies.
+// Hot pixels are searched only where the sky moved at least min_drift_px
+// across the pilot frames (a local displacement map from tile phase
+// correlation), so stars that stand still on the sensor are never taken for
+// defects. Off by default.
+struct StaticDefectMapConfig {
+  bool enabled = false;
+  float sigma_threshold = 3.8f;           // on z_score (temporal median, parity-normalized)
+  float min_presence_fraction = 0.60f;    // share of pilot frames with the same sign
+  float isolation_ratio_min = 4.0f;       // moving zone
+  float isolation_ratio_slow_drift = 8.0f;  // transition band [min_drift_px, 2*min_drift_px)
+  float min_drift_px = 2.0f;              // below: rest zone, no hot detection
+  int min_frames = 8;
+  int max_probe_frames = 32;
+  float max_defect_fraction = 0.005f;     // cap; 4x this vetoes the pass
+  float max_defect_density = 0.25f;       // per 32x32 block; above vetoes the pass
+  bool correct_cold = true;
+  bool operator==(const StaticDefectMapConfig &) const = default;
+  // Throws ValidationError naming `prefix` (e.g. "stacking.static_defect_map.").
+  void validate(const std::string &prefix) const;
+};
+
 struct StackingConfig {
   bool per_frame_cosmetic_correction = false;
   float per_frame_cosmetic_correction_sigma = 5.0f;
+  StaticDefectMapConfig static_defect_map;
 };
 
 struct AstrometryConfig {

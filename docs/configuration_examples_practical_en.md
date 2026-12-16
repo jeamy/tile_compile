@@ -640,6 +640,15 @@ stacking:
   per_frame_cosmetic_correction_sigma: 5.0
 ```
 
+Alternatively the static defect map finds such pixels from the drift between
+frames and corrects only the listed positions:
+
+```yaml
+stacking:
+  static_defect_map:
+    enabled: true
+```
+
 ---
 
 ## Audit Note on Removed Parameters

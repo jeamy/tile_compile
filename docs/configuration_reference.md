@@ -2074,6 +2074,52 @@ Diese Option zielt auf **fixe Sensordefekte** (RGB-Einzelpixel), die in jedem Fr
 
 ---
 
+### `stacking.static_defect_map.*`
+
+| Parameter | Typ | Default | Bereich |
+|-----------|-----|---------|---------|
+| `enabled` | boolean | `false` | – |
+| `sigma_threshold` | number | `3.8` | > 0 |
+| `min_presence_fraction` | number | `0.60` | (0, 1] |
+| `isolation_ratio_min` | number | `4.0` | >= 1 |
+| `isolation_ratio_slow_drift` | number | `8.0` | >= `isolation_ratio_min` |
+| `min_drift_px` | number | `2.0` | > 0 |
+| `min_frames` | integer | `8` | >= 3 |
+| `max_probe_frames` | integer | `32` | `min_frames` bis 255 |
+| `max_defect_fraction` | number | `0.005` | (0, 0.25] |
+| `max_defect_density` | number | `0.25` | (0, 1] |
+| `correct_cold` | boolean | `true` | – |
+
+**Zweck:** Statische Defektkarte im CFA-Sensorraum. Vor der Normalisierung
+werden bis zu `max_probe_frames` Pilotframes gelesen; je Pixel wird das
+Residuum gegen die Nachbarn gleicher Bayer-Paritaet (MONO: 3x3-Ring) in
+Einheiten des robusten Paritaetsrauschens gemessen und ueber die Frames der
+Median gebildet. Ein Pixel wird als Defekt gefuehrt, wenn dieser Median ueber
+`sigma_threshold` (gegen den Rauschboden des Medians) liegt, er in mindestens
+`min_presence_fraction` der Frames auffaellt und er deutlich staerker ist als
+seine Nachbarn (`isolation_ratio_min`; in Zonen mit wenig Drift
+`isolation_ratio_slow_drift`). Wo die Drift zwischen den Pilotframes unter
+`min_drift_px` bleibt, werden keine Hotpixel gesucht, weil Sterne dort am
+selben Ort stehen. Kalte Pixel werden nur mit `correct_cold` gefuehrt und nie,
+wenn ihr Umfeld nach Staub aussieht.
+
+Gelistete Pixel werden in jedem Frame direkt nach dem Lesen durch den Median
+ihrer nicht gelisteten Nachbarn gleicher Paritaet ersetzt. Die Liste ist auf
+`max_defect_fraction` der Pixel begrenzt (die staerksten bleiben); ist ein
+32x32-Block dichter als `max_defect_density` oder mehr als das Vierfache von
+`max_defect_fraction` auffaellig, wird die Karte verworfen (Veto) und nichts
+korrigiert. Ergebnis und Gruende stehen in `artifacts/static_defect_map.json`
+(Liste in `static_defect_map.bin`); `defect_map_hash` geht in Sampling-Plan und
+Normalisierungs-Cache ein. Ein Resume mit geaenderter Karte wird abgelehnt
+(`STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION`). Weniger als `min_frames`
+Pilotframes, RGB-Eingang oder ein Frame ueber `runtime_limits.memory_budget`
+fuehren zu einem `skipped_*`-Status ohne Korrektur.
+
+**Empfehlung:** Bei sichtbaren fixen Einzelpixeln einschalten; die
+Per-Frame-Kosmetik kann dann aus bleiben.
+
+---
+
 ## 22. Runtime Limits
 
 Laufzeit-Beschränkungen.

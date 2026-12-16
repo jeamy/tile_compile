@@ -39,7 +39,10 @@ words = [
     "structure_mode", "structure_protection", "structure_thresh_percentile", "synthetic", "threshold_scale",
     "threshold_sigma", "tile_analysis_max_factor_vs_stack", "tile_denoise", "tile_reconstruction_diagnostics", "tile_weight_lambda_structure", "transform_model",
     "use_bias", "use_dark", "use_flat", "weight_exponent_scale", "weighting",
-    "weights", "wiener", "write_registered_frames"
+    "weights", "wiener", "write_registered_frames",
+    "static_defect_map", "sigma_threshold", "min_presence_fraction", "isolation_ratio_min",
+    "isolation_ratio_slow_drift", "min_drift_px", "max_probe_frames", "max_defect_fraction",
+    "max_defect_density", "correct_cold"
 ]
 
 files_to_check = []

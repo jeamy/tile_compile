@@ -263,6 +263,7 @@ std::string serialize_to_json_string(const RegistrationSamplingPlan& plan) {
       {"source_identity_hash", plan.source_identity_hash},
       {"plan_hash", plan.plan_hash},
       {"frames", std::move(frames)}};
+  if (!plan.defect_map_hash.empty()) root["defect_map_hash"] = plan.defect_map_hash;
   return root.dump(2);
 }
 
@@ -311,6 +312,7 @@ static bool parse_plan_fields(const std::string& json_text,
   out.cfa_origin_x = root.value("cfa_origin_x", 0);
   out.cfa_origin_y = root.value("cfa_origin_y", 0);
   out.source_identity_hash = root.at("source_identity_hash").get<std::string>();
+  out.defect_map_hash = root.value("defect_map_hash", std::string());
   out.plan_hash = root.value("plan_hash", std::string());
 
   const auto frames_it = root.find("frames");
@@ -417,6 +419,10 @@ std::string compute_plan_hash(const RegistrationSamplingPlan& plan) {
   // A fixed tag + schema version so an encoding change is itself a hash change.
   s.str("registration_sampling_plan:v2:edge-centers");
   s.str(plan.source_identity_hash);
+  if (!plan.defect_map_hash.empty()) {
+    s.str("defect_map_hash");
+    s.str(plan.defect_map_hash);
+  }
   s.i32(RegistrationSamplingPlan::kSchemaVersion);
   s.i32(static_cast<int32_t>(plan.convention));
 

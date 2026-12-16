@@ -434,6 +434,7 @@ set(LIB_SOURCES
     src/io/config_path_check.cpp
     src/io/legacy_config_migration.cpp
     src/image/processing.cpp
+    src/image/static_defect_map.cpp
     src/image/cfa_processing.cpp
     src/image/normalization.cpp
     src/image/background_extraction.cpp
@@ -698,6 +699,7 @@ if(BUILD_TESTS)
             tests/test_denoise_ground_truth.cpp
             tests/test_utils.cpp
             tests/test_fits.cpp
+            tests/test_static_defect_map.cpp
             tests/test_fits_hdu_selection.cpp
             tests/test_debayer.cpp
             tests/test_linearity.cpp
