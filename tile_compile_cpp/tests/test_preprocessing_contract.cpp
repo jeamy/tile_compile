@@ -88,8 +88,7 @@ TEST_CASE("preprocessing_contract_validates_manual_frame_overrides") {
   invalid.manual_frame_overrides.push_back({-1, "", true});
   REQUIRE_THROWS_AS(prep::validate(invalid), tile_compile::ValidationError);
 }
-#else
-int tile_compile_tests_preprocessing_contract_stub() { return 0; }
+
 TEST_CASE("preprocessing_contract_local_contrast_matches_runner_and_is_validated") {
   prep::Config cfg;
   const tile_compile::config::HyperMetricStretchConfig runner;
@@ -111,5 +110,6 @@ TEST_CASE("preprocessing_contract_local_contrast_matches_runner_and_is_validated
   bad.hypermetric_stretch.local_contrast.strength = -1.0f;
   REQUIRE_THROWS_AS(prep::validate(bad), tile_compile::ValidationError);
 }
-
+#else
+int tile_compile_tests_preprocessing_contract_stub() { return 0; }
 #endif
