@@ -22,6 +22,13 @@ void write_forward_downstream_inputs(const fs::path &run_dir,
     const config::ReconstructionDrizzleConfig &drizzle,
     core::EventEmitter *emitter = nullptr, const std::string &run_id = {},
     std::ostream *log = nullptr);
+// Plan part 2 (§2.2.1): makes sure outputs/effective_support.fits exists for
+// a forward run. A run whose FORWARD output predates the file gets it from
+// artifacts/effective_support_native.fits or, failing that, band by band from
+// the published v2 store, masked with outputs/canvas_mask.fits and written
+// atomically. Returns the path, or an empty path (with the reason in `note`)
+// when neither source is usable; callers then use the image fallback.
+fs::path ensure_effective_support(const fs::path &run_dir, std::string *note = nullptr);
 // Shared RGB postprocessing. Forward runs supply newly committed linear
 // inputs and never reuse a WCS or Classic tile metrics from a previous image.
 int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,

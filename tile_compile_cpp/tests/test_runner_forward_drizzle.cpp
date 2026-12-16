@@ -16,6 +16,7 @@
 #include <sstream>
 #include <fstream>
 #include <string>
+#include <limits>
 #include <vector>
 using namespace tile_compile;
 
@@ -1133,4 +1134,54 @@ TEST_CASE("forward runner: v2 consumes the committed geometry cache for "
   REQUIRE_FALSE(f.execute(rejected, "FORWARD_DRIZZLE"));
   for (const auto &e : events(rejected.str()))
     REQUIRE(e["type"] != "phase_start");
+}
+
+TEST_CASE("forward downstream publishes the effective support map",
+          "[forward-downstream][effective-support]") {
+  core::AtomicOutput temporary(fs::temp_directory_path()/"forward-support-test");
+  const auto dir=temporary.path();
+  fs::create_directories(dir/"outputs");
+  fs::create_directories(dir/"artifacts");
+  registration::RegistrationSamplingPlan sampling;
+  sampling.color_mode=ColorMode::OSC;
+  sampling.bayer_pattern=BayerPattern::RGGB;
+  sampling.source_width=sampling.source_height=8;
+  sampling.canvas_width_native=sampling.canvas_height_native=8;
+  config::ReconstructionDrizzleConfig cfg;
+  cfg.internal_scale=2; cfg.output_scale=1; cfg.memory_budget_mb=32;
+  core::write_text_atomic(dir/"artifacts/run_provenance.json",
+      core::json({{"input_manifest",{{"entries",core::json::array()}}}}).dump());
+  core::write_text_atomic(dir/"artifacts/normalization.json",
+      core::json({{"P_r",{1.0}},{"P_g",{1.0}},{"P_b",{1.0}},
+                  {"B_r",{0.0}},{"B_g",{0.0}},{"B_b",{0.0}}}).dump());
+  for (const auto *c : {"R","G","B"}) {
+    auto plane=Matrix2Df::Constant(8,8,5.0f).eval();
+    if (std::string(c)=="G") plane(2,2)=std::numeric_limits<float>::quiet_NaN();
+    io::write_fits_float(dir/"outputs"/(std::string("reconstructed_")+c+".fit"),plane,{});
+  }
+  io::write_fits_float(dir/"artifacts/sampling_geometry_analysis_common_mask.fits",
+      Matrix2Df::Ones(16,16),{});
+  Matrix2Df n_eff(8,8);
+  for (int y=0;y<8;++y) for (int x=0;x<8;++x) n_eff(y,x)=static_cast<float>(1+x+8*y);
+  io::write_fits_float(dir/"artifacts/effective_support_native.fits",n_eff,{});
+  runner::write_forward_downstream_inputs(dir,sampling,cfg);
+  const auto published=io::read_fits_pixels_float(dir/"outputs/effective_support.fits");
+  REQUIRE(published(2,2)==0.0f);
+  REQUIRE(published(3,4)==n_eff(3,4));
+  const auto json=core::json::parse(core::read_text(dir/"artifacts/forward_downstream_inputs.json"));
+  REQUIRE(json.at("effective_support").get<bool>());
+
+  // A run whose output predates the file gets it from the native artifact.
+  fs::remove(dir/"outputs/effective_support.fits");
+  std::string note;
+  REQUIRE(runner::ensure_effective_support(dir,&note)==dir/"outputs/effective_support.fits");
+  const auto again=io::read_fits_pixels_float(dir/"outputs/effective_support.fits");
+  REQUIRE(again(2,2)==0.0f);
+  REQUIRE(again(5,1)==n_eff(5,1));
+
+  // Neither the artifact nor a v2 store: no map, and the reason.
+  fs::remove(dir/"outputs/effective_support.fits");
+  fs::remove(dir/"artifacts/effective_support_native.fits");
+  REQUIRE(runner::ensure_effective_support(dir,&note).empty());
+  REQUIRE(note.rfind("v2_store_unavailable",0)==0);
 }

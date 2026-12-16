@@ -324,6 +324,15 @@ struct LumaDenoiseConfig {
     // unless its local_background_px is set (that cut measures its own local
     // noise).
     bool local_noise = false;
+    // Where the per-pixel noise scale of the thresholds comes from (plan
+    // part 2, §2.2.3): "global" (none; with local_noise: true it acts as
+    // "image"), "image" (sky_noise_scale, the local_noise behaviour) or
+    // "effective_support" (s = clamp(sqrt(0.85 / u), 1, 4) from the stack's
+    // coverage map: exactly 1 in the fully covered core, so the core keeps
+    // the "global" result bit for bit outside guard_band_px, and only
+    // under-covered rotation/mosaic edges are thresholded harder). Without a
+    // coverage map "effective_support" falls back to "image".
+    std::string noise_source = "global";
   } wavelet;
 
   // Edge-preserving spatial smoothing applied after the wavelet stage, same

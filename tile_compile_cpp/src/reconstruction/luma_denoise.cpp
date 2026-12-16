@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace tile_compile::reconstruction {
@@ -70,12 +72,22 @@ void fill_small_holes(cv::Mat& mask, double max_area) {
 /// low-pass remainder of the fixed multiscale decomposition; fine extended
 /// detail is protected only when its gradient is significant above the local
 /// noise floor. There is no background-bias subtraction in the luma path.
+/// The edge pass of noise_source "effective_support" (plan part 2, §2.2.3):
+/// thresholds are taken as in "global" and only then applied to the signal
+/// divided by `s`; where s == 1 the raw star mask is that of the global run.
+struct EdgeScale {
+  const cv::Mat* s = nullptr;            // CV_32F, >= 1, exactly 1 in the core
+  const cv::Mat* stars_global = nullptr; // global raw star mask after fill_small_holes
+};
+
 cv::Mat build_protection_mask(const cv::Mat& y,
                               const cv::Mat& valid,
                               const config::LumaDenoiseConfig& cfg,
                               const cv::Mat& noise_scale,
                               LumaDenoiseStats* stats,
-                              LumaDenoiseDiagnostics* diagnostics) {
+                              LumaDenoiseDiagnostics* diagnostics,
+                              const EdgeScale* edge = nullptr,
+                              cv::Mat* raw_stars_out = nullptr) {
   cv::Mat mask = cv::Mat::zeros(y.size(), CV_32F);
   const double pixels = static_cast<double>(cv::countNonZero(valid));
 
@@ -97,18 +109,35 @@ cv::Mat build_protection_mask(const cv::Mat& y,
       // noise, so that a noisier stretch (a stack edge with less coverage)
       // does not turn into stars.
       cv::Mat detect = y - star_local_background(y, valid, r);
-      cv::Mat scale = noise_scale;
-      if (scale.empty())
-        scale = sky_noise_scale(y, valid);
-      if (!scale.empty()) cv::divide(detect, scale, detect);
-      const float s_loc = robust_sigma_mad_from_mat(detect, valid);
-      const float level = percentile_from_mat(detect, 50.0f, valid);
-      cv::threshold(detect, stars,
-                    level + cfg.star_protection.threshold_sigma * (s_loc + 1.0e-6f),
-                    1.0, cv::THRESH_BINARY);
-      stars.setTo(0.0f, valid == 0);
-      fill_small_holes(stars, static_cast<double>(6 * r + 1) * (6 * r + 1));
+      if (edge) {
+        // Level and noise of the cut before the division by s; the core
+        // (s == 1) then takes the global run's mask, so fill_small_holes,
+        // which is not local, cannot carry an edge change into the core.
+        const float s_loc = robust_sigma_mad_from_mat(detect, valid);
+        const float level = percentile_from_mat(detect, 50.0f, valid);
+        cv::Mat scaled;
+        cv::divide(detect, *edge->s, scaled);
+        cv::threshold(scaled, stars,
+                      level + cfg.star_protection.threshold_sigma * (s_loc + 1.0e-6f),
+                      1.0, cv::THRESH_BINARY);
+        stars.setTo(0.0f, valid == 0);
+        fill_small_holes(stars, static_cast<double>(6 * r + 1) * (6 * r + 1));
+        edge->stars_global->copyTo(stars, *edge->s == 1.0f);
+      } else {
+        cv::Mat scale = noise_scale;
+        if (scale.empty())
+          scale = sky_noise_scale(y, valid);
+        if (!scale.empty()) cv::divide(detect, scale, detect);
+        const float s_loc = robust_sigma_mad_from_mat(detect, valid);
+        const float level = percentile_from_mat(detect, 50.0f, valid);
+        cv::threshold(detect, stars,
+                      level + cfg.star_protection.threshold_sigma * (s_loc + 1.0e-6f),
+                      1.0, cv::THRESH_BINARY);
+        stars.setTo(0.0f, valid == 0);
+        fill_small_holes(stars, static_cast<double>(6 * r + 1) * (6 * r + 1));
+      }
     }
+    if (raw_stars_out) *raw_stars_out = stars.clone();
     stars.convertTo(stars, CV_32F);
     stars.setTo(0.0f, valid == 0);
     if (cfg.star_protection.dilate_px > 0) {
@@ -141,13 +170,17 @@ cv::Mat build_protection_mask(const cv::Mat& y,
     // A gradient is significant against its own neighbourhood's noise: with
     // an image-wide threshold a noisier region would be protected wholesale
     // and left undenoised.
-    if (!noise_scale.empty()) cv::divide(mag, noise_scale, mag);
+    if (!edge && !noise_scale.empty()) cv::divide(mag, noise_scale, mag);
     const float med = percentile_from_mat(mag, 50.0f, valid);
     const float sig = robust_sigma_mad_from_mat(cv::abs(mag - med), valid);
     const float p = std::max(
         percentile_from_mat(mag, cfg.structure_protection.gradient_percentile,
                             valid),
         med + 3.0f * sig);
+    // The edge pass takes p from the unscaled gradient (as "global") and
+    // only then divides by s, so that the noisier edge neither shifts p into
+    // the core nor is protected wholesale.
+    if (edge) cv::divide(mag, *edge->s, mag);
     cv::Mat structures;
     cv::threshold(mag, structures, p, 1.0, cv::THRESH_BINARY);
     structures.convertTo(structures, CV_32F);
@@ -267,7 +300,8 @@ cv::Mat build_protection_mask(const cv::Mat& y,
 void denoise_luma_plane_inplace(cv::Mat& y,
                                 const config::LumaDenoiseConfig::WaveletConfig& cfg,
                                 const cv::Mat& valid, const cv::Mat& protect,
-                                const cv::Mat& noise_scale) {
+                                const cv::Mat& noise_scale,
+                                const cv::Mat* sigma_mask = nullptr) {
   if (!cfg.enabled) return;
   cv::Mat approximation = y.clone();
   std::vector<cv::Mat> details;
@@ -279,8 +313,13 @@ void denoise_luma_plane_inplace(cv::Mat& y,
     details.push_back(approximation - low);
     approximation = low;
   }
-  cv::Mat noise_mask = valid.clone();
-  if (!protect.empty()) noise_mask.setTo(0, protect > 0.1f);
+  cv::Mat noise_mask;
+  if (sigma_mask) {
+    noise_mask = *sigma_mask;
+  } else {
+    noise_mask = valid.clone();
+    if (!protect.empty()) noise_mask.setTo(0, protect > 0.1f);
+  }
   cv::Mat reconstructed = approximation;
   for (cv::Mat& detail : details) {
     const float sigma_n = robust_sigma_mad_from_mat(detail, noise_mask);
@@ -313,11 +352,24 @@ void denoise_luma_plane_inplace(cv::Mat& y,
 /// here to luma instead of a chroma plane.
 void denoise_luma_bilateral_inplace(
     cv::Mat& y, const config::LumaDenoiseConfig::BilateralConfig& cfg,
-    const cv::Mat& valid, const cv::Mat& protect) {
+    const cv::Mat& valid, const cv::Mat& protect,
+    const cv::Mat* sigma_mask = nullptr, float fixed_sigma_noise = -1.0f,
+    float* sigma_noise_used = nullptr) {
   if (!cfg.enabled) return;
-  cv::Mat noise_mask = valid.clone();
-  if (!protect.empty()) noise_mask.setTo(0, protect > 0.1f);
-  const float sigma_noise = robust_sigma_mad_from_mat(y, noise_mask);
+  cv::Mat noise_mask;
+  if (sigma_mask) {
+    noise_mask = *sigma_mask;
+  } else {
+    noise_mask = valid.clone();
+    if (!protect.empty()) noise_mask.setTo(0, protect > 0.1f);
+  }
+  // The edge pass of "effective_support" passes the global run's value: its
+  // input differs at the edge, and a sigma measured on it would change the
+  // range kernel for the whole image.
+  const float sigma_noise = fixed_sigma_noise >= 0.0f
+                                ? fixed_sigma_noise
+                                : robust_sigma_mad_from_mat(y, noise_mask);
+  if (sigma_noise_used) *sigma_noise_used = sigma_noise;
   cv::Mat bilateral_input = y.clone();
   cv::Mat boundary_fill =
       masked_gaussian_blur(y, valid, std::max(0.5f, cfg.sigma_spatial));
@@ -330,9 +382,14 @@ void denoise_luma_bilateral_inplace(
   y = out;
 }
 
+/// With `edge_scale`, only pixels with s > 1 are candidates and the cut is
+/// raised with s (10 local sigma, not 10 / s), so that edge noise does not
+/// turn into guard stars.
 std::vector<cv::Point> detect_guard_stars(const cv::Mat& y,
                                           const cv::Mat& valid,
-                                          int half_patch = 7) {
+                                          int half_patch = 7,
+                                          const cv::Mat* edge_scale = nullptr,
+                                          size_t max_stars = 120) {
   std::vector<cv::Point> result;
   const int margin = half_patch + 1;
   if (y.rows < 2 * margin + 3 || y.cols < 2 * margin + 3) return result;
@@ -352,10 +409,13 @@ std::vector<cv::Point> detect_guard_stars(const cv::Mat& y,
     const float* curr = y.ptr<float>(row);
     const float* next = y.ptr<float>(row + 1);
     const std::uint8_t* vrow = valid.ptr<std::uint8_t>(row);
+    const float* srow = edge_scale ? edge_scale->ptr<float>(row) : nullptr;
     for (int col = margin; col < y.cols - margin; ++col) {
       if (vrow[col] == 0) continue;
+      if (srow && !(srow[col] > 1.0f)) continue;
       const float val = curr[col];
-      if (!std::isfinite(val) || val <= thr) continue;
+      const float cut = srow ? sky_med + 10.0f * sky_sigma * srow[col] : thr;
+      if (!std::isfinite(val) || val <= cut) continue;
       // Local 3x3 maximum and not flat-saturated
       if (val < prev[col - 1] || val < prev[col] || val < prev[col + 1] ||
           val < curr[col - 1] || val < curr[col + 1] ||
@@ -377,7 +437,7 @@ std::vector<cv::Point> detect_guard_stars(const cv::Mat& y,
   const int min_sep = 2 * half_patch + 1;
   const int min_sep2 = min_sep * min_sep;
   const int patch_area = (2 * half_patch + 1) * (2 * half_patch + 1);
-  constexpr size_t kMaxGuardStars = 120;
+  const size_t kMaxGuardStars = max_stars;
 
   for (const auto& c : cands) {
     bool too_close = false;
@@ -445,14 +505,78 @@ std::vector<StarMeasure> measure_star_metrics(
   return out;
 }
 
+struct GuardJudgement {
+  int matched = 0;
+  double fwhm_delta_pct = 0.0;
+  bool fwhm_fail = false;
+  bool peak_fail = false;
+};
+
+/// The sharpness guard's limits (max_fwhm_increase_pct, peak erosion
+/// max(3 %, 3 x that)) on the stars measured in both images.
+GuardJudgement judge_guard(const std::vector<StarMeasure>& before,
+                           const std::vector<StarMeasure>& after,
+                           float max_fwhm_increase_pct) {
+  GuardJudgement j;
+  std::vector<float> fb, fa, pb, pa;
+  for (size_t i = 0; i < before.size() && i < after.size(); ++i) {
+    if (before[i].fwhm > 0.0f && after[i].fwhm > 0.0f) {
+      fb.push_back(before[i].fwhm);
+      fa.push_back(after[i].fwhm);
+      pb.push_back(before[i].peak_above_bg);
+      pa.push_back(after[i].peak_above_bg);
+    }
+  }
+  j.matched = static_cast<int>(fb.size());
+  if (j.matched == 0) return j;
+  const double mb = tile_compile::core::median_of(fb);
+  const double ma = tile_compile::core::median_of(fa);
+  j.fwhm_delta_pct = mb > 1.0e-6 ? (ma - mb) / mb * 100.0 : 0.0;
+  const double kb = tile_compile::core::median_of(pb);
+  const double ka = tile_compile::core::median_of(pa);
+  const double drop = kb > 1.0e-6 ? (kb - ka) / kb * 100.0 : 0.0;
+  j.fwhm_fail = j.fwhm_delta_pct > static_cast<double>(max_fwhm_increase_pct);
+  j.peak_fail =
+      drop > std::max(3.0, 3.0 * static_cast<double>(max_fwhm_increase_pct));
+  return j;
+}
+
+int gauss_half(double sigma) {
+  // OpenCV's kernel size for CV_32F with Size(0,0): cvRound(8 sigma + 1) | 1.
+  return ((cvRound(8.0 * sigma + 1.0) | 1) - 1) / 2;
+}
+
 } // namespace
+
+int luma_denoise_guard_band_px(const config::LumaDenoiseConfig& cfg) {
+  const int r = cfg.star_protection.local_background_px;
+  const int dil = std::max(0, cfg.star_protection.dilate_px);
+  const int star_branch =
+      (cfg.star_protection.enabled && r > 0)
+          ? dil + gauss_half(std::max(1.0f, static_cast<float>(dil) / 3.0f))
+          : 0;
+  const int struct_branch =
+      cfg.structure_protection.enabled ? gauss_half(2.0) : 0;
+  const int protect_px = (star_branch > 0 || struct_branch > 0)
+                             ? std::max(star_branch, struct_branch) + gauss_half(1.0)
+                             : 0;
+  // The bilateral stage reads its radius, and at the canvas edge the
+  // boundary fill, a masked blur at max(0.5, sigma_spatial), around it.
+  const int bilateral_px =
+      cfg.bilateral.enabled
+          ? std::max(1, cvRound(1.5 * cfg.bilateral.sigma_spatial)) +
+                gauss_half(std::max(0.5f, cfg.bilateral.sigma_spatial))
+          : 0;
+  return std::max(protect_px, bilateral_px);
+}
 
 LumaDenoiseStats luma_denoise_rgb_inplace(
     Matrix2Df& r, Matrix2Df& g, Matrix2Df& b,
     const config::LumaDenoiseConfig& cfg,
     Matrix2Df* protection_mask_out,
     const std::vector<std::uint8_t>* valid_mask,
-    LumaDenoiseDiagnostics* diagnostics) {
+    LumaDenoiseDiagnostics* diagnostics,
+    const Matrix2Df* support_scale) {
   LumaDenoiseStats stats;
   if (!cfg.enabled) return stats;
   if (r.size() <= 0 || g.size() <= 0 || b.size() <= 0) return stats;
@@ -476,13 +600,35 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   // White noise has the same local-to-global ratio on every wavelet level,
   // so the finest detail, where structure contributes least, sets it for the
   // thresholds of all levels and for the structure-protection gradient.
+  std::string mode = cfg.wavelet.noise_source;
+  if (mode == "global" && cfg.wavelet.local_noise) mode = "image";
+  if (!cfg.wavelet.enabled) mode = "global";
+  cv::Mat S;  // noise scale of "effective_support"
+  if (mode == "effective_support") {
+    if (support_scale != nullptr && support_scale->size() > 0) {
+      if (support_scale->rows() != r.rows() || support_scale->cols() != r.cols())
+        throw std::invalid_argument("LUMA_DENOISE_SUPPORT_SCALE_SHAPE");
+      S = cv::Mat(r.rows(), r.cols(), CV_32F,
+                  const_cast<float*>(support_scale->data())).clone();
+      cv::patchNaNs(S, 1.0);
+      cv::max(S, 1.0f, S);
+      cv::min(S, 4.0f, S);
+      S.setTo(1.0f, valid == 0);
+    } else {
+      mode = "image_fallback";
+    }
+  }
+  stats.noise_source_used = mode;
+
   cv::Mat noise_scale;
-  if (cfg.wavelet.enabled && cfg.wavelet.local_noise)
+  if (mode == "image" || mode == "image_fallback")
     noise_scale =
         sky_noise_scale(Y, valid);
 
+  cv::Mat stars_global;
   cv::Mat protect =
-      build_protection_mask(Y, valid, cfg, noise_scale, &stats, diagnostics);
+      build_protection_mask(Y, valid, cfg, noise_scale, &stats, diagnostics,
+                            nullptr, S.empty() ? nullptr : &stars_global);
   if (protection_mask_out != nullptr) {
     protection_mask_out->resize(r.rows(), r.cols());
     cv::Mat out_view(r.rows(), r.cols(), CV_32F, protection_mask_out->data());
@@ -492,7 +638,9 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   cv::Mat Y_denoised = Y.clone();
   denoise_luma_plane_inplace(Y_denoised, cfg.wavelet, valid, protect,
                              noise_scale);
-  denoise_luma_bilateral_inplace(Y_denoised, cfg.bilateral, valid, protect);
+  float bilateral_sigma_global = -1.0f;
+  denoise_luma_bilateral_inplace(Y_denoised, cfg.bilateral, valid, protect,
+                                 nullptr, -1.0f, &bilateral_sigma_global);
 
   cv::Mat base_weight = 1.0f - cfg.luma_guard_strength * protect;
   cv::min(base_weight, 1.0, base_weight);
@@ -586,6 +734,98 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
     if (!fwhm_fail && !peak_fail) break;
     if (step == max_steps) {
       return reject(fwhm_fail ? "fwhm_regression" : "star_peak_erosion");
+    }
+  }
+
+  if (!S.empty()) {
+    // Edge pass (plan part 2, §2.2.3): the result so far is exactly that of
+    // "global", core guard included. Only the excess of s at the
+    // under-covered edge is added and judged by the edge guard.
+    stats.guard_band_px = luma_denoise_guard_band_px(cfg);
+    cv::Mat low;
+    cv::compare(S, 1.0f, low, cv::CMP_GT);
+    low.setTo(0, valid == 0);
+    const int low_pixels = cv::countNonZero(low);
+    stats.low_support_fraction =
+        static_cast<double>(low_pixels) / static_cast<double>(valid_pixels);
+    if (low_pixels == 0) {
+      stats.edge_guard_reason = "no_low_support";
+    } else {
+      cv::Mat noise_mask_global = valid.clone();
+      noise_mask_global.setTo(0, protect > 0.1f);
+      std::vector<cv::Point> edge_stars;
+      std::vector<StarMeasure> edge_before;
+      if (cfg.sharpness_guard.enabled) {
+        edge_stars = detect_guard_stars(Y, valid, 7, &S, 60);
+        if (!edge_stars.empty()) edge_before = measure_star_metrics(Y, edge_stars);
+      }
+      const int min_edge = std::min(8, cfg.sharpness_guard.min_matched_stars);
+      const cv::Mat Y_mix_global = Y_mix;
+      for (int step = 0; step <= max_steps; ++step) {
+        cv::Mat s_step = S;
+        if (step > 0)
+          s_step = (S - 1.0f) * std::pow(0.5f, static_cast<float>(step)) + 1.0f;
+        EdgeScale edge{&s_step, &stars_global};
+        cv::Mat protect_e = build_protection_mask(Y, valid, cfg, cv::Mat(),
+                                                  nullptr, nullptr, &edge);
+        cv::Mat Y_den_e = Y.clone();
+        denoise_luma_plane_inplace(Y_den_e, cfg.wavelet, valid, protect_e,
+                                   s_step, &noise_mask_global);
+        denoise_luma_bilateral_inplace(Y_den_e, cfg.bilateral, valid, protect_e,
+                                       &noise_mask_global, bilateral_sigma_global);
+        cv::Mat weight_e = 1.0f - cfg.luma_guard_strength * protect_e;
+        cv::min(weight_e, 1.0, weight_e);
+        cv::max(weight_e, 0.0, weight_e);
+        cv::Mat amount_e = weight_e * accepted_blend;
+        cv::min(amount_e, accepted_blend, amount_e);
+        cv::max(amount_e, 0.0, amount_e);
+        cv::Mat Y_mix_e = Y.mul(1.0f - amount_e) + Y_den_e.mul(amount_e);
+        stats.edge_backoff_steps = step;
+        bool accept = false;
+        if (!cfg.sharpness_guard.enabled) {
+          stats.edge_guard_reason = "disabled";
+          accept = true;
+        } else {
+          const auto after = edge_stars.empty()
+                                 ? std::vector<StarMeasure>{}
+                                 : measure_star_metrics(Y_mix_e, edge_stars);
+          // Against the input, as the core guard: measured against the
+          // "global" result the two broadenings would add up.
+          const GuardJudgement j = judge_guard(
+              edge_before, after, cfg.sharpness_guard.max_fwhm_increase_pct);
+          stats.edge_matched_stars = j.matched;
+          stats.edge_fwhm_delta_pct = j.fwhm_delta_pct;
+          if (!edge_stars.empty()) {
+            const auto after_global = measure_star_metrics(Y_mix_global, edge_stars);
+            stats.edge_fwhm_delta_vs_global_pct =
+                judge_guard(after_global, after,
+                            cfg.sharpness_guard.max_fwhm_increase_pct)
+                    .fwhm_delta_pct;
+          }
+          if (j.matched < min_edge || j.matched == 0) {
+            stats.edge_guard_reason = "insufficient_stars";
+            accept = true;
+          } else if (!j.fwhm_fail && !j.peak_fail) {
+            stats.edge_guard_reason = "passed";
+            accept = true;
+          } else if (step == max_steps) {
+            stats.edge_guard_reason = "global_fallback";
+            break;  // keep Y_mix_global, amount_map and protect
+          }
+        }
+        if (accept) {
+          Y_mix = Y_mix_e;
+          amount_map = amount_e;
+          protect = protect_e;
+          if (protection_mask_out != nullptr) {
+            cv::Mat out_view(r.rows(), r.cols(), CV_32F, protection_mask_out->data());
+            protect.copyTo(out_view);
+          }
+          if (diagnostics)
+            build_protection_mask(Y, valid, cfg, cv::Mat(), nullptr, diagnostics, &edge);
+          break;
+        }
+      }
     }
   }
 

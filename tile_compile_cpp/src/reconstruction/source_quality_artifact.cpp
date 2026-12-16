@@ -380,6 +380,68 @@ std::vector<float> read_candidate_spool_plane(
 }
 
 
+namespace {
+bool is_unclipped_fallback_state(std::uint8_t rs) {
+  return rs==static_cast<std::uint8_t>(
+             ForwardDrizzleV2RobustState::too_few_candidates_fallback) ||
+         rs==static_cast<std::uint8_t>(
+             ForwardDrizzleV2RobustState::too_few_groups_fallback);
+}
+} // namespace
+
+void forward_drizzle_v2_effective_support_from_records(
+    const ForwardDrizzleV2ProfileResult *records,std::size_t channel_stride,
+    int channels,const std::uint8_t *robust_states,std::size_t pixels,
+    float *out) {
+  for (std::size_t i=0;i<pixels;++i) {
+    float v=std::numeric_limits<float>::infinity();
+    for (int c=0;c<channels;++c) {
+      const std::size_t k=static_cast<std::size_t>(c)*channel_stride+i;
+      const auto &u=records[k].uniform;
+      if (!u.support) continue;
+      if (robust_states && is_unclipped_fallback_state(robust_states[k])) continue;
+      v=std::min(v,u.n_eff);
+    }
+    out[i]=std::isfinite(v) ? std::max(v,0.0f) : 0.0f;
+  }
+}
+
+std::vector<float> extract_forward_drizzle_v2_effective_support(
+    const fs::path &store_root,const ForwardDrizzleV2RunPlan &plan) {
+  if (!plan.emit_profiles)
+    throw std::invalid_argument("EFFECTIVE_SUPPORT_STORE_HAS_NO_PROFILES");
+  const auto insp=inspect_forward_drizzle_v2_store(store_root,plan);
+  if (insp.status!=ForwardDrizzleV2StoreStatus::complete)
+    throw std::runtime_error("EFFECTIVE_SUPPORT_STORE_NOT_COMPLETE: "+
+        (insp.error.empty()?std::string("status=")+
+             std::to_string(static_cast<int>(insp.status)):insp.error));
+  const int W=plan.native_width, H=plan.native_height;
+  const int nch=plan.channels==1?1:3;
+  const bool apply_fallback_veto=
+      plan.frame_count>=static_cast<std::uint64_t>(std::max(plan.min_clip_contributors,1));
+  std::vector<float> out(static_cast<std::size_t>(W)*H,0.0f);
+  for (const auto &bc : insp.committed) {
+    if (bc.native_cols!=W || bc.channels!=nch || bc.y_begin<0 || bc.y_begin+bc.rows>H)
+      throw std::runtime_error("EFFECTIVE_SUPPORT_BAND_SHAPE");
+    const auto recs=read_forward_drizzle_v2_band_profiles(insp.generation,bc);
+    const std::size_t band_px=static_cast<std::size_t>(bc.rows)*W;
+    if (recs.size()!=band_px*static_cast<std::size_t>(nch))
+      throw std::runtime_error("EFFECTIVE_SUPPORT_BAND_RECORD_COUNT");
+    std::vector<std::uint8_t> states;
+    if (apply_fallback_veto) {
+      const auto px=read_forward_drizzle_v2_band(insp.generation,bc);
+      if (px.size()!=recs.size())
+        throw std::runtime_error("EFFECTIVE_SUPPORT_BAND_RECORD_COUNT");
+      states.resize(px.size());
+      for (std::size_t i=0;i<px.size();++i) states[i]=px[i].robust_state;
+    }
+    forward_drizzle_v2_effective_support_from_records(
+        recs.data(),band_px,nch,apply_fallback_veto?states.data():nullptr,band_px,
+        out.data()+static_cast<std::size_t>(bc.y_begin)*W);
+  }
+  return out;
+}
+
 long long fuse_multiband_v2_store_to_image(
     const fs::path &store_root,const ForwardDrizzleV2RunPlan &plan,
     const fs::path &final_image_path,
@@ -388,7 +450,8 @@ long long fuse_multiband_v2_store_to_image(
     MultibandCandidateLuma *candidates_out,
     MultibandCandidateSpool *spool_out,
     MultibandFusionMemoryPlan *mem_plan_out,
-    ForwardDrizzleV2FusionStats *stats_out) {
+    ForwardDrizzleV2FusionStats *stats_out,
+    std::vector<float> *effective_support_out) {
   if (!plan.emit_profiles || plan.multiband_levels<1)
     throw std::invalid_argument("FUSE_V2_STORE_NOT_A_MULTIBAND_PLAN");
   if (multiband_cfg.enabled && multiband_cfg.levels!=plan.multiband_levels)
@@ -443,6 +506,7 @@ long long fuse_multiband_v2_store_to_image(
       sizeof(ForwardDrizzleV2PixelResult);
   mem_plan.stripe_working_bytes+=
       robust_state_window_bytes+one_band_pixel_result_bytes;
+  if (effective_support_out) mem_plan.final_image_bytes+=N*sizeof(float);
   {
     std::size_t sum=mem_plan.final_image_bytes+mem_plan.stripe_working_bytes+
         mem_plan.candidate_luma_bytes+mem_plan.spool_stripe_bytes+
@@ -479,6 +543,7 @@ long long fuse_multiband_v2_store_to_image(
   const int nch=mono?1:3;
   for (int c=0;c<nch;++c) out[c].assign(N,std::numeric_limits<float>::quiet_NaN());
   long long pixels_supported=0;
+  if (effective_support_out) effective_support_out->assign(N,0.0f);
 
   if (candidates_out) {
     *candidates_out={};
@@ -674,6 +739,11 @@ long long fuse_multiband_v2_store_to_image(
                 out[c].begin()+dst_off);
       for (std::size_t k=0;k<core;++k) if ((*ss[c])[src_off+k]) ++pixels_supported;
     }
+
+    if (effective_support_out)
+      forward_drizzle_v2_effective_support_from_records(
+          win.data()+src_off,sub_n,nch,nullptr,core,
+          effective_support_out->data()+dst_off);
 
     // Global near-zero-alpha diagnostic accumulated over CORE rows only
     // (halo rows are shared between stripes and must not be double counted).

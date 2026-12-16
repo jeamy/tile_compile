@@ -6694,6 +6694,61 @@ TEST_CASE("forward drizzle v2 gate10 v2 store fuses to the reference image",
   }
 }
 
+TEST_CASE("forward drizzle v2 effective support matches the fused store",
+          "[forward-drizzle-v2][gate10][fusion][effective-support]") {
+  V2StoreFixture fx;
+  auto f = make_fixture(ColorMode::MONO, BayerPattern::GRBG, 0, 0, 1);
+  const int nc = f.plan.canvas_width_native;
+  const int nr = f.plan.canvas_height_native;
+  const std::size_t n_src =
+      static_cast<std::size_t>(f.plan.source_width) * f.plan.source_height;
+  std::vector<float> s2(n_src, 0.02f);
+  std::vector<ForwardDrizzleV2FrameMeta> meta(f.plan.frames.size());
+  for (std::size_t i = 0; i < meta.size(); ++i)
+    meta[i] = {1.0f, 0.9f, static_cast<std::uint8_t>(i % 2), 0};
+  auto plan = g10_driver_plan(f, 4, 1, true);
+  plan.multiband_levels = 1;
+  finalize_forward_drizzle_v2_run_plan(plan);
+  ForwardDrizzleV2DriverOptions opts;
+  opts.prefer_cuda = false;
+  REQUIRE(run_forward_drizzle_v2(fx.root, plan, f.plan.source_width,
+                                 f.plan.source_height,
+                                 g10_provider(f, s2, &meta), opts)
+              .committed);
+  config::ReconstructionMultibandConfig mb;
+  mb.enabled = true;
+  mb.levels = 1;
+  std::vector<float> fused;
+  MultibandFusionMemoryPlan mp;
+  REQUIRE(fuse_multiband_v2_store_to_image(
+              fx.root, plan, fx.root / "o.fits", mb, /*chunk_rows=*/3, 256,
+              nullptr, nullptr, &mp, nullptr, &fused) > 0);
+  const auto extracted =
+      extract_forward_drizzle_v2_effective_support(fx.root, plan);
+  const std::size_t nplane = static_cast<std::size_t>(nc) * nr;
+  REQUIRE(fused.size() == nplane);
+  REQUIRE(extracted == fused);
+
+  std::vector<ForwardDrizzleV2PixelResult> records;
+  std::vector<ForwardDrizzleV2ProfileResult> profiles;
+  g10_read_store(fx.root, plan, records, &profiles);
+  REQUIRE(profiles.size() == nplane);
+  int positive = 0, vetoed_zero = 0;
+  for (std::size_t i = 0; i < nplane; ++i) {
+    const auto rs = records[i].robust_state;
+    const bool vetoed =
+        rs == static_cast<std::uint8_t>(ForwardDrizzleV2RobustState::too_few_candidates_fallback) ||
+        rs == static_cast<std::uint8_t>(ForwardDrizzleV2RobustState::too_few_groups_fallback);
+    const float want =
+        (!vetoed && profiles[i].uniform.support) ? profiles[i].uniform.n_eff : 0.0f;
+    REQUIRE(fused[i] == want);
+    if (want > 0.0f) ++positive;
+    if (vetoed && profiles[i].uniform.support) ++vetoed_zero;
+  }
+  REQUIRE(positive > 0);
+  REQUIRE(vetoed_zero > 0);
+}
+
 TEST_CASE("forward drizzle v2 gate10 fusion fails closed",
           "[forward-drizzle-v2][gate10][fusion][production]") {
   auto f = make_fixture(ColorMode::MONO, BayerPattern::GRBG, 0, 0, 1);

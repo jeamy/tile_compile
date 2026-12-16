@@ -31,6 +31,22 @@ struct LumaDenoiseStats {
   bool guard_rejected = false;
   std::string guard_reason;
   int backoff_steps = 0;
+  // Plan part 2 (§2.2.3). noise_source_used: "global", "image",
+  // "effective_support" or "image_fallback" (effective_support without a
+  // map). guard_reason/backoff_steps above are the core guard's (on the
+  // s == 1 result, identical to "global"); the edge guard judges only the
+  // excess of s at the under-covered edge: "disabled", "passed",
+  // "insufficient_stars", "global_fallback" (the "global" result kept) or
+  // "no_low_support" (s == 1 everywhere). guard_band_px: beyond this
+  // distance from s > 1 the result equals "global" bit for bit.
+  std::string noise_source_used = "global";
+  std::string edge_guard_reason;
+  int edge_backoff_steps = 0;
+  int edge_matched_stars = 0;
+  double edge_fwhm_delta_pct = 0.0;
+  double edge_fwhm_delta_vs_global_pct = 0.0;
+  int guard_band_px = 0;
+  double low_support_fraction = 0.0;
 };
 
 struct LumaDenoiseDiagnostics {
@@ -49,12 +65,20 @@ struct LumaDenoiseDiagnostics {
 // exists, and why the reconstruction is additive rather than ratio-based.
 // `protection_mask_out`, when non-null, is resized to r's shape and filled
 // with the combined protection mask used for this call -- see
-// chroma_denoise_rgb_inplace's equivalent parameter.
+// chroma_denoise_rgb_inplace's equivalent parameter. `support_scale` is the
+// noise scale s(y,x) of image::build_support_maps (r's shape), used only with
+// wavelet.noise_source "effective_support".
 LumaDenoiseStats luma_denoise_rgb_inplace(
     Matrix2Df& r, Matrix2Df& g, Matrix2Df& b,
     const config::LumaDenoiseConfig& cfg,
     Matrix2Df* protection_mask_out = nullptr,
     const std::vector<std::uint8_t>* valid_mask = nullptr,
-    LumaDenoiseDiagnostics* diagnostics = nullptr);
+    LumaDenoiseDiagnostics* diagnostics = nullptr,
+    const Matrix2Df* support_scale = nullptr);
+
+// Distance (px) beyond which the "effective_support" result equals "global"
+// bit for bit: max(protect_px, bilateral_px) of the effective configuration
+// (plan part 2, §2.2.1, with the bilateral boundary fill added).
+int luma_denoise_guard_band_px(const config::LumaDenoiseConfig& cfg);
 
 } // namespace tile_compile::reconstruction

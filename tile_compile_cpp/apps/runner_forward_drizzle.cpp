@@ -974,10 +974,16 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
             checkpoint.at("forward_drizzle_v2_plan_hash").get<std::string>()!=
                 v2_store_plan.plan_hash)
           throw std::runtime_error("FORWARD_STAGE_V2_PLAN_HASH_MISMATCH");
+        std::vector<float> effective_support;
         pixels=reconstruction::fuse_multiband_v2_store_to_image(
             v2_root,v2_store_plan,mb_internal,reconstruction_cfg.multiband,
             drizzle.chunk_rows,drizzle.memory_budget_mb,&cand,&spool,&mem_plan,
-            &v2_fuse_stats);
+            &v2_fuse_stats,&effective_support);
+        // Plan part 2 (§2.2.1): n_eff per native output pixel, published as
+        // outputs/effective_support.fits by write_forward_downstream_inputs.
+        io::write_fits_float_rows(artifacts/"effective_support_native.fits",
+            effective_support,v2_store_plan.native_height,
+            v2_store_plan.native_width,io::FitsHeader{});
         checkpoint["forward_drizzle_v2"]=true;
         checkpoint["forward_drizzle_v2_plan_hash"]=v2_store_plan.plan_hash;
         checkpoint["v2_fusion_bands_decoded"]=v2_fuse_stats.bands_decoded;

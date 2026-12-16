@@ -146,6 +146,21 @@ long long fuse_multiband_v2_store_to_image(
     MultibandCandidateLuma *candidates_out = nullptr,
     MultibandCandidateSpool *spool_out = nullptr,
     MultibandFusionMemoryPlan *mem_plan_out = nullptr,
-    ForwardDrizzleV2FusionStats *stats_out = nullptr);
+    ForwardDrizzleV2FusionStats *stats_out = nullptr,
+    std::vector<float> *effective_support_out = nullptr);
+
+// Effective sample count of the delivered stack per native output pixel
+// (plan part 2, §2.2.1): the minimum over the channels of the uniform
+// profile's n_eff, taken only over channels with uniform support that the
+// unclipped-fallback veto keeps; 0 where no channel qualifies.
+// fuse_multiband_v2_store_to_image fills it as `effective_support_out`
+// (row-major W*H); this reads it from a complete store band by band, with the
+// same veto, for runs that predate the file.
+void forward_drizzle_v2_effective_support_from_records(
+    const ForwardDrizzleV2ProfileResult *records, std::size_t channel_stride,
+    int channels, const std::uint8_t *robust_states, std::size_t pixels,
+    float *out);
+std::vector<float> extract_forward_drizzle_v2_effective_support(
+    const fs::path &store_root, const ForwardDrizzleV2RunPlan &plan);
 
 } // namespace tile_compile::reconstruction

@@ -430,6 +430,22 @@ luma_denoise:
   Option praktisch nichts. Am fertigen IC434-Bild senkte sie das Nebel-SNR
   von 11,6 auf 9,9, weil der ruhigere, größere Teil des Himmels schwächer
   geglättet wird; deshalb ist sie seit 14.12.2026 wieder aus.
+- **Unterdeckte Ränder nach der Deckungskarte (`wavelet.noise_source:
+  effective_support`, Standard `global`):** Die Rauschskala kommt aus der
+  effektiven Frame-Zahl des Stacks (`outputs/effective_support.fits`), nicht
+  aus dem Bild. Im voll gedeckten Kern ist sie genau 1: Dort bleibt das
+  Ergebnis bitgleich zu `global` (außerhalb von `guard_band_px` um die
+  unterdeckten Bereiche, siehe `artifacts/luma_denoise.json`), so dass der
+  ruhige Himmel nicht schwächer geglättet wird als heute. Nur unterdeckte
+  Rotations- und Mosaikränder werden stärker geschwellt. Mit
+  `sharpness_guard` prüft ein eigener Rand-Guard die Sterne am Rand und
+  nimmt nur den Rand-Zuschlag zurück.
+
+  ```yaml
+  luma_denoise:
+    wavelet:
+      noise_source: effective_support
+  ```
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml

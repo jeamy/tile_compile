@@ -3,6 +3,8 @@
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/io/fits_io.hpp"
 #include "tile_compile/reconstruction/forward_drizzle.hpp"
+#include "tile_compile/reconstruction/forward_drizzle_v2_store.hpp"
+#include "tile_compile/reconstruction/source_quality_artifact.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -10,6 +12,50 @@
 #include <vector>
 
 namespace tile_compile::runner {
+fs::path ensure_effective_support(const fs::path &dir, std::string *note) {
+  auto fail = [&](const std::string &why) {
+    if (note) *note = why;
+    return fs::path{};
+  };
+  const auto out = dir / "outputs/effective_support.fits";
+  std::error_code ec;
+  if (fs::exists(out, ec)) return out;
+  const auto canvas_path = dir / "outputs/canvas_mask.fits";
+  if (!fs::exists(canvas_path, ec)) return fail("canvas_mask_missing");
+  try {
+    const auto canvas = io::read_fits_pixels_float(canvas_path);
+    const int h = static_cast<int>(canvas.rows()), w = static_cast<int>(canvas.cols());
+    Matrix2Df n_eff;
+    const auto native = dir / "artifacts/effective_support_native.fits";
+    if (fs::exists(native, ec)) {
+      n_eff = io::read_fits_pixels_float(native);
+    } else {
+      reconstruction::ForwardDrizzleV2RunPlan plan;
+      std::string error;
+      if (!reconstruction::load_forward_drizzle_v2_published_plan(
+              dir / "artifacts/forward_drizzle_v2", plan, error))
+        return fail("v2_store_unavailable: " + error);
+      const auto values =
+          reconstruction::extract_forward_drizzle_v2_effective_support(
+              dir / "artifacts/forward_drizzle_v2", plan);
+      n_eff.resize(plan.native_height, plan.native_width);
+      for (int y = 0; y < plan.native_height; ++y)
+        for (int x = 0; x < plan.native_width; ++x)
+          n_eff(y, x) = values[static_cast<size_t>(y) * plan.native_width + x];
+    }
+    if (n_eff.rows() != h || n_eff.cols() != w) return fail("shape_mismatch");
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x)
+      if (!(canvas(y, x) > 0.0f) || !std::isfinite(n_eff(y, x)) || n_eff(y, x) < 0.0f)
+        n_eff(y, x) = 0.0f;
+    core::AtomicOutput target(out);
+    io::write_fits_float(target.path(), n_eff, io::FitsHeader{});
+    target.commit();
+    return out;
+  } catch (const std::exception &e) {
+    return fail(std::string("derivation_failed: ") + e.what());
+  }
+}
+
 void write_forward_downstream_inputs(const fs::path &dir,
     const registration::RegistrationSamplingPlan &sampling,
     const config::ReconstructionDrizzleConfig &drizzle,
@@ -158,6 +204,25 @@ void write_forward_downstream_inputs(const fs::path &dir,
     fs::copy_file(stage / "stacked_rgb.fits",stage / "stacked_rgb_solve.fits");
   }
   io::write_fits_mask_rows(stage / "canvas_mask.fits",support,h,w,header);
+  // Plan part 2 (§2.2.1): the effective sample count of the stack, 0 outside
+  // the canvas. MULTIBAND writes it on the native raster; it matches the
+  // output only at output_scale 1 (the v2 store refuses any other).
+  bool effective_support_written = false;
+  {
+    const auto native = dir / "artifacts/effective_support_native.fits";
+    std::error_code ec;
+    if (drizzle.output_scale == 1 && fs::exists(native, ec)) {
+      auto n_eff = io::read_fits_pixels_float(native);
+      if (n_eff.rows() != h || n_eff.cols() != w)
+        throw std::runtime_error("FORWARD_OUTPUT_EFFECTIVE_SUPPORT_SHAPE");
+      for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        const size_t i = static_cast<size_t>(y) * w + x;
+        if (!support[i] || !std::isfinite(n_eff(y,x)) || n_eff(y,x) < 0.0f) n_eff(y,x) = 0.0f;
+      }
+      io::write_fits_float(stage / "effective_support.fits",n_eff,header);
+      effective_support_written = true;
+    }
+  }
   io::write_fits_mask_rows(stage / "common_overlap_mask.fits",analysis,h,w,header);
   core::json files=core::json::object();
   std::vector<fs::path> staged;
@@ -177,6 +242,7 @@ void write_forward_downstream_inputs(const fs::path &dir,
         {"crop_x",0},{"crop_y",0},{"photometry_applied_once",true},
         {"geometric_but_unsupported_pixels",geometric_but_unsupported},
         {"geometric_covered_pixels",geometric_covered},
-        {"geometric_but_unsupported_fraction",geometric_but_unsupported_fraction}}).dump(2));
+        {"geometric_but_unsupported_fraction",geometric_but_unsupported_fraction},
+        {"effective_support",effective_support_written}}).dump(2));
 }
 }

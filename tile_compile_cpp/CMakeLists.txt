@@ -699,6 +699,7 @@ if(BUILD_TESTS)
             tests/test_chroma_denoise.cpp
             tests/test_luma_denoise.cpp
             tests/test_support_maps.cpp
+            tests/test_luma_denoise_support.cpp
             tests/test_denoise_ground_truth.cpp
             tests/test_utils.cpp
             tests/test_fits.cpp

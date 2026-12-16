@@ -991,6 +991,60 @@ laesst sich anhand von Commit `863b5986` eindeutig entscheiden:
 - **Optional (Stufe 3B):** `SupportGateConfig` und Nach-Scaling-Stufe in
   `hypermetric_stretch.{hpp,cpp}`.
 
+### 2.4 Umsetzungsstand Teil 2 (2026-12-16)
+
+**Umgesetzt (Stufe 3A, Schritte 0 und 1):**
+
+- **Helfer gehoben:** `masked_gaussian_blur` und die maskierten Statistiken
+  liegen in `image/masked_blur`, `local_noise_scale`/`sky_noise_scale` und
+  `build_support_maps_from_neff`/`_from_image` in `image/support_maps`.
+  `denoise_common` und `luma_denoise` delegieren darauf. Luma- und
+  Chroma-Ausgabe sind auf einer festen Szene in sechs Luma- und drei
+  Chroma-Konfigurationen bitgleich geprueft, vor und nach der Aenderung von
+  `luma_denoise`.
+- **`effective_support.fits`:** MULTIBAND schreibt
+  `artifacts/effective_support_native.fits`.
+  `write_forward_downstream_inputs` maskiert sie mit `canvas_mask` und
+  veroeffentlicht `outputs/effective_support.fits` (Eintrag
+  `effective_support` in `forward_downstream_inputs.json`).
+  `ensure_effective_support` leitet die Datei fuer aeltere Runs aus dem
+  nativen Artefakt ab, sonst bandweise aus dem v2-Store.
+  *Praezisierung:* `n_eff` zaehlt nur Kanaele mit Uniform-Support, die das
+  Unclipped-Fallback-Veto der Fusion behaelt. Gevetote Pixel liefert die Fusion
+  nicht, also haben sie `n_eff = 0`. Fusion und Store-Leser nutzen denselben
+  Helfer (Test: gleiche Werte, gleich der Referenz aus den Profilen).
+- **`luma_denoise.wavelet.noise_source`** (`global | image | effective_support`)
+  mit geteiltem Guard, `guard_band_px` und den Diagnosefeldern in
+  `artifacts/luma_denoise.json`. Die Karten baut `runner_downstream` einmal vor
+  dem Denoise (`artifacts/support_maps.json`).
+
+**Abweichungen, die die Tests erzwangen:**
+
+1. **Bilateral-`sigma_noise` im Randlauf:** Der Wert wird aus dem
+   Global-Lauf uebernommen. Die Maske `noise_mask_global` allein genuegt
+   nicht: Gemessen wird auf dem Wavelet-Ergebnis, und das aendert sich am
+   Rand. Ein dort gemessenes Sigma verschob den Bereichskern im ganzen Bild
+   (Kernpixel weit ausserhalb des Saums wichen ab).
+2. **`bilateral_px` mit Randfuellung:** Der Bilateral-Schritt fuellt
+   ungueltige Pixel mit einem maskierten Blur bei `max(0.5, sigma_spatial)`.
+   Daher gilt `bilateral_px = max(1, cvRound(1.5 * sigma_spatial)) +
+   gauss_half(max(0.5, sigma_spatial))` (bei `1.5`: 2 + 6 = 8).
+3. **Nur mit `wavelet.enabled`:** Ohne Wavelet-Stufe wirkt
+   `effective_support` wie `global`.
+4. **Rand-Guard-Urteil:** Zu wenige Sterne heisst
+   `matched < min(8, min_matched_stars)` oder `matched == 0`.
+5. **Gemessen** (synthetische Szene, Rand mit dreifachem Rauschen, Guard aus):
+   - Himmelsfehler am Rand 0,0055 -> 0,0033 mit Defaults; mit Bilateral
+     0,0038 -> 0,0034 bzw. 0,0021 -> 0,0019.
+   - Ohne `structure_protection` verlieren Sternfluegel am Rand mehr
+     (RMS 0,0094 -> 0,0110). Das prueft der Rand-Guard.
+   - Ausserhalb von `guard_band_px` bitgleich zu `global`. Bei `s == 1`
+     ueberall ist das ganze Bild bitgleich, auch mit
+     `local_background_px > 0`, Bilateral und Guard.
+
+**Offen in 3A:** `hypermetric_stretch.local_contrast.local_noise_shrink`
+(2a), die Vorschau (`hme_preview_service`) und `runner_preprocess`.
+
 ## Abhaengigkeitsreihenfolge & Querschnittspflichten
 
 1. **Schritt 1 — Konfiguration, Serialisierung, Parser & Schema-Synchronisation**

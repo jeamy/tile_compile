@@ -564,6 +564,8 @@ Config Config::from_yaml(const YAML::Node &node) {
         cfg.luma_denoise.wavelet.boost = w["boost"].as<float>();
       if (yaml_has_value(w["local_noise"]))
         cfg.luma_denoise.wavelet.local_noise = w["local_noise"].as<bool>();
+      if (yaml_has_value(w["noise_source"]))
+        cfg.luma_denoise.wavelet.noise_source = w["noise_source"].as<std::string>();
     }
 
     if (yaml_has_value(ld["bilateral"])) {
@@ -1325,6 +1327,8 @@ YAML::Node Config::to_yaml() const {
   node["luma_denoise"]["wavelet"]["soft_k"] = luma_denoise.wavelet.soft_k;
   node["luma_denoise"]["wavelet"]["local_noise"] =
       luma_denoise.wavelet.local_noise;
+  node["luma_denoise"]["wavelet"]["noise_source"] =
+      luma_denoise.wavelet.noise_source;
   node["luma_denoise"]["bilateral"]["enabled"] = luma_denoise.bilateral.enabled;
   node["luma_denoise"]["bilateral"]["sigma_spatial"] =
       luma_denoise.bilateral.sigma_spatial;
@@ -2038,6 +2042,12 @@ void Config::validate() const {
   }
   if (luma_denoise.wavelet.soft_k <= 0.0f) {
     throw ValidationError("luma_denoise.wavelet.soft_k must be > 0");
+  {
+    const auto &ns = luma_denoise.wavelet.noise_source;
+    if (ns != "global" && ns != "image" && ns != "effective_support")
+      throw ValidationError(
+          "luma_denoise.wavelet.noise_source must be one of: global, image, effective_support");
+  }
   }
   if (luma_denoise.bilateral.sigma_spatial <= 0.0f ||
       luma_denoise.bilateral.sigma_spatial > 64.0f ||
@@ -2526,7 +2536,8 @@ std::string get_schema_json() {
                         "levels":{"type":"integer","minimum":1,"maximum":8},
                         "threshold_scale":{"type":"number","exclusiveMinimum":0},
                         "soft_k":{"type":"number","exclusiveMinimum":0},
-                        "local_noise":{"type":"boolean","default":false}}},
+                        "local_noise":{"type":"boolean","default":false},
+                        "noise_source":{"type":"string","enum":["global","image","effective_support"],"default":"global"}}},
                       "bilateral":{"type":"object","description":"Edge-preserving spatial smoothing applied after the wavelet stage. The wavelet reconstruction always adds back its coarsest approximation level unmodified, which still carries real background noise no amount of wavelet levels/threshold_scale removes; bilateral targets that residual directly. Off by default.","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "sigma_spatial":{"type":"number","exclusiveMinimum":0,"maximum":64},

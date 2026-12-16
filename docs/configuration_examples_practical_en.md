@@ -423,6 +423,21 @@ luma_denoise:
   practically nothing. On the finished IC434 image it lowered the nebula SNR
   from 11.6 to 9.9, because the quieter, larger part of the sky is smoothed
   less; it is therefore off again since 2026-12-14.
+- **Under-covered edges from the coverage map (`wavelet.noise_source:
+  effective_support`, default `global`):** the noise scale comes from the
+  stack's effective frame count (`outputs/effective_support.fits`), not from
+  the image. In the fully covered core it is exactly 1: there the result
+  stays bit-identical to `global` (beyond `guard_band_px` around the
+  under-covered areas, see `artifacts/luma_denoise.json`), so the quiet sky
+  is not smoothed less than today. Only under-covered rotation and mosaic
+  edges are thresholded harder. With `sharpness_guard` an edge guard of its
+  own checks the stars at the edge and takes back only the edge surcharge.
+
+  ```yaml
+  luma_denoise:
+    wavelet:
+      noise_source: effective_support
+  ```
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

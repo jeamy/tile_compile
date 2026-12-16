@@ -16,6 +16,7 @@
 #include "tile_compile/image/hypermetric_stretch.hpp"
 #include "tile_compile/image/normalization.hpp"
 #include "tile_compile/image/processing.hpp"
+#include "tile_compile/image/support_maps.hpp"
 #include "tile_compile/io/fits_io.hpp"
 #include "tile_compile/reconstruction/chroma_denoise.hpp"
 #include "tile_compile/reconstruction/luma_denoise.hpp"
@@ -225,6 +226,9 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         core::json({{"version", 1}, {"passes", chroma_denoise_passes}})
             .dump(2));
   };
+  // Plan part 2 (§2.2.2): built by ensure_support_maps below.
+  std::optional<image::SupportMaps> support_maps;
+  std::string support_maps_note;
   core::json luma_denoise_passes =
       load_existing_passes(run_dir / "artifacts" / "luma_denoise.json");
   auto record_luma_denoise = [&](
@@ -248,6 +252,17 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         {"guard_rejected", stats.guard_rejected},
         {"guard_reason", stats.guard_reason},
         {"backoff_steps", stats.backoff_steps},
+        {"noise_source_used", stats.noise_source_used},
+        {"support_source", support_maps ? support_maps->source : std::string("disabled")},
+        {"core_guard_reason", stats.guard_reason},
+        {"core_backoff_steps", stats.backoff_steps},
+        {"edge_guard_reason", stats.edge_guard_reason},
+        {"edge_backoff_steps", stats.edge_backoff_steps},
+        {"edge_matched_stars", stats.edge_matched_stars},
+        {"edge_fwhm_delta_pct", stats.edge_fwhm_delta_pct},
+        {"edge_fwhm_delta_vs_global_pct", stats.edge_fwhm_delta_vs_global_pct},
+        {"guard_band_px", stats.guard_band_px},
+        {"low_support_fraction", stats.low_support_fraction},
     });
     core::write_text_atomic(
         run_dir / "artifacts" / "luma_denoise.json",
@@ -324,6 +339,65 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     }
     denoise_mask_loaded = true;
     return true;
+  };
+  // Plan part 2 (§2.2.2): the coverage u and noise scale s of the stack,
+  // built once from the linear image before any denoise and shared by
+  // luma_denoise and HMS. From outputs/effective_support.fits (derived from
+  // the v2 store for older runs), else from the local sky noise of the image.
+  auto support_maps_needed = [&]() -> bool {
+    return cfg.luma_denoise.enabled && cfg.luma_denoise.wavelet.enabled &&
+           cfg.luma_denoise.wavelet.noise_source == "effective_support";
+  };
+  auto ensure_support_maps = [&]() -> const image::SupportMaps & {
+    if (support_maps) return *support_maps;
+    image::SupportMaps maps;
+    std::vector<std::uint8_t> overlap;
+    {
+      int overlap_rows = static_cast<int>(rgb.R.rows());
+      int overlap_cols = static_cast<int>(rgb.R.cols());
+      std::string overlap_error;
+      if (!tile_compile::runner::load_canvas_mask_for_rgb(
+              run_dir / "outputs" / "common_overlap_mask.fits", rgb.R, rgb.G,
+              rgb.B, overlap, overlap_rows, overlap_cols, overlap_error))
+        overlap.clear();
+    }
+    const std::vector<std::uint8_t> *canvas =
+        denoise_mask_loaded ? &denoise_valid_mask : nullptr;
+    const std::vector<std::uint8_t> *overlap_ptr =
+        overlap.empty() ? nullptr : &overlap;
+    const fs::path n_eff_path =
+        tile_compile::runner::ensure_effective_support(run_dir, &support_maps_note);
+    if (!n_eff_path.empty()) {
+      try {
+        const Matrix2Df n_eff = io::read_fits_pixels_float(n_eff_path);
+        if (n_eff.rows() == rgb.R.rows() && n_eff.cols() == rgb.R.cols())
+          maps = image::build_support_maps_from_neff(n_eff, canvas, overlap_ptr);
+        else
+          support_maps_note = "effective_support_shape_mismatch";
+      } catch (const std::exception &e) {
+        support_maps_note = std::string("effective_support_unreadable: ") + e.what();
+      }
+    }
+    if (!maps.available()) {
+      const Matrix2Df luma = (0.25f * rgb.R + 0.5f * rgb.G + 0.25f * rgb.B).eval();
+      maps = image::build_support_maps_from_image(luma, canvas, overlap_ptr);
+    }
+    support_maps = std::move(maps);
+    core::write_text_atomic(
+        run_dir / "artifacts" / "support_maps.json",
+        core::json({{"version", 1},
+                    {"source", support_maps->source},
+                    {"reference", support_maps->reference},
+                    {"full_support_fraction", support_maps->full_support_fraction},
+                    {"low_support_pixel_fraction",
+                     support_maps->low_support_pixel_fraction},
+                    {"note", support_maps_note}})
+            .dump(2));
+    std::cout << "[SUPPORT_MAPS] source=" << support_maps->source
+              << " low_support_fraction=" << support_maps->low_support_pixel_fraction
+              << (support_maps_note.empty() ? "" : " note=" + support_maps_note)
+              << std::endl;
+    return *support_maps;
   };
   // Diagnostic only (reconstruction.diagnostics.level == "full"): the
   // combined protection mask (star_protection/structure_protection/
@@ -1296,13 +1370,20 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     }
     bool luma_applied = false;
     bool chroma_applied = false;
+    if (support_maps_needed()) ensure_support_maps();
     if (cfg.luma_denoise.enabled) {
       Matrix2Df luma_mask;
       reconstruction::LumaDenoiseDiagnostics luma_diag;
+      // Only the coverage map of the stack scales the thresholds; without it
+      // luma_denoise falls back to its own image scale ("image_fallback").
+      const Matrix2Df *luma_support_scale =
+          (support_maps && support_maps->source == "effective_support")
+              ? &support_maps->s
+              : nullptr;
       const auto luma_stats = reconstruction::luma_denoise_rgb_inplace(
           rgb.R, rgb.G, rgb.B, cfg.luma_denoise,
           full_diag ? &luma_mask : nullptr, &denoise_valid_mask,
-          full_diag ? &luma_diag : nullptr);
+          full_diag ? &luma_diag : nullptr, luma_support_scale);
       record_luma_denoise("post_stack_linear", luma_stats);
       luma_applied = luma_stats.applied;
       save_protection_mask("luma_post_stack_linear", luma_mask);
