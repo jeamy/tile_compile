@@ -13,7 +13,38 @@ const FIELDS = {
   color_strategy: ["auto", "fixed"], fixed_color_strategy: 0,
   color_grip: 1, shadow_convergence: 0, linear_expansion: 0,
   highlight_ceiling_percentile: 100,
+  "local_contrast.enabled": false, "local_contrast.radius_px": 40, "local_contrast.strength": 0.6,
+  "local_contrast.local_noise_shrink": false, "local_contrast.detail_noise_k": 1,
 };
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const indentOf = (line) => line.match(/^\s*/)[0].length;
+
+// [begin, end) of the lines indented below lines[header] (blank lines inside
+// count, trailing ones too).
+function childRange(lines, header, limit) {
+  const base = indentOf(lines[header]); let end = header + 1;
+  while (end < limit && (lines[end].trim() === "" || indentOf(lines[end]) > base)) end++;
+  return [header + 1, end];
+}
+
+// The line of `key` (plain or one level dotted, e.g. "local_contrast.enabled")
+// directly below the hypermetric_stretch block [start, end); a plain key only
+// matches at the block's first indentation, so `enabled:` of another
+// sub-block never stands in for it.
+function findKey(lines, start, end, key) {
+  const parts = key.split(".");
+  let from = start + 1, to = end, indent = null;
+  for (let i = 0; i < parts.length; i++) {
+    const re = new RegExp(`^\\s+${escapeRe(parts[i])}:`);
+    const level = indent ?? Math.min(...lines.slice(from, to).filter((l) => l.trim() !== "" && !/^\s*#/.test(l)).map(indentOf));
+    const index = lines.findIndex((line, j) => j >= from && j < to && indentOf(line) === level && re.test(line));
+    if (index < 0) return { index: -1, parent: i === 0 ? null : from - 1, level, parts, depth: i };
+    if (i === parts.length - 1) return { index, level };
+    [from, to] = childRange(lines, index, to); indent = null;
+  }
+  return { index: -1 };
+}
 
 const SENSOR_PROFILES = [
   ["rec709", "Rec.709"],
@@ -44,29 +75,58 @@ const SENSOR_PROFILES = [
   ["Narrowband HOO", "Narrowband HOO"], ["Narrowband SHO", "Narrowband SHO"],
 ];
 
-function readHmsYaml(yaml) {
+// The preview request carries local_contrast as an object, like the config.
+export function nestParams(flat) {
+  const out = {};
+  for (const [key, value] of Object.entries(flat)) {
+    const parts = key.split("."); let node = out;
+    for (const part of parts.slice(0, -1)) node = node[part] ??= {};
+    node[parts.at(-1)] = value;
+  }
+  return out;
+}
+
+export function readHmsYaml(yaml) {
   const result = {};
   const lines = String(yaml || "").split(/\r?\n/);
   const start = lines.findIndex((line) => /^hypermetric_stretch:\s*(?:#.*)?$/.test(line));
   if (start < 0) return Object.fromEntries(Object.entries(FIELDS).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+  const [, end] = childRange(lines, start, lines.length);
   for (const [key, spec] of Object.entries(FIELDS)) {
     const fallback = Array.isArray(spec) ? spec[0] : spec;
-    const match = lines.slice(start + 1).find((line) => new RegExp(`^\\s+${key}:`).test(line));
-    result[key] = match ? yamlScalar(match.replace(new RegExp(`^\\s+${key}:\\s*`), ""), fallback) : fallback;
+    const { index } = end > start + 1 ? findKey(lines, start, end, key) : { index: -1 };
+    result[key] = index >= 0 ? yamlScalar(lines[index].replace(/^\s+[^:]+:\s*/, ""), fallback) : fallback;
   }
   return result;
 }
 
-function patchHmsYaml(yaml, params) {
+export function patchHmsYaml(yaml, params) {
   const lines = String(yaml || "").split(/\r?\n/);
   let start = lines.findIndex((line) => /^hypermetric_stretch:\s*(?:#.*)?$/.test(line));
   if (start < 0) { if (lines.length && lines.at(-1) !== "") lines.push(""); start = lines.length; lines.push("hypermetric_stretch:"); }
   let end = start + 1;
   while (end < lines.length && (lines[end].trim() === "" || /^\s+/.test(lines[end]))) end++;
   for (const [key, value] of Object.entries(params)) {
-    const index = lines.findIndex((line, i) => i > start && i < end && new RegExp(`^\\s+${key}:`).test(line));
-    if (index >= 0) lines[index] = lines[index].replace(new RegExp(`^(\\s+${key}:\\s*).*$`), (_, prefix) => `${prefix}${yamlScalarText(value)}`);
-    else { lines.splice(end, 0, `  ${key}: ${yamlScalarText(value)}`); end++; }
+    const found = end > start + 1 ? findKey(lines, start, end, key) : { index: -1, parent: null, parts: key.split("."), depth: 0 };
+    if (found.index >= 0) {
+      lines[found.index] = lines[found.index].replace(/^(\s+[^:]+:\s*).*$/, (_, prefix) => `${prefix}${yamlScalarText(value)}`);
+      continue;
+    }
+    const parts = found.parts || key.split(".");
+    let at = end, indent = 2;
+    if (found.parent !== null && found.parent !== undefined) {
+      at = childRange(lines, found.parent, end)[1];
+      while (at > found.parent + 1 && lines[at - 1].trim() === "") at--;
+      indent = indentOf(lines[found.parent]) + 2;
+    } else {
+      while (at > start + 1 && lines[at - 1].trim() === "") at--;
+    }
+    const added = [];
+    for (let i = found.depth || 0; i < parts.length; i++) {
+      const pad = " ".repeat(indent + 2 * (i - (found.depth || 0)));
+      added.push(i === parts.length - 1 ? `${pad}${parts[i]}: ${yamlScalarText(value)}` : `${pad}${parts[i]}:`);
+    }
+    lines.splice(at, 0, ...added); end += added.length;
   }
   return lines.join("\n");
 }
@@ -121,11 +181,16 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     }
     return [key, input.type === "checkbox" ? input.checked : input.value];
   }));
-  function updateDependencies() { controls.fixed_log_d.disabled = controls.log_d_mode.value !== "fixed"; controls.fixed_color_strategy.disabled = controls.color_strategy.value !== "fixed"; }
+  function updateDependencies() {
+    controls.fixed_log_d.disabled = controls.log_d_mode.value !== "fixed"; controls.fixed_color_strategy.disabled = controls.color_strategy.value !== "fixed";
+    const lc = controls["local_contrast.enabled"].checked;
+    for (const key of ["local_contrast.radius_px", "local_contrast.strength", "local_contrast.local_noise_shrink"]) controls[key].disabled = !lc;
+    controls["local_contrast.detail_noise_k"].disabled = !lc || !controls["local_contrast.local_noise_shrink"].checked;
+  }
   async function preview() {
     const current = ++generation; controller?.abort(); controller = new AbortController(); status.textContent = t("ui.message.hms_loading", "Vorschau wird geladen…");
     try {
-      const response = await fetch(api.httpUrl(API_ENDPOINTS.runs.hmePreview(runId)), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run_dir: runDir, params: params() }), signal: controller.signal });
+      const response = await fetch(api.httpUrl(API_ENDPOINTS.runs.hmePreview(runId)), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run_dir: runDir, params: nestParams(params()) }), signal: controller.signal });
       if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error?.error?.message || `HTTP ${response.status}`); }
       const diag = JSON.parse(response.headers.get("X-HMS-Diagnostics") || "{}"); const next = await imageFromResponse(response);
       if (current !== generation) return; image = next; fit(); histogram(hist, image);
@@ -170,7 +235,10 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     field("fixed_log_d", t("param.hypermetric_stretch.fixed_log_d.label", "Fixed log D"), { numeric:true,min:0,max:7,step:.05 }), field("color_strategy", t("param.hypermetric_stretch.color_strategy.label", "Color strategy")),
     field("fixed_color_strategy", t("param.hypermetric_stretch.fixed_color_strategy.label", "Fixed color strategy"), { numeric:true,min:-1,max:1,step:.01 }), field("color_grip", t("param.hypermetric_stretch.color_grip.label", "Color grip"), { numeric:true,min:0,max:1,step:.05 }),
     field("shadow_convergence", t("param.hypermetric_stretch.shadow_convergence.label", "Shadow convergence"), { numeric:true,min:0,max:3,step:.1 }), field("linear_expansion", t("param.hypermetric_stretch.linear_expansion.label", "Linear expansion"), { numeric:true,min:0,max:1,step:.01 }),
-    field("highlight_ceiling_percentile", t("param.hypermetric_stretch.highlight_ceiling_percentile.label", "Highlight ceiling percentile"), { numeric:true,min:90,max:100,step:.1 })
+    field("highlight_ceiling_percentile", t("param.hypermetric_stretch.highlight_ceiling_percentile.label", "Highlight ceiling percentile"), { numeric:true,min:90,max:100,step:.1 }),
+    field("local_contrast.enabled", t("param.hypermetric_stretch.local_contrast.enabled.label", "Local contrast")), field("local_contrast.radius_px", t("param.hypermetric_stretch.local_contrast.radius_px.label", "Local contrast radius (px)"), { numeric:true,min:1,max:256,step:1 }),
+    field("local_contrast.strength", t("param.hypermetric_stretch.local_contrast.strength.label", "Local contrast strength"), { numeric:true,min:0,max:3,step:.05 }), field("local_contrast.local_noise_shrink", t("param.hypermetric_stretch.local_contrast.local_noise_shrink.label", "Noise shrink at low coverage")),
+    field("local_contrast.detail_noise_k", t("param.hypermetric_stretch.local_contrast.detail_noise_k.label", "Noise shrink factor k"), { numeric:true,min:.05,max:10,step:.05 })
   );
   const backdrop = el("div", { style: "position:fixed;inset:0;z-index:10000;background:rgba(3,7,18,.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px" });
   const modal = el("div", { class: "tc-card", role: "dialog", "aria-modal": "true", style: "width:min(1500px,96vw);max-height:95vh;overflow:auto" });

@@ -1064,9 +1064,25 @@ laesst sich anhand von Commit `863b5986` eindeutig entscheiden:
   Raw-Stack hat keine Deckungskarte, also nimmt `local_noise_shrink` den
   Bild-Fallback auf dem linearen HMS-Eingang.
 
+**Schritt 4 (Report und Frontend, 2026-12-16):**
+- **Report** (`report_generator.cpp`, Texte in `report_de.json`): eine
+  eigene Karte „Static defect map (sensor space)“ aus
+  `artifacts/static_defect_map.json` mit Status, reparierten Hot-/Cold-Pixeln,
+  Kandidaten, Verwerfungsgruenden, Drift, Zonen und Hash. In der
+  Denoise-Tabelle zeigt jeder Luma-Pass mit einer anderen Rauschquelle als
+  `global` diese Quelle, den Anteil geringer Deckung, das Schutzband, die
+  Rand-Backoff-Schritte und den Grund des Rand-Guards. Die HMS-Karte hat eine
+  Zeile „Local noise shrink“ mit Status, Deckungsquelle, Anteil und
+  Detail-Sigma im Kern. Abgedeckt durch `web_backend_cpp_report_forward_drizzle`.
+- **HMS-Vorschau der GUI** (`hms-preview.js`): die fuenf Felder von
+  `local_contrast`. YAML-Leser und -Patcher kennen jetzt den Unterblock;
+  ein einfacher Schluessel trifft nur noch die erste Einrueckungsebene von
+  `hypermetric_stretch`, damit `enabled`/`strength` anderer Unterbloecke nicht
+  verwechselt werden. Die Anfrage an das Backend schickt `local_contrast` als
+  Objekt. Texte in `i18n/{de,en}.json`, Node-Test
+  `tests/hms_preview_yaml.test.mjs`.
+
 **Offen:**
-- Bedienelemente fuer `local_contrast` in der HMS-Vorschau der GUI
-  (`web_frontend_v3/js/components/hms-preview.js`).
 - Die Verifikation an realen Rotations- und Mosaik-Stacks (IC434a, gedrehtes
   M42). Sie entscheidet ueber Stufe 3B.
 

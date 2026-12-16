@@ -155,6 +155,8 @@ hypermetric_stretch:
     enabled: false
     radius_px: 40
     strength: 0.6
+    local_noise_shrink: false
+    detail_noise_k: 1.0
   log_d_mode: auto
   mode: ready_to_use
   output_rgb: stacked_rgb_hms.fits

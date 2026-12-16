@@ -3012,6 +3012,44 @@ std::optional<ReportSection> gen_astrometry_pcc(const std::vector<json>& events)
     return ReportSection{"Astrometry and PCC", cards.str()};
 }
 
+std::optional<ReportSection> gen_static_defect_map(const json& sdm) {
+    if (!sdm.is_object() || sdm.empty()) return std::nullopt;
+    const std::string st = json_string_or(sdm, "status", "unknown");
+    auto count = [](const json& j, const char* key) {
+        return std::to_string(static_cast<long long>(json_number_or(j, key, 0.0)));
+    };
+    std::vector<std::pair<std::string, std::string>> kv = {{"Status", st}};
+    const std::string reason = json_string_or(sdm, "reason", "");
+    if (!reason.empty()) kv.push_back({"Reason", reason});
+    kv.push_back({"Repaired hot / cold pixels",
+                  count(sdm, "hot") + " / " +
+                  count(sdm, "cold")});
+    kv.push_back({"Candidates", count(sdm, "candidates")});
+    if (sdm.contains("rejected") && sdm["rejected"].is_object()) {
+        const auto& r = sdm["rejected"];
+        kv.push_back({"Rejected (rest zone / isolation / dust / presence)",
+                      count(r, "rest_zone") + " / " +
+                      count(r, "isolation") + " / " +
+                      count(r, "dust") + " / " +
+                      count(r, "presence")});
+    }
+    kv.push_back({"Pilot frames", count(sdm, "pilot_frames")});
+    kv.push_back({"Drift min / max (px)", format_number(json_number_or(sdm, "d_min_px", NAN), 2) + " / " +
+                                         format_number(json_number_or(sdm, "d_max_px", NAN), 2)});
+    if (sdm.contains("zone_fraction") && sdm["zone_fraction"].is_object()) {
+        const auto& z = sdm["zone_fraction"];
+        kv.push_back({"Zones rest / transition / moving",
+                      format_number(json_number_or(z, "rest", NAN) * 100.0, 1) + "% / " +
+                      format_number(json_number_or(z, "transition", NAN) * 100.0, 1) + "% / " +
+                      format_number(json_number_or(z, "moving", NAN) * 100.0, 1) + "%"});
+    }
+    const std::string hash = json_string_or(sdm, "defect_map_hash", "");
+    if (!hash.empty()) kv.push_back({"Defect map hash", hash.substr(0, 16)});
+    const std::string tone = (st == "ok" || st == "capped") ? "ok" : (st == "vetoed_excessive_candidates" ? "bad" : "warn");
+    return ReportSection{"Static Defect Map",
+                         make_plain_card_html("Static defect map (sensor space)", render_kv_table(kv), tone)};
+}
+
 std::optional<ReportSection> gen_hms_denoise(const std::vector<json>& events,
                                              const json& luma_denoise,
                                              const json& chroma_denoise) {
@@ -3049,6 +3087,19 @@ std::optional<ReportSection> gen_hms_denoise(const std::vector<json>& events,
             kv.push_back({"Large-scale contrast",
                           json_string_or(lsc, "status", "?") + " (applied=" +
                           (json_bool_or(lsc, "applied", false) ? "yes" : "no") + ")"});
+        }
+        const std::string shrink = json_string_or(hms, "local_noise_shrink", "");
+        if (!shrink.empty() && shrink != "off") {
+            std::string v = shrink;
+            const std::string src = json_string_or(hms, "support_source", "");
+            if (!src.empty() && src != "disabled") {
+                v += " (support: " + src + ", low coverage " +
+                     format_number(json_number_or(hms, "low_support_pixel_fraction", NAN) * 100.0, 1) + "%";
+                const double dcore = json_number_or(hms, "detail_noise_core", NAN);
+                if (std::isfinite(dcore) && dcore > 0.0) v += ", core detail sigma " + format_number(dcore, 5);
+                v += ")";
+            }
+            kv.push_back({"Local noise shrink", v});
         }
         cards << make_plain_card_html("HyperMetric Stretch (HMS)", render_kv_table(kv),
                                       (st == "ok" ? "ok" : (st == "skipped" ? "warn" : "bad")));
@@ -3102,6 +3153,21 @@ std::optional<ReportSection> gen_hms_denoise(const std::vector<json>& events,
                     if (json_bool_or(p, "guard_rejected", false)) {
                         if (!detail.str().empty()) detail << ", ";
                         detail << "REJECTED (" << json_string_or(p, "guard_reason", "guard") << ")";
+                    }
+                    const std::string nsrc = json_string_or(p, "noise_source_used", "");
+                    if (!nsrc.empty() && nsrc != "global") {
+                        if (!detail.str().empty()) detail << ", ";
+                        detail << "noise source=" << nsrc;
+                        if (p.contains("low_support_fraction"))
+                            detail << ", low coverage="
+                                   << format_number(json_number_or(p, "low_support_fraction", NAN) * 100.0, 1) << "%";
+                        if (p.contains("guard_band_px"))
+                            detail << ", guard band="
+                                   << static_cast<int>(json_number_or(p, "guard_band_px", 0.0)) << " px";
+                        const int esteps = static_cast<int>(json_number_or(p, "edge_backoff_steps", 0.0));
+                        if (esteps > 0) detail << ", edge backoff=" << esteps;
+                        const std::string ereason = json_string_or(p, "edge_guard_reason", "");
+                        if (!ereason.empty()) detail << ", edge guard=" << ereason;
                     }
                 }
                 const std::string detail_str = detail.str().empty() ? "-" : detail.str();
@@ -3176,6 +3242,7 @@ std::string build_report_html(const fs::path& run_dir,
     add(gen_frame_usage(events, reg, registration_sampling, fwd_drizzle));
     add(gen_normalization(norm));
     add(gen_global_metrics(gm));
+    add(gen_static_defect_map(read_json_if_exists(run_dir / "artifacts" / "static_defect_map.json")));
     add(gen_registration(reg));
     add(gen_sampling_geometry(registration_sampling, common_overlap));
     add(gen_source_quality(source_quality_plan));

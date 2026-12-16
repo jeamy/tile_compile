@@ -216,6 +216,9 @@ std::string render_report(BackendHarness& harness) {
         {{"ts", "2026-09-08T08:20:00Z"}, {"type", "run_start"}, {"run_id", "fd_run"}, {"frames_discovered", 40}},
         {{"ts", "2026-09-08T08:20:01Z"}, {"type", "phase_start"}, {"phase_name", "FORWARD_DRIZZLE"}},
         {{"ts", "2026-09-08T08:35:01Z"}, {"type", "phase_end"}, {"phase_name", "FORWARD_DRIZZLE"}, {"status", "ok"}},
+        {{"ts", "2026-09-08T08:38:00Z"}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"},
+         {"status", "ok"}, {"local_noise_shrink", "applied"}, {"support_source", "effective_support"},
+         {"low_support_pixel_fraction", 0.283}, {"detail_noise_core", 0.00042}},
         {{"ts", "2026-09-08T08:40:00Z"}, {"type", "run_end"}, {"status", "ok"}}
     };
     const fs::path run_dir = harness.create_run("fd_run", events);
@@ -225,6 +228,18 @@ std::string render_report(BackendHarness& harness) {
     harness.make_file("runs/fd_run/artifacts/forward_common_overlap.json", make_common_overlap_fixture().dump(2));
     harness.make_file("runs/fd_run/artifacts/source_quality_plan.json", make_source_quality_plan_fixture().dump(2));
     harness.make_file("runs/fd_run/artifacts/acceleration_context.json", make_acceleration_context_fixture().dump(2));
+    harness.make_file("runs/fd_run/artifacts/static_defect_map.json", nlohmann::json{
+        {"schema_version", 1}, {"status", "capped"}, {"reason", ""}, {"pilot_frames", 32},
+        {"d_min_px", 0.4}, {"d_max_px", 37.5}, {"candidates", 51234}, {"hot", 48311}, {"cold", 17},
+        {"rejected", {{"rest_zone", 12}, {"isolation", 2048}, {"dust", 3}, {"presence", 840}}},
+        {"zone_fraction", {{"rest", 0.01}, {"transition", 0.04}, {"moving", 0.95}}},
+        {"defect_map_hash", "0123456789abcdef0123456789abcdef"}}.dump(2));
+    harness.make_file("runs/fd_run/artifacts/luma_denoise.json", nlohmann::json{
+        {"passes", nlohmann::json::array({{
+            {"stage", "post_stack_linear"}, {"applied", true}, {"input_luma_sigma", 0.0012},
+            {"combined_protected_fraction", 0.31}, {"mean_denoise_fraction", 0.42},
+            {"noise_source_used", "effective_support"}, {"low_support_fraction", 0.283},
+            {"guard_band_px", 9}, {"edge_backoff_steps", 2}, {"edge_guard_reason", "ok"}}})}}.dump(2));
 
     const auto stats_job = harness.post_json("/api/runs/fd_run/stats", {{"run_dir", run_dir.string()}});
     expect_equal(stats_job["_http_status"].get<long>(), 202L, "stats job accepted");
@@ -287,6 +302,16 @@ int main(int argc, char** argv) {
                     "common-overlap mask rendered");
         expect_true(en.find("NVIDIA GeForce GTX 1660 Ti") != std::string::npos,
                     "acceleration device rendered");
+        expect_true(en.find("Static defect map (sensor space)") != std::string::npos,
+                    "static defect map card rendered");
+        expect_true(en.find("48311 / 17") != std::string::npos,
+                    "repaired hot / cold pixels rendered");
+        expect_true(en.find("0123456789abcdef<") != std::string::npos,
+                    "defect map hash shortened to 16 characters");
+        expect_true(en.find("noise source=effective_support, low coverage=28.3%, guard band=9 px, edge backoff=2, edge guard=ok") != std::string::npos,
+                    "luma noise source and edge guard rendered");
+        expect_true(en.find("applied (support: effective_support, low coverage 28.3%") != std::string::npos,
+                    "HMS local noise shrink rendered");
 
         // ---- Pass 2: German ------------------------------------------------
         // The i18n key match must actually fire: German card titles present,
@@ -323,6 +348,14 @@ int main(int argc, char** argv) {
                     "acceleration section title translated to German");
         expect_true(de.find("Angefordertes Backend") != std::string::npos,
                     "kv-table row label 'Requested backend' translated to German");
+        expect_true(de.find("Statische Defektkarte (Sensorraum)") != std::string::npos,
+                    "static defect map card translated to German");
+        expect_true(de.find("Reparierte Hot- / Cold-Pixel") != std::string::npos,
+                    "static defect row translated to German");
+        expect_true(de.find("Rauschquelle=effective_support, geringe Deckung=28.3%, Schutzband=9 px") != std::string::npos,
+                    "luma noise source detail translated to German");
+        expect_true(de.find("Lokales Rausch-Schrumpfen") != std::string::npos,
+                    "HMS local noise shrink row translated to German");
 
         // The embedded language-switch templates intentionally contain the
         // rendered English variant; scope the English-absence checks to the
