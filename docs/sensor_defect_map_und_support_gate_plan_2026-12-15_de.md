@@ -1183,6 +1183,27 @@ Ergebnisse liegen in `resume_3a/analysis`.
   im unterdeckten Bereich behalten bei IC434 im Median 0,85, bei M42 0,99.
   Auf diesen Daten bringt die Option also kaum etwas und kostet bei IC434
   Kontrast; sie bleibt standardmaessig aus.
+- **Folgebefund `local_contrast` (2026-12-17):** Mit eingeschaltetem
+  `local_contrast` brannten bei M42 der Trapezbereich und die Sterne darin
+  aus (Hinweis des Nutzers am Bild). Ursache ist nicht 3A: Die
+  Unscharfmaskierung addiert im hellen Kern einen grossen positiven Anteil.
+  Neu ist `local_contrast.protect_highlights` (Standard `true`): Der
+  aufhellende Anteil wird weich auf den Spielraum `h = 1 - max(R,G,B)`
+  begrenzt, `d' = h * (1 - exp(-d/h))`, Abdunkeln bleibt unbegrenzt.
+  Verglichen wurden HMS-Resumes auf beiden Kopien
+  (`resume_3a/analysis/compare_lc.py`, Bilder `lc_m42*.png`, `lc_ic434.png`):
+
+  | M42 | > 0,98 | p99,9 | Stern-FWHM | Nebelkontrast |
+  |---|---:|---:|---:|---:|
+  | `local_contrast` aus | 0,010 % | 0,90 | 6,53 | 1,00 |
+  | an, bisher | 0,121 % | 1,00 | 6,68 | 1,42 |
+  | an, `protect_highlights` | 0,062 % | 0,96 | 6,68 | 1,40 |
+  | an, Sterne ausgenommen (Oeffnung r = 6) | 0,100 % | 0,98 | 6,58 | 1,29 |
+  | an, beides | 0,053 % | 0,95 | 6,58 | 1,28 |
+
+  Bei IC434 sank die Saettigung von 0,030 % auf 0,019 % bei 1,17 statt 1,18
+  Kontrast. Das Ausnehmen der Sterne verkleinerte sie nur um 1,5 % und
+  kostete knapp ein Viertel des Kontrastgewinns; es wurde wieder entfernt.
 - **Stufe 3B:** Die Messungen geben keinen Anlass dafuer. Offen ist nur der
   Blick auf die Bilder (`resume_3a/{ic434,m42}/keep/hms_effective.fits`
   gegen `stacked_rgb_hms.fits` des Batch-Laufs), ob am Rand grobes Mottling

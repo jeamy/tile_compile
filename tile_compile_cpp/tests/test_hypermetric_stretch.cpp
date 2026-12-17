@@ -747,4 +747,69 @@ TEST_CASE("hms local_noise_shrink leaves the covered core unchanged",
     for (int x = 0; x < W; ++x) REQUIRE(none.G(y, x) == off.G(y, x));
 }
 
+TEST_CASE("hms local_contrast protect_highlights keeps the boost out of the clip",
+          "[hms][local-contrast]") {
+  // A bright compact nebula core with stars on it: the unsharp boost of
+  // local_contrast lifts the core and the stars into the clip unless the
+  // positive boost is limited to the headroom.
+  const int W = 160, H = 128;
+  tile_compile::Matrix2Df R(H, W), G(H, W), B(H, W);
+  std::mt19937 rng(7);
+  std::normal_distribution<float> n(0.0f, 1.0f);
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      const float dx = x - 80.0f, dy = y - 64.0f;
+      float v = 0.02f + 0.4f * std::exp(-(dx * dx + dy * dy) / 600.0f);
+      for (const auto &st : {std::array<float, 2>{70.0f, 60.0f}, std::array<float, 2>{92.0f, 70.0f},
+                             std::array<float, 2>{30.0f, 30.0f}}) {
+        const float sx = x - st[0], sy = y - st[1];
+        v += 0.6f * std::exp(-(sx * sx + sy * sy) / 4.5f);
+      }
+      R(y, x) = v + 0.0008f * n(rng);
+      G(y, x) = v + 0.0008f * n(rng);
+      B(y, x) = v + 0.0008f * n(rng);
+    }
+  auto run = [&](bool enabled, bool protect) {
+    HmsOut o{R, G, B, {}};
+    tile_compile::image::HyperMetricStretchConfig cfg;
+    cfg.local_contrast.enabled = enabled;
+    cfg.local_contrast.strength = 1.5f;
+    cfg.local_contrast.radius_px = 12.0f;
+    cfg.local_contrast.protect_highlights = protect;
+    o.diag = tile_compile::image::run_hypermetric_stretch_rgb(o.R, o.G, o.B, cfg, nullptr, 0, 0);
+    return o;
+  };
+  REQUIRE(tile_compile::image::HyperMetricStretchConfig{}.local_contrast.protect_highlights);
+  const HmsOut base = run(false, true);
+  const HmsOut raw = run(true, false);
+  const HmsOut prot = run(true, true);
+  REQUIRE(base.diag.success);
+  int clipped_raw = 0, clipped_prot = 0, darker = 0;
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      const float mb = std::max({base.R(y, x), base.G(y, x), base.B(y, x)});
+      const float mr = std::max({raw.R(y, x), raw.G(y, x), raw.B(y, x)});
+      const float mp = std::max({prot.R(y, x), prot.G(y, x), prot.B(y, x)});
+      if (mb < 1.0f) {
+        if (mr >= 1.0f) ++clipped_raw;
+        if (mp >= 1.0f) ++clipped_prot;
+      }
+      // A darkening boost is not limited: the same as without protection.
+      if (raw.G(y, x) < base.G(y, x)) {
+        ++darker;
+        REQUIRE(prot.G(y, x) == raw.G(y, x));
+      }
+      // Never more than the unprotected boost, and no clip that the
+      // unprotected boost does not reach as well.
+      REQUIRE(prot.G(y, x) <= raw.G(y, x));
+      if (mp >= 1.0f) REQUIRE(mr >= 1.0f);
+    }
+  // The protected boost approaches the clip and reaches it only by float
+  // rounding where it is many times the headroom (here 18 of 93 pixels).
+  INFO("clipped raw=" << clipped_raw << " prot=" << clipped_prot);
+  REQUIRE(clipped_raw > 20);
+  REQUIRE(clipped_prot * 4 <= clipped_raw);
+  REQUIRE(darker > 100);
+}
+
 #endif

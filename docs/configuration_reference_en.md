@@ -1803,6 +1803,7 @@ VeraLux HyperMetric Stretch (HMS) is an optional final RGB stretch phase after P
 | `hypermetric_stretch.local_contrast.strength` | number | `0.6` | Strength of the boost, [0, 3]. |
 | `hypermetric_stretch.local_contrast.local_noise_shrink` | boolean | `false` | Before the boost, soft-shrinks the detail of under-covered areas by their excess noise over the core: `t = detail_noise_k · sigma_d,core · sqrt(max(s² − 1, 0))`, with `s` from the coverage map (`outputs/effective_support.fits`, else from the local sky noise of the linear image before denoising). `sigma_d,core` is the robust noise of the detail on core sky pixels (`u >= 0.85`, outside nebulae, at most 3 sigma above the sky). In the fully covered core (`s = 1`) the result stays bit-identical; at under-covered edges amplified noise is not boosted further, strong real detail stays. `phase_end` reports `local_noise_shrink`, `support_source` and `detail_noise_core`. |
 | `hypermetric_stretch.local_contrast.detail_noise_k` | number | `1.0` | Multiple of the excess noise that `local_noise_shrink` takes off the detail, (0, 10]. |
+| `hypermetric_stretch.local_contrast.protect_highlights` | boolean | `true` | Soft-limits the brightening part to the headroom below white, `h = 1 − max(R,G,B)`: `d' = h·(1 − e^(−d/h))`. Small boosts stay nearly unchanged, a large one approaches the clip instead of crossing it; darkening is not limited. Without it a bright nebula core and the stars in it burn out: on M42 (2026-12-17) 0.121 % of the pixels were above 0.98 instead of 0.010 % without local contrast, with the protection 0.062 % at 98 % of the nebula contrast gain. Default: `true` (there was no protection before 2026-12-17). |
 | `hypermetric_stretch.write_channels` | boolean | `false` | |
 | `hypermetric_stretch.output_rgb` | string | `stacked_rgb_hms.fits` | non-empty |
 
@@ -2094,6 +2095,7 @@ HMS is enabled by default. Its detailed parameters match the normal Tile-Compile
 | `hypermetric_stretch.local_contrast.strength` | number | `0.6` |
 | `hypermetric_stretch.local_contrast.local_noise_shrink` | boolean | `false` |
 | `hypermetric_stretch.local_contrast.detail_noise_k` | number | `1.0` |
+| `hypermetric_stretch.local_contrast.protect_highlights` | boolean | `true` |
 | `hypermetric_stretch.write_channels` | boolean | `false` |
 | `hypermetric_stretch.output_rgb` | string | `stacked_rgb_hms.fits` |
 

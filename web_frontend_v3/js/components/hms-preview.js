@@ -15,6 +15,7 @@ const FIELDS = {
   highlight_ceiling_percentile: 100,
   "local_contrast.enabled": false, "local_contrast.radius_px": 40, "local_contrast.strength": 0.6,
   "local_contrast.local_noise_shrink": false, "local_contrast.detail_noise_k": 1,
+  "local_contrast.protect_highlights": true,
 };
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -184,7 +185,7 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
   function updateDependencies() {
     controls.fixed_log_d.disabled = controls.log_d_mode.value !== "fixed"; controls.fixed_color_strategy.disabled = controls.color_strategy.value !== "fixed";
     const lc = controls["local_contrast.enabled"].checked;
-    for (const key of ["local_contrast.radius_px", "local_contrast.strength", "local_contrast.local_noise_shrink"]) controls[key].disabled = !lc;
+    for (const key of ["local_contrast.radius_px", "local_contrast.strength", "local_contrast.local_noise_shrink", "local_contrast.protect_highlights"]) controls[key].disabled = !lc;
     controls["local_contrast.detail_noise_k"].disabled = !lc || !controls["local_contrast.local_noise_shrink"].checked;
   }
   async function preview() {
@@ -238,7 +239,8 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     field("highlight_ceiling_percentile", t("param.hypermetric_stretch.highlight_ceiling_percentile.label", "Highlight ceiling percentile"), { numeric:true,min:90,max:100,step:.1 }),
     field("local_contrast.enabled", t("param.hypermetric_stretch.local_contrast.enabled.label", "Local contrast")), field("local_contrast.radius_px", t("param.hypermetric_stretch.local_contrast.radius_px.label", "Local contrast radius (px)"), { numeric:true,min:1,max:256,step:1 }),
     field("local_contrast.strength", t("param.hypermetric_stretch.local_contrast.strength.label", "Local contrast strength"), { numeric:true,min:0,max:3,step:.05 }), field("local_contrast.local_noise_shrink", t("param.hypermetric_stretch.local_contrast.local_noise_shrink.label", "Noise shrink at low coverage")),
-    field("local_contrast.detail_noise_k", t("param.hypermetric_stretch.local_contrast.detail_noise_k.label", "Noise shrink factor k"), { numeric:true,min:.05,max:10,step:.05 })
+    field("local_contrast.detail_noise_k", t("param.hypermetric_stretch.local_contrast.detail_noise_k.label", "Noise shrink factor k"), { numeric:true,min:.05,max:10,step:.05 }),
+    field("local_contrast.protect_highlights", t("param.hypermetric_stretch.local_contrast.protect_highlights.label", "Protect highlights"))
   );
   const backdrop = el("div", { style: "position:fixed;inset:0;z-index:10000;background:rgba(3,7,18,.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px" });
   const modal = el("div", { class: "tc-card", role: "dialog", "aria-modal": "true", style: "width:min(1500px,96vw);max-height:95vh;overflow:auto" });

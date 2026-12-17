@@ -449,7 +449,14 @@ luma_denoise:
       enabled: true
       local_noise_shrink: true
       detail_noise_k: 1.0
+      protect_highlights: true
   ```
+
+  Measured on IC434 and M42 (2026-12-17): `local_contrast` boosts only
+  inside detected objects and hardly raises the sky noise; the shrink takes
+  at most 1.3 % of it back at the edge. More important on bright objects is
+  `protect_highlights` (on by default): without it the Trapezium region of
+  M42 and the stars in it burnt out.
 - **Sharpness gate (`sharpness_guard`, off by default):**
 
   ```yaml

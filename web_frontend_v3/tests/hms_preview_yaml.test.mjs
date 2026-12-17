@@ -35,6 +35,7 @@ test("reads local_contrast from its own sub-block, defaults for the rest", () =>
   assert.equal(v["local_contrast.strength"], 0.6);
   assert.equal(v["local_contrast.local_noise_shrink"], false);
   assert.equal(v["local_contrast.detail_noise_k"], 1);
+  assert.equal(v["local_contrast.protect_highlights"], true);
 });
 
 test("patches existing keys in place and adds missing ones inside the sub-block", () => {

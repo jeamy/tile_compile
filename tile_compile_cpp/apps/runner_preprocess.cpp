@@ -433,6 +433,7 @@ prep::Config parse_preprocessing_config(const json& j) {
       c.strength = json_float(lc, "strength", c.strength);
       c.local_noise_shrink = json_bool(lc, "local_noise_shrink", c.local_noise_shrink);
       c.detail_noise_k = json_float(lc, "detail_noise_k", c.detail_noise_k);
+      c.protect_highlights = json_bool(lc, "protect_highlights", c.protect_highlights);
     }
     cfg.hypermetric_stretch.write_channels =
         json_bool(h, "write_channels", cfg.hypermetric_stretch.write_channels);
@@ -557,6 +558,7 @@ json config_to_json(const prep::Config& cfg) {
               {"strength", cfg.hypermetric_stretch.local_contrast.strength},
               {"local_noise_shrink", cfg.hypermetric_stretch.local_contrast.local_noise_shrink},
               {"detail_noise_k", cfg.hypermetric_stretch.local_contrast.detail_noise_k},
+              {"protect_highlights", cfg.hypermetric_stretch.local_contrast.protect_highlights},
           }},
           {"write_channels", cfg.hypermetric_stretch.write_channels},
           {"output_rgb", cfg.hypermetric_stretch.output_rgb},

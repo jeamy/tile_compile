@@ -308,6 +308,7 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
             c.strength = value<float>(lc, "strength", c.strength);
             c.local_noise_shrink = value<bool>(lc, "local_noise_shrink", c.local_noise_shrink);
             c.detail_noise_k = value<float>(lc, "detail_noise_k", c.detail_noise_k);
+            c.protect_highlights = value<bool>(lc, "protect_highlights", c.protect_highlights);
         }
         std::vector<std::string> invalid;
         auto invalid_enum = [&invalid](const char* name, const std::string& actual,

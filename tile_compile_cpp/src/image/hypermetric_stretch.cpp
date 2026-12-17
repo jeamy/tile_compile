@@ -992,6 +992,21 @@ void apply_local_contrast(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
   }
 
   cv::Mat delta = detail.mul(spatial_gate) * cfg.strength;
+  // protect_highlights: soft-limit the positive boost to the headroom.
+  if (cfg.protect_highlights) {
+    for (int y = 0; y < rows; ++y) {
+      float *dr = delta.ptr<float>(y);
+      const float *rr = Rm.ptr<float>(y);
+      const float *gr = Gm.ptr<float>(y);
+      const float *br = Bm.ptr<float>(y);
+      for (int x = 0; x < cols; ++x) {
+        if (!(dr[x] > 0.0f)) continue;
+        const float h = 1.0f - std::max(rr[x], std::max(gr[x], br[x]));
+        // h * (1 - exp(-d/h)) <= d; min() keeps that under float rounding.
+        dr[x] = h > 0.0f ? std::min(dr[x], h * (1.0f - std::exp(-dr[x] / h))) : 0.0f;
+      }
+    }
+  }
 
   cv::Mat R_new = Rm + delta;
   cv::Mat G_new = Gm + delta;

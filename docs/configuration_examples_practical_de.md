@@ -457,7 +457,14 @@ luma_denoise:
       enabled: true
       local_noise_shrink: true
       detail_noise_k: 1.0
+      protect_highlights: true
   ```
+
+  Gemessen an IC434 und M42 (17.12.2026): `local_contrast` verstärkt nur
+  innerhalb erkannter Objekte und hebt das Himmelsrauschen kaum an; der
+  Shrink nimmt davon am Rand höchstens 1,3 % zurück. Wichtiger auf hellen
+  Objekten ist `protect_highlights` (Standard an): Ohne den Schutz brannten
+  bei M42 der Trapezbereich und die Sterne darin aus.
 - **Schärfe-Gate (`sharpness_guard`, Standard aus):**
 
   ```yaml

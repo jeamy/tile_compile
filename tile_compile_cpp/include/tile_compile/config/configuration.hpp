@@ -778,6 +778,14 @@ struct HyperMetricStretchConfig {
     // covered core, which stays unchanged).
     bool local_noise_shrink = false;
     float detail_noise_k = 1.0f;
+    // Positive boost is soft-limited to the headroom h = 1 - max(R,G,B):
+    // d' = h * (1 - exp(-d / h)). Small boosts stay nearly unchanged; a large
+    // one approaches the clip instead of crossing it (only a boost many
+    // times the headroom reaches it by rounding). Without it a bright core
+    // and the stars in it burn out (measured on M42, 2026-12-17: 0.121 % of
+    // the pixels above 0.98 instead of 0.010 % without local contrast; with
+    // it 0.062 %, at 98 % of the nebula contrast gain).
+    bool protect_highlights = true;
   } local_contrast;
   // Adaptive average-neutral colour-cast correction applied to the stretched
   // RGB (see image/color_cast_correction.hpp). Off by default.

@@ -99,6 +99,9 @@ TEST_CASE("preprocessing_contract_local_contrast_matches_runner_and_is_validated
           runner.local_contrast.local_noise_shrink);
   REQUIRE(cfg.hypermetric_stretch.local_contrast.detail_noise_k ==
           runner.local_contrast.detail_noise_k);
+  REQUIRE(cfg.hypermetric_stretch.local_contrast.protect_highlights ==
+          runner.local_contrast.protect_highlights);
+  REQUIRE(runner.local_contrast.protect_highlights);
   REQUIRE_NOTHROW(prep::validate(cfg));
   auto bad = cfg;
   bad.hypermetric_stretch.local_contrast.detail_noise_k = 0.0f;

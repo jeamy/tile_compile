@@ -1086,6 +1086,9 @@ Config Config::from_yaml(const YAML::Node &node) {
       if (yaml_has_value(lc["detail_noise_k"]))
         cfg.hypermetric_stretch.local_contrast.detail_noise_k =
             lc["detail_noise_k"].as<float>();
+      if (yaml_has_value(lc["protect_highlights"]))
+        cfg.hypermetric_stretch.local_contrast.protect_highlights =
+            lc["protect_highlights"].as<bool>();
     }
     if (yaml_has_value(h["color_cast_correction"])) {
       auto cc = h["color_cast_correction"];
@@ -1518,6 +1521,8 @@ YAML::Node Config::to_yaml() const {
       hypermetric_stretch.local_contrast.local_noise_shrink;
   node["hypermetric_stretch"]["local_contrast"]["detail_noise_k"] =
       hypermetric_stretch.local_contrast.detail_noise_k;
+  node["hypermetric_stretch"]["local_contrast"]["protect_highlights"] =
+      hypermetric_stretch.local_contrast.protect_highlights;
   {
     const auto &c = hypermetric_stretch.color_cast_correction;
     auto n = node["hypermetric_stretch"]["color_cast_correction"];
@@ -2596,7 +2601,8 @@ std::string get_schema_json() {
                         "radius_px":{"type":"number","exclusiveMinimum":0,"maximum":256},
                         "strength":{"type":"number","minimum":0,"maximum":3},
                         "local_noise_shrink":{"type":"boolean","default":false},
-                        "detail_noise_k":{"type":"number","exclusiveMinimum":0,"maximum":10,"default":1.0}}},
+                        "detail_noise_k":{"type":"number","exclusiveMinimum":0,"maximum":10,"default":1.0},
+                        "protect_highlights":{"type":"boolean","default":true}}},
                       "color_cast_correction":{"type":"object","properties":{
                         "enabled":{"type":"boolean","default":false},
                         "max_amount":{"type":"number","exclusiveMinimum":0,"maximum":1},

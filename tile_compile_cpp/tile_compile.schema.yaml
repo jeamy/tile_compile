@@ -1255,6 +1255,10 @@ properties:
             maximum: 10
             default: 1.0
             description: 'Multiple of the excess noise taken off the detail with local_noise_shrink, (0, 10]. Default: 1.0.'
+          protect_highlights:
+            type: boolean
+            default: true
+            description: 'Soft-limit the positive boost to the headroom h = 1 - max(R,G,B): d'' = h * (1 - exp(-d / h)). Small boosts stay nearly unchanged; a large one approaches the clip instead of crossing it, so a bright core and the stars in it do not burn out. Default: true.'
       write_channels:
         type: boolean
         description: 'When true, writes individual R, G, B channel files in addition to the RGB output. Default: false.'
