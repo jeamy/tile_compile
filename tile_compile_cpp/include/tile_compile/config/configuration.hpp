@@ -331,8 +331,12 @@ struct LumaDenoiseConfig {
     // coverage map: exactly 1 in the fully covered core, so the core keeps
     // the "global" result bit for bit outside guard_band_px, and only
     // under-covered rotation/mosaic edges are thresholded harder). Without a
-    // coverage map "effective_support" falls back to "image".
-    std::string noise_source = "global";
+    // coverage map "effective_support" keeps the "global" result
+    // ("global_fallback"); local_noise: true means "image" whatever this says.
+    // Default since 2026-12-17: on the 2026-12-16 IC434 and M42 stacks the
+    // sky noise of the thinnest edges fell to 0.34-0.81 of the input instead
+    // of 0.69-0.93, with the core bit for bit as "global".
+    std::string noise_source = "effective_support";
   } wavelet;
 
   // Edge-preserving spatial smoothing applied after the wavelet stage, same

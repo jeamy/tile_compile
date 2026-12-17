@@ -243,20 +243,25 @@ TEST_CASE("effective support edge guard never touches the core",
     }
 }
 
-TEST_CASE("effective support without a map falls back to the image scale",
+TEST_CASE("effective support without a map keeps the global result",
           "[luma-denoise][effective-support]") {
   const Scene s = make_scene();
   tile_compile::config::LumaDenoiseConfig cfg;
-  const Out image = run(s, cfg, "image", nullptr);
+  REQUIRE(cfg.wavelet.noise_source == "effective_support");  // the default
+  const Out global = run(s, cfg, "global", nullptr);
   const Out fallback = run(s, cfg, "effective_support", nullptr);
+  REQUIRE(global.stats.noise_source_used == "global");
+  REQUIRE(fallback.stats.noise_source_used == "global_fallback");
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) REQUIRE(same_bits(global.g(y, x), fallback.g(y, x)));
+  // local_noise: true is "image" whatever noise_source says, as before.
+  const Out image = run(s, cfg, "image", nullptr);
   REQUIRE(image.stats.noise_source_used == "image");
-  REQUIRE(fallback.stats.noise_source_used == "image_fallback");
-  for (int y = 0; y < H; ++y)
-    for (int x = 0; x < W; ++x) REQUIRE(same_bits(image.g(y, x), fallback.g(y, x)));
-  // local_noise: true with the default noise_source is "image" as before.
   cfg.wavelet.local_noise = true;
-  const Out legacy = run(s, cfg, "global", nullptr);
-  REQUIRE(legacy.stats.noise_source_used == "image");
-  for (int y = 0; y < H; ++y)
-    for (int x = 0; x < W; ++x) REQUIRE(same_bits(image.g(y, x), legacy.g(y, x)));
+  for (const char *source : {"global", "effective_support"}) {
+    const Out legacy = run(s, cfg, source, nullptr);
+    REQUIRE(legacy.stats.noise_source_used == "image");
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x) REQUIRE(same_bits(image.g(y, x), legacy.g(y, x)));
+  }
 }

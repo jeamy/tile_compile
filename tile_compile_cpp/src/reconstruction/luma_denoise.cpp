@@ -601,7 +601,9 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
   // so the finest detail, where structure contributes least, sets it for the
   // thresholds of all levels and for the structure-protection gradient.
   std::string mode = cfg.wavelet.noise_source;
-  if (mode == "global" && cfg.wavelet.local_noise) mode = "image";
+  // local_noise: true is the older switch for "image" and keeps its meaning
+  // whatever noise_source says.
+  if (cfg.wavelet.local_noise) mode = "image";
   if (!cfg.wavelet.enabled) mode = "global";
   cv::Mat S;  // noise scale of "effective_support"
   if (mode == "effective_support") {
@@ -615,13 +617,15 @@ LumaDenoiseStats luma_denoise_rgb_inplace(
       cv::min(S, 4.0f, S);
       S.setTo(1.0f, valid == 0);
     } else {
-      mode = "image_fallback";
+      // Without a coverage map the result is the "global" one: the image
+      // scale lowered nebula SNR (863b5986) and is no default fallback.
+      mode = "global_fallback";
     }
   }
   stats.noise_source_used = mode;
 
   cv::Mat noise_scale;
-  if (mode == "image" || mode == "image_fallback")
+  if (mode == "image")
     noise_scale =
         sky_noise_scale(Y, valid);
 

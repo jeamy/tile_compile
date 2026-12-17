@@ -32,8 +32,8 @@ struct LumaDenoiseStats {
   std::string guard_reason;
   int backoff_steps = 0;
   // Plan part 2 (§2.2.3). noise_source_used: "global", "image",
-  // "effective_support" or "image_fallback" (effective_support without a
-  // map). guard_reason/backoff_steps above are the core guard's (on the
+  // "effective_support" or "global_fallback" (effective_support without a
+  // map: the "global" result). guard_reason/backoff_steps above are the core guard's (on the
   // s == 1 result, identical to "global"); the edge guard judges only the
   // excess of s at the under-covered edge: "disabled", "passed",
   // "insufficient_stars", "global_fallback" (the "global" result kept) or

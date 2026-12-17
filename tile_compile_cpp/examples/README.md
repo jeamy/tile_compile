@@ -22,9 +22,11 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   `luma_denoise.wavelet.local_noise: false` (default; `true` thresholds each
   region at its own sky noise, but cost nebula SNR on the finished IC434
   image, 11.6 -> 9.9),
-  `luma_denoise.wavelet.noise_source: global` (default; `effective_support`
-  raises the thresholds where the coverage map of the stack is thin and
-  leaves the core bit for bit as with `global`; at the thinnest edges
+  `luma_denoise.wavelet.noise_source: effective_support` (default since
+  2026-12-17; raises the thresholds where the coverage map of the stack is
+  thin and leaves the core bit for bit as with `global`, which keeps one
+  image-wide threshold; without a coverage map the result is the `global`
+  one; at the thinnest edges
   (coverage below 0.2) of the 2026-12-16 stacks the sky noise fell to
   0.34-0.57 instead of 0.69-0.90 of the input on IC434 and to 0.59-0.81
   instead of 0.78-0.93 on M42; `local_contrast.local_noise_shrink` and

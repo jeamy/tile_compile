@@ -115,7 +115,7 @@ luma_denoise:
     threshold_scale: 1.5
     soft_k: 1
     local_noise: false
-    noise_source: global # global | image | effective_support (coverage map of the stack)
+    noise_source: effective_support # effective_support (coverage map of the stack) | global | image
 chroma_denoise:
   enabled: false
   color_space: ycbcr_linear

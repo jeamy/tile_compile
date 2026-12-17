@@ -60,6 +60,10 @@ zugeschnitten. Inspiriert von Konzepten aus LazyAstroPhotoSuite (LAPS, PolyForm
 Noncommercial 1.0.0), aber ohne jede Code-Uebernahme. Alle neuen Optionen sind
 standardmaessig **deaktiviert (`enabled: false` bzw. `noise_source: "global"`)**,
 sodass bestehende Konfigurationen und Golden-Tests bit-identisch bleiben.
+*Nachtrag 2026-12-17:* Nach Abnahme und Sichtpruefung (§2.4) ist
+`noise_source: effective_support` der Standard; ohne Deckungskarte bleibt das
+Ergebnis das von `global` (`global_fallback`, nicht mehr `image_fallback`),
+und `local_noise: true` waehlt weiterhin `image`.
 
 ## Ausgangsbefund im aktuellen Code
 

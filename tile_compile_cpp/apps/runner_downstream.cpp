@@ -1410,7 +1410,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
       Matrix2Df luma_mask;
       reconstruction::LumaDenoiseDiagnostics luma_diag;
       // Only the coverage map of the stack scales the thresholds; without it
-      // luma_denoise falls back to its own image scale ("image_fallback").
+      // luma_denoise keeps the "global" result ("global_fallback").
       const Matrix2Df *luma_support_scale =
           (support_maps && support_maps->source == "effective_support")
               ? &support_maps->s
