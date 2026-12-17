@@ -52,6 +52,7 @@ normalization:
   enabled: true
   mode: background
   per_channel: true
+  photometric_scale: ensemble_star_flux
 
 dithering:
   enabled: true
@@ -92,6 +93,7 @@ registration:
 global_metrics:
   adaptive_weights: true
   weight_exponent_scale: 1.8
+  noise_variance_weighting: capped
   clamp:
     - -3
     - 3

@@ -703,6 +703,27 @@ The practical examples below now use only parameters that are active in the curr
 
 ---
 
+## Photometric scale (`normalization.photometric_scale`)
+
+Since 2026-12-17 the pipeline measures the photometric scale of every frame and channel after registration from a fixed star set (methodology §5.2 step 3a). Sessions with different exposure, optics or transparency end up at one common signal level.
+
+**Default:**
+```yaml
+normalization:
+  photometric_scale: ensemble_star_flux
+```
+
+**Exposure ratio only (identical optics, clear night):**
+```yaml
+normalization:
+  photometric_scale: exposure_ratio
+```
+
+- On M16 with VIS and Astro frames mixed the sky noise fell from 0.52 to 0.31, the drizzle rejection from 23 % to under 4 %.
+- The result per frame and channel is in `artifacts/photometric_scale.json`; when the measurement finds too few stars, the exposure ratio stays (status `not_applied`).
+
+---
+
 ## Registration (`registration.*`)
 
 The active key is `registration.engine`, not `registration.method`.
@@ -833,6 +854,15 @@ global_metrics:
   adaptive_weights: false
   weight_exponent_scale: 0.8
 ```
+
+**Frames through cloud (`noise_variance_weighting`):**
+```yaml
+global_metrics:
+  noise_variance_weighting: capped   # default; full | off
+```
+
+- The photometric scale lifts a frame taken through thin cloud to the common signal level, and its noise with it. `capped` multiplies the weight by `(median σ / σ_f)²` and lowers only frames noisier than the median; no frame is dropped.
+- On M42 (76 frames through cloud) their weight share fell from 17.7 % to 2.4 %; `full` also raises quieter frames and was worse on M16 (sky noise 0.357 instead of 0.310).
 
 ---
 

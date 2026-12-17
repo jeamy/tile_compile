@@ -35,6 +35,18 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   `luma_denoise.star_protection.local_background_px: 0` keeps the image-wide
   star cut -- set 12 for bright nebula or galaxy cores so they are not
   protected like stars),
+  `normalization.photometric_scale: ensemble_star_flux` (default since
+  2026-12-17; measures the photometric scale of every frame and channel from
+  a fixed star set after registration, so sessions with different exposure,
+  optics or transparency stack at one signal level; on M16 with VIS and
+  Astro frames mixed the sky noise fell from 0.52 to 0.31;
+  `exposure_ratio` keeps t_f/t_ref),
+  `global_metrics.noise_variance_weighting: capped` (default since
+  2026-12-17; multiplies the global quality weight by the inverse noise
+  variance on the scaled frames, so frames through cloud, which the
+  photometric scale brings up together with their noise, lose weight
+  instead of reaching the upper clamp; `full` also raises quieter frames
+  and was worse on M16, `off` keeps the plain index),
   `reconstruction.drizzle.output_scale: 1` (the only value: the forward
   drizzle v2 delivery stores on the native grid, validation refuses 2),
   `runtime_limits.memory_budget: 16384`.

@@ -42,6 +42,7 @@ normalization:
   enabled: true # fuer Methodik v3.x verpflichtend
   mode: background # background|median
   per_channel: true # bei MONO ohne Einfluss, bleibt fuer Schema-Konsistenz gesetzt
+  photometric_scale: ensemble_star_flux # ensemble_star_flux|exposure_ratio: Sternfluss-Skala nach der Registrierung
 
 registration:
   engine: triangle_star_matching # triangle_star_matching|star_similarity|hybrid_phase_ecc|robust_phase_ecc
@@ -113,6 +114,7 @@ chroma_denoise:
 global_metrics:
   adaptive_weights: true # adaptive Gewichtung nach Metrikvarianz
   weight_exponent_scale: 1.8 # k in G_f = exp(k*Q_f)
+  noise_variance_weighting: capped # capped|full|off: inverse Rauschvarianz auf den skalierten Frames
   weights:
     background: 0.4 # Gewicht fuer Hintergrundmetrik
     fwhm: 0.0

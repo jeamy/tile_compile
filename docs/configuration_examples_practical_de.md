@@ -715,6 +715,27 @@ Die folgenden Praxisbeispiele verwenden nur noch aktuell aktive Parameter aus Co
 
 ---
 
+## Photometrische Skala (`normalization.photometric_scale`)
+
+Seit 2026-12-17 misst die Pipeline die photometrische Skala jedes Frames und Kanals nach der Registrierung an einer festen Sternmenge (Methodik §5.2 Schritt 3a). Sessions mit unterschiedlicher Belichtung, Optik oder Transparenz landen so auf einem gemeinsamen Signalniveau.
+
+**Default:**
+```yaml
+normalization:
+  photometric_scale: ensemble_star_flux
+```
+
+**Nur Belichtungsverhältnis (identische Optik, klare Nacht):**
+```yaml
+normalization:
+  photometric_scale: exposure_ratio
+```
+
+- Auf M16 mit gemischten VIS- und Astro-Frames sank das Himmelsrauschen von 0.52 auf 0.31, die Verwerfungsquote im Drizzle von 23 % auf unter 4 %.
+- Ergebnis pro Frame und Kanal in `artifacts/photometric_scale.json`; findet die Messung zu wenige Sterne, bleibt das Belichtungsverhältnis (Status `not_applied`).
+
+---
+
 ## Registrierung (`registration.*`)
 
 Der aktive Schlüssel ist `registration.engine`, nicht mehr `registration.method`.
@@ -845,6 +866,15 @@ global_metrics:
   adaptive_weights: false
   weight_exponent_scale: 0.8
 ```
+
+**Frames durch Wolken (`noise_variance_weighting`):**
+```yaml
+global_metrics:
+  noise_variance_weighting: capped   # Default; full | off
+```
+
+- Die photometrische Skala hebt einen Frame durch dünne Wolken auf das gemeinsame Signalniveau und sein Rauschen mit. `capped` multipliziert das Gewicht mit `(median σ / σ_f)²` und senkt nur Frames, die stärker rauschen als der Median; kein Frame wird verworfen.
+- Auf M42 (76 Frames durch Wolken) fiel deren Gewichtsanteil von 17.7 % auf 2.4 %; `full` hebt auch ruhigere Frames an und war auf M16 schlechter (Himmelsrauschen 0.357 statt 0.310).
 
 ---
 

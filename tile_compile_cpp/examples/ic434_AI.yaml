@@ -124,6 +124,7 @@ global_metrics:
   adaptive_weights: true
   clamp: [-3, 3]
   weight_exponent_scale: 1.2
+  noise_variance_weighting: capped
   weights:
     background: 0.35
     fwhm: 0.1
@@ -195,6 +196,7 @@ normalization:
   enabled: true
   mode: background
   per_channel: true
+  photometric_scale: ensemble_star_flux
 output:
   registered_dir: registered
   write_registered_frames: false
