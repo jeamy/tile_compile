@@ -1123,8 +1123,74 @@ Canvas mit `u < 0,85` (Bild-Fallback: 29,0 %).
   Diese Daten geben keinen Anlass fuer eine zusaetzliche Grobdaempfung (3B).
   Ob Mottling sichtbar bleibt, zeigt erst das Bild eines Laufs mit
   `noise_source: effective_support` (Freigabe noetig).
-- Das gedrehte M42 folgt, sobald der laufende Batch in `runs/tc_ssd_2026-12-16`
-  dort angekommen ist.
+- **Gedrehtes M42** (610 Frames, Lauf `20261216_233552_faee38ea`):
+  `N_ref = 342,2`, 44,5 % des Canvas unterdeckt. Feines Rauschen in der
+  unterdeckten Zone: Korrelation 0,942, Median gemessen/vorhergesagt 1,045
+  (Kern 0,98). Bis `u = 0,35` stimmt die Vorhersage. Darunter liegt das
+  gemessene Rauschen hoeher als vorhergesagt (bei `u` 0,1–0,2: 3,74 statt
+  2,58; unter 0,1: 4,80 statt 3,82), und der Bild-Fallback trifft dort besser
+  (3,43 bzw. 4,0). An den duennsten Raendern unterschaetzt `n_eff` das
+  Rauschen also, wahrscheinlich weil dort schwaechere Frames beitragen. Das
+  grobe Band steigt auch hier schwaecher (Korrelation 0,73).
+
+**Abnahme mit Resume (2026-12-17, mit Freigabe):** Kopien der Laeufe von
+IC434 und M42 aus dem Batch vom 16.12. (ohne `cache/`) liegen unter
+`runs/tc_ssd_2026-12-16/resume_3a`; die Batch-Ordner bleiben unberuehrt.
+Runner 96aaf2c6. Je Datensatz: Resume ab BGE mit
+`luma_denoise.wavelet.noise_source: effective_support`, danach zwei
+HMS-Resumes mit `local_contrast` an, einmal ohne und einmal mit
+`local_noise_shrink`. Damit eine Resume-Kopie mit geaenderter Konfiguration
+startet, braucht sie eine `run_start`-Revision in
+`artifacts/config_revisions` (so legt sie die GUI an); vor den HMS-Resumes
+ist diese Revision die Konfiguration des BGE-Resumes. Messskripte und
+Ergebnisse liegen in `resume_3a/analysis`.
+
+- **Kontrolle:** Ein Resume ab BGE mit der Batch-Konfiguration (`global`) auf
+  der IC434-Kopie ist ueber das ganze Bild bitgleich mit dem Batch
+  (Denoise-Delta, BGE linear, PCC, HMS). Der neue Runner aendert mit
+  `global` also nichts.
+- **Kern:** Das Denoise-Delta mit `effective_support` ist im Kern (geglaettetes
+  `u >= 0,85`, 32 px eingerueckt) bitgleich mit dem Batch: IC434 6,70 Mio.
+  Pixel, M42 5,68 Mio., je 100 %.
+- **Rand, lineares Bild nach dem Denoise** (feines Rauschen auf Himmel
+  relativ zum Eingang, `global` → `effective_support`):
+
+  | `u` | IC434 | M42 |
+  |---|---|---|
+  | 0,00–0,10 | 0,90 → 0,57 | 0,93 → 0,81 |
+  | 0,10–0,20 | 0,69 → 0,34 | 0,78 → 0,59 |
+  | 0,20–0,35 | 0,46 → 0,25 | 0,52 → 0,40 |
+  | 0,35–0,50 | 0,32 → 0,22 | 0,42 → 0,36 |
+  | 0,50–0,70 | 0,25 → 0,21 | 0,38 → 0,36 |
+  | 0,70–0,85 | 0,21 → 0,21 | 0,36 → 0,35 |
+  | 0,85–1,00 | 0,200 → 0,199 | 0,353 → 0,353 |
+
+  Der Rand wird fast so ruhig wie der Kern (IC434 ab `u = 0,2`). Der
+  Sharpness-Guard ist in beiden Profilen aus (`guard_reason: disabled`), der
+  Rand-Guard griff also nicht ein.
+- **Fertiges HMS-Bild:** Feines Himmelsrauschen am Rand auf 0,49–0,70
+  (IC434, `u < 0,5`) bzw. 0,74–0,86 (M42) des Batch-Bildes, Kern 0,997 bzw.
+  1,000, Himmelsniveau unveraendert. Der Kern ist dort aber **nicht mehr
+  bitgleich**: Der BGE-Fit nimmt Stuetzpunkte auch am jetzt ruhigeren Rand,
+  sein Hintergrundmodell aendert sich bildweit leicht (IC434 BGE linear im
+  Kern im Median 0,15 % des Pegels, HMS im Median 3,8e-4 bei einem Pegel von
+  0,14, p99 2,0e-3). Das ist eine Folge der Glaettung, kein Fehler; die
+  Bitgleichheit des Plans gilt fuer die Ausgabe von `luma_denoise`.
+- **`local_noise_shrink`:** Kern bitgleich (IC434 6,99 Mio., M42 5,97 Mio.
+  Pixel). `local_contrast` wirkt nur in erkannten ausgedehnten Objekten und
+  hebt das Himmelsrauschen hier um hoechstens 3 %; der Shrink nimmt davon am
+  Rand hoechstens 1,3 % zurueck. Die staerksten 2 % der Kontrastverstaerkung
+  im unterdeckten Bereich behalten bei IC434 im Median 0,85, bei M42 0,99.
+  Auf diesen Daten bringt die Option also kaum etwas und kostet bei IC434
+  Kontrast; sie bleibt standardmaessig aus.
+- **Stufe 3B:** Die Messungen geben keinen Anlass dafuer. Offen ist nur der
+  Blick auf die Bilder (`resume_3a/{ic434,m42}/keep/hms_effective.fits`
+  gegen `stacked_rgb_hms.fits` des Batch-Laufs), ob am Rand grobes Mottling
+  sichtbar bleibt.
+- Die Zahlen aus `863b5986` (ic434a: Himmelsrauschen 0,0015, Nebel-SNR 11,6;
+  M42 34,0) stammen aus einem anderen Datensatz (ic434a) mit einem nicht
+  festgehaltenen Messverfahren. Abgenommen wurde deshalb auf denselben Daten
+  gegen den Batch-Lauf.
 
 ## Abhaengigkeitsreihenfolge & Querschnittspflichten
 
