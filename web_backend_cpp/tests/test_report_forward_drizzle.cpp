@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <string>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 namespace fs = std::filesystem;
@@ -356,6 +358,12 @@ int main(int argc, char** argv) {
                     "luma noise source detail translated to German");
         expect_true(de.find("Lokales Rausch-Schrumpfen") != std::string::npos,
                     "HMS local noise shrink row translated to German");
+        expect_true(de.find("raw verworfen -&gt; uniform: raw-background_rms schlechter als uniform") != std::string::npos,
+                    "escaped selection reason translated to German");
+        expect_true(de.find("Enge g_quality-Verteilung") != std::string::npos,
+                    "source quality hint translated to German");
+        expect_true(de.find("Frames mit Residuum &lt; 1") != std::string::npos,
+                    "a key with '<' matches the escaped HTML");
 
         // The embedded language-switch templates intentionally contain the
         // rendered English variant; scope the English-absence checks to the
@@ -367,6 +375,33 @@ int main(int argc, char** argv) {
                     "English candidate card title gone from German report");
         expect_true(de_visible.find(">Resources and throughput<") == std::string::npos,
                     "English resources card title gone from German report");
+        // No English sentence left in the visible German text (outside
+        // <pre>, scripts and styles): two or more common English words.
+        {
+            std::string text = de_visible;
+            for (const char* tag : {"pre", "script", "style"}) {
+                const std::string open = std::string("<") + tag, close = std::string("</") + tag + ">";
+                for (size_t a; (a = text.find(open)) != std::string::npos;) {
+                    const size_t b = text.find(close, a);
+                    text.erase(a, b == std::string::npos ? std::string::npos : b + close.size() - a);
+                }
+            }
+            std::vector<std::string> english;
+            for (size_t a = 0; (a = text.find('>', a)) != std::string::npos; ++a) {
+                const size_t b = text.find('<', a);
+                if (b == std::string::npos) break;
+                const std::string seg = " " + text.substr(a + 1, b - a - 1) + " ";
+                int n = 0;
+                for (const char* w : {" the ", " with ", " are ", " is ", " of ", " from ", " because ",
+                                      " instead ", " which ", " when ", " was ", " were "})
+                    if (seg.find(w) != std::string::npos) ++n;
+                if (n >= 2) english.push_back(seg);
+                a = b;
+            }
+            std::string all;
+            for (const auto& e : english) all += "\n  " + e;
+            expect_true(english.empty(), "English sentences left in the German report:" + all);
+        }
         expect_true(de.find("180Grad") == std::string::npos,
                     "CSS linear-gradient angle not corrupted by German translation");
         expect_true(de.find("kpi-ribbon") != std::string::npos,

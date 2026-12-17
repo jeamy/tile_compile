@@ -253,7 +253,20 @@ std::string apply_report_translations(std::string html, const std::string& local
     pairs.reserve(translations.size() + 1);
     for (auto it = translations.begin(); it != translations.end(); ++it) {
         if (!it.value().is_string()) continue;
-        pairs.emplace_back(it.key(), it.value().get<std::string>());
+        const std::string& key = it.key();
+        const std::string value = it.value().get<std::string>();
+        pairs.emplace_back(key, value);
+        // Most report text goes through html_escape, so a plain-text key with
+        // <, >, & or " (e.g. "frames with CC < 0.5") only occurs escaped in
+        // the HTML. Keys that carry markup (<span ...>) are matched as written.
+        const bool markup = key.find("<span") != std::string::npos ||
+                            key.find("</") != std::string::npos ||
+                            key.find("<br") != std::string::npos ||
+                            key.find("<b>") != std::string::npos ||
+                            key.find("<code") != std::string::npos ||
+                            key.find("<html") != std::string::npos;
+        if (!markup && key.find_first_of("<>&\"") != std::string::npos)
+            pairs.emplace_back(html_escape(key), html_escape(value));
     }
     pairs.emplace_back("<html lang=\"en\"", "<html lang=\"" + locale + "\"");
     // Sort longest key first to avoid partial-match shadowing.
