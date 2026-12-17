@@ -67,4 +67,63 @@ inline std::vector<uint8_t> persistent_half_turn_support(
   return supported;
 }
 
+// Local orientation consensus for the orientation-outlier check.
+//
+// Alt/Az field rotation is smooth within a session, but a run may hold several
+// sessions (other nights, the other side of the meridian) whose orientations
+// differ by anything up to 180 degrees, and the high-cc anchors may all sit in
+// one of them. A single polynomial over the frame index then extrapolates far
+// beyond its anchors and rejects correct frames (M16 VIS 2026-12-17: 47 anchors
+// in one 45-frame group, 483 of 581 frames rejected).
+//
+// Instead, each frame is compared with the nearest anchors before it and,
+// separately, after it (frames in index order = acquisition order). A side is
+// usable with at least `min_side_anchors` anchors among the `side_window`
+// nearest ones, searched at most `max_reach` indices away. The frame's
+// deviation is the smaller of the usable sides' |median wrapped angle
+// difference|, so a frame at a session boundary agrees with its own side,
+// while an isolated false match disagrees with both. A frame without a usable
+// side is not judged.
+struct OrientationConsensus {
+  bool judged = false;
+  float deviation_rad = 0.0f;  // >= 0, in [0, pi]
+};
+
+inline std::vector<OrientationConsensus> local_orientation_consensus(
+    const std::vector<float> &angle_rad, const std::vector<uint8_t> &valid,
+    const std::vector<uint8_t> &anchor, int side_window = 12,
+    int min_side_anchors = 4, int max_reach = 60) {
+  constexpr float kTwoPi = 6.2831853071795864f;
+  const int n = static_cast<int>(angle_rad.size());
+  std::vector<OrientationConsensus> out(angle_rad.size());
+  std::vector<float> diffs;
+  for (int i = 0; i < n; ++i) {
+    if (valid[static_cast<size_t>(i)] == 0) continue;
+    for (const int dir : {-1, 1}) {
+      diffs.clear();
+      for (int j = i + dir; j >= 0 && j < n && std::abs(j - i) <= max_reach &&
+                            static_cast<int>(diffs.size()) < side_window;
+           j += dir) {
+        if (valid[static_cast<size_t>(j)] == 0 || anchor[static_cast<size_t>(j)] == 0) continue;
+        diffs.push_back(std::remainder(angle_rad[static_cast<size_t>(j)] -
+                                           angle_rad[static_cast<size_t>(i)],
+                                       kTwoPi));
+      }
+      if (static_cast<int>(diffs.size()) < min_side_anchors) continue;
+      // Unwrap around the nearest anchor so differences near +-pi do not
+      // split into two halves whose mean is ~0.
+      const float d0 = diffs.front();
+      for (float &d : diffs) d = d0 + std::remainder(d - d0, kTwoPi);
+      std::sort(diffs.begin(), diffs.end());
+      const size_t m = diffs.size() / 2;
+      const float med = diffs.size() % 2 ? diffs[m] : 0.5f * (diffs[m - 1] + diffs[m]);
+      const float dev = std::fabs(std::remainder(med, kTwoPi));
+      auto &o = out[static_cast<size_t>(i)];
+      if (!o.judged || dev < o.deviation_rad) o.deviation_rad = dev;
+      o.judged = true;
+    }
+  }
+  return out;
+}
+
 } // namespace tile_compile::runner

@@ -201,6 +201,15 @@
           "type": "boolean",
           "description": "When true, normalization is applied per-channel (R, G, B independently). Recommended for OSC data. Default: true.",
           "default": true
+        },
+        "photometric_scale": {
+          "type": "string",
+          "enum": [
+            "ensemble_star_flux",
+            "exposure_ratio"
+          ],
+          "description": "Photometric scale P per frame and channel (Methodik v3.3.9 §5.2 step 3). ensemble_star_flux measures it after registration from the aperture fluxes of a fixed star set on top of the exposure ratio, so frames with another gain, filter or transparency end up on one scale. exposure_ratio uses only t_f/t_ref (valid when every frame has the same optical throughput). Default: ensemble_star_flux.",
+          "default": "ensemble_star_flux"
         }
       }
     },
@@ -845,6 +854,12 @@
           "exclusiveMinimum": 0,
           "description": "Exponent scale k for G_f = exp(k * Q_f). k=1.0 (default) is standard, k>1 increases differentiation between good/bad frames. E.g. k=1.5 gives typical ratio ~20:1, k=2.0 gives ~54:1. CRITICAL SIDE EFFECT ON REGISTRATION: This value also controls the quality-based anchor frame selection for registration. Higher k concentrates weight on fewer high-quality frames, which changes which frames are selected as registration anchors. Anchor frames clustered only in high-quality regions leave the rest of the sequence without nearby anchors, causing chain_depth=0 registration failures. HARD RULES: (1) For frame_count > 300: maximum allowed value is 1.2. Do NOT recommend values above 1.2 regardless of quality spread. (2) For frame_count 100-300: maximum allowed is 1.5 only if FWHM p90/p10 ratio > 1.5 (>50% spread). (3) Only for frame_count < 100 with extreme quality spread may k=2.0 be considered. Example: 610 frames → max k=1.2 even if quality spread appears high. Recommending k=2.0 for any dataset with >300 frames is WRONG and will cause registration failures.",
           "default": 1.0
+        },
+        "noise_variance_weighting": {
+          "type": "string",
+          "enum": ["capped", "full", "off"],
+          "description": "Multiplies each frame's global quality weight by its inverse noise variance in normalized units, (median sigma / sigma_f)^2, measured on the photometrically scaled cache. capped (default) only lowers frames noisier than the median, such as frames through thin cloud that the photometric scale brought up; full also raises quieter frames; off keeps the plain quality index.",
+          "default": "capped"
         },
         "weights": {
           "type": "object",

@@ -437,6 +437,7 @@ set(LIB_SOURCES
     src/image/static_defect_map.cpp
     src/image/cfa_processing.cpp
     src/image/normalization.cpp
+    src/image/ensemble_photometry.cpp
     src/image/background_extraction.cpp
     src/image/autobge.cpp
     src/image/hypermetric_stretch.cpp
@@ -593,6 +594,7 @@ set(_tile_compile_runner_sources
     apps/runner_pipeline.cpp
     apps/runner_phase_metrics.cpp
     apps/runner_forward_drizzle.cpp
+    apps/runner_photometric_scale.cpp
     apps/runner_downstream.cpp
     apps/runner_forward_output.cpp
     apps/runner_phase_registration.cpp
@@ -695,6 +697,7 @@ if(BUILD_TESTS)
             tests/test_acceleration_backend.cpp
             tests/test_config_path_check.cpp
             apps/runner_forward_drizzle.cpp
+            apps/runner_photometric_scale.cpp
             apps/runner_downstream.cpp
             apps/runner_forward_output.cpp
             apps/runner_shared.cpp
@@ -745,6 +748,7 @@ if(BUILD_TESTS)
             tests/test_runner_forward_drizzle.cpp
             tests/test_source_quality_artifact.cpp
             tests/test_output_scale.cpp
+            tests/test_ensemble_photometry.cpp
             tests/test_coverage_filtered_grid.cpp
             tests/test_hypermetric_stretch.cpp
             tests/test_color_cast_correction.cpp

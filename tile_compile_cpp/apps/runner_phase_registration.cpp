@@ -2517,86 +2517,43 @@ bool run_phase_registration_prewarp(
         std::max(cfg.registration.reject_shift_px_min,
                  cfg.registration.reject_shift_median_multiplier * half_turn_shift_median);
 
-    // Robust rotation-trend fit: alt-az sessions have a smooth, monotonic
-    // field-rotation curve. False 90°/180° star-triangle matches produce
-    // rotations that deviate sharply from this smooth trend. Use only
-    // high-cc frames as trend anchors so local clusters of false positives
-    // (whose cc is low) cannot pollute the fit. This catches bogus warps
-    // even when their shift is small enough to slip past the shift-outlier
-    // guard (or when the half-turn-shift median is itself polluted by the
-    // false cluster, which happens when a bad cluster is locally dense).
-    constexpr float kOrientationTrendCcMin = 0.35f;
+    // Orientation consensus: alt-az field rotation is smooth within a session,
+    // and false 90/180 degree star-triangle matches deviate sharply from it.
+    // Each frame is compared with the nearest high-cc anchors before and after
+    // it (local_orientation_consensus); a frame agreeing with either side is
+    // kept, so frames at a session boundary or a meridian flip are not judged
+    // against another session. Anchors need cc >= min(0.35, 0.8 * median cc):
+    // low-cc clusters of false matches stay out, while signal-weak sets (M16
+    // VIS-only, median cc 0.33) still have anchors. A run-global polynomial
+    // used to be fitted here; extrapolated beyond its anchors it rejected 483
+    // of 581 correct M16 VIS frames.
+    constexpr float kOrientationTrendCcMax = 0.35f;
     constexpr float kOrientationTrendDeviationDeg = 15.0f;
-    constexpr int kOrientationTrendMinAnchors = 8;
-    std::vector<float> trend_fi_anchors;
-    std::vector<float> trend_ang_anchors;
-    trend_fi_anchors.reserve(frames.size());
-    trend_ang_anchors.reserve(frames.size());
+    const float orientation_anchor_cc =
+        std::min(kOrientationTrendCcMax, 0.8f * median_copy(cc_positive));
+    std::vector<float> orientation_angles(frames.size(), 0.0f);
+    std::vector<uint8_t> orientation_valid(frames.size(), 0);
+    std::vector<uint8_t> orientation_anchor(frames.size(), 0);
+    int orientation_anchor_count = 0;
     for (size_t fi = 0; fi < frames.size(); ++fi) {
-      if (global_frame_cc[fi] < kOrientationTrendCcMin) {
-        continue;
-      }
+      if (global_frame_cc[fi] <= 0.0f) continue;
       const auto &w = global_frame_warps[fi];
-      trend_fi_anchors.push_back(static_cast<float>(fi));
-      trend_ang_anchors.push_back(std::atan2(w(0, 1), w(0, 0)));
+      orientation_angles[fi] = std::atan2(w(0, 1), w(0, 0));
+      orientation_valid[fi] = 1;
+      if (global_frame_cc[fi] >= orientation_anchor_cc) {
+        orientation_anchor[fi] = 1;
+        ++orientation_anchor_count;
+      }
     }
-    const bool have_orientation_trend =
-        static_cast<int>(trend_fi_anchors.size()) >= kOrientationTrendMinAnchors;
-    float trend_fi_lo = 0.0f;
-    float trend_fi_span = 1.0f;
-    VectorXf trend_coeffs(3);
-    trend_coeffs.setZero();
-    if (have_orientation_trend) {
-      // Meridian-flip normalization: if a subset of anchors is ~pi offset
-      // from the majority (180° rotation from a meridian flip), align them
-      // so the polynomial fit sees a continuous curve.  Without this, the
-      // fit would try to interpolate between the two clusters and produce
-      // a meaningless trend that rejects all pre-flip frames.
-      const float median_ang = median_copy(trend_ang_anchors);
-      constexpr float kPi = 3.14159265358979323846f;
-      int flip_anchors = 0;
-      for (auto &ang : trend_ang_anchors) {
-        const float offset = std::remainder(ang - median_ang, 2.0f * kPi);
-        if (std::fabs(offset) > 0.75f * kPi) {
-          ang += (offset > 0.0f ? -kPi : kPi);
-          ++flip_anchors;
-        }
-      }
-      if (flip_anchors > 0) {
-        std::cout << "[REG-FILTER] meridian-flip normalization: aligned "
-                  << flip_anchors << " anchor(s) by 180° for trend fit"
-                  << std::endl;
-      }
-      // Unwrap so the fit sees a continuous curve (no 2pi jumps).
-      const std::vector<float> trend_ang_unwrapped =
-          unwrap_angle_sequence(trend_ang_anchors);
-      trend_fi_lo = trend_fi_anchors.front();
-      trend_fi_span =
-          std::max(1.0f, trend_fi_anchors.back() - trend_fi_anchors.front());
-      const int na = static_cast<int>(trend_fi_anchors.size());
-      Eigen::MatrixXf V(na, 3);
-      VectorXf ya(na);
-      for (int i = 0; i < na; ++i) {
-        const float t = (trend_fi_anchors[static_cast<size_t>(i)] -
-                         trend_fi_lo) /
-                        trend_fi_span;
-        V(i, 0) = 1.0f;
-        V(i, 1) = t;
-        V(i, 2) = t * t;
-        ya(i) = trend_ang_unwrapped[static_cast<size_t>(i)];
-      }
-      trend_coeffs = V.householderQr().solve(ya);
-      const float res_ang_deg =
-          (V * trend_coeffs - ya).cwiseAbs().maxCoeff() * 57.29577951f;
-      std::cout << "[REG-FILTER] orientation-trend fit: "
-                << na << " anchors (cc>=" << kOrientationTrendCcMin
-                << "), max_residual=" << res_ang_deg << " deg, tolerance="
-                << kOrientationTrendDeviationDeg << " deg" << std::endl;
-    }
-    auto predicted_trend_angle_rad = [&](size_t fi) -> float {
-      const float t = (static_cast<float>(fi) - trend_fi_lo) / trend_fi_span;
-      return trend_coeffs(0) + trend_coeffs(1) * t + trend_coeffs(2) * t * t;
-    };
+    const auto orientation_consensus = local_orientation_consensus(
+        orientation_angles, orientation_valid, orientation_anchor);
+    int orientation_judged = 0;
+    for (const auto &c : orientation_consensus) orientation_judged += c.judged ? 1 : 0;
+    const bool have_orientation_trend = orientation_judged > 0;
+    std::cout << "[REG-FILTER] orientation consensus: " << orientation_anchor_count
+              << " anchors (cc>=" << orientation_anchor_cc << "), "
+              << orientation_judged << " frames judged, tolerance="
+              << kOrientationTrendDeviationDeg << " deg" << std::endl;
 
     // Segment the registration graph at physically impossible frame-to-frame
     // jumps.  A gap can be a real boundary between independent acquisition
@@ -2758,11 +2715,8 @@ bool run_phase_registration_prewarp(
         if (global_frame_cc[fi] <= 0.0f) {
           continue;
         }
-        const auto &w = global_frame_warps[fi];
-        const float ang_rad = std::atan2(w(0, 1), w(0, 0));
-        const float diff = std::remainder(
-            ang_rad - predicted_trend_angle_rad(fi), 6.2831853071795864f);
-        const float diff_deg = std::fabs(diff) * 57.29577951f;
+        if (!orientation_consensus[fi].judged) continue;
+        const float diff_deg = orientation_consensus[fi].deviation_rad * 57.29577951f;
         half_turn_candidates[fi] =
             std::fabs(diff_deg - 180.0f) < kMeridianFlipToleranceDeg ? 1 : 0;
       }
@@ -2823,20 +2777,15 @@ bool run_phase_registration_prewarp(
         }
       }
 
-      // Orientation-trend check: alt-az field rotation is smooth across the
-      // session, so any frame whose rotation deviates by more than
-      // kOrientationTrendDeviationDeg from the polynomial trend is a false
-      // star-triangle match (typically 90°/180° of the correct solution).
-      // This catches frames that would otherwise slip past the shift-outlier
-      // guard when the half-turn median is polluted by a locally dense
-      // cluster of false solutions.
+      // Orientation check: a frame whose rotation deviates by more than
+      // kOrientationTrendDeviationDeg from the local consensus of its
+      // neighbours on both sides is a false star-triangle match (typically
+      // 90°/180° of the correct solution). This catches frames that would
+      // otherwise slip past the shift-outlier guard when the half-turn median
+      // is polluted by a locally dense cluster of false solutions.
       //
-      // Exception: a deviation of ~180° indicates a meridian flip, which is
-      // a legitimate physical event.  The flip-corrected trend fit should
-      // already align pre-flip anchors, but frames registered independently
-      // may still show ~180° residual.  Accept these and let the shift
-      // check (which uses half_turn_shift_limit for half-turn-family warps)
-      // catch genuinely false matches.
+      // Exception: a temporally coherent ~180° family is a meridian flip;
+      // the shift check (half_turn_shift_limit) still catches false matches.
       if (!reject && have_orientation_trend) {
         // A temporally validated frame-to-frame chain is already constrained
         // by a local NCC check against its neighbour.  Do not compare its
@@ -2855,19 +2804,10 @@ bool run_phase_registration_prewarp(
         if (trusted_temporal_chain) {
           ++reg_orientation_chain_protected;
         } else {
-          const float ang_rad = std::atan2(w(0, 1), w(0, 0));
-          const float predicted_rad = predicted_trend_angle_rad(fi);
-          // Wrap residual into [-pi, pi] so that a false 180° match counts as
-          // ~180° deviation, not ~0°.
-          float diff = ang_rad - predicted_rad;
-          constexpr float kTwoPi = 6.2831853071795864f;
-          while (diff > 3.14159265f) {
-            diff -= kTwoPi;
-          }
-          while (diff < -3.14159265f) {
-            diff += kTwoPi;
-          }
-          const float diff_deg = std::fabs(diff) * 57.29577951f;
+          const float diff_deg =
+              orientation_consensus[fi].judged
+                  ? orientation_consensus[fi].deviation_rad * 57.29577951f
+                  : 0.0f;
           if (diff_deg > kOrientationTrendDeviationDeg) {
             // Accept only a temporally coherent ~180° family.  An isolated
             // solution is the star-pattern half-turn ambiguity, not a physical

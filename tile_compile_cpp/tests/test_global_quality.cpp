@@ -138,3 +138,68 @@ TEST_CASE("global quality: parallel worker counts are bit-identical to serial",
     REQUIRE((reference - got).norm() == 0.0f);
   }
 }
+
+namespace {
+// Frames of the photometrically scaled cache: frame 3 went through cloud,
+// so its noise and with it its gradient energy grew tenfold; frame 4 is a
+// quiet frame with half the median noise.
+void cloud_set(std::vector<FrameMetrics> &fm,
+               std::vector<metrics::FrameStarMetrics> &sm) {
+  const float noise[6] = {3.0f, 3.1f, 2.9f, 30.0f, 1.5f, 3.05f};
+  for (float s : noise) {
+    FrameMetrics m{};
+    m.background = 0.0f;
+    m.noise = s;
+    m.gradient_energy = 60.0f * s;
+    fm.push_back(m);
+    metrics::FrameStarMetrics st{};
+    st.fwhm = 8.0f;
+    st.fwhm_x = 8.0f;
+    st.fwhm_y = 8.0f;
+    st.roundness = 1.0f;
+    st.wfwhm = 8.0f;
+    st.star_count = 100;
+    sm.push_back(st);
+  }
+}
+}  // namespace
+
+TEST_CASE("global quality: noise variance weighting lowers a frame whose "
+          "noise the photometric scale multiplied") {
+  std::vector<FrameMetrics> fm;
+  std::vector<metrics::FrameStarMetrics> sm;
+  cloud_set(fm, sm);
+  GlobalQualityConfig cfg;
+  cfg.w_bg = 0.0f;
+  cfg.w_noise = 0.5f;
+  cfg.w_grad = 0.5f;
+
+  cfg.noise_variance_mode = 0;
+  const auto off = compute_global_quality_weights_from_metrics(fm, sm, cfg);
+  // Without the factor z(sigma) and z(E) cancel: the cloud frame is not
+  // lowered at all.
+  REQUIRE(off[3] >= off[0] * 0.99f);
+
+  cfg.noise_variance_mode = 1;
+  const auto capped = compute_global_quality_weights_from_metrics(fm, sm, cfg);
+  const float med = 3.05f;
+  REQUIRE(capped[3] == Approx(off[3] * (med / 30.0f) * (med / 30.0f)).epsilon(1e-4));
+  REQUIRE(capped[3] < 0.02f * capped[0]);
+  // Quieter than the median: capped leaves it alone.
+  REQUIRE(capped[4] == Approx(off[4]));
+  for (int i = 0; i < capped.size(); ++i) {
+    REQUIRE(capped[i] > 0.0f);
+    REQUIRE(capped[i] <= 1.0f);
+  }
+
+  cfg.noise_variance_mode = 2;
+  const auto full = compute_global_quality_weights_from_metrics(fm, sm, cfg);
+  // Full: the quiet frame gains its variance ratio against frame 0.
+  const float expect = (off[4] * (med / 1.5f) * (med / 1.5f)) /
+                       (off[0] * (med / 3.0f) * (med / 3.0f));
+  REQUIRE(full[4] / full[0] == Approx(expect).epsilon(1e-4));
+  for (int i = 0; i < full.size(); ++i) {
+    REQUIRE(full[i] > 0.0f);
+    REQUIRE(full[i] <= 1.0f);
+  }
+}

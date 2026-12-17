@@ -1771,6 +1771,10 @@ Matrix2Df RunnerFrameCache::load_normalized(size_t fi) const {
   return normalized_frames_.load(fi);
 }
 
+void RunnerFrameCache::release_normalized_mapping(size_t fi) const {
+  normalized_frames_.invalidate_mapping(fi);
+}
+
 /// @brief Implements try load normalized.
 /// @details Part of shared runner utilities for caching, masking, catalog lookup, canvas geometry, and output diagnostics; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,

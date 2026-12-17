@@ -54,6 +54,10 @@ struct NormalizationConfig {
   bool enabled = true;
   std::string mode = "background";
   bool per_channel = true;
+  // Photometric scale P of each frame and channel (Methodik v3.3.9 §5.2
+  // step 3): ensemble_star_flux measures it from a fixed star set after
+  // registration on top of the exposure ratio; exposure_ratio keeps t_f/t_ref.
+  std::string photometric_scale = "ensemble_star_flux";
 };
 
 struct RegistrationConfig {
@@ -391,6 +395,10 @@ struct GlobalMetricsConfig {
   std::array<float, 2> clamp{-3.0f, 3.0f};
   bool adaptive_weights = false;
   float weight_exponent_scale = 1.0f; // G_f = exp(k · Q_f), k>1 → stronger differentiation
+  // Multiplies G_f by the frame's inverse noise variance in normalized units,
+  // (median sigma / sigma_f)^2: "capped" only lowers frames noisier than the
+  // median, "full" also raises quieter ones, "off" leaves G_f alone.
+  std::string noise_variance_weighting = "capped";
 };
 
 // ---------------------------------------------------------------------------

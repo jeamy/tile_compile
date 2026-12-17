@@ -311,6 +311,8 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.normalization.mode = n["mode"].as<std::string>();
     if (yaml_has_value(n["per_channel"]))
       cfg.normalization.per_channel = n["per_channel"].as<bool>();
+    if (yaml_has_value(n["photometric_scale"]))
+      cfg.normalization.photometric_scale = n["photometric_scale"].as<std::string>();
   }
 
   if (node["registration"]) {
@@ -616,6 +618,8 @@ Config Config::from_yaml(const YAML::Node &node) {
     read_float_pair(gm["clamp"], cfg.global_metrics.clamp);
     if (yaml_has_value(gm["weight_exponent_scale"]))
       cfg.global_metrics.weight_exponent_scale = gm["weight_exponent_scale"].as<float>();
+    if (yaml_has_value(gm["noise_variance_weighting"]))
+      cfg.global_metrics.noise_variance_weighting = gm["noise_variance_weighting"].as<std::string>();
   }
 
   // Single-method reconstruction contract (plan 6.1). Parsed and validated but
@@ -1208,6 +1212,7 @@ YAML::Node Config::to_yaml() const {
   node["normalization"]["enabled"] = normalization.enabled;
   node["normalization"]["mode"] = normalization.mode;
   node["normalization"]["per_channel"] = normalization.per_channel;
+  node["normalization"]["photometric_scale"] = normalization.photometric_scale;
 
   node["registration"]["engine"] = registration.engine;
   node["registration"]["transform_model"] = registration.transform_model;
@@ -1354,6 +1359,7 @@ YAML::Node Config::to_yaml() const {
 
   node["global_metrics"]["adaptive_weights"] = global_metrics.adaptive_weights;
   node["global_metrics"]["weight_exponent_scale"] = global_metrics.weight_exponent_scale;
+  node["global_metrics"]["noise_variance_weighting"] = global_metrics.noise_variance_weighting;
   node["global_metrics"]["weights"]["background"] =
       global_metrics.weights.background;
   node["global_metrics"]["weights"]["noise"] = global_metrics.weights.noise;
@@ -1846,6 +1852,11 @@ void Config::validate() const {
     throw ValidationError(
         "normalization.mode must be 'background' or 'median'");
   }
+  if (normalization.photometric_scale != "ensemble_star_flux" &&
+      normalization.photometric_scale != "exposure_ratio") {
+    throw ValidationError(
+        "normalization.photometric_scale must be 'ensemble_star_flux' or 'exposure_ratio'");
+  }
 
   if (registration.engine != "hybrid_phase_ecc" &&
       registration.engine != "robust_phase_ecc" &&
@@ -2118,6 +2129,12 @@ void Config::validate() const {
   if (global_metrics.weight_exponent_scale <= 0.0f) {
     throw ValidationError(
         "global_metrics.weight_exponent_scale must be > 0");
+  }
+  if (global_metrics.noise_variance_weighting != "capped" &&
+      global_metrics.noise_variance_weighting != "full" &&
+      global_metrics.noise_variance_weighting != "off") {
+    throw ValidationError(
+        "global_metrics.noise_variance_weighting must be capped, full or off");
   }
 
   if (bge.method != "none" && bge.method != "classic" &&
@@ -2477,7 +2494,8 @@ std::string get_schema_json() {
     "normalization": { "type":"object",
       "properties": { "enabled":{"type":"boolean"},
                       "mode":{"type":"string","enum":["background","median"]},
-                      "per_channel":{"type":"boolean"} } },
+                      "per_channel":{"type":"boolean"},
+                      "photometric_scale":{"type":"string","enum":["ensemble_star_flux","exposure_ratio"]} } },
     "registration": { "type":"object",
       "properties": { "engine":{"type":"string","enum":["triangle_star_matching","star_similarity","hybrid_phase_ecc","robust_phase_ecc"]},
                       "transform_model":{"type":"string","enum":["similarity","affine"]},
@@ -2565,6 +2583,7 @@ std::string get_schema_json() {
     "global_metrics": { "type":"object",
       "properties": { "adaptive_weights":{"type":"boolean"},
                       "weight_exponent_scale":{"type":"number","exclusiveMinimum":0,"description":"Exponent scale k for G_f = exp(k * Q_f). k=1.0 (default) is standard, k>1 increases differentiation between good/bad frames."},
+                      "noise_variance_weighting":{"type":"string","enum":["capped","full","off"],"default":"capped","description":"Multiplies each frame's global quality weight by its inverse noise variance in normalized units, (median sigma / sigma_f)^2, measured on the photometrically scaled cache. capped (default) only lowers frames noisier than the median, such as frames through thin cloud that the photometric scale brought up; full also raises quieter frames; off keeps the plain quality index."},
                       "weights":{"type":"object","properties":{"background":{"type":"number","minimum":0,"maximum":1},"noise":{"type":"number","minimum":0,"maximum":1},"gradient":{"type":"number","minimum":0,"maximum":1},"fwhm":{"type":"number","minimum":0,"maximum":1},"roundness":{"type":"number","minimum":0,"maximum":1},"star_count":{"type":"number","minimum":0,"maximum":1}}},
                       "clamp":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2} } },
     "reconstruction": { "type":"object", "description":"Single-method CFA-forward-drizzle + multiband reconstruction contract (plan sections 6.1-6.3). Parsed and validated in M0; consumed from M2 onward.",

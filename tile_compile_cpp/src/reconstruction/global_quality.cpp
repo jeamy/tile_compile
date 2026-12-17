@@ -3,7 +3,9 @@
 #include "tile_compile/metrics/metrics.hpp"
 #include "tile_compile/reconstruction/source_quality_proxy.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <exception>
 
 #ifdef _OPENMP
@@ -25,6 +27,42 @@ VectorXf apply_sigmoid_bounding(const VectorXf& raw) {
     out[i] = w / (1.0f + w);
   }
   return out;
+}
+
+// Inverse noise variance on top of the quality index. The metrics are taken
+// on the photometrically scaled cache, where a frame through cloud carries
+// its signal at the common level but its noise multiplied by 1/P. The
+// quality index cannot see that: z(sigma) and z(gradient energy) both grow
+// with the noise and cancel, so such frames reach the upper clamp. The
+// factor (median sigma / sigma_f)^2 is the inverse-variance weight of the
+// frame relative to the median frame.
+VectorXf apply_noise_variance_weighting(VectorXf g,
+                                        const std::vector<FrameMetrics> &fm,
+                                        int mode) {
+  if (mode == 0 || g.size() == 0 ||
+      static_cast<size_t>(g.size()) != fm.size())
+    return g;
+  std::vector<float> sig;
+  sig.reserve(fm.size());
+  for (const auto &m : fm)
+    if (std::isfinite(m.noise) && m.noise > 0.0f) sig.push_back(m.noise);
+  if (sig.size() < 3) return g;
+  std::nth_element(sig.begin(), sig.begin() + sig.size() / 2, sig.end());
+  const float med = sig[sig.size() / 2];
+  if (!(med > 0.0f)) return g;
+  float gmax = 0.0f;
+  for (long i = 0; i < g.size(); ++i) {
+    const float s = fm[static_cast<size_t>(i)].noise;
+    float v = 1.0f;
+    if (std::isfinite(s) && s > 0.0f) v = (med / s) * (med / s);
+    if (mode == 1) v = std::min(v, 1.0f);
+    g[i] *= v;
+    gmax = std::max(gmax, g[i]);
+  }
+  // full: the plan keeps every G_quality in [0,1]; scale all frames down
+  // together when the quietest ones would pass 1.
+  if (mode == 2 && gmax > 1.0f) g /= gmax;
+  return g;
 }
 
 }  // namespace
@@ -101,7 +139,8 @@ VectorXf compute_global_quality_weights(
       cfg.w_roundness, cfg.w_star_count, cfg.clamp_lo, cfg.clamp_hi, cfg.adaptive_weights,
       cfg.weight_exponent_scale);
 
-  return apply_sigmoid_bounding(raw);
+  return apply_noise_variance_weighting(apply_sigmoid_bounding(raw),
+                                        frame_metrics, cfg.noise_variance_mode);
 }
 
 VectorXf compute_global_quality_weights(const std::vector<Matrix2Df> &sources,
@@ -128,7 +167,8 @@ VectorXf compute_global_quality_weights_from_metrics(
       cfg.w_fwhm, cfg.w_roundness, cfg.w_star_count, cfg.clamp_lo, cfg.clamp_hi,
       cfg.adaptive_weights, cfg.weight_exponent_scale);
 
-  return apply_sigmoid_bounding(raw);
+  return apply_noise_variance_weighting(apply_sigmoid_bounding(raw),
+                                        frame_metrics, cfg.noise_variance_mode);
 }
 
 }  // namespace tile_compile::reconstruction

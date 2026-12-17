@@ -51,6 +51,10 @@ std::string compute_source_quality_config_hash(const GlobalQualityConfig& cfg) {
   s.f32(cfg.clamp_hi);
   s.b(cfg.adaptive_weights);
   s.f32(cfg.weight_exponent_scale);
+  if (cfg.noise_variance_mode != 0) {
+    s.str("noise_variance_mode");
+    s.i32(cfg.noise_variance_mode);
+  }
   s.i32(cfg.star_max_corners);
   s.i32(cfg.star_patch_radius);
   return core::sha256_bytes(s.bytes);

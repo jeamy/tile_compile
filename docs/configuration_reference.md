@@ -411,6 +411,23 @@ Die `background`-Methode verwendet eine Sigma-Clipping-Maske, um Sterne und Obje
 
 ---
 
+### `normalization.photometric_scale`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `ensemble_star_flux` |
+| **Werte** | `ensemble_star_flux`, `exposure_ratio` |
+
+**Zweck:** Photometrische Skala `P` pro Frame und Kanal (Methodik v3.3.9 §5.2 Schritt 3).
+
+- **`ensemble_star_flux`** (empfohlen): Nach der Registrierung wird auf dem Referenzframe eine feste Sternmenge gewählt (Hotpixel ausgeschlossen, Position per Schwerpunkt). Jeder registrierte Frame misst deren Aperturfluss pro Kanal (Apertur 1,8 × FWHM-p90, lokaler Hintergrund aus dem Ring); Frame-Skalen und Sternflüsse werden gemeinsam per alternierenden Medianen geschätzt und auf Median 1 normiert. Der normalisierte Cache wird durch die Skala geteilt, `P_*` in `artifacts/normalization.json` damit multipliziert; Details pro Frame in `artifacts/photometric_scale.json`. Gleicht Frames mit anderem Gain, Filter oder anderer Transparenz an (M16: Astro-Filter-Frames lagen nach Belichtungsnormierung beim 7- bis 11-Fachen der VIS-Frames, die Drizzle-Verwerfung fiel von 23,4 % auf 3,7 %). Bei zu wenigen Sternen oder messbaren Frames bleibt das Belichtungsverhältnis (Warnung, `status: not_applied`).
+- **`exposure_ratio`**: Nur `t_f / t_ref`; gilt, wenn alle Frames denselben optischen Durchsatz haben (früheres Verhalten).
+
+**Grenze:** Ein Faktor pro Kanal kann Sternkontinuum und Emissionslinien nicht beide treffen, wenn Filter sie unterschiedlich durchlassen; kalibriert wird auf die Sterne.
+
+---
+
 ## 8. Registration
 
 Geometrische Registrierung (Ausrichtung) aller Frames auf einen Referenz-Frame.
@@ -473,6 +490,51 @@ Alle verketteten Warps werden mit NCC gegen den Referenz-Frame validiert. Besond
 - **`false`**: Nur Translation
 
 **Wichtig:** Bei Feldrotation (Alt/Az-Montierung) **muss** `true` gesetzt sein. Keine Rotationslimits — auch >20° Rotation wird akzeptiert.
+
+---
+
+### `registration.transform_model`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string (enum) |
+| **Werte** | `similarity`, `affine` |
+| **Default** | `"similarity"` |
+
+**Zweck:** Transformationsfamilie der globalen Stern-/Feature-Registrierung.
+
+- **`similarity`**: Translation + Rotation + einheitliche Skalierung.
+- **`affine`**: zusätzlich Scherung und getrennte Achsenskalierung.
+
+Setzt `registration.auto_engine` die Engine auf `triangle_star_matching` um, wird `affine` erzwungen; der Preprocess-Pfad registriert immer affin. Der tatsächlich verwendete Wert steht in `artifacts/global_registration.json` unter `extra.diag.effective_transform_model`.
+
+---
+
+### `registration.auto_engine`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | boolean |
+| **Default** | `true` |
+
+**Zweck:** Prüft vor der Registrierung einige Probe-Frames und schaltet bei Bedarf auf `triangle_star_matching` + `transform_model: affine` um. Greift nur, wenn `registration.engine` `robust_phase_ecc` oder `hybrid_phase_ecc` ist, `allow_rotation: true` gilt und mindestens 3 Frames vorliegen. Zwei Auslöser:
+
+1. Feldrotation: der Median der gemessenen Rotation pro Frame liegt bei oder über `registration.auto_engine_rotation_threshold_deg` (Alt/Az-Montierung).
+2. ECC-Qualität: ECC gelingt auf weniger als der Hälfte der Probe-Frames, oder der Median der ECC-Korrelation liegt unter `registration.reject_cc_min_abs` (dominantes helles Objekt, wenig Textur).
+
+Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im Lauf.
+
+---
+
+### `registration.auto_engine_rotation_threshold_deg`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | float |
+| **Bereich** | `> 0` |
+| **Default** | `0.05` |
+
+**Zweck:** Rotationsschwelle in Grad pro Frame, ab der `registration.auto_engine` umschaltet. `0.05` entspricht etwa 0,6°/min bei 5-s-Belichtungen: deutlich über der Restrotation einer äquatorialen Montierung (< 0,01°/Frame) und unter jedem Alt/Az-Wert.
 
 ---
 
@@ -541,7 +603,7 @@ Alle verketteten Warps werden mit NCC gegen den Referenz-Frame validiert. Besond
 
 **Zweck:** Aktiviert die automatische Verwerfung implausibler globaler Registrierungs-Warps vor PREWARP/TILE-Phasen.
 
-- **`true`**: Low-CC-, Shift-, Reflection- und Scale-Outlier werden auf Identity gesetzt
+- **`true`**: Low-CC-, Shift-, Reflection-, Scale- und Orientierungs-Outlier werden auf Identity gesetzt. Die Orientierungsprüfung vergleicht jeden Frame mit den nächsten Anker-Frames (cc ≥ min(0,35; 0,8 × Median-cc)) davor und danach, jede Seite für sich; ein Frame bleibt, wenn er mit einer Seite innerhalb von 15° übereinstimmt. Sitzungsgrenzen und Meridian-Flips bleiben so erhalten, isolierte 90°/180°-Fehlmatches fallen weg
 - **`false`**: Keine zusätzliche Outlier-Verwerfung nach der Registrierung
 
 **Logging:** Jeder verworfene Frame wird als `warning` in `logs/run_events.jsonl` protokolliert und zusätzlich in `phase_end(REGISTRATION)` unter `reg_rejected_frames` abgelegt.
@@ -968,6 +1030,24 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 
 ---
 
+### `global_metrics.noise_variance_weighting`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Werte** | `capped`, `full`, `off` |
+| **Default** | `capped` |
+
+**Zweck:** Multipliziert das Qualitätsgewicht jedes Frames mit seiner inversen Rauschvarianz in normalisierten Einheiten, `(median σ / σ_f)²`. σ wird in `SOURCE_QUALITY_MAPS` auf dem photometrisch skalierten Cache gemessen.
+
+Hintergrund: Die photometrische Skala (`normalization.photometric_scale`) hebt einen Frame, der durch dünne Wolken aufgenommen wurde, auf das gemeinsame Signalniveau und sein Rauschen um denselben Faktor. Der Qualitätsindex sieht das nicht: `z(σ)` und `z(E)` wachsen beide mit dem Rauschen und heben sich auf, sodass solche Frames sonst am oberen Clamp landen. Frames werden dabei nie verworfen (Methodik §1.2), nur gewichtet.
+
+- **`capped`**: senkt nur Frames, die stärker rauschen als der Median-Frame
+- **`full`**: hebt auch ruhigere Frames an; alle Gewichte werden gemeinsam so skaliert, dass keines 1 übersteigt
+- **`off`**: reiner Qualitätsindex wie bisher
+
+---
+
 ## 14. Reconstruction
 
 Der `reconstruction:`-Block bündelt die Parameter der CFA-Forward-Drizzle-Rekonstruktion mit Multiband-Fusion. Neben `quality.pyramid` enthält er u. a. `drizzle.*` (Kernel, Pixfrac, Chunking, Speicherbudget), `clipping.*` (robustes Sample-Clipping), `coverage_gate.*` (Abdeckungs-Gates) und `multiband.*` (Bandfusion); die vollständige Feldliste steht in `tile_compile.schema.yaml`.
@@ -1387,6 +1467,24 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 
 **Zweck:** Behandlung von Mono-Bildern. `rgb_duplicate` kopiert den Kanal nach R/G/B vor BGE, erlaubt per-Channel-Korrektur. `disabled` verarbeitet nur den einzelnen Kanal. `rgb_duplicate` für OSC-Bilder, die als Mono debayered wurden.
 
+### `bge.autobge.user_sample_points`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | array |
+| **Default** | `[]` |
+
+**Zweck:** Manuelle AutoBGE-Stützpunkte in normierten Bildkoordinaten, je Punkt `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`. Die Punkte werden immer übernommen und umgehen die zufällige Auswahl, damit das Modell bestimmte Hintergrundstellen sicher berücksichtigt. Punkte außerhalb von `[0, 1]` oder innerhalb einer `bge.autobge.exclusion_polygons`-Fläche werden verworfen. Leer = nur automatische Stützpunkte.
+
+### `bge.autobge.exclusion_polygons`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | array von Polygonen |
+| **Default** | `[]` |
+
+**Zweck:** Manuelle Ausschlussflächen für die AutoBGE-Stichprobe in normierten Bildkoordinaten. Jedes Polygon ist eine Liste von Punkten `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`; Polygone mit weniger als 3 Punkten werden ignoriert. Pixel innerhalb eines Polygons liefern keine Hintergrund-Stichproben (z. B. ausgedehnter Nebel, den die automatische Maske nicht erfasst). Das Modell selbst wird weiterhin auf das ganze Bild angewandt.
+
 ### `bge.tile_weight_lambda_structure`
 
 | Eigenschaft | Wert |
@@ -1406,6 +1504,33 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Default** | `0.20` |
 
 **Zweck:** Quantil für Tile-Hintergrund-Schätzung (v3.3 §6.3.2b). Niedrigere Werte (`0.10–0.15`) sind konservativer, resistent gegen Nebelkontamination. `0.50` = Median, geeignet für stark maskierte Felder. Bereich `(0, 0.5]`.
+
+### `bge.sample_estimator`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string (enum) |
+| **Werte** | `quantile`, `sigma_clipped_median`, `sextractor_mode`, `biweight` |
+| **Default** | `"quantile"` |
+
+**Zweck:** Schätzer für den Hintergrundwert eines Tiles.
+
+- **`quantile`**: Quantil `bge.sample_quantile` der Tile-Pixel (bisheriges Verhalten).
+- **`sigma_clipped_median`**: Median nach Sigma-Clipping.
+- **`sextractor_mode`**: Modus `2,5 · Median − 1,5 · Mittelwert` nach Sigma-Clipping; weicht er mehr als 30 % vom Median ab, wird der Median verwendet.
+- **`biweight`**: Biweight-Lageschätzer.
+
+Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile` und `sextractor_mode` verglichen, bei `strategy: extended` gegen alle vier.
+
+### `bge.min_sample_bg_value`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | float |
+| **Bereich** | `>= 0` |
+| **Default** | `1.0` |
+
+**Zweck:** Untergrenze für Tile-Hintergrund-Stichproben. Stichproben mit kleinerem Wert (z. B. nahezu leere Ränder oder Artefakte) gehen weder in den globalen Ausreißer-Test noch in die Zell-Aggregation ein.
 
 ### `bge.structure_thresh_percentile`
 

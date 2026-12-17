@@ -47,6 +47,10 @@ struct GlobalQualityConfig {
   float clamp_hi = 3.0f;
   bool adaptive_weights = false;
   float weight_exponent_scale = 1.0f;
+  // 0 = off, 1 = capped (only frames noisier than the median lose weight),
+  // 2 = full (median sigma / sigma_f)^2 both ways, renormalized to max 1 if
+  // any frame would exceed it. See apply_noise_variance_weighting.
+  int noise_variance_mode = 1;
   int star_max_corners = 400;
   int star_patch_radius = 10;
 };

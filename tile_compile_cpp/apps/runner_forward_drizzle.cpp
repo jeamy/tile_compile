@@ -1,5 +1,6 @@
 #include "runner_forward_drizzle.hpp"
 #include "runner_downstream.hpp"
+#include "runner_photometric_scale.hpp"
 #include "tile_compile/config/legacy_config_migration.hpp"
 #include "tile_compile/reconstruction/source_quality_artifact.hpp"
 #include "tile_compile/reconstruction/source_quality_map_cache.hpp"
@@ -147,6 +148,8 @@ reconstruction::GlobalQualityConfig quality_config(const config::Config &cfg) {
   q.clamp_lo=cfg.global_metrics.clamp[0]; q.clamp_hi=cfg.global_metrics.clamp[1];
   q.adaptive_weights=cfg.global_metrics.adaptive_weights;
   q.weight_exponent_scale=cfg.global_metrics.weight_exponent_scale;
+  const auto &nv=cfg.global_metrics.noise_variance_weighting;
+  q.noise_variance_mode= nv=="off" ? 0 : nv=="full" ? 2 : 1;
   return q;
 }
 // The YAML that produced the persisted predecessors: the recorded run-start
@@ -384,7 +387,10 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         cfg.pcc.enabled || cfg.hypermetric_stretch.enabled;
     // Recorded in every checkpoint, so a run first made without downstream
     // phases can later be resumed with BGE/PCC/HMS enabled.
-    const std::string normalization_id = [&] {
+    // Recomputed after NORMALIZED_CACHE: the photometric scale rewrites
+    // normalization.json there, and the checkpoint must record the file the
+    // later phases (and every resume) read.
+    auto normalization_id_now = [&] {
       std::error_code ec;
       const auto size = fs::file_size(artifacts/"normalization.json", ec);
       if (ec) {
@@ -393,7 +399,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         return std::string();
       }
       return std::to_string(size);
-    }();
+    };
+    std::string normalization_id = normalization_id_now();
     const auto cache_dir=dir/"cache/normalized_frames";
     const auto checkpoint_path=artifacts/"forward_drizzle_checkpoint.json";
     const auto geometry_hash=registration::compute_coverage_geometry_hash(
@@ -435,8 +442,14 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     if (resume_from.empty()) {
       if (!fresh_cache) throw std::runtime_error("FORWARD_STAGE_NORMALIZED_CACHE_REQUIRED");
       begin(Phase::NORMALIZED_CACHE);
+      // Methodik v3.3.9 §5.2 step 3a: the photometric scale per frame and
+      // channel needs the registration, so it is applied here, once, while
+      // the cache is still writable (a resume never repeats it).
+      const json photometric=apply_ensemble_photometric_scale(
+          run_id,cfg,dir,sampling,*fresh_cache,emitter,log);
       fresh_cache->seal_normalized_cache(sampling);
-      end();
+      normalization_id=normalization_id_now();
+      end(photometric);
       begin(Phase::SAMPLING_GEOMETRY);
       double geometry_cache_seconds=0.0;
       if (geom_any_local) {

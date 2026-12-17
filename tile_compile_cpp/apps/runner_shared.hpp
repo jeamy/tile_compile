@@ -398,6 +398,8 @@ public:
   bool try_load_normalized(size_t fi, Matrix2Df &out) const;
   /// Whether normalized frame data is available for `fi`.
   bool has_normalized(size_t fi) const;
+  /// Drop the mmap view of a normalized frame after a one-off load.
+  void release_normalized_mapping(size_t fi) const;
 
   /// Store the downsampled registration proxy for `fi`.
   void store_registration_proxy(size_t fi, const Matrix2Df &proxy);

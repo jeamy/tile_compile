@@ -54,5 +54,51 @@ TEST_CASE("temporally coherent half-turn matches support a meridian flip") {
   REQUIRE(supported[19] == 1);
 }
 
+namespace {
+constexpr float kDeg = 3.14159265358979323846f / 180.0f;
+}
+
+TEST_CASE("orientation consensus keeps sessions at different orientations and "
+          "rejects isolated false matches") {
+  // Three sessions in index order: drifting around -170°, +17°, +2°; all
+  // frames anchors except where noted.
+  std::vector<float> ang;
+  for (int i = 0; i < 60; ++i) ang.push_back((-165.0f - 0.15f * i) * kDeg);
+  for (int i = 0; i < 40; ++i) ang.push_back((17.0f - 0.02f * i) * kDeg);
+  for (int i = 0; i < 80; ++i) ang.push_back((2.0f - 0.05f * i) * kDeg);
+  std::vector<uint8_t> valid(ang.size(), 1), anchor(ang.size(), 1);
+  // False matches: a 90° one inside session 1, a 180° one inside session 3.
+  ang[30] += 90.0f * kDeg;
+  ang[140] += 180.0f * kDeg;
+  const auto c = local_orientation_consensus(ang, valid, anchor);
+  for (size_t i = 0; i < ang.size(); ++i) {
+    REQUIRE(c[i].judged);
+    const float dev_deg = c[i].deviation_rad / kDeg;
+    if (i == 30) REQUIRE(std::fabs(dev_deg - 90.0f) < 2.0f);
+    else if (i == 140) REQUIRE(std::fabs(dev_deg - 180.0f) < 2.0f);
+    else REQUIRE(dev_deg < 3.0f);  // session boundaries agree with their own side
+  }
+}
+
+TEST_CASE("orientation consensus judges nothing without enough anchors on a side") {
+  std::vector<float> ang(30, 0.0f);
+  std::vector<uint8_t> valid(30, 1), anchor(30, 0);
+  anchor[0] = anchor[1] = anchor[2] = 1;  // three anchors < four needed
+  ang[15] = 90.0f * kDeg;
+  const auto c = local_orientation_consensus(ang, valid, anchor);
+  for (const auto &o : c) REQUIRE_FALSE(o.judged);
+}
+
+TEST_CASE("orientation consensus: a half-turn frame among even anchors near "
+          "+-180 degrees is not averaged to zero") {
+  std::vector<float> ang = {0.5f * kDeg, -0.5f * kDeg, 0.5f * kDeg, -0.5f * kDeg,
+                            180.0f * kDeg, 0.5f * kDeg, -0.5f * kDeg, 0.5f * kDeg,
+                            -0.5f * kDeg};
+  std::vector<uint8_t> valid(ang.size(), 1), anchor(ang.size(), 1);
+  const auto c = local_orientation_consensus(ang, valid, anchor);
+  REQUIRE(c[4].judged);
+  REQUIRE(c[4].deviation_rad / kDeg > 170.0f);
+}
+
 } // namespace tile_compile::runner
 #endif

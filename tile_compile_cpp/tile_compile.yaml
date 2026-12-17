@@ -23,6 +23,9 @@ normalization:
   enabled: true
   mode: background
   per_channel: true
+  # Photometric scale per frame and channel: measured from a fixed star set
+  # after registration (ensemble_star_flux) or the exposure ratio alone.
+  photometric_scale: ensemble_star_flux
 dithering:
   enabled: true
   min_shift_px: 0.7
@@ -60,6 +63,8 @@ registration:
 global_metrics:
   adaptive_weights: true
   weight_exponent_scale: 1.2
+  # Inverse noise variance on the photometrically scaled frames: capped | full | off
+  noise_variance_weighting: capped
   clamp: [-3, 3]
   weights:
     background: 0.25
@@ -151,6 +156,21 @@ astrometry:
 stacking:
   per_frame_cosmetic_correction: true
   per_frame_cosmetic_correction_sigma: 5
+  # Static defect map in CFA sensor space (off by default): fixed hot/cold pixels found
+  # on up to max_probe_frames pilot frames and repaired in every frame before
+  # normalization. Changing it needs a new run from NORMALIZATION.
+  static_defect_map:
+    enabled: false
+    sigma_threshold: 3.8
+    min_presence_fraction: 0.6
+    isolation_ratio_min: 4
+    isolation_ratio_slow_drift: 8
+    min_drift_px: 2
+    min_frames: 8
+    max_probe_frames: 32
+    max_defect_fraction: 0.005
+    max_defect_density: 0.25
+    correct_cold: true
 bge:
   method: auto
   auto_detect:
@@ -261,6 +281,16 @@ hypermetric_stretch:
     object_sigma: 3.0
     brightness_bins: 8
     neutralize_sky: false
+  # Highlight ceiling percentile for ready_to_use scaling; 100 = never clip.
+  highlight_ceiling_percentile: 100
+  # Local contrast (clarity) on the stretched luma, off by default.
+  local_contrast:
+    enabled: false
+    radius_px: 40
+    strength: 0.6
+    local_noise_shrink: false
+    detail_noise_k: 1.0
+    protect_highlights: true
   write_channels: false
   output_rgb: stacked_rgb_hms.fits
 runtime_limits:

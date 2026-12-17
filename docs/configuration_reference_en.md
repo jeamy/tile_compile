@@ -334,6 +334,21 @@ Frame normalization settings.
 
 **Purpose:** Normalize channels independently for OSC/RGB data.
 
+### `normalization.photometric_scale`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `ensemble_star_flux` |
+| **Values** | `ensemble_star_flux`, `exposure_ratio` |
+
+**Purpose:** Photometric scale `P` per frame and channel (Methodik v3.3.9 §5.2 step 3).
+
+- **`ensemble_star_flux`** (recommended): after registration a fixed star set is picked on the reference frame (hot pixels excluded, positions refined by centroid). Every registered frame measures their aperture flux per channel (aperture 1.8 × FWHM p90, local background from the annulus); frame scales and star fluxes are solved together by alternating medians and normalized to a median of 1. The normalized cache is divided by the scale and `P_*` in `artifacts/normalization.json` multiplied by it; per-frame details in `artifacts/photometric_scale.json`. Brings frames with another gain, filter or transparency onto one scale (M16: Astro-filter frames sat at 7 to 11 times the VIS frames after exposure normalization; drizzle rejection fell from 23.4 % to 3.7 %). With too few stars or measurable frames the exposure ratio stays (warning, `status: not_applied`).
+- **`exposure_ratio`**: only `t_f / t_ref`; valid when every frame has the same optical throughput (earlier behaviour).
+
+**Limit:** one factor per channel cannot match both the stellar continuum and emission lines when filters pass them differently; the calibration follows the stars.
+
 ---
 
 ## 8. Registration
@@ -394,6 +409,45 @@ All chained warps are validated with NCC against the reference frame. Particular
 
 **Purpose:** Allow rotation in global registration (required for Alt/Az).
 
+### `registration.transform_model`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string (enum) |
+| **Values** | `similarity`, `affine` |
+| **Default** | `"similarity"` |
+
+**Purpose:** Transform family of the global star/feature registration.
+
+- **`similarity`**: translation + rotation + uniform scale.
+- **`affine`**: additionally shear and separate axis scales.
+
+When `registration.auto_engine` switches the engine to `triangle_star_matching`, `affine` is forced; the preprocess path always registers affine. The value actually used is recorded in `artifacts/global_registration.json` under `extra.diag.effective_transform_model`.
+
+### `registration.auto_engine`
+
+| Property | Value |
+|----------|-------|
+| **Type** | boolean |
+| **Default** | `true` |
+
+**Purpose:** Probes a few frames before registration and switches to `triangle_star_matching` + `transform_model: affine` when needed. Applies only when `registration.engine` is `robust_phase_ecc` or `hybrid_phase_ecc`, `allow_rotation` is `true` and there are at least 3 frames. Two triggers:
+
+1. Field rotation: the median measured rotation per frame is at or above `registration.auto_engine_rotation_threshold_deg` (Alt/Az mount).
+2. ECC quality: ECC succeeds on fewer than half of the probe frames, or the median ECC correlation is below `registration.reject_cc_min_abs` (dominant bright object, little texture).
+
+A switch shows as the warning `auto_engine: … overriding engine` in the run.
+
+### `registration.auto_engine_rotation_threshold_deg`
+
+| Property | Value |
+|----------|-------|
+| **Type** | number |
+| **Range** | `> 0` |
+| **Default** | `0.05` |
+
+**Purpose:** Rotation threshold in degrees per frame at which `registration.auto_engine` switches. `0.05` is about 0.6°/min with 5 s exposures: well above the residual rotation of an equatorial mount (< 0.01°/frame) and below any Alt/Az value.
+
 ### `registration.star_topk`
 
 | Property | Value |
@@ -437,7 +491,7 @@ All chained warps are validated with NCC against the reference frame. Particular
 | **Type** | boolean |
 | **Default** | `true` |
 
-**Purpose:** Enable robust post-checks for implausible global warps.
+**Purpose:** Enable robust post-checks for implausible global warps (low cc, shift, reflection, scale, orientation). The orientation check compares each frame with the nearest anchor frames (cc ≥ min(0.35, 0.8 × median cc)) before and after it, each side on its own; a frame stays when it agrees with one side within 15°. Session boundaries and meridian flips are kept, isolated 90°/180° false matches are dropped.
 
 ### `registration.reject_cc_min_abs`
 
@@ -945,6 +999,22 @@ Global quality metrics.
 
 **Purpose:** Exponential scaling factor for global weight separation. Controls how strongly quality differences translate into weight differences via `W_f = exp(k * Q_f)`. Values > 1 increase separation (good frames get more weight), < 1 soften it. Range > 0. Recommended: 1.0.
 
+### `global_metrics.noise_variance_weighting`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Values** | `capped`, `full`, `off` |
+| **Default** | `capped` |
+
+**Purpose:** Multiplies each frame's quality weight by its inverse noise variance in normalized units, `(median σ / σ_f)²`. σ is measured in `SOURCE_QUALITY_MAPS` on the photometrically scaled cache.
+
+Background: the photometric scale (`normalization.photometric_scale`) lifts a frame taken through thin cloud to the common signal level, and its noise by the same factor. The quality index cannot see that: `z(σ)` and `z(E)` both grow with the noise and cancel, so such frames would otherwise land on the upper clamp. Frames are never dropped (methodology §1.2), only weighted.
+
+- **`capped`**: lowers only frames noisier than the median frame
+- **`full`**: also raises quieter frames; all weights are scaled down together so none exceeds 1
+- **`off`**: plain quality index as before
+
 ---
 
 ## 14. Reconstruction
@@ -1380,6 +1450,24 @@ BGE removes large-scale background gradients (light pollution, moonlight, airglo
 
 **Purpose:** Handling of mono (single-channel) images. `rgb_duplicate` copies the mono channel to R/G/B before BGE, allowing per-channel correction. `disabled` processes only the single channel. Use `rgb_duplicate` for OSC images debayered to mono.
 
+### `bge.autobge.user_sample_points`
+
+| Property | Value |
+|----------|-------|
+| **Type** | array |
+| **Default** | `[]` |
+
+**Purpose:** Manual AutoBGE sample points in normalized image coordinates, each `[x, y]` or `{x, y}` with `x`, `y` in `[0, 1]`. They are always kept and bypass the random selection, so the model honours chosen background locations. Points outside `[0, 1]` or inside a `bge.autobge.exclusion_polygons` area are dropped. Empty = automatic sample points only.
+
+### `bge.autobge.exclusion_polygons`
+
+| Property | Value |
+|----------|-------|
+| **Type** | array of polygons |
+| **Default** | `[]` |
+
+**Purpose:** Manual exclusion areas for the AutoBGE sampling in normalized image coordinates. Each polygon is a list of points `[x, y]` or `{x, y}` with `x`, `y` in `[0, 1]`; polygons with fewer than 3 points are ignored. Pixels inside a polygon give no background samples (e.g. extended nebulosity the automatic mask misses). The model itself is still applied to the whole image.
+
 ### `bge.tile_weight_lambda_structure`
 
 | Property | Value |
@@ -1399,6 +1487,33 @@ BGE removes large-scale background gradients (light pollution, moonlight, airglo
 | **Default** | `0.20` |
 
 **Purpose:** Tile background quantile used to estimate robust background samples. Lower values (`0.10–0.15`) are more conservative, resistant to nebula contamination. `0.50` = median, suitable for heavily masked fields. Range `(0, 0.5]`.
+
+### `bge.sample_estimator`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string (enum) |
+| **Values** | `quantile`, `sigma_clipped_median`, `sextractor_mode`, `biweight` |
+| **Default** | `"quantile"` |
+
+**Purpose:** Estimator for a tile's background value.
+
+- **`quantile`**: quantile `bge.sample_quantile` of the tile pixels (previous behaviour).
+- **`sigma_clipped_median`**: median after sigma clipping.
+- **`sextractor_mode`**: mode `2.5 · median − 1.5 · mean` after sigma clipping; if it differs from the median by more than 30 %, the median is used.
+- **`biweight`**: biweight location.
+
+With `bge.autotune.enabled: true` the configured estimator is compared with `quantile` and `sextractor_mode`, with `strategy: extended` with all four.
+
+### `bge.min_sample_bg_value`
+
+| Property | Value |
+|----------|-------|
+| **Type** | number |
+| **Range** | `>= 0` |
+| **Default** | `1.0` |
+
+**Purpose:** Lower bound for tile background samples. Samples below it (e.g. nearly empty borders or artifacts) enter neither the global outlier test nor the cell aggregation.
 
 ### `bge.structure_thresh_percentile`
 
