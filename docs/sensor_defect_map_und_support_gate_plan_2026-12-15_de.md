@@ -1084,7 +1084,8 @@ laesst sich anhand von Commit `863b5986` eindeutig entscheiden:
 
 **Offen:**
 - Die Verifikation an realen Rotations- und Mosaik-Stacks (IC434a, gedrehtes
-  M42). Sie entscheidet ueber Stufe 3B.
+  M42). Sie entscheidet ueber Stufe 3B. *Erledigt fuer IC434 und M42 der
+  Laeufe vom 2026-12-16 (Messung und Sichtpruefung unten): 3B nicht noetig.*
 
 **Analyse ohne Run (Schritt 3, rein lesend; 2026-12-16):** Das Werkzeug
 `support_noise_check` (`apps/support_noise_check.cpp`) leitet `n_eff` aus dem
@@ -1204,10 +1205,27 @@ Ergebnisse liegen in `resume_3a/analysis`.
   Bei IC434 sank die Saettigung von 0,030 % auf 0,019 % bei 1,17 statt 1,18
   Kontrast. Das Ausnehmen der Sterne verkleinerte sie nur um 1,5 % und
   kostete knapp ein Viertel des Kontrastgewinns; es wurde wieder entfernt.
-- **Stufe 3B:** Die Messungen geben keinen Anlass dafuer. Offen ist nur der
-  Blick auf die Bilder (`resume_3a/{ic434,m42}/keep/hms_effective.fits`
-  gegen `stacked_rgb_hms.fits` des Batch-Laufs), ob am Rand grobes Mottling
-  sichtbar bleibt.
+- **Stufe 3B — Sichtpruefung (2026-12-17, rein lesend):** Verglichen wurde
+  `keep/hms_effective.fits` mit `stacked_rgb_hms.fits` des Batch-Laufs
+  (`resume_3a/analysis/visual_3b.py`, `visual_3b_boost.py`; Ausschnitte an
+  den Stellen mit dem kleinsten u, Luma ohne Himmelsmedian achtfach
+  verstaerkt). Das feine Korn am Rand ist deutlich schwaecher, Verlaeufe zum
+  Rand hin sind glatter; Kern unveraendert. Grobes Mottling (Band 3 bis
+  12 px, Himmel) sinkt dabei leicht und bleibt am Rand etwa doppelt so stark
+  wie im Kern; es ist auch verstaerkt nur als schwache, weiche Flecken zu
+  sehen, ohne Kanten oder Muster:
+
+  | u | IC434 Batch -> effective | M42 Batch -> effective |
+  |---|---|---|
+  | < 0,1 | 4,95e-3 -> 4,35e-3 (0,88) | 4,10e-3 -> 3,83e-3 (0,94) |
+  | 0,1 bis 0,2 | 3,42e-3 -> 3,03e-3 (0,89) | 3,16e-3 -> 2,96e-3 (0,94) |
+  | 0,2 bis 0,35 | 2,69e-3 -> 2,45e-3 (0,91) | 2,40e-3 -> 2,28e-3 (0,95) |
+  | Kern (>= 0,85) | 1,57e-3 (1,00) | 1,60e-3 (1,00) |
+
+  Die Bilder mit `noise_source: effective_support` wirken insgesamt besser
+  (glattere Verlaeufe, ruhigerer Rand). Stufe 3B wird nicht umgesetzt. Nur
+  der aeusserste Saum weniger Pixel bleibt koernig; das betrifft keine
+  Bildflaeche, die eine Grobdaempfung rechtfertigen wuerde.
 - Die Zahlen aus `863b5986` (ic434a: Himmelsrauschen 0,0015, Nebel-SNR 11,6;
   M42 34,0) stammen aus einem anderen Datensatz (ic434a) mit einem nicht
   festgehaltenen Messverfahren. Abgenommen wurde deshalb auf denselben Daten
