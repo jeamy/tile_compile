@@ -189,6 +189,7 @@ luma_denoise:
     levels: 3
     soft_k: 1
     local_noise: false
+    noise_source: global # global | image | effective_support (coverage map of the stack)
     threshold_scale: 1.5
 normalization:
   enabled: true

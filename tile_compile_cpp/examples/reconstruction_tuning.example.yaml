@@ -130,6 +130,7 @@ luma_denoise:
     threshold_scale: 1.5
     soft_k: 1.0
     local_noise: false
+    noise_source: global # global | image | effective_support (coverage map of the stack)
 
 chroma_denoise:
   # Off by default (opt-in), same as luma_denoise above -- enabled here to

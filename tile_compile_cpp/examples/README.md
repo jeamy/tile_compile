@@ -21,7 +21,15 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   had no luma denoise of its own before this; when enabled,
   `luma_denoise.wavelet.local_noise: false` (default; `true` thresholds each
   region at its own sky noise, but cost nebula SNR on the finished IC434
-  image, 11.6 -> 9.9), and
+  image, 11.6 -> 9.9),
+  `luma_denoise.wavelet.noise_source: global` (default; `effective_support`
+  raises the thresholds where the coverage map of the stack is thin and
+  leaves the core bit for bit as with `global`; at the thinnest edges
+  (coverage below 0.2) of the 2026-12-16 stacks the sky noise fell to
+  0.34-0.57 instead of 0.69-0.90 of the input on IC434 and to 0.59-0.81
+  instead of 0.78-0.93 on M42; `local_contrast.local_noise_shrink` and
+  `local_contrast.protect_highlights` act only with local contrast, which
+  these profiles leave off), and
   `luma_denoise.star_protection.local_background_px: 0` keeps the image-wide
   star cut -- set 12 for bright nebula or galaxy cores so they are not
   protected like stars),
