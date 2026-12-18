@@ -1,5 +1,54 @@
 ## Changelog
 
+### (2026-12-18)
+
+**v0.5.3 — Photometric scale per frame, registration fixes, static defect map, support-aware denoise at the stack edges, PCC highlight protection:**
+
+**Photometric scale and frame weights:**
+
+- **`normalization.photometric_scale: ensemble_star_flux`** (new default; Methodik §5.2 step 3a). After registration the photometric scale of every frame and channel is measured from a fixed star set of the reference frame (median flux ratio), so sessions with different exposure, optics or transparency stack at one signal level. The cache is rescaled by 1/s, the background and noise of `normalization.json` by s; `artifacts/photometric_scale.json` lists scale, star count and residual per frame. `exposure_ratio` keeps t_f/t_ref. On M16 with two cameras mixed the sky noise fell from 0.52 to 0.31 (S/sigma 117 -> 136).
+- **`global_metrics.noise_variance_weighting: capped`** (new default). The global weight is multiplied by (median sigma / sigma_f)^2 on the scaled frames, clamped at 1: frames through cloud, which the scale brings up together with their noise, lose weight instead of reaching the upper clamp (M42: their share fell from 17.7 % to 2.4 %). `full` also raises quieter frames and was worse on M16; `off` keeps the plain quality index.
+- **Adaptive global weights** fall back to the static weights when the predictive utility is uninformative: the strongest correlation must reach 3/sqrt(n) (utility 9/n, Methodik §5.3.3 point 3). On IC5070 utilities of 0.007, 0 and 0 had put 78 % of the weight on the background metric (sky noise 0.560 -> 0.542, the value before the photometric scale); with 30 Canon frames the static weights lowered the sky noise by 2 %.
+- A resume after the photometric step no longer fails on the normalization predecessor check (the normalization id is recomputed after the cache is sealed).
+
+**Registration:**
+
+- **Anchor warps composed in the right order.** Both warps are inverse maps; the reversed order gave an NCC near 0 for every non-master anchor, so frames only an anchor could place (the 180-degree-rotated group of M16) stayed unresolved and others were placed several pixels off. M42: 103 of 610 frames move by more than 1 px (frames 110-118 cc 0.63-0.78 -> 0.97); no frame gets a lower correlation.
+- **Orientation consensus for the outlier rule**, meridian-flip aware: per side the median deviation over the full window and over the run of anchors up to the first jump of more than 15 degrees between neighbours, the smaller one counts. Frames right after a flip are no longer rejected (Canon frames 2 and 3, cc 0.97).
+
+**Static defect map (`stacking.static_defect_map`, off by default):**
+
+- Fixed hot and cold pixels are found in CFA sensor space from pilot frames before normalization (same-parity residuals in units of the robust parity noise, their temporal median, drift between frames, isolation and dust tests, cap and veto) and repaired in every frame right after reading. Artifacts `static_defect_map.json/.bin`; the map hash enters the sampling plan, a resume with a changed map is refused. The report shows it in a card of its own.
+
+**Denoise and HMS at the stack edges:**
+
+- **`outputs/effective_support.fits`**: the minimum effective frame count n_eff over the channels, written by MULTIBAND (derived from the store for older runs).
+- **`luma_denoise.wavelet.noise_source: effective_support`** (new default): after the global pass an edge pass scales the thresholds with s = clamp(sqrt(0.85/u), 1, 4) from the coverage map; the fully covered core stays bit-identical, the under-covered edges become much quieter. Without a coverage map the result is the global one (`global_fallback`).
+- **`hypermetric_stretch.local_contrast.local_noise_shrink`**: soft shrink of the local-contrast detail where support is low; **`local_contrast.protect_highlights`** (default on) soft-limits the brightening boost to the headroom, so a bright core and its stars no longer burn out (M42: 0.121 % of the pixels above 0.98 -> 0.062 %, at 98 % of the contrast gain).
+- **`luma_denoise.star_protection.local_background_px`**: the star cut is made against a local background, so a bright nebula or galaxy core is no longer protected like a star. `luma_denoise.wavelet.local_noise` exists for stacks with uneven coverage and is off by default (it cost signal on IC434 and M42).
+- `support_noise_check`: a read-only check that a run's store n_eff predicts the noise of its fused image (IC434: correlation 0.95).
+
+**PCC highlight protection:**
+
+- **`pcc.highlight_protection: auto`** (new default) with `pcc.highlight_knee: 0.85` and `pcc.highlight_color: ring`. A core in which one channel clips at the white level has no true colour; the PCC gains turned it into a cast (Canon M42 core magenta: R x1.31, B x1.56 on a clipped G). The white level is found in the PCC input as a plateau near the top of each channel's histogram (at least two channels agreeing within 3 %, not more pixels above it than on it). Pixels from the knee upwards take, at their luminance, the chroma of the unclipped pixels around the clipped area (`ring`) or grey (`neutral`). Away from clipped areas, and without a plateau, the image stays bit-identical; the PCC phase reports the white level and the pixels changed.
+- Measured: Canon M42 core (R+B)/2G 1.255 -> 1.095 (surrounding nebula 1.14), saturation 0.246 -> 0.124; the violet discs in the star cores of IC434 and M42 and the pink core in M31 are gone; M16 byte-identical.
+
+**Defaults and profiles:**
+
+- Clip bounds 5/5 in `tile_compile.yaml` (4/4 gave 9-13 % more pixel noise and cut 1.5-2.5 % of the star flux). The M42, M31 and IC434 example profiles use the settings of their reference runs (pixfrac 1, clip 5/5, luma and chroma denoise), which the current code reproduces bit for bit.
+- **Breaking:** `hypermetric_stretch.large_scale_contrast` is removed (amount 2 burnt the M42 core into the clip); the legacy migration strips it with a warning. `reconstruction.drizzle.output_scale` accepts only 1 at validation (the forward drizzle v2 path stores on the native grid and failed only after registration before).
+
+**Performance (identical outputs):**
+
+- SOURCE_QUALITY_MAPS: blocked vertical box-filter passes and exact radix median selection (2838 -> 1982 CPU-s on IC434a; full run 2186 -> 1611 s wall). PCC speckle suppressor row-parallel (132 -> 47 s). SAMPLING_GEOMETRY: CUDA coverage gather on the frame's column window into page-locked planes (375 -> 243 s). No duplicate coverage spools or source quality map copies.
+- CPU and CUDA agree where they differed: the CPU pilot barrier keeps its post-veto accepted set like the device; weighted Hazen percentiles sort stably like the device.
+
+**Report, GUI and fixes:**
+
+- German report texts for the source-quality hints, the multiband selection reasons and the reconstruction-products note; keys with `< > & "` now match the escaped HTML. The HMS preview has the local_contrast fields and honours `highlight_ceiling_percentile`.
+- GUI labels and help (de/en) for `normalization.photometric_scale`, `global_metrics.noise_variance_weighting` and the three highlight keys.
+- macOS backend build fix (Apple Silicon v0.5.2: `to_string` on the 128-bit file clock count).
+
 ### (2026-11-24)
 
 **v0.5.2 — Pipeline denoise that keeps stars sharp, path checks before runs, code audit and frontend redesign:**

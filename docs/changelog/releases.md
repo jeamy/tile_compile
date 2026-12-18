@@ -1,5 +1,17 @@
 # Release Notes
 
+## v0.5.3 (2026-12-18)
+
+**Photometric scale per frame, registration fixes, static defect map, quieter stack edges, PCC highlight protection:**
+
+- Every frame and channel is scaled from a fixed star ensemble after registration, so sessions with different exposure, optics or transparency stack at one level (M16 with two cameras: sky noise 0.52 -> 0.31). Frames through cloud lose weight by their noise variance; adaptive weights fall back to static ones when their correlations say nothing.
+- Registration composes anchor warps in the right order (frames only an anchor could place are now found, others no longer sit pixels off) and no longer rejects frames right after a meridian flip.
+- Optional static defect map in CFA sensor space repairs fixed hot and cold pixels in every frame.
+- Denoise and HMS follow the real coverage: under-covered stack edges become much quieter while the core stays bit-identical; local contrast no longer burns out bright cores.
+- Saturated star and nebula cores no longer turn magenta or violet after PCC: clipped pixels take the colour of their unclipped surroundings (`pcc.highlight_protection`, on by default).
+- Breaking: `hypermetric_stretch.large_scale_contrast` is removed (migrated with a warning); `reconstruction.drizzle.output_scale` accepts only 1. Clip bounds 5/5 and new reference profiles for M42, M31 and IC434.
+- Faster SOURCE_QUALITY_MAPS, PCC and SAMPLING_GEOMETRY with identical output, German report texts, and a macOS build fix.
+
 ## v0.5.2 (2026-11-24)
 
 **Pipeline denoise that keeps stars sharp, path checks before runs, code audit and frontend redesign:**
