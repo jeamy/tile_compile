@@ -1,6 +1,8 @@
 ## Changelog
 
-### (unreleased)
+### (2026-12-18)
+
+**v0.5.4 — Annotated preview with verified stars, PCC highlight protection for single-channel plateaus:**
 
 **PCC highlight protection:**
 

@@ -1,5 +1,13 @@
 # Release Notes
 
+## v0.5.4 (2026-12-18)
+
+**Annotated preview with verified stars, PCC highlight protection for single-channel plateaus:**
+
+- New `outputs/annotated_preview.jpg` after HMS (`annotation`, on by default, needs a WCS): deep-sky objects, the brightest stars with name and magnitude and the faintest stars, beside a panel with the main image data (instrument, frames, scale, field, centre, rotation, background, noise, FWHM, position check, PCC).
+- Every star shown is verified: a bright star only where the image has its core at the catalog position, a faint star only when its position (2 px) and its measured brightness agree with Gaia. The same check on inverted images verifies no star. There is no star count: in a drizzled stack the noise is correlated, and most detections at a naive S/N 5 were noise.
+- PCC highlight protection also catches a white level that only one channel shows as a plateau (pink star cores on M45); other tested stacks stay bit-identical.
+
 ## v0.5.3 (2026-12-18)
 
 **Photometric scale per frame, registration fixes, static defect map, quieter stack edges, PCC highlight protection:**

@@ -9,9 +9,9 @@ Von [GitHub Releases](https://github.com/jeamy/tile_compile/releases) herunterla
 ```bash
 # Linux (GUI3 mit Web-Oberfläche)
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.5.3.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.5.4.zip
 unzip tile_compile.zip
-cd tile_compile_gui3-linux-v0.5.3
+cd tile_compile_gui3-linux-v0.5.4
 
 # GUI3 starten (Browser öffnet sich automatisch)
 ./start_gui3.sh  # http://127.0.0.1:8080/ui/

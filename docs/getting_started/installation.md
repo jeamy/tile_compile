@@ -18,11 +18,11 @@ Download ready-to-use binaries from [GitHub Releases](https://github.com/jeamy/t
 ```bash
 # Download latest release
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.5.3.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.5.4.zip
 
 # Extract
 unzip tile_compile.zip
-cd tile_compile_gui3-linux-v0.5.3
+cd tile_compile_gui3-linux-v0.5.4
 
 # Start GUI3 (browser opens automatically)
 ./start_gui3.sh  # http://127.0.0.1:8080/ui/
@@ -33,11 +33,11 @@ cd tile_compile_gui3-linux-v0.5.3
 ```bash
 # Apple Silicon
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-apple-v0.5.3.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-apple-v0.5.4.zip
 
 # Or Intel
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-intel-v0.5.3.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-intel-v0.5.4.zip
 
 unzip tile_compile.zip
 cd tile_compile_gui3-macos-*/
@@ -48,7 +48,7 @@ cd tile_compile_gui3-macos-*/
 
 ### Windows
 
-1. Download `tile_compile_gui3-windows-v0.5.3.zip`
+1. Download `tile_compile_gui3-windows-v0.5.4.zip`
 2. Extract to desired location
 3. Run:
    ```cmd
