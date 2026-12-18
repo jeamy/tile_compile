@@ -240,6 +240,9 @@ pcc:
   sigma_clip: 2.5
   background_model: plane
   background_neutralization_mode: always
+  highlight_protection: auto
+  highlight_knee: 0.85
+  highlight_color: ring
   radii_mode: auto_fwhm
   aperture_fwhm_mult: 1.8
   annulus_inner_fwhm_mult: 3

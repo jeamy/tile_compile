@@ -221,6 +221,9 @@ pcc:
   chroma_strength: 1
   enabled: false
   k_max: 3.2
+  highlight_protection: auto
+  highlight_knee: 0.85
+  highlight_color: ring
   mag_bright_limit: 6
   mag_limit: 14
   max_condition_number: 3

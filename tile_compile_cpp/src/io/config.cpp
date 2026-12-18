@@ -1023,6 +1023,12 @@ Config Config::from_yaml(const YAML::Node &node) {
     if (yaml_has_value(p["background_neutralization_mode"]))
       cfg.pcc.background_neutralization_mode =
           p["background_neutralization_mode"].as<std::string>();
+    if (yaml_has_value(p["highlight_protection"]))
+      cfg.pcc.highlight_protection = p["highlight_protection"].as<std::string>();
+    if (yaml_has_value(p["highlight_knee"]))
+      cfg.pcc.highlight_knee = p["highlight_knee"].as<float>();
+    if (yaml_has_value(p["highlight_color"]))
+      cfg.pcc.highlight_color = p["highlight_color"].as<std::string>();
   }
 
   if (node["hypermetric_stretch"]) {
@@ -1487,6 +1493,9 @@ YAML::Node Config::to_yaml() const {
   node["pcc"]["k_max"] = pcc.k_max;
   node["pcc"]["background_neutralization_mode"] =
       pcc.background_neutralization_mode;
+  node["pcc"]["highlight_protection"] = pcc.highlight_protection;
+  node["pcc"]["highlight_knee"] = pcc.highlight_knee;
+  node["pcc"]["highlight_color"] = pcc.highlight_color;
 
   node["hypermetric_stretch"]["enabled"] = hypermetric_stretch.enabled;
   node["hypermetric_stretch"]["require_successful_pcc"] =
@@ -2319,6 +2328,15 @@ void Config::validate() const {
       pcc.background_neutralization_mode != "off") {
     throw ValidationError(
         "pcc.background_neutralization_mode must be 'always', 'auto', or 'off'");
+  }
+  if (pcc.highlight_protection != "auto" && pcc.highlight_protection != "off") {
+    throw ValidationError("pcc.highlight_protection must be 'auto' or 'off'");
+  }
+  if (!(pcc.highlight_knee > 0.5f && pcc.highlight_knee < 0.99f)) {
+    throw ValidationError("pcc.highlight_knee must be in (0.5, 0.99)");
+  }
+  if (pcc.highlight_color != "ring" && pcc.highlight_color != "neutral") {
+    throw ValidationError("pcc.highlight_color must be 'ring' or 'neutral'");
   }
 
   if (hypermetric_stretch.mode != "ready_to_use" &&

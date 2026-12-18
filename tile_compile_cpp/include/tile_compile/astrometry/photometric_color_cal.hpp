@@ -66,6 +66,30 @@ struct PCCConfig {
     double chroma_strength = 1.00;
     double k_max = 3.20;
     std::string background_neutralization_mode = "auto"; // always | auto | off
+
+    // Highlight protection after the apply: pixels at the sensor's white
+    // level carry no colour (one channel clipped, the others still rising),
+    // and the PCC gains turn them into a colour cast (Canon M42 core
+    // magenta, R x1.31, B x1.56 on a clipped G). auto: the white level is
+    // found as a plateau near the top of each channel's histogram in the
+    // input; without one (two channels agreeing within 3 %) nothing changes.
+    // Pixels whose input reaches `highlight_knee` of the white level in any
+    // channel are blended towards `highlight_color` at the same luminance;
+    // all others stay bit-identical.
+    // Above the knee: ring = the chroma of the unclipped pixels around the
+    // clipped area at the pixel's luminance, neutral = grey at it.
+    std::string highlight_protection = "auto"; // auto | off
+    double highlight_knee = 0.85;              // (0.5, 0.99)
+    std::string highlight_color = "ring";      // ring | neutral
+};
+
+// White level of the input, one per channel (detail::detect_white_level).
+struct WhiteLevel {
+    bool found = false;
+    std::array<double, 3> level = {{0.0, 0.0, 0.0}};
+    std::array<int, 3> plateau_pixels = {{0, 0, 0}};
+    int channels_detected = 0;  // channels with a plateau of their own
+    int channels_agreeing = 0;  // of those, within 3 % of their median
 };
 
 // PCC result
@@ -84,6 +108,14 @@ struct PCCResult {
     // modes, whose gain depends on the pixel.
     bool   applied_linear_valid = false;
     ColorMatrix applied_linear = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    // Highlight protection: off | no_white_level | applied. applied_linear
+    // is kept valid: the protection changes only pixels at and just around
+    // the white level, where the image is a flat plateau that a post-stack
+    // denoise pass barely changes (not measured on a run with denoise on).
+    std::string highlight_protection = "off";
+    WhiteLevel white_level;
+    long long highlight_pixels = 0;      // pixels changed (weight > 0)
+    long long highlight_full_pixels = 0; // pixels made fully neutral
     bool   success;
     std::string error_message;
 };

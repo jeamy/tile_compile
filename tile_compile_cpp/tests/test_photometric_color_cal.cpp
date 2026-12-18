@@ -4,6 +4,7 @@
 #include "tile_compile/astrometry/detail/photometric_color_cal_detail.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -129,4 +130,180 @@ TEST_CASE("PCC aperture flux accepts a valid star on a low sloped background") {
 
   REQUIRE(flux > 0.0);
   REQUIRE(flux == Catch::Approx(10.0).margin(0.05));
+}
+
+namespace {
+
+// 200x200 frame: background 100 with a little noise, 3000 pixels of a
+// falling stellar tail (log-uniform 150..3900) and, where `clip` is set for
+// a channel, 300 pixels at the white level 4000 (+-0.1 %).
+struct SaturationImage {
+  Matrix2Df R = Matrix2Df(200, 200);
+  Matrix2Df G = Matrix2Df(200, 200);
+  Matrix2Df B = Matrix2Df(200, 200);
+
+  explicit SaturationImage(std::array<bool, 3> clip) {
+    unsigned state = 12345u;
+    auto next = [&]() {
+      state = state * 1664525u + 1013904223u;
+      return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
+    };
+    Matrix2Df *ch[3] = {&R, &G, &B};
+    for (int y = 0; y < 200; ++y)
+      for (int x = 0; x < 200; ++x)
+        for (int c = 0; c < 3; ++c)
+          (*ch[c])(y, x) = 100.0f + 4.0f * (next() - 0.5f);
+    for (int i = 0; i < 3000; ++i) {
+      const int p = 1000 + i;
+      const float v = 150.0f * std::pow(3900.0f / 150.0f, next());
+      for (int c = 0; c < 3; ++c) (*ch[c])(p / 200, p % 200) = v * (0.8f + 0.1f * c);
+    }
+    for (int i = 0; i < 300; ++i) {
+      const int p = 20000 + i;
+      for (int c = 0; c < 3; ++c) {
+        if (clip[c]) (*ch[c])(p / 200, p % 200) = 4000.0f * (1.0f + 0.002f * (next() - 0.5f));
+      }
+    }
+  }
+};
+
+} // namespace
+
+TEST_CASE("PCC highlight protection finds the white level as a plateau in every channel") {
+  SaturationImage img({true, true, true});
+  std::vector<uint8_t> mask(200 * 200, 1);
+  const auto white =
+      tile_compile::astrometry::detail::detect_white_level(img.R, img.G, img.B, &mask);
+  REQUIRE(white.found);
+  REQUIRE(white.channels_detected == 3);
+  REQUIRE(white.channels_agreeing == 3);
+  for (int c = 0; c < 3; ++c) {
+    REQUIRE(white.level[c] == Catch::Approx(4000.0).epsilon(0.005));
+    REQUIRE(white.plateau_pixels[c] >= 300);
+  }
+}
+
+TEST_CASE("PCC highlight protection finds no white level without clipping or with one channel only") {
+  std::vector<uint8_t> mask(200 * 200, 1);
+  SaturationImage none({false, false, false});
+  REQUIRE_FALSE(tile_compile::astrometry::detail::detect_white_level(
+                    none.R, none.G, none.B, &mask)
+                    .found);
+  SaturationImage one({false, true, false});
+  const auto white = tile_compile::astrometry::detail::detect_white_level(
+      one.R, one.G, one.B, &mask);
+  REQUIRE_FALSE(white.found);
+  REQUIRE(white.channels_detected == 1);
+}
+
+TEST_CASE("PCC highlight protection takes the agreeing channels' level for a channel without a plateau") {
+  std::vector<uint8_t> mask(200 * 200, 1);
+  SaturationImage two({true, true, false});
+  const auto white = tile_compile::astrometry::detail::detect_white_level(
+      two.R, two.G, two.B, &mask);
+  REQUIRE(white.found);
+  REQUIRE(white.channels_agreeing == 2);
+  REQUIRE(white.level[2] == Catch::Approx(0.5 * (white.level[0] + white.level[1])));
+}
+
+namespace {
+
+// 40x40: a uniform unclipped field (input t = 0.5) of colour (1.2, 0.9, 1.1)
+// relative to its luminance, with a clipped 12x12 block in the middle (input
+// green at the white level) that the PCC gains turned magenta.
+struct ClippedBlock {
+  Matrix2Df R_in = Matrix2Df(40, 40), G_in = Matrix2Df(40, 40), B_in = Matrix2Df(40, 40);
+  Matrix2Df R = Matrix2Df(40, 40), G = Matrix2Df(40, 40), B = Matrix2Df(40, 40);
+  ClippedBlock() {
+    for (int y = 0; y < 40; ++y)
+      for (int x = 0; x < 40; ++x) {
+        const bool clipped = y >= 14 && y < 26 && x >= 14 && x < 26;
+        G_in(y, x) = clipped ? 4000.0f : 2000.0f;
+        R_in(y, x) = clipped ? 3000.0f : 2000.0f * 1.2f / 0.9f / 1.31f;
+        B_in(y, x) = clipped ? 2600.0f : 2000.0f * 1.1f / 0.9f / 1.56f;
+        R(y, x) = R_in(y, x) * 1.31f;
+        G(y, x) = G_in(y, x);
+        B(y, x) = B_in(y, x) * 1.56f;
+      }
+  }
+};
+
+tile_compile::astrometry::WhiteLevel white_4000() {
+  tile_compile::astrometry::WhiteLevel white;
+  white.found = true;
+  white.level = {{4000.0, 4000.0, 4000.0}};
+  return white;
+}
+
+} // namespace
+
+TEST_CASE("PCC highlight protection neutralizes clipped pixels at their luminance and leaves the rest bit-identical") {
+  ClippedBlock img;
+  const Matrix2Df R0 = img.R, G0 = img.G, B0 = img.B;
+  long long changed = 0, full = 0;
+  tile_compile::astrometry::detail::protect_saturated_highlights(
+      img.R, img.G, img.B, img.R_in, img.G_in, img.B_in, white_4000(), 0.85,
+      nullptr, &changed, &full, "neutral");
+  REQUIRE(changed > 144);   // the block and its smoothed edge
+  REQUIRE(full >= 144);     // the whole block, its rim included
+  for (int y = 0; y < 40; ++y)
+    for (int x = 0; x < 40; ++x) {
+      const bool far = y < 9 || y >= 31 || x < 9 || x >= 31;
+      if (far) {
+        REQUIRE(img.R(y, x) == R0(y, x));
+        REQUIRE(img.G(y, x) == G0(y, x));
+        REQUIRE(img.B(y, x) == B0(y, x));
+      }
+      // Luminance kept everywhere.
+      const float Y0 = 0.2126f * R0(y, x) + 0.7152f * G0(y, x) + 0.0722f * B0(y, x);
+      REQUIRE(0.2126f * img.R(y, x) + 0.7152f * img.G(y, x) + 0.0722f * img.B(y, x) ==
+              Catch::Approx(Y0).epsilon(1e-5));
+    }
+  const float Yc = 0.2126f * R0(20, 20) + 0.7152f * G0(20, 20) + 0.0722f * B0(20, 20);
+  REQUIRE(img.R(20, 20) == Catch::Approx(Yc));
+  REQUIRE(img.G(20, 20) == Catch::Approx(Yc));
+  REQUIRE(img.B(20, 20) == Catch::Approx(Yc));
+}
+
+TEST_CASE("PCC highlight protection gives clipped pixels the chroma of the unclipped ring around them") {
+  ClippedBlock img;
+  const Matrix2Df R0 = img.R, G0 = img.G, B0 = img.B;
+  tile_compile::astrometry::detail::protect_saturated_highlights(
+      img.R, img.G, img.B, img.R_in, img.G_in, img.B_in, white_4000(), 0.85,
+      nullptr, nullptr, nullptr, "ring");
+  // The ring's colour relative to its luminance.
+  const float Yr = 0.2126f * R0(2, 2) + 0.7152f * G0(2, 2) + 0.0722f * B0(2, 2);
+  const float cr = R0(2, 2) / Yr, cg = G0(2, 2) / Yr, cb = B0(2, 2) / Yr;
+  const float Yc = 0.2126f * R0(20, 20) + 0.7152f * G0(20, 20) + 0.0722f * B0(20, 20);
+  REQUIRE(img.R(20, 20) == Catch::Approx(Yc * cr).epsilon(1e-4));
+  REQUIRE(img.G(20, 20) == Catch::Approx(Yc * cg).epsilon(1e-4));
+  REQUIRE(img.B(20, 20) == Catch::Approx(Yc * cb).epsilon(1e-4));
+  REQUIRE(img.R(2, 2) == R0(2, 2));
+}
+
+TEST_CASE("PCC highlight protection rejects a plateau with more pixels above it than on it") {
+  // A bump at 1000 in the stellar tail with the tail continuing to 3900 above
+  // it, in two channels: not a white level.
+  Matrix2Df R(200, 200), G(200, 200), B(200, 200);
+  unsigned state = 777u;
+  auto next = [&]() {
+    state = state * 1664525u + 1013904223u;
+    return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
+  };
+  for (int y = 0; y < 200; ++y)
+    for (int x = 0; x < 200; ++x) {
+      R(y, x) = G(y, x) = B(y, x) = 100.0f + 4.0f * (next() - 0.5f);
+    }
+  for (int i = 0; i < 3000; ++i) {
+    const int p = 1000 + i;
+    const float v = 150.0f * std::pow(3900.0f / 150.0f, next());
+    R(p / 200, p % 200) = G(p / 200, p % 200) = B(p / 200, p % 200) = v;
+  }
+  for (int i = 0; i < 60; ++i) {
+    const int p = 20000 + i;
+    R(p / 200, p % 200) = G(p / 200, p % 200) = 1000.0f * (1.0f + 0.002f * (next() - 0.5f));
+  }
+  std::vector<uint8_t> mask(200 * 200, 1);
+  REQUIRE(tile_compile::astrometry::detail::detect_channel_white_plateau(R, &mask) == 0.0);
+  REQUIRE_FALSE(tile_compile::astrometry::detail::detect_white_level(R, G, B, &mask).found);
 }

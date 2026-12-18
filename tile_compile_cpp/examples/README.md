@@ -47,6 +47,13 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   photometric scale brings up together with their noise, lose weight
   instead of reaching the upper clamp; `full` also raises quieter frames
   and was worse on M16, `off` keeps the plain index),
+  `pcc.highlight_protection: auto` with `pcc.highlight_knee: 0.85` and
+  `pcc.highlight_color: ring` (default since 2026-12-18; finds the sensor's
+  white level as a plateau in the PCC input and gives clipped cores the
+  colour of their unclipped surroundings at the same luminance instead of
+  letting the PCC gains turn them magenta; `neutral` makes them grey;
+  without a plateau, and away from clipped areas, the image stays
+  bit-identical; `off` disables it),
   `reconstruction.drizzle.output_scale: 1` (the only value: the forward
   drizzle v2 delivery stores on the native grid, validation refuses 2),
   `runtime_limits.memory_budget: 16384`.

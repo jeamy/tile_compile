@@ -935,6 +935,26 @@ properties:
         description: 'Background neutralization mode, independent of chroma_strength and matrix type. always = always neutralize background after PCC. auto = fully neutralize a spatially coherent global color cast while attenuating locally varying nebulosity or field structure. off = preserve per-channel backgrounds.
           Default: auto.'
         default: auto
+      highlight_protection:
+        type: string
+        enum:
+        - auto
+        - 'off'
+        description: 'Highlight protection after the PCC apply. Pixels at the sensor''s white level carry no colour (one channel clipped, the others still rising); the PCC gains turn them into a colour cast (e.g. a magenta core when green clips first). auto = find the white level as a plateau near the top of each channel''s histogram in the PCC input (at least two channels agreeing within 3 %) and blend pixels whose input reaches highlight_knee of it in any channel towards highlight_color at the same luminance; without a plateau nothing changes. off = no protection. Pixels below the knee stay bit-identical. Default: auto.'
+        default: auto
+      highlight_knee:
+        type: number
+        exclusiveMinimum: 0.5
+        exclusiveMaximum: 0.99
+        description: 'Fraction of the white level at which highlight protection starts (pcc.highlight_protection = auto). The blend weight rises as a smoothstep from 0 at the knee to 1 at the white level (fully neutral). Range (0.5, 0.99). Default: 0.85.'
+        default: 0.85
+      highlight_color:
+        type: string
+        enum:
+        - ring
+        - neutral
+        description: 'Target colour of highlight protection above the knee. ring = the chroma of the unclipped pixels around the clipped area (smallest window of radius 4, 16, 64 or 256 px in which they make up at least 5 %), at the pixel''s luminance; neutral where none are near. neutral = grey at the pixel''s luminance. Default: ring.'
+        default: ring
       source:
         type: string
         enum:

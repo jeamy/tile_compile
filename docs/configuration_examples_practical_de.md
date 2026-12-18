@@ -241,9 +241,21 @@ pcc:
   chroma_strength: 1.0
   background_neutralization_mode: auto  # always | auto | off
   k_max: 3.2
+  highlight_protection: auto   # auto | off
+  highlight_knee: 0.85
+  highlight_color: ring        # ring | neutral
 ```
 
 `chroma_strength` begrenzt die PCC-Farb-Gains, nicht die Hintergrundneutralisierung. `auto` neutralisiert einen raeumlich kohaerenten globalen Farbstich vollstaendig, schuetzt aber lokal variierende Nebel- oder Feldfarbe.
+
+**Gesaettigte Kerne (Schutz nach PCC):** Ein Kern, in dem ein Kanal am Weisspunkt abschneidet (meist Gruen zuerst), hat keine echte Farbe mehr; die PCC-Gains faerben ihn sonst magenta. `highlight_protection: auto` findet den Weisspunkt selbst als Plateau im Histogramm und gibt nur Pixel ab `highlight_knee` des Weisspunkts bei gleicher Luminanz die Farbe ihrer nicht abgeschnittenen Umgebung (`highlight_color: ring`) oder Grau (`neutral`). Ohne Clipping bleibt alles bitgleich.
+
+```yaml
+pcc:
+  highlight_protection: auto   # auto | off
+  highlight_knee: 0.85         # (0.5, 0.99): kleiner = weicherer Uebergang in den Halo
+  highlight_color: ring        # ring | neutral
+```
 
 ---
 

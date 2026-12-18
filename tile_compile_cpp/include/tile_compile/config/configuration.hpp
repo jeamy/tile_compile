@@ -734,6 +734,10 @@ struct PCCConfig {
   float chroma_strength = 1.00f;
   float k_max = 3.20f;
   std::string background_neutralization_mode = "auto"; // always | auto | off
+  // Saturated cores after the apply (astrometry::PCCConfig): auto | off.
+  std::string highlight_protection = "auto";
+  float highlight_knee = 0.85f; // (0.5, 0.99)
+  std::string highlight_color = "ring"; // ring | neutral
 };
 
 struct HyperMetricStretchConfig {

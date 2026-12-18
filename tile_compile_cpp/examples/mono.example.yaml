@@ -208,6 +208,9 @@ pcc:
   apply_attenuation: true
   chroma_strength: 0.7
   k_max: 2.4
+  highlight_protection: auto # auto|off: gesaettigte Kerne nach PCC neutral statt farbstichig
+  highlight_knee: 0.85 # Anteil des Weisspunkts, ab dem der Schutz greift
+  highlight_color: ring # ring|neutral: Farbe der nicht abgeschnittenen Umgebung oder Grau
   max_condition_number: 3
   max_residual_rms: 0.5
 

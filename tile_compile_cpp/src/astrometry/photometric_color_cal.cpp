@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -2223,6 +2224,268 @@ void apply_color_matrix(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
 /// @details Part of photometric color calibration, aperture photometry, background neutralization, and color-matrix fitting; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
+double detail::detect_channel_white_plateau(const Matrix2Df &X,
+                                            const std::vector<uint8_t> *mask,
+                                            int *plateau_pixels) {
+    if (plateau_pixels) *plateau_pixels = 0;
+    const int rows = X.rows();
+    const int cols = X.cols();
+    const size_t n = static_cast<size_t>(rows) * static_cast<size_t>(cols);
+    const bool use_mask = mask != nullptr && mask->size() == n;
+    std::vector<float> v;
+    v.reserve(n);
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            const size_t p = static_cast<size_t>(y) * cols + x;
+            if (use_mask && (*mask)[p] == 0) continue;
+            const float val = X(y, x);
+            if (std::isfinite(val) && val > 0.0f) v.push_back(val);
+        }
+    }
+    if (v.size() < 1000) return 0.0;
+    const size_t k99 = static_cast<size_t>(0.99 * static_cast<double>(v.size()));
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k99), v.end());
+    std::vector<float> top(v.begin() + static_cast<std::ptrdiff_t>(k99), v.end());
+    const double lo = static_cast<double>(top.front());
+    const double hi = static_cast<double>(*std::max_element(top.begin(), top.end()));
+    if (!(lo > 0.0) || !(hi > lo * 1.0001)) return 0.0;
+
+    constexpr int kBins = 400;
+    const double log_span = std::log(hi / lo);
+    auto bin_of = [&](double val) {
+        int b = static_cast<int>(std::floor(kBins * std::log(val / lo) / log_span));
+        return std::clamp(b, 0, kBins - 1);
+    };
+    auto edge = [&](int i) { return lo * std::exp(log_span * i / kBins); };
+    std::vector<int> h(kBins, 0);
+    for (float val : top) ++h[bin_of(val)];
+
+    int best = -1;
+    int best_count = 0;
+    std::vector<int> window;
+    for (int k = 24; k < kBins; ++k) {
+        if (h[k] < 30 || h[k] <= best_count) continue;
+        window.assign(h.begin() + (k - 24), h.begin() + (k - 4));
+        std::nth_element(window.begin(), window.begin() + 10, window.end());
+        // Median of 20 values: the mean of the 10th and 11th.
+        const int upper = window[10];
+        const int lower = *std::max_element(window.begin(), window.begin() + 10);
+        const double below = 0.5 * (lower + upper);
+        if (h[k] >= 8.0 * std::max(below, 1.0)) {
+            best = k;
+            best_count = h[k];
+        }
+    }
+    if (best < 0) return 0.0;
+    // The plateau may be the maximum itself (nothing above the clip): its
+    // bin is then the last one, and the selection reaches the maximum.
+    const double a = edge(best - 1);
+    const double b = best + 2 >= kBins ? std::numeric_limits<double>::infinity()
+                                       : edge(best + 2);
+    std::vector<float> sel;
+    for (float val : top) {
+        if (val >= a && val < b) sel.push_back(val);
+    }
+    if (sel.empty()) return 0.0;
+    const size_t mid = sel.size() / 2;
+    std::nth_element(sel.begin(), sel.begin() + static_cast<std::ptrdiff_t>(mid), sel.end());
+    double level = sel[mid];
+    if (sel.size() % 2 == 0) {
+        const float below_mid = *std::max_element(sel.begin(), sel.begin() + static_cast<std::ptrdiff_t>(mid));
+        level = 0.5 * (level + below_mid);
+    }
+    const long long on_plateau = std::count_if(
+        top.begin(), top.end(), [&](float val) {
+            return val >= 0.99 * level && val <= 1.01 * level;
+        });
+    const long long above = std::count_if(
+        top.begin(), top.end(), [&](float val) { return val > 1.02 * level; });
+    // A clip has (almost) nothing above it; a bump in the stellar tail with
+    // more pixels above than on it is not a white level (M16 R: 691 with
+    // 301 pixels above and 128 on it).
+    if (above > on_plateau) return 0.0;
+    if (plateau_pixels) *plateau_pixels = static_cast<int>(on_plateau);
+    return level;
+}
+
+WhiteLevel detail::detect_white_level(const Matrix2Df &R, const Matrix2Df &G,
+                                      const Matrix2Df &B,
+                                      const std::vector<uint8_t> *mask) {
+    WhiteLevel out;
+    std::array<double, 3> found{};
+    const Matrix2Df *ch[3] = {&R, &G, &B};
+    std::vector<double> levels;
+    for (int c = 0; c < 3; ++c) {
+        found[c] = detect_channel_white_plateau(*ch[c], mask, &out.plateau_pixels[c]);
+        if (found[c] > 0.0) levels.push_back(found[c]);
+    }
+    out.channels_detected = static_cast<int>(levels.size());
+    if (levels.size() < 2) return out;
+    std::sort(levels.begin(), levels.end());
+    const double med = levels.size() == 2 ? 0.5 * (levels[0] + levels[1])
+                                          : levels[levels.size() / 2];
+    std::vector<double> agreeing;
+    for (double l : levels) {
+        if (std::abs(l / med - 1.0) <= 0.03) agreeing.push_back(l);
+    }
+    out.channels_agreeing = static_cast<int>(agreeing.size());
+    if (agreeing.size() < 2) return out;
+    std::sort(agreeing.begin(), agreeing.end());
+    const double common = agreeing.size() == 2 ? 0.5 * (agreeing[0] + agreeing[1])
+                                               : agreeing[agreeing.size() / 2];
+    for (int c = 0; c < 3; ++c) {
+        const bool agrees = found[c] > 0.0 && std::abs(found[c] / med - 1.0) <= 0.03;
+        out.level[c] = agrees ? found[c] : common;
+    }
+    out.found = true;
+    return out;
+}
+
+void detail::protect_saturated_highlights(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
+                                          const Matrix2Df &R_in, const Matrix2Df &G_in,
+                                          const Matrix2Df &B_in,
+                                          const WhiteLevel &white, double knee,
+                                          const std::vector<uint8_t> *mask,
+                                          long long *changed, long long *full,
+                                          const std::string &color) {
+    long long n_changed = 0;
+    long long n_full = 0;
+    if (changed) *changed = 0;
+    if (full) *full = 0;
+    const int rows = R.rows();
+    const int cols = R.cols();
+    const bool dims_ok = white.found && rows > 0 && cols > 0 &&
+                         G.rows() == rows && B.rows() == rows &&
+                         G.cols() == cols && B.cols() == cols &&
+                         R_in.rows() == rows && G_in.rows() == rows && B_in.rows() == rows &&
+                         R_in.cols() == cols && G_in.cols() == cols && B_in.cols() == cols &&
+                         white.level[0] > 0.0 && white.level[1] > 0.0 && white.level[2] > 0.0 &&
+                         knee > 0.0 && knee < 1.0;
+    if (!dims_ok) return;
+    const size_t n = static_cast<size_t>(rows) * static_cast<size_t>(cols);
+    std::vector<uint8_t> inside(n, 1);
+    if (mask != nullptr && mask->size() == n) inside = *mask;
+
+    // t = max_c in_c / level_c, taken as the 5x5 maximum and then averaged
+    // over 5x5: the weight does not flip between neighbours on the noisy
+    // edge of a clipped area, and the transition lies outside it (every
+    // pixel with t >= 1 keeps weight 1).
+    const float inv[3] = {static_cast<float>(1.0 / white.level[0]),
+                          static_cast<float>(1.0 / white.level[1]),
+                          static_cast<float>(1.0 / white.level[2])};
+    std::vector<float> t_raw(n, 0.0f);
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            const size_t p = static_cast<size_t>(y) * cols + x;
+            const float ri = R_in(y, x), gi = G_in(y, x), bi = B_in(y, x);
+            if (inside[p] == 0 || !(std::isfinite(ri) && std::isfinite(gi) && std::isfinite(bi))) {
+                inside[p] = 0;
+                continue;
+            }
+            t_raw[p] = std::max({ri * inv[0], gi * inv[1], bi * inv[2]});
+        }
+    }
+    std::vector<float> t_max(n, 0.0f);
+    {
+        std::vector<float> tmp(n, 0.0f);
+        for (int y = 0; y < rows; ++y)
+            for (int x = 0; x < cols; ++x) {
+                float m = 0.0f;
+                for (int dx = std::max(0, x - 2); dx <= std::min(cols - 1, x + 2); ++dx)
+                    m = std::max(m, t_raw[static_cast<size_t>(y) * cols + dx]);
+                tmp[static_cast<size_t>(y) * cols + x] = m;
+            }
+        for (int y = 0; y < rows; ++y)
+            for (int x = 0; x < cols; ++x) {
+                float m = 0.0f;
+                for (int dy = std::max(0, y - 2); dy <= std::min(rows - 1, y + 2); ++dy)
+                    m = std::max(m, tmp[static_cast<size_t>(dy) * cols + x]);
+                t_max[static_cast<size_t>(y) * cols + x] = m;
+            }
+    }
+    const std::vector<float> t = box_blur_with_valid_mask(t_max, inside, rows, cols, 2);
+    const float k = static_cast<float>(knee);
+    std::vector<uint8_t> affected(n, 0);
+    bool any = false;
+    for (size_t p = 0; p < n; ++p) {
+        if (inside[p] != 0 && t[p] > k) {
+            affected[p] = 1;
+            any = true;
+        }
+    }
+    if (!any) return;
+
+    // Target chroma (c_r, c_g, c_b with Rec.709 luminance 1). neutral: 1,1,1.
+    // ring: the measured chroma of the unclipped pixels around the clipped
+    // area (t <= knee, after the PCC apply), from the smallest box (radius
+    // 4, 16, 64, 256) in which they cover at least 5 %: what a raw
+    // converter's highlight reconstruction does, interpolated from measured
+    // neighbours. Pixels with no such neighbours fall back to neutral.
+    std::vector<float> cr, cg, cb;
+    const bool ring = color == "ring";
+    if (ring) {
+        std::vector<float> pr(n, 0.0f), pg(n, 0.0f), pb(n, 0.0f), ind(n, 0.0f);
+        std::vector<uint8_t> source(n, 0);
+        const std::vector<uint8_t> all(n, 1);
+        for (int y = 0; y < rows; ++y) {
+            for (int x = 0; x < cols; ++x) {
+                const size_t p = static_cast<size_t>(y) * cols + x;
+                if (inside[p] == 0 || affected[p] != 0 || t_raw[p] > k) continue;
+                const float r = R(y, x), g = G(y, x), b = B(y, x);
+                const float Y = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                if (!(std::isfinite(Y) && Y > 0.0f && r >= 0.0f && g >= 0.0f && b >= 0.0f)) continue;
+                pr[p] = r / Y;
+                pg[p] = g / Y;
+                pb[p] = b / Y;
+                ind[p] = 1.0f;
+                source[p] = 1;
+            }
+        }
+        cr.assign(n, 1.0f);
+        cg.assign(n, 1.0f);
+        cb.assign(n, 1.0f);
+        std::vector<uint8_t> done(n, 0);
+        for (int radius : {4, 16, 64, 256}) {
+            const std::vector<float> frac = box_blur_with_valid_mask(ind, all, rows, cols, radius);
+            const std::vector<float> br = box_blur_with_valid_mask(pr, source, rows, cols, radius);
+            const std::vector<float> bg = box_blur_with_valid_mask(pg, source, rows, cols, radius);
+            const std::vector<float> bb = box_blur_with_valid_mask(pb, source, rows, cols, radius);
+            for (size_t p = 0; p < n; ++p) {
+                if (affected[p] == 0 || done[p] != 0 || frac[p] < 0.05f) continue;
+                const float Yc = 0.2126f * br[p] + 0.7152f * bg[p] + 0.0722f * bb[p];
+                if (!(std::isfinite(Yc) && Yc > 0.0f)) continue;
+                cr[p] = br[p] / Yc;
+                cg[p] = bg[p] / Yc;
+                cb[p] = bb[p] / Yc;
+                done[p] = 1;
+            }
+        }
+    }
+
+    const float inv_span = 1.0f / (1.0f - k);
+    for (int y = 0; y < rows; ++y) {
+        for (int x = 0; x < cols; ++x) {
+            const size_t p = static_cast<size_t>(y) * cols + x;
+            if (affected[p] == 0) continue;
+            const float r = R(y, x), g = G(y, x), b = B(y, x);
+            if (!(std::isfinite(r) && std::isfinite(g) && std::isfinite(b))) continue;
+            const float u = std::min(1.0f, (t[p] - k) * inv_span);
+            const float w = u * u * (3.0f - 2.0f * u);
+            const float Y = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            const float tr = ring ? Y * cr[p] : Y;
+            const float tg = ring ? Y * cg[p] : Y;
+            const float tb = ring ? Y * cb[p] : Y;
+            R(y, x) = r + w * (tr - r);
+            G(y, x) = g + w * (tg - g);
+            B(y, x) = b + w * (tb - b);
+            ++n_changed;
+            if (u >= 1.0f) ++n_full;
+        }
+    }
+    if (changed) *changed = n_changed;
+    if (full) *full = n_full;
+}
+
 PCCResult run_pcc(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
                   const WCS &wcs,
                   const std::vector<GaiaStar> &catalog_stars,
@@ -2636,6 +2899,32 @@ PCCResult run_pcc(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
         }
         if (have_output_mask) {
             image::enforce_canvas_mask_on_rgb(R, G, B, config.output_valid_mask);
+        }
+        if (config.highlight_protection == "auto") {
+            result.white_level =
+                detail::detect_white_level(R_in, G_in, B_in, output_mask_ptr);
+            if (result.white_level.found) {
+                detail::protect_saturated_highlights(
+                    R, G, B, R_in, G_in, B_in, result.white_level,
+                    config.highlight_knee, output_mask_ptr,
+                    &result.highlight_pixels, &result.highlight_full_pixels,
+                    config.highlight_color);
+                result.highlight_protection = "applied";
+                std::cout << "[PCC] Highlight protection: white level R="
+                          << result.white_level.level[0]
+                          << " G=" << result.white_level.level[1]
+                          << " B=" << result.white_level.level[2]
+                          << " knee=" << config.highlight_knee
+                          << " color=" << config.highlight_color
+                          << " pixels=" << result.highlight_pixels
+                          << " (neutral " << result.highlight_full_pixels << ")"
+                          << std::endl;
+            } else {
+                result.highlight_protection = "no_white_level";
+                std::cout << "[PCC] Highlight protection: no white level (channels with a plateau "
+                          << result.white_level.channels_detected << ", agreeing "
+                          << result.white_level.channels_agreeing << ")" << std::endl;
+            }
         }
         std::cout << "[PCC] Color correction applied." << std::endl;
     } else {

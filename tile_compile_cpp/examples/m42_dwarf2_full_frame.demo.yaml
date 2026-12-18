@@ -240,6 +240,9 @@ pcc:
   apply_attenuation: true
   chroma_strength: 1
   k_max: 2.4
+  highlight_protection: auto
+  highlight_knee: 0.85
+  highlight_color: ring
   max_condition_number: 3
   max_residual_rms: 0.9
 hypermetric_stretch:

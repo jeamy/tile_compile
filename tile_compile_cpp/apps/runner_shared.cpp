@@ -1084,6 +1084,9 @@ astrometry::PCCConfig to_astrometry_pcc_config(const config::PCCConfig &src) {
   dst.chroma_strength = src.chroma_strength;
   dst.k_max = src.k_max;
   dst.background_neutralization_mode = src.background_neutralization_mode;
+  dst.highlight_protection = src.highlight_protection;
+  dst.highlight_knee = src.highlight_knee;
+  dst.highlight_color = src.highlight_color;
   return dst;
 }
 

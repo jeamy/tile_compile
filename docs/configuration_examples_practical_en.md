@@ -239,9 +239,21 @@ pcc:
   chroma_strength: 1.0
   background_neutralization_mode: auto  # always | auto | off
   k_max: 3.2
+  highlight_protection: auto   # auto | off
+  highlight_knee: 0.85
+  highlight_color: ring        # ring | neutral
 ```
 
 `chroma_strength` limits the PCC color gains, not background neutralization. `auto` fully neutralizes a spatially coherent global color cast while protecting locally varying nebulosity or field color.
+
+**Saturated cores (protection after PCC):** A core in which one channel clips at the white level (usually green first) has no true colour left; the PCC gains would otherwise turn it magenta. `highlight_protection: auto` finds the white level itself as a plateau in the histogram and gives only pixels from `highlight_knee` of the white level upwards the colour of their unclipped surroundings (`highlight_color: ring`) or grey (`neutral`) at the same luminance. Without clipping everything stays bit-identical.
+
+```yaml
+pcc:
+  highlight_protection: auto   # auto | off
+  highlight_knee: 0.85         # (0.5, 0.99): lower = softer transition into the halo
+  highlight_color: ring        # ring | neutral
+```
 
 ---
 

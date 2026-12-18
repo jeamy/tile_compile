@@ -1972,6 +1972,38 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 
 **Zweck:** Steuert die Hintergrundneutralisierung nach dem PCC-Apply unabhaengig von `chroma_strength` und vom Matrix-Typ. `always` erzwingt neutrale Hintergrund-Offsets, `off` erhaelt die kanalweisen Hintergrundwerte, und `auto` neutralisiert einen raeumlich kohaerenten globalen Farbstich vollstaendig, schwaecht die Korrektur bei lokal variierender Nebel-/Feldstruktur aber ab oder ueberspringt sie. Diagonale PCC-Gains werden um den jeweiligen Kanalhintergrund angewendet und neutralisieren ihn daher nicht implizit.
 
+### `pcc.highlight_protection`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `auto` |
+| **Erlaubte Werte** | `auto`, `off` |
+
+**Zweck:** Schutz gesaettigter Kerne nach dem PCC-Apply. Pixel am Weisspunkt des Sensors tragen keine Farbe mehr: ein Kanal ist abgeschnitten (meist Gruen zuerst), die anderen steigen noch. Die PCC-Gains machen daraus einen Farbstich, z. B. einen magentafarbenen Kern (Canon-M42: R x1.31, B x1.56 auf abgeschnittenem G). `auto` sucht den Weisspunkt in der PCC-Eingabe als Plateau nahe dem oberen Ende des Histogramms jedes Kanals (oberstes 1 %, 400 logarithmische Bins; ein Bin mit mindestens 30 Pixeln und dem 8-fachen Median der Bins darunter). Mindestens zwei Kanaele muessen innerhalb von 3 % uebereinstimmen; ein Kanal ohne eigenes Plateau uebernimmt deren Median. Pixel, deren Eingabe in irgendeinem Kanal `highlight_knee` des Weisspunkts erreicht (5x5-Maximum, dann 5x5-Mittel, damit der Uebergang ausserhalb des abgeschnittenen Bereichs liegt und am Rand nicht flackert), werden bei gleicher Rec.709-Luminanz zur Farbe `highlight_color` gemischt. Ein Kanal-Plateau, ueber dem mehr Pixel liegen (ueber 1.02x des Niveaus) als auf ihm (innerhalb 1 %), zaehlt nicht: ein Clip hat kaum etwas ueber sich. Ohne Plateau (kein Clipping, oder nur ein Kanal) aendert sich nichts. Alle Pixel unterhalb des Knies bleiben bitgleich, ebenso `outputs/stacked_rgb.fits` vor PCC. `off` schaltet den Schutz ab. Die Phase `PCC` meldet `highlight_protection` (`off`, `no_white_level`, `applied`), `white_level`, `white_level_plateau_pixels` (Pixel innerhalb 1 % des Niveaus), `highlight_pixels` und `highlight_neutral_pixels`.
+
+**Hinweis:** Die echte Farbe eines abgeschnittenen Kerns ist nicht messbar. `ring` setzt die gemessene Farbe der nicht abgeschnittenen Umgebung fort (Interpolation aus Nachbarn, wie die Highlight-Rekonstruktion eines Raw-Konverters); `neutral` setzt Grau. Der Schutz ist ein optionaler Post-PCC-Schritt im Sinne der Methodik (feature-gated) und laesst sich ueber einen PCC-Resume nachtraeglich aendern.
+
+### `pcc.highlight_knee`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | number |
+| **Default** | `0.85` |
+| **Bereich** | (0.5, 0.99) |
+
+**Zweck:** Anteil des Weisspunkts, ab dem `pcc.highlight_protection = auto` greift. Das Mischgewicht steigt als Smoothstep von 0 am Knie auf 1 am Weisspunkt (vollstaendig neutral). Kleinere Werte ziehen den Uebergang weiter in den Halo des Sterns hinein, groessere lassen teilweise gesaettigte Pixel farbig.
+
+### `pcc.highlight_color`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `ring` |
+| **Erlaubte Werte** | `ring`, `neutral` |
+
+**Zweck:** Zielfarbe von `pcc.highlight_protection` oberhalb des Knies. `ring` nimmt die Chroma (R/Y, G/Y, B/Y nach dem PCC-Apply) der nicht abgeschnittenen Pixel um den Bereich, gemittelt im kleinsten Fenster (Radius 4, 16, 64 oder 256 Pixel), in dem sie mindestens 5 % ausmachen; ein Stern behaelt so seine Farbe, ein Nebelkern die des umgebenden Nebels. Pixel ohne solche Nachbarn werden neutral. `neutral` mischt zu Grau bei gleicher Luminanz.
+
 ### `pcc.chroma_strength`
 
 | Eigenschaft | Wert |
@@ -2830,7 +2862,7 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `pcc.max_condition_number`, `pcc.max_residual_rms`: Stabilitaetsgrenzen fuer Matrix/Fit.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive Radiussteuerung.
 - `pcc.siril_catalog_dir`: optionaler lokaler Siril-Katalogpfad.
-- `pcc.apply_attenuation`, `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
+- `pcc.apply_attenuation`, `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
 - `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC.
 - `hypermetric_stretch.require_successful_pcc`: verlangt erfolgreiche PCC-Artefakte vor HMS.
 - `hypermetric_stretch.mode`: `ready_to_use` mit finalem Scaling/Soft-Clip oder `scientific` ohne Ready-to-Use-Polish.

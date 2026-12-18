@@ -390,6 +390,10 @@ prep::Config parse_preprocessing_config(const json& j) {
     cfg.pcc.background_neutralization_mode =
         json_string(p, "background_neutralization_mode",
                     cfg.pcc.background_neutralization_mode);
+    cfg.pcc.highlight_protection =
+        json_string(p, "highlight_protection", cfg.pcc.highlight_protection);
+    cfg.pcc.highlight_knee = json_float(p, "highlight_knee", cfg.pcc.highlight_knee);
+    cfg.pcc.highlight_color = json_string(p, "highlight_color", cfg.pcc.highlight_color);
   }
   if (j.contains("hypermetric_stretch") && j["hypermetric_stretch"].is_object()) {
     const auto& h = j["hypermetric_stretch"];
@@ -1632,6 +1636,11 @@ PreprocessPostprocessResult run_preprocess_postprocess(
           {"determinant", pcc.determinant},
           {"condition_number", pcc.condition_number},
           {"apply_mode", pcc.apply_mode},
+          {"highlight_protection", pcc.highlight_protection},
+          {"white_level",
+           {pcc.white_level.level[0], pcc.white_level.level[1], pcc.white_level.level[2]}},
+          {"highlight_pixels", pcc.highlight_pixels},
+          {"highlight_neutral_pixels", pcc.highlight_full_pixels},
           {"error", pcc.error_message},
       };
       core::write_text(result.pcc_diag_path, pcc_diag.dump(2));

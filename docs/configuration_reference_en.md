@@ -1862,6 +1862,38 @@ Photometric Color Calibration settings.
 
 **Purpose:** Controls post-PCC background neutralization independently of `chroma_strength` and matrix type. `always` forces neutral background offsets, `off` preserves the per-channel backgrounds, and `auto` fully neutralizes a spatially coherent global color cast while attenuating or skipping correction for locally varying nebulosity or field structure. Diagonal PCC gains are applied around each channel background and therefore do not neutralize it implicitly.
 
+### `pcc.highlight_protection`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `auto` |
+| **Allowed values** | `auto`, `off` |
+
+**Purpose:** Protects saturated cores after the PCC apply. Pixels at the sensor's white level carry no colour: one channel is clipped (usually green first) while the others are still rising, and the PCC gains turn them into a colour cast, e.g. a magenta core (Canon M42: R x1.31, B x1.56 on a clipped G). `auto` finds the white level in the PCC input as a plateau near the top of each channel's histogram (top 1 %, 400 logarithmic bins; a bin with at least 30 pixels and 8x the median of the bins below it). At least two channels must agree within 3 %; a channel without a plateau of its own takes their median. Pixels whose input reaches `highlight_knee` of the white level in any channel (5x5 maximum, then 5x5 mean, so that the transition lies outside the clipped area and does not flicker at its edge) are blended towards the colour `highlight_color` at the same Rec.709 luminance. A channel plateau with more pixels above it (above 1.02x the level) than on it (within 1 %) does not count: a clip has hardly anything above it. Without a plateau (no clipping, or one channel only) nothing changes. All pixels below the knee stay bit-identical, and so does `outputs/stacked_rgb.fits` before PCC. `off` disables the protection. The `PCC` phase reports `highlight_protection` (`off`, `no_white_level`, `applied`), `white_level`, `white_level_plateau_pixels` (pixels within 1 % of the level), `highlight_pixels` and `highlight_neutral_pixels`.
+
+**Note:** The true colour of a clipped core cannot be measured. `ring` continues the measured colour of the unclipped surroundings (interpolation from neighbours, like a raw converter's highlight reconstruction); `neutral` sets grey. The protection is an optional post-PCC step in the sense of the methodology (feature-gated) and can be changed afterwards with a PCC resume.
+
+### `pcc.highlight_knee`
+
+| Property | Value |
+|----------|-------|
+| **Type** | number |
+| **Default** | `0.85` |
+| **Range** | (0.5, 0.99) |
+
+**Purpose:** Fraction of the white level at which `pcc.highlight_protection = auto` starts. The blend weight rises as a smoothstep from 0 at the knee to 1 at the white level (fully neutral). Lower values pull the transition further into the star's halo; higher values leave partly saturated pixels coloured.
+
+### `pcc.highlight_color`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `ring` |
+| **Allowed values** | `ring`, `neutral` |
+
+**Purpose:** Target colour of `pcc.highlight_protection` above the knee. `ring` takes the chroma (R/Y, G/Y, B/Y after the PCC apply) of the unclipped pixels around the area, averaged in the smallest window (radius 4, 16, 64 or 256 pixels) in which they make up at least 5 %; a star keeps its colour, a nebula core that of the surrounding nebula. Pixels without such neighbours become neutral. `neutral` blends towards grey at the same luminance.
+
 ### `pcc.chroma_strength`
 
 | Property | Value |
@@ -2398,7 +2430,7 @@ protected regions and produces dark pixels/chroma fringing at star edges.
 - `pcc.max_condition_number`, `pcc.max_residual_rms`: matrix/fit stability limits.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive radius controls.
 - `pcc.siril_catalog_dir`: local Siril catalog path override.
-- `pcc.apply_attenuation`, `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`: optional PCC apply/background-neutralization controls.
+- `pcc.apply_attenuation`, `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optional PCC apply/background-neutralization controls.
 - `hypermetric_stretch.enabled`: enables VeraLux HyperMetric Stretch after PCC.
 - `hypermetric_stretch.require_successful_pcc`: requires successful PCC artifacts before HMS.
 - `hypermetric_stretch.mode`: `ready_to_use` final output mode or `scientific` controlled stretch mode.
