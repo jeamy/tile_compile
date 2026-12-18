@@ -54,6 +54,12 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   letting the PCC gains turn them magenta; `neutral` makes them grey;
   without a plateau, and away from clipped areas, the image stays
   bit-identical; `off` disables it),
+  `annotation.enabled: true` (default since 2026-12-18; writes
+  `outputs/annotated_preview.jpg` after HMS: deep-sky objects, the
+  brightest and the faintest identified stars and a panel with field,
+  scale, noise, star count, FWHM and the faintest star found; needs a WCS,
+  never fails the run; object and star names come from Siril's installed
+  catalogue),
   `reconstruction.drizzle.output_scale: 1` (the only value: the forward
   drizzle v2 delivery stores on the native grid, validation refuses 2),
   `runtime_limits.memory_budget: 16384`.

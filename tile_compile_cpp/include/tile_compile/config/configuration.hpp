@@ -818,6 +818,19 @@ struct HyperMetricStretchConfig {
   std::string output_rgb = "stacked_rgb_hms.fits";
 };
 
+// Annotated preview of the final image (outputs/annotated_preview.jpg):
+// object names, brightest and faintest identified stars and a panel with the
+// main image data. Written at the end of HYPERMETRIC_STRETCH when the image
+// has a WCS; never changes a FITS output and never fails the run.
+struct AnnotationConfig {
+  bool enabled = true;
+  std::string output = "annotated_preview.jpg";
+  int max_width = 2400;      // [800, 8000] px, image part
+  int bright_stars = 12;     // [0, 50]
+  int faint_stars = 8;       // [0, 50]
+  std::string object_catalog_dir;  // empty = Siril's installed catalogue
+};
+
 struct RuntimeLimitsConfig {
   float hard_abort_hours = 6.0f;
   int parallel_workers = 4;
@@ -841,6 +854,7 @@ struct Config {
   BGEConfig bge;
   PCCConfig pcc;
   HyperMetricStretchConfig hypermetric_stretch;
+  AnnotationConfig annotation;
   StackingConfig stacking;
   RuntimeLimitsConfig runtime_limits;
 

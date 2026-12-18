@@ -1140,6 +1140,22 @@ Config Config::from_yaml(const YAML::Node &node) {
     }
   }
 
+  if (node["annotation"]) {
+    auto an = node["annotation"];
+    if (yaml_has_value(an["enabled"]))
+      cfg.annotation.enabled = an["enabled"].as<bool>();
+    if (yaml_has_value(an["output"]))
+      cfg.annotation.output = an["output"].as<std::string>();
+    if (yaml_has_value(an["max_width"]))
+      cfg.annotation.max_width = an["max_width"].as<int>();
+    if (yaml_has_value(an["bright_stars"]))
+      cfg.annotation.bright_stars = an["bright_stars"].as<int>();
+    if (yaml_has_value(an["faint_stars"]))
+      cfg.annotation.faint_stars = an["faint_stars"].as<int>();
+    if (yaml_has_value(an["object_catalog_dir"]))
+      cfg.annotation.object_catalog_dir = an["object_catalog_dir"].as<std::string>();
+  }
+
   if (node["runtime_limits"]) {
     auto rl = node["runtime_limits"];
     if (yaml_has_value(rl["hard_abort_hours"]))
@@ -1654,6 +1670,13 @@ YAML::Node Config::to_yaml() const {
     n["max_defect_density"] = d.max_defect_density;
     n["correct_cold"] = d.correct_cold;
   }
+
+  node["annotation"]["enabled"] = annotation.enabled;
+  node["annotation"]["output"] = annotation.output;
+  node["annotation"]["max_width"] = annotation.max_width;
+  node["annotation"]["bright_stars"] = annotation.bright_stars;
+  node["annotation"]["faint_stars"] = annotation.faint_stars;
+  node["annotation"]["object_catalog_dir"] = annotation.object_catalog_dir;
 
   node["runtime_limits"]["hard_abort_hours"] = runtime_limits.hard_abort_hours;
   node["runtime_limits"]["parallel_workers"] =
@@ -2436,6 +2459,19 @@ void Config::validate() const {
         "stacking.per_frame_cosmetic_correction_sigma must be > 0");
   }
   stacking.static_defect_map.validate("stacking.static_defect_map.");
+  if (annotation.output.empty() ||
+      fs::path(annotation.output).extension() != ".jpg") {
+    throw ValidationError("annotation.output must be a .jpg file name");
+  }
+  if (annotation.max_width < 800 || annotation.max_width > 8000) {
+    throw ValidationError("annotation.max_width must be in [800, 8000]");
+  }
+  if (annotation.bright_stars < 0 || annotation.bright_stars > 50) {
+    throw ValidationError("annotation.bright_stars must be in [0, 50]");
+  }
+  if (annotation.faint_stars < 0 || annotation.faint_stars > 50) {
+    throw ValidationError("annotation.faint_stars must be in [0, 50]");
+  }
   if (runtime_limits.hard_abort_hours <= 0.0f) {
     throw ValidationError("runtime_limits.hard_abort_hours must be > 0");
   }

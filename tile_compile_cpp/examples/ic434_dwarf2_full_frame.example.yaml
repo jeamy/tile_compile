@@ -271,6 +271,14 @@ hypermetric_stretch:
     neutralize_sky: false
   write_channels: false
   output_rgb: stacked_rgb_hms.fits
+annotation:
+  enabled: true
+  output: annotated_preview.jpg
+  max_width: 2400
+  bright_stars: 12
+  faint_stars: 8
+  object_catalog_dir: ""
+
 runtime_limits:
   memory_budget: 16384
   parallel_workers: 8

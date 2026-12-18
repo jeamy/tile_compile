@@ -491,6 +491,7 @@ set(LIB_SOURCES
     src/astrometry/astap_paths.cpp
     src/astrometry/gaia_catalog.cpp
     src/astrometry/photometric_color_cal.cpp
+    src/astrometry/annotation.cpp
 )
 
 if(TILE_COMPILE_WITH_CUDA)
@@ -753,6 +754,7 @@ if(BUILD_TESTS)
             tests/test_hypermetric_stretch.cpp
             tests/test_color_cast_correction.cpp
             tests/test_photometric_color_cal.cpp
+            tests/test_annotation.cpp
             ${_tile_compile_build_info_source}
         )
         # runner_forward_drizzle.cpp (compiled into `tests`) now reports

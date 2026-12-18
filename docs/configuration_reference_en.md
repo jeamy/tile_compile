@@ -40,6 +40,7 @@ This documentation describes all configuration options for `tile_compile.yaml` b
 18. [PCC](#18-pcc)
 19. [HyperMetric Stretch](#19-hypermetric-stretch)
 20. [Stacking](#20-stacking)
+21. [Annotation](#21-annotation)
 22. [Runtime Limits](#22-runtime-limits)
 23. [Raw Stack / Preprocessing](#raw-stack-preprocessing)
 
@@ -2075,6 +2076,72 @@ per-frame cosmetic correction can then stay off.
 
 ---
 
+## 21. Annotation
+
+Annotated preview of the final image: `outputs/annotated_preview.jpg`, written at the end of `HYPERMETRIC_STRETCH` from the stretched RGB. It marks deep-sky objects (Messier, NGC, IC, Sh2) with their catalog diameter, the brightest stars with name and magnitude, and the faintest stars detected and identified in Gaia; beside the image a panel lists object, instrument, focal length, pixel size, frames (stacked of scanned), pixel scale, image size, field, centre (RA/Dec), rotation, background, noise sigma, star count, FWHM, the faintest identified star, PCC and highlight protection. Measurements come from the linear image before the stretch (luminance, 64 px background blocks, stars at aperture S/N >= 5, FWHM from second moments of stars with S/N > 30); the faintest stars only from the area every frame covers.
+
+Needs a WCS (astrometry) and an RGB run (mono runs skip the RGB downstream phases and with them this step); without a WCS the step reports `no_wcs` and writes nothing. Gaia stars come from the local Siril Gaia catalog (`pcc.siril_catalog_dir`). That catalog ends at about G 15 and lacks stars brighter than about G 5.4, so the brightest stars also come from Siril's named-star list (V magnitudes) and the panel marks a faintest star at the catalog's end as `(catalog limit)`. Object and star names are read from Siril's installed catalogue (derived from OpenNGC; tile_compile ships no copy); without Siril the preview shows the Gaia stars and the panel only. The step never changes a FITS output and never fails the run: every problem is a status. The `HYPERMETRIC_STRETCH` phase reports `annotation` (status, output, noise, stars, FWHM, faintest and 90th-percentile magnitude, number of objects); `artifacts/annotation.json` adds the marked stars and objects. A resume from `HYPERMETRIC_STRETCH` (or earlier downstream phases) may change this section.
+
+### `annotation.enabled`
+
+| Property | Value |
+|----------|-------|
+| **Type** | boolean |
+| **Default** | `true` |
+
+**Purpose:** Writes the annotated preview. `false` skips it (the phase reports `off`).
+
+### `annotation.output`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `annotated_preview.jpg` |
+
+**Purpose:** File name of the JPEG; relative names are under `outputs/`. Must end in `.jpg`.
+
+### `annotation.max_width`
+
+| Property | Value |
+|----------|-------|
+| **Type** | integer |
+| **Range** | 800 - 8000 |
+| **Default** | `2400` |
+| **Units** | px |
+
+**Purpose:** Width of the image part of the JPEG; larger images are reduced (the panel adds 36 % of it for a landscape image, 50 % for a portrait one).
+
+### `annotation.bright_stars`
+
+| Property | Value |
+|----------|-------|
+| **Type** | integer |
+| **Range** | 0 - 50 |
+| **Default** | `12` |
+
+**Purpose:** Number of brightest stars marked with name and magnitude.
+
+### `annotation.faint_stars`
+
+| Property | Value |
+|----------|-------|
+| **Type** | integer |
+| **Range** | 0 - 50 |
+| **Default** | `8` |
+
+**Purpose:** Number of faintest identified stars marked with their Gaia G magnitude.
+
+### `annotation.object_catalog_dir`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `""` |
+
+**Purpose:** Directory with Siril's catalogue CSVs (`messier.csv`, `ngc.csv`, `ic.csv`, `sh2.csv`, `stars.csv`). Empty: Siril's installation (Linux `/usr/share/siril/catalogue`, Flatpak, macOS `Siril.app`, Windows `Program Files\Siril`).
+
+---
+
 ## 22. Runtime Limits
 
 Runtime and resource limits.
@@ -2442,6 +2509,7 @@ protected regions and produces dark pixels/chroma fringing at star edges.
 - `hypermetric_stretch.linear_expansion`: scientific-mode-only linear expansion.
 - `hypermetric_stretch.highlight_ceiling_percentile`: percentile ceiling (instead of the true max pixel) for ready_to_use's highlight-protection scale; lower than 100 trades bounded clipping for more contrast, without moving the target_bg-pinned background.
 - `hypermetric_stretch.write_channels`, `output_rgb`: HMS output controls.
+- `annotation.enabled`, `annotation.output`, `annotation.max_width`, `annotation.bright_stars`, `annotation.faint_stars`, `annotation.object_catalog_dir`: annotated JPEG preview after HMS (objects, brightest and faintest identified stars, image data panel); needs a WCS, never fails the run (section 21).
 - `runtime_limits.parallel_workers`: upper bound for worker threads.
 - `runtime_limits.memory_budget`: memory budget that can cap effective parallelism.
 - `runtime_limits.hard_abort_hours`: absolute runtime safety stop.

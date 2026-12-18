@@ -430,6 +430,14 @@ reconstruction:
     min_effective_samples: 8.0
     full_effective_samples: 24.0
 
+annotation:
+  enabled: true
+  output: annotated_preview.jpg
+  max_width: 2400
+  bright_stars: 12
+  faint_stars: 8
+  object_catalog_dir: ""
+
 runtime_limits:
   memory_budget: 16384        # MB - ensure sufficient for reconstruction caches
   parallel_workers: 8        # Number of worker threads (>=1, 1 = sequential)

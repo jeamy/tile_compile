@@ -239,6 +239,14 @@ stacking:
   per_frame_cosmetic_correction: true # Per-Frame Hotpixel-Korrektur vor dem Warp
   per_frame_cosmetic_correction_sigma: 2.0 # Sigma-Schwelle fuer per_frame_cosmetic_correction (Default: 5.0)
 
+annotation:
+  enabled: true # beschriftete JPEG-Vorschau nach HMS (braucht WCS; nur RGB-Laeufe, bei Mono ohne Wirkung)
+  output: annotated_preview.jpg # unter outputs/
+  max_width: 2400 # Breite des Bildteils in px
+  bright_stars: 12 # hellste Sterne mit Name und Helligkeit
+  faint_stars: 8 # schwaechste identifizierte Sterne (Gaia G)
+  object_catalog_dir: "" # leer = Siril-Installation (Objekt- und Sternnamen)
+
 runtime_limits:
   parallel_workers: 8 # Anzahl paralleler Worker fuer Tile-Phasen (CPU/memory capped)
   memory_budget: 4096

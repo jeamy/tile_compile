@@ -1,6 +1,7 @@
 #include "runner_downstream.hpp"
 #include "tile_compile/core/atomic_output.hpp"
 
+#include "tile_compile/astrometry/annotation.hpp"
 #include "tile_compile/astrometry/gaia_catalog.hpp"
 #include "tile_compile/astrometry/photometric_color_cal.hpp"
 #include "tile_compile/astrometry/wcs.hpp"
@@ -1207,6 +1208,142 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     return true;
   };
 
+  // Annotated preview from the stretched rgb (after HMS) and the linear
+  // luminance kept from before it. Never fails the phase: every problem is a
+  // status in the returned summary.
+  auto run_annotation = [&](const Matrix2Df &lin_luminance) -> core::json {
+    if (!cfg.annotation.enabled) return {{"status", "off"}};
+    astro::AnnotationInputs ain;
+    ain.R = &rgb.R;
+    ain.G = &rgb.G;
+    ain.B = &rgb.B;
+    ain.linear_luminance = &lin_luminance;
+    const int rows = static_cast<int>(rgb.R.rows());
+    const int cols = static_cast<int>(rgb.R.cols());
+    const size_t npx = static_cast<size_t>(rows) * static_cast<size_t>(cols);
+    if (pcc_cfg.output_valid_mask.size() == npx) ain.valid_mask = &pcc_cfg.output_valid_mask;
+    if (pcc_cfg.common_valid_mask.size() == npx &&
+        pcc_cfg.common_mask_rows == rows && pcc_cfg.common_mask_cols == cols) {
+      ain.overlap_mask = &pcc_cfg.common_valid_mask;
+    }
+    ain.wcs = astro::wcs_from_fits_header(out_hdr, cols, rows);
+    if (!ain.wcs.valid() && have_wcs && wcs.naxis1 == cols && wcs.naxis2 == rows) {
+      ain.wcs = wcs;
+    }
+    auto hs = [&](const char *k) {
+      auto v = out_hdr.get_string(k);
+      std::string t = v ? *v : std::string();
+      while (!t.empty() && t.back() == ' ') t.pop_back();
+      return t;
+    };
+    ain.title = hs("OBJECT");
+    if (const auto ins = hs("INSTRUME"); !ins.empty()) ain.info_rows.push_back({"Instrument", ins});
+    if (const auto fl = out_hdr.get_double("FOCALLEN"); fl && *fl > 0) {
+      std::ostringstream o;
+      o << std::fixed << std::setprecision(0) << *fl << " mm";
+      ain.info_rows.push_back({"Focal length", o.str()});
+    }
+    if (const auto px = out_hdr.get_double("XPIXSZ"); px && *px > 0) {
+      std::ostringstream o;
+      o << std::fixed << std::setprecision(2) << *px << " um";
+      ain.info_rows.push_back({"Pixel size", o.str()});
+    }
+    // Frames and PCC from this run's phase events.
+    try {
+      std::ifstream ev(run_dir / "logs" / "run_events.jsonl");
+      std::string line;
+      core::json scan, pcc_end, drizzle;
+      while (std::getline(ev, line)) {
+        if (line.find("\"phase_end\"") == std::string::npos) continue;
+        auto j = core::json::parse(line, nullptr, false);
+        if (j.is_discarded()) continue;
+        const std::string ph = j.value("phase_name", "");
+        if (ph == "SCAN_INPUT") scan = j;
+        else if (ph == "PCC") pcc_end = j;
+        else if (ph == "FORWARD_DRIZZLE") drizzle = j;
+      }
+      // Frames that entered the stack, of those scanned.
+      const long long scanned = scan.value("frames_scanned", 0LL);
+      const long long stacked = drizzle.value("v2_frames_participating", 0LL);
+      if (stacked > 0 && scanned > 0)
+        ain.info_rows.push_back({"Frames", std::to_string(stacked) + " of " + std::to_string(scanned)});
+      else if (scanned > 0)
+        ain.info_rows.push_back({"Frames scanned", std::to_string(scanned)});
+      if (pcc_end.value("status", "") == "ok") {
+        std::ostringstream o;
+        o << pcc_end.value("stars_used", 0) << " stars, rms " << std::fixed
+          << std::setprecision(3) << pcc_end.value("residual_rms", 0.0);
+        ain.process_rows.push_back({"PCC", o.str()});
+        const std::string hp = pcc_end.value("highlight_protection", "");
+        if (!hp.empty()) {
+          ain.process_rows.push_back(
+              {"Highlights", hp == "applied"
+                                 ? "protected (" + std::to_string(pcc_end.value("highlight_pixels", 0LL)) + " px)"
+                                 : hp});
+        }
+      }
+    } catch (const std::exception &) {
+    }
+    astro::AnnotationOptions aopt;
+    aopt.max_width = cfg.annotation.max_width;
+    aopt.bright_stars = cfg.annotation.bright_stars;
+    aopt.faint_stars = cfg.annotation.faint_stars;
+    aopt.gaia_catalog_dir = cfg.pcc.siril_catalog_dir;
+    aopt.object_catalog_dir = cfg.annotation.object_catalog_dir;
+    fs::path out(cfg.annotation.output);
+    if (out.is_relative()) out = run_dir / "outputs" / out;
+    const auto ar = astro::render_annotated_preview(ain, aopt, out);
+    std::cout << "[ANNOTATION] " << ar.status;
+    if (ar.status == "ok") {
+      std::cout << " " << ar.output << " stars=" << ar.stars_detected
+                << " gaia_matched=" << ar.stars_matched
+                << " objects=" << ar.objects.size();
+    } else if (!ar.error.empty()) {
+      std::cout << " (" << ar.error << ")";
+    }
+    std::cout << std::endl;
+    core::json bright = core::json::array(), faint = core::json::array(),
+               objects = core::json::array();
+    for (const auto &st : ar.bright)
+      bright.push_back({{"name", st.name}, {"band", st.band}, {"mag", st.mag},
+                        {"ra", st.ra}, {"dec", st.dec}, {"x", st.x}, {"y", st.y}});
+    for (const auto &st : ar.faint)
+      faint.push_back({{"mag", st.mag}, {"snr", st.snr}, {"ra", st.ra},
+                       {"dec", st.dec}, {"x", st.x}, {"y", st.y}});
+    for (const auto &o : ar.objects)
+      objects.push_back({{"name", o.name}, {"alias", o.alias}, {"catalog", o.catalog},
+                         {"diameter_arcmin", o.diameter_arcmin}, {"mag", o.mag},
+                         {"x", o.x}, {"y", o.y}});
+    core::json summary = {
+        {"status", ar.status},
+        {"output", ar.output},
+        {"pixel_scale_arcsec", ar.pixel_scale_arcsec},
+        {"center_ra", ar.center_ra},
+        {"center_dec", ar.center_dec},
+        {"background", ar.background},
+        {"noise_sigma", ar.noise_sigma},
+        {"stars_detected", ar.stars_detected},
+        {"stars_gaia_matched", ar.stars_matched},
+        {"fwhm_px", ar.fwhm_px},
+        {"gaia_stars", ar.gaia_stars},
+        {"gaia_faintest_mag", ar.gaia_faintest_mag},
+        {"faintest_identified_mag", ar.faintest_mag},
+        {"identified_mag_p90", ar.limit90_mag},
+        {"limit_capped_by_catalog", ar.limit_capped_by_catalog},
+        {"object_catalog", ar.object_catalog_dir.empty() ? "none" : ar.object_catalog_dir},
+        {"objects", objects.size()}};
+    if (!ar.error.empty()) summary["error"] = ar.error;
+    try {
+      core::json full = summary;
+      full["bright_stars"] = bright;
+      full["faint_stars"] = faint;
+      full["objects"] = objects;
+      core::write_text(run_dir / "artifacts" / "annotation.json", full.dump(2));
+    } catch (const std::exception &) {
+    }
+    return summary;
+  };
+
   // The HYPERMETRIC_STRETCH phase body, shared between the PCC fall-through
   // and the "hms" resume entry. Requires rgb (the linear HMS input),
   // out_hdr and the pcc_cfg mask fields to be populated by the caller.
@@ -1235,6 +1372,14 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
       } else {
         predenoise_reason = "reference_size_mismatch";
       }
+    }
+    // Linear luminance for the annotated preview's detection and noise; the
+    // stretch below overwrites rgb in place.
+    Matrix2Df annotation_luminance;
+    if (cfg.annotation.enabled && rgb.R.size() > 0 &&
+        rgb.G.rows() == rgb.R.rows() && rgb.B.rows() == rgb.R.rows() &&
+        rgb.G.cols() == rgb.R.cols() && rgb.B.cols() == rgb.R.cols()) {
+      annotation_luminance = (rgb.R + rgb.G + rgb.B) / 3.0f;
     }
     // The maps go to the main pass only, never to the reference stretch.
     const image::SupportMaps *hms_support = nullptr;
@@ -1302,9 +1447,13 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
       io::write_fits_float(run_dir / "outputs" / "hms_B.fit", rgb.B, hms_hdr);
     }
 
+    const core::json annotation_json = run_annotation(annotation_luminance);
+    annotation_luminance.resize(0, 0);
+
     hms_emitter.phase_end(
         run_id, Phase::HYPERMETRIC_STRETCH, "ok",
-        {{"input_stage", "pcc"},
+        {{"annotation", annotation_json},
+         {"input_stage", "pcc"},
          {"output_rgb", hms_rgb_path.string()},
          {"profile", hms_diag.profile},
          {"profile_source", hms_diag.profile_source},

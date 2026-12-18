@@ -302,6 +302,14 @@ registration:
   star_topk: 80
   transform_model: affine
   use_astrometry: true
+annotation:
+  enabled: true
+  output: annotated_preview.jpg
+  max_width: 2400
+  bright_stars: 12
+  faint_stars: 8
+  object_catalog_dir: ""
+
 runtime_limits:
   acceleration_backend: auto
   hard_abort_hours: 6

@@ -41,6 +41,7 @@ Diese Dokumentation beschreibt alle Konfigurationsoptionen für `tile_compile.ya
 18. [PCC](#18-pcc)
 19. [HyperMetric Stretch](#19-hypermetric-stretch)
 20. [Stacking](#20-stacking)
+21. [Annotation](#21-annotation)
 22. [Runtime Limits](#22-runtime-limits)
 23. [Raw Stack / Preprocessing](#raw-stack-preprocessing)
 
@@ -2280,6 +2281,72 @@ Per-Frame-Kosmetik kann dann aus bleiben.
 
 ---
 
+## 21. Annotation
+
+Beschriftete Vorschau des Endbilds: `outputs/annotated_preview.jpg`, geschrieben am Ende von `HYPERMETRIC_STRETCH` aus dem gestreckten RGB. Sie markiert Deep-Sky-Objekte (Messier, NGC, IC, Sh2) mit ihrem Katalogdurchmesser, die hellsten Sterne mit Name und Helligkeit und die schwächsten erkannten und in Gaia identifizierten Sterne; neben dem Bild listet ein Panel Objekt, Instrument, Brennweite, Pixelgröße, Frames (gestackt von gescannt), Pixelmaßstab, Bildgröße, Bildfeld, Mitte (RA/Dec), Drehung, Hintergrund, Rauschen sigma, Sternzahl, FWHM, den schwächsten identifizierten Stern, PCC und Highlight-Schutz. Gemessen wird auf dem linearen Bild vor dem Stretch (Luminanz, Hintergrund in 64-px-Blöcken, Sterne ab Apertur-S/N 5, FWHM aus zweiten Momenten der Sterne mit S/N > 30); die schwächsten Sterne nur im Bereich, den alle Frames abdecken.
+
+Braucht ein WCS (Astrometrie) und einen RGB-Lauf (Mono-Läufe überspringen die RGB-Downstream-Phasen und damit auch diesen Schritt); ohne WCS meldet der Schritt `no_wcs` und schreibt nichts. Gaia-Sterne kommen aus dem lokalen Siril-Gaia-Katalog (`pcc.siril_catalog_dir`). Dieser endet bei etwa G 15 und enthält keine Sterne heller als etwa G 5.4; die hellsten Sterne kommen deshalb auch aus Sirils Liste benannter Sterne (V-Helligkeiten), und das Panel kennzeichnet einen schwächsten Stern am Katalogende mit `(catalog limit)`. Objekt- und Sternnamen werden aus Sirils installiertem Katalog gelesen (aus OpenNGC abgeleitet; tile_compile liefert keine Kopie mit); ohne Siril zeigt die Vorschau nur die Gaia-Sterne und das Panel. Der Schritt ändert nie eine FITS-Ausgabe und lässt den Lauf nie scheitern: jedes Problem ist ein Status. Die Phase `HYPERMETRIC_STRETCH` meldet `annotation` (Status, Ausgabe, Rauschen, Sterne, FWHM, schwächste und 90-%-Helligkeit, Zahl der Objekte); `artifacts/annotation.json` listet zusätzlich die markierten Sterne und Objekte. Ein Resume ab `HYPERMETRIC_STRETCH` (oder früheren Downstream-Phasen) darf diesen Abschnitt ändern.
+
+### `annotation.enabled`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | boolean |
+| **Default** | `true` |
+
+**Zweck:** Schreibt die beschriftete Vorschau. `false` überspringt sie (die Phase meldet `off`).
+
+### `annotation.output`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `annotated_preview.jpg` |
+
+**Zweck:** Dateiname des JPEG; relative Namen liegen unter `outputs/`. Muss auf `.jpg` enden.
+
+### `annotation.max_width`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | integer |
+| **Bereich** | 800 - 8000 |
+| **Default** | `2400` |
+| **Einheit** | px |
+
+**Zweck:** Breite des Bildteils im JPEG; größere Bilder werden verkleinert (das Panel kommt mit 36 % davon bei Querformat, 50 % bei Hochformat hinzu).
+
+### `annotation.bright_stars`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | integer |
+| **Bereich** | 0 - 50 |
+| **Default** | `12` |
+
+**Zweck:** Zahl der hellsten Sterne, die mit Name und Helligkeit markiert werden.
+
+### `annotation.faint_stars`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | integer |
+| **Bereich** | 0 - 50 |
+| **Default** | `8` |
+
+**Zweck:** Zahl der schwächsten identifizierten Sterne, die mit ihrer Gaia-G-Helligkeit markiert werden.
+
+### `annotation.object_catalog_dir`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `""` |
+
+**Zweck:** Verzeichnis mit Sirils Katalog-CSVs (`messier.csv`, `ngc.csv`, `ic.csv`, `sh2.csv`, `stars.csv`). Leer: Sirils Installation (Linux `/usr/share/siril/catalogue`, Flatpak, macOS `Siril.app`, Windows `Program Files\Siril`).
+
+---
+
 ## 22. Runtime Limits
 
 Laufzeit-Beschränkungen.
@@ -2875,6 +2942,7 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `hypermetric_stretch.linear_expansion`: nur in `mode: scientific` wirksame lineare Expansion.
 - `hypermetric_stretch.highlight_ceiling_percentile`: Perzentil-Ceiling (statt des tatsächlichen Max-Pixels) für den Highlight-Schutz in `ready_to_use`; niedriger als 100 tauscht begrenztes Clipping gegen mehr Kontrast, ohne den an `target_bg` gepinnten Hintergrund zu bewegen.
 - `hypermetric_stretch.write_channels`, `output_rgb`: HMS-Ausgabeoptionen.
+- `annotation.enabled`, `annotation.output`, `annotation.max_width`, `annotation.bright_stars`, `annotation.faint_stars`, `annotation.object_catalog_dir`: beschriftete JPEG-Vorschau nach HMS (Objekte, hellste und schwächste identifizierte Sterne, Panel mit Bilddaten); braucht ein WCS, lässt den Lauf nie scheitern (Abschnitt 21).
 - `runtime_limits.parallel_workers`: Obergrenze für Worker-Threads.
 - `runtime_limits.memory_budget`: Speicherbudget, das effektive Parallelität begrenzen kann.
 - `runtime_limits.hard_abort_hours`: absolute Runtime-Sicherheitsgrenze.

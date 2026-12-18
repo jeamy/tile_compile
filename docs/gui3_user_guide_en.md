@@ -362,7 +362,8 @@ runs/<run_id>/
 │   ├── stacked_rgb_solve.fits    # WCS solved
 │   ├── stacked_rgb_bge.fits      # After BGE (before PCC)
 │   ├── stacked_rgb_pcc.fits      # After PCC
-│   └── stacked_rgb_hms.fits      # After HyperMetric Stretch (optional)
+│   ├── stacked_rgb_hms.fits      # After HyperMetric Stretch (optional)
+│   └── annotated_preview.jpg     # Annotated preview with objects, stars, image data (needs WCS)
 ├── artifacts/
 │   ├── report.html               # Diagnostic report (self-contained, inline SVG)
 │   ├── stats.json                # Report summary JSON

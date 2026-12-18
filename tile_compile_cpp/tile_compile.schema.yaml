@@ -1757,6 +1757,41 @@ properties:
             type: boolean
             description: 'Cold-Pixel (negativer Exzess, kein dunkler Staubfleck) ebenfalls reparieren. Default: true.'
             default: true
+  annotation:
+    type: object
+    description: 'Annotated preview of the final image (outputs/annotated_preview.jpg), written at the end of HYPERMETRIC_STRETCH.'
+    properties:
+      enabled:
+        type: boolean
+        description: 'Annotated JPEG preview after HMS: deep-sky objects, the brightest and the faintest identified stars and a panel with the main image data (field, scale, noise, stars, FWHM, faintest star). Needs a WCS; never changes a FITS output and never fails the run. Default: true.'
+        default: true
+      output:
+        type: string
+        description: 'File name of the JPEG, relative names under outputs/. Must end in .jpg. Default: annotated_preview.jpg.'
+        pattern: '\.jpg$'
+        default: 'annotated_preview.jpg'
+      max_width:
+        type: integer
+        description: 'Width of the image part in px; larger images are reduced. Default: 2400.'
+        minimum: 800
+        maximum: 8000
+        default: 2400
+      bright_stars:
+        type: integer
+        description: 'Number of brightest stars marked with name and magnitude (Siril named stars, Gaia). Default: 12.'
+        minimum: 0
+        maximum: 50
+        default: 12
+      faint_stars:
+        type: integer
+        description: 'Number of faintest identified stars (Gaia G, inside the area every frame covers) that are marked. Default: 8.'
+        minimum: 0
+        maximum: 50
+        default: 8
+      object_catalog_dir:
+        type: string
+        description: 'Directory with Siril''s catalogue CSVs (messier, ngc, ic, sh2, stars). Empty: Siril''s installation. Without it the preview has no object or star names.'
+        default: ''
   runtime_limits:
     type: object
     properties:
