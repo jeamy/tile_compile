@@ -1295,8 +1295,9 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     const auto ar = astro::render_annotated_preview(ain, aopt, out);
     std::cout << "[ANNOTATION] " << ar.status;
     if (ar.status == "ok") {
-      std::cout << " " << ar.output << " stars=" << ar.stars_detected
-                << " gaia_matched=" << ar.stars_matched
+      std::cout << " " << ar.output << " verified=" << ar.stars_verified
+                << " position_rms_px=" << ar.position_rms_px
+                << " faintest_G=" << ar.faintest_mag
                 << " objects=" << ar.objects.size();
     } else if (!ar.error.empty()) {
       std::cout << " (" << ar.error << ")";
@@ -1306,9 +1307,11 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                objects = core::json::array();
     for (const auto &st : ar.bright)
       bright.push_back({{"name", st.name}, {"band", st.band}, {"mag", st.mag},
-                        {"ra", st.ra}, {"dec", st.dec}, {"x", st.x}, {"y", st.y}});
+                        {"ra", st.ra}, {"dec", st.dec}, {"x", st.x}, {"y", st.y},
+                        {"snr", st.snr}, {"offset_px", st.offset_px}});
     for (const auto &st : ar.faint)
-      faint.push_back({{"mag", st.mag}, {"snr", st.snr}, {"ra", st.ra},
+      faint.push_back({{"mag", st.mag}, {"mag_measured", st.mag_measured},
+                       {"snr", st.snr}, {"offset_px", st.offset_px}, {"ra", st.ra},
                        {"dec", st.dec}, {"x", st.x}, {"y", st.y}});
     for (const auto &o : ar.objects)
       objects.push_back({{"name", o.name}, {"alias", o.alias}, {"catalog", o.catalog},
@@ -1322,13 +1325,17 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         {"center_dec", ar.center_dec},
         {"background", ar.background},
         {"noise_sigma", ar.noise_sigma},
-        {"stars_detected", ar.stars_detected},
-        {"stars_gaia_matched", ar.stars_matched},
         {"fwhm_px", ar.fwhm_px},
+        {"position_rms_px", ar.position_rms_px},
+        {"position_stars", ar.position_stars},
+        {"zero_point", ar.zero_point},
+        {"zero_point_scatter", ar.zero_point_scatter},
+        {"zero_point_stars", ar.zero_point_stars},
+        {"stars_verified", ar.stars_verified},
+        {"bright_unconfirmed", ar.bright_unconfirmed},
         {"gaia_stars", ar.gaia_stars},
         {"gaia_faintest_mag", ar.gaia_faintest_mag},
-        {"faintest_identified_mag", ar.faintest_mag},
-        {"identified_mag_p90", ar.limit90_mag},
+        {"faintest_verified_mag", ar.faintest_mag},
         {"limit_capped_by_catalog", ar.limit_capped_by_catalog},
         {"object_catalog", ar.object_catalog_dir.empty() ? "none" : ar.object_catalog_dir},
         {"objects", objects.size()}};

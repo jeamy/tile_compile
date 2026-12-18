@@ -115,6 +115,11 @@ TEST_CASE("annotation detects stars, background, noise and FWHM on a synthetic f
   }
   REQUIRE(det.background == Catch::Approx(100.0).margin(0.5));
   REQUIRE(det.sigma == Catch::Approx(2.0).margin(0.2));
+  // Uncorrelated noise: the flux noise is close to sigma * sqrt(81 + 81^2/88).
+  REQUIRE(det.flux_noise == Catch::Approx(2.0 * std::sqrt(81.0 + 81.0 * 81.0 / 88.0)).epsilon(0.15));
+  for (const auto &d : det.stars) {
+    REQUIRE(std::abs(d.cx - std::lround(d.cx)) < 0.6);
+  }
   REQUIRE(det.fwhm_px == Catch::Approx(3.0).margin(0.4));
 }
 
@@ -164,8 +169,13 @@ TEST_CASE("annotation renders a JPEG with objects and named stars, and reports n
   write_file(d / "messier.csv", "name,ra,dec,diameter,mag,alias\nM999," + std::to_string(56.9) +
                                     "," + std::to_string(24.0) + ",2,8.0,Test nebula\n");
   write_file(d / "ngc.csv", "name,ra,dec,diameter,mag,alias\nNGC9999,56.9,24.0,2,8.0,M999\n");
+  // A brighter named star where the image has none: not listed.
+  double ra_e = 0, dec_e = 0;
+  wcs.pixel_to_sky(240, 170, ra_e, dec_e);
   write_file(d / "stars.csv", "name,ra,dec,pmra,pmdec,mag,alias\nalf Tst," + std::to_string(ra) +
-                                  "," + std::to_string(dec) + ",0,0,3.1,Testar\n");
+                                  "," + std::to_string(dec) + ",0,0,3.1,Testar\n" +
+                                  "bet Tst," + std::to_string(ra_e) + "," + std::to_string(dec_e) +
+                                  ",0,0,2.0,Ghost\n");
 
   astro::AnnotationInputs in;
   in.R = &R; in.G = &G; in.B = &B;
@@ -189,10 +199,36 @@ TEST_CASE("annotation renders a JPEG with objects and named stars, and reports n
   REQUIRE(res.objects[0].name == "M999");
   REQUIRE(res.bright.size() == 1);
   REQUIRE(res.bright[0].name == "Testar");
+  REQUIRE(res.bright_unconfirmed == 1);
   REQUIRE(res.bright[0].band == "V");
-  REQUIRE(res.stars_detected == 12);
-  REQUIRE(res.stars_matched == 0);  // no Gaia catalog
+  REQUIRE(res.bright[0].offset_px < 1.0);  // a star at the catalog position
+  REQUIRE(res.stars_verified == 0);  // no Gaia catalog
+  REQUIRE(res.faint.empty());
   const cv::Mat img = cv::imread((d / "a.jpg").string());
   REQUIRE(img.rows == H);
   REQUIRE(img.cols == W + static_cast<int>(0.36 * W));
+}
+
+TEST_CASE("annotation confirms a saturated star on its noisy plateau, not in a neighbour's wing") {
+  StarField f(256, 192);
+  // A saturated star at (120, 100): a plateau of radius 6 at 4000 with a
+  // little noise, its maximum off centre, and a wide Gaussian halo.
+  std::mt19937 rng(3);
+  std::uniform_real_distribution<float> jitter(-15.0f, 15.0f);
+  for (int dy = -25; dy <= 25; ++dy)
+    for (int dx = -25; dx <= 25; ++dx) {
+      const double r2 = dx * dx + dy * dy;
+      float &v = f.L(100 + dy, 120 + dx);
+      if (r2 <= 36) v = 4000.0f + jitter(rng);
+      else v += static_cast<float>(3000.0 * std::exp(-r2 / (2 * 8.0 * 8.0)));
+    }
+  f.L(96, 125) = 4060.0f;  // the plateau's maximum, 6.4 px from the centre
+  const auto det = astro::detail::detect_stars(f.L, nullptr, 5.0);
+  const double off = astro::detail::confirm_bright_star(det, 120.0, 100.0);
+  REQUIRE(off >= 0.0);
+  REQUIRE(off < 1.0);
+  // 10 px out, in the halo: far below half the core.
+  REQUIRE(astro::detail::confirm_bright_star(det, 130.0, 100.0) < 0.0);
+  // Empty sky.
+  REQUIRE(astro::detail::confirm_bright_star(det, 15.0, 150.0) < 0.0);
 }

@@ -1763,7 +1763,7 @@ properties:
     properties:
       enabled:
         type: boolean
-        description: 'Annotated JPEG preview after HMS: deep-sky objects, the brightest and the faintest identified stars and a panel with the main image data (field, scale, noise, stars, FWHM, faintest star). Needs a WCS; never changes a FITS output and never fails the run. Default: true.'
+        description: 'Annotated JPEG preview after HMS: deep-sky objects, the brightest and the faintest verified stars and a panel with the main image data (field, scale, noise, FWHM, position check, faintest verified star). Needs a WCS; never changes a FITS output and never fails the run. Default: true.'
         default: true
       output:
         type: string
@@ -1784,7 +1784,7 @@ properties:
         default: 12
       faint_stars:
         type: integer
-        description: 'Number of faintest identified stars (Gaia G, inside the area every frame covers) that are marked. Default: 8.'
+        description: 'Number of faintest verified stars (position within 2 px and brightness agreeing with Gaia G, inside the area every frame covers) that are marked. Default: 8.'
         minimum: 0
         maximum: 50
         default: 8

@@ -265,24 +265,67 @@ DetectionResult detect_stars(const Matrix2Df &L, const std::vector<uint8_t> *val
     res.sigma = 1.4826 * median_of(std::move(resid));
     if (!(res.sigma > 0.0)) return res;
 
-    cv::Mat sm, mx, ap;
+    cv::Mat sm, mx, ap, big;
     cv::blur(r, sm, cv::Size(3, 3), cv::Point(-1, -1), cv::BORDER_CONSTANT);
     cv::dilate(sm, mx, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(9, 9)));
     cv::boxFilter(r, ap, CV_32F, cv::Size(9, 9), cv::Point(-1, -1), false,
                   cv::BORDER_CONSTANT);
+    cv::boxFilter(r, big, CV_32F, cv::Size(13, 13), cv::Point(-1, -1), false,
+                  cv::BORDER_CONSTANT);
+    // Flux: the 9x9 sum minus 81 times the mean of the ring out to 13x13, so a
+    // nebula's local level does not count as star light.
+    auto flux_at = [&](int y, int x) {
+        const double a = ap.at<float>(y, x);
+        const double ring = (big.at<float>(y, x) - a) / (169.0 - 81.0);
+        return a - 81.0 * ring;
+    };
+    // Its noise, measured on sky positions (a regular grid of valid pixels
+    // that are no source).
+    {
+        std::vector<double> f;
+        for (int y = 8; y < rows - 8; y += 7)
+            for (int x = 8; x < cols - 8; x += 7) {
+                if (!ok[static_cast<size_t>(y) * cols + x]) continue;
+                if (std::abs(r.at<float>(y, x)) > 5.0 * res.sigma) continue;
+                f.push_back(flux_at(y, x));
+            }
+        if (f.size() < 100) return res;
+        const double med = median_of(f);
+        for (auto &v : f) v = std::abs(v - med);
+        res.flux_noise = 1.4826 * median_of(std::move(f));
+    }
+    if (!(res.flux_noise > 0.0)) return res;
     const double peak_thr = detect_sigma * res.sigma / 3.0;
-    const double ap_noise = res.sigma * 9.0;  // sqrt(81) pixels
-    for (int y = 0; y < rows; ++y) {
+    for (int y = 6; y < rows - 6; ++y) {
         const float *s = sm.ptr<float>(y);
         const float *m = mx.ptr<float>(y);
-        const float *a = ap.ptr<float>(y);
-        for (int x = 0; x < cols; ++x) {
+        for (int x = 6; x < cols - 6; ++x) {
             if (!ok[static_cast<size_t>(y) * cols + x]) continue;
             if (s[x] <= peak_thr || s[x] != m[x]) continue;
-            const double snr = a[x] / ap_noise;
+            const double fl = flux_at(y, x);
+            const double snr = fl / res.flux_noise;
             if (snr < detect_sigma) continue;
-            res.stars.push_back({x, y, static_cast<double>(a[x]), snr});
+            const double ring = (big.at<float>(y, x) - ap.at<float>(y, x)) / 88.0;
+            double sw = 0, sx = 0, sy = 0;
+            for (int dy = -3; dy <= 3; ++dy)
+                for (int dx = -3; dx <= 3; ++dx) {
+                    const double v = std::max(0.0, r.at<float>(y + dy, x + dx) - ring);
+                    sw += v; sx += v * dx; sy += v * dy;
+                }
+            DetectedStar d;
+            d.x = x; d.y = y;
+            d.cx = sw > 0 ? x + sx / sw : x;
+            d.cy = sw > 0 ? y + sy / sw : y;
+            d.flux = fl;
+            d.snr = snr;
+            res.stars.push_back(d);
         }
+    }
+
+    res.smoothed_residual.resize(rows, cols);
+    for (int y = 0; y < rows; ++y) {
+        const float *sp = sm.ptr<float>(y);
+        for (int x = 0; x < cols; ++x) res.smoothed_residual(y, x) = sp[x];
     }
 
     // FWHM from second moments of bright, unsaturated-enough stars.
@@ -310,6 +353,35 @@ DetectionResult detect_stars(const Matrix2Df &L, const std::vector<uint8_t> *val
     }
     res.fwhm_px = median_of(std::move(fw));
     return res;
+}
+
+double confirm_bright_star(const DetectionResult &det, double x, double y) {
+    const auto &S = det.smoothed_residual;
+    const int rows = static_cast<int>(S.rows()), cols = static_cast<int>(S.cols());
+    const int xi = static_cast<int>(std::lround(x)), yi = static_cast<int>(std::lround(y));
+    if (rows == 0 || xi < 0 || yi < 0 || xi >= cols || yi >= rows || !(det.sigma > 0)) return -1.0;
+    const double v = S(yi, xi);
+    if (v < 10.0 * det.sigma) return -1.0;
+    constexpr int kR = 12;
+    double vmax = v;
+    for (int dy = -kR; dy <= kR; ++dy)
+        for (int dx = -kR; dx <= kR; ++dx) {
+            const int yy = yi + dy, xx = xi + dx;
+            if (yy < 0 || xx < 0 || yy >= rows || xx >= cols || dx * dx + dy * dy > kR * kR) continue;
+            vmax = std::max(vmax, static_cast<double>(S(yy, xx)));
+        }
+    if (v < 0.5 * vmax) return -1.0;
+    double sw = 0, sx = 0, sy = 0;
+    for (int dy = -kR; dy <= kR; ++dy)
+        for (int dx = -kR; dx <= kR; ++dx) {
+            const int yy = yi + dy, xx = xi + dx;
+            if (yy < 0 || xx < 0 || yy >= rows || xx >= cols || dx * dx + dy * dy > kR * kR) continue;
+            const double s = S(yy, xx);
+            if (s < 0.5 * vmax) continue;
+            sw += s; sx += s * xx; sy += s * yy;
+        }
+    if (sw <= 0) return -1.0;
+    return std::hypot(sx / sw - x, sy / sw - y);
 }
 
 // ─── Label placement ────────────────────────────────────────────────────
@@ -411,7 +483,6 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         const auto det = detail::detect_stars(*in.linear_luminance, valid, opt.detect_sigma);
         res.background = det.background;
         res.noise_sigma = det.sigma;
-        res.stars_detected = static_cast<int>(det.stars.size());
         res.fwhm_px = det.fwhm_px;
 
         // Gaia stars in the field.
@@ -434,45 +505,84 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         }
         res.gaia_stars = static_cast<int>(gp.size());
 
-        // Match detections to Gaia (nearest within 3 px).
+        // Match detections to Gaia: the nearest catalog star within 2 px of
+        // the centroid.
         constexpr int kCell = 8;
-        std::unordered_map<long long, std::vector<int>> cell;
+        constexpr double kMatchPx = 2.0;
         auto key = [](int cx, int cy) { return (static_cast<long long>(cx) << 32) ^ static_cast<unsigned>(cy); };
+        std::unordered_map<long long, std::vector<int>> cell;
         for (size_t i = 0; i < gp.size(); ++i)
             cell[key(static_cast<int>(gp[i].x) / kCell, static_cast<int>(gp[i].y) / kCell)].push_back(static_cast<int>(i));
-        std::vector<AnnotatedStar> identified;
-        for (const auto &s : det.stars) {
+        struct Match { int det; int cat; double dist; };
+        std::vector<Match> matches;
+        for (size_t k = 0; k < det.stars.size(); ++k) {
+            const auto &s = det.stars[k];
             int best = -1;
-            double bd = 9.0;
+            double bd = kMatchPx * kMatchPx;
+            const int bx0 = static_cast<int>(s.cx) / kCell, by0 = static_cast<int>(s.cy) / kCell;
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx) {
-                    auto it = cell.find(key(s.x / kCell + dx, s.y / kCell + dy));
+                    auto it = cell.find(key(bx0 + dx, by0 + dy));
                     if (it == cell.end()) continue;
                     for (int i : it->second) {
-                        const double d = (gp[i].x - s.x) * (gp[i].x - s.x) + (gp[i].y - s.y) * (gp[i].y - s.y);
+                        const double d = (gp[i].x - s.cx) * (gp[i].x - s.cx) + (gp[i].y - s.cy) * (gp[i].y - s.cy);
                         if (d < bd) { bd = d; best = i; }
                     }
                 }
-            if (best < 0) continue;
-            ++res.stars_matched;
-            const bool in_ov = !overlap || (*overlap)[static_cast<size_t>(s.y) * W + s.x] != 0;
-            if (!in_ov) continue;
-            AnnotatedStar a;
-            a.x = s.x; a.y = s.y; a.mag = gp[best].mag; a.band = "G";
-            a.ra = gp[best].ra; a.dec = gp[best].dec; a.snr = s.snr;
-            identified.push_back(a);
+            if (best >= 0) matches.push_back({static_cast<int>(k), best, std::sqrt(bd)});
         }
-        if (!identified.empty()) {
-            std::vector<double> mags;
-            for (const auto &a : identified) mags.push_back(a.mag);
-            std::sort(mags.begin(), mags.end());
-            res.faintest_mag = mags.back();
-            res.limit90_mag = mags[static_cast<size_t>(0.9 * (mags.size() - 1))];
-            res.limit_capped_by_catalog = res.faintest_mag >= res.gaia_faintest_mag - 0.1;
-            std::sort(identified.begin(), identified.end(),
+        // Position check and photometric zero point from well-measured stars
+        // (S/N >= 20; G >= 9 keeps saturated cores out of the zero point).
+        {
+            std::vector<double> d2, zp;
+            for (const auto &m : matches) {
+                const auto &s = det.stars[static_cast<size_t>(m.det)];
+                if (s.snr < 20.0) continue;
+                d2.push_back(m.dist * m.dist);
+                if (gp[static_cast<size_t>(m.cat)].mag >= 9.0 && s.flux > 0)
+                    zp.push_back(gp[static_cast<size_t>(m.cat)].mag + 2.5 * std::log10(s.flux));
+            }
+            res.position_stars = static_cast<int>(d2.size());
+            if (!d2.empty()) {
+                double sum = 0;
+                for (double v : d2) sum += v;
+                res.position_rms_px = std::sqrt(sum / d2.size());
+            }
+            if (zp.size() >= 10) {
+                res.zero_point_stars = static_cast<int>(zp.size());
+                res.zero_point = median_of(zp);
+                for (auto &v : zp) v = std::abs(v - res.zero_point);
+                res.zero_point_scatter = 1.4826 * median_of(std::move(zp));
+            }
+        }
+        // A match is verified when its measured brightness agrees with the
+        // catalog: a noise peak on a catalog star too faint to be seen fails.
+        const double mag_tol = std::max(0.75, 3.0 * res.zero_point_scatter);
+        std::vector<AnnotatedStar> verified;
+        if (res.zero_point_stars > 0) {
+            for (const auto &m : matches) {
+                const auto &s = det.stars[static_cast<size_t>(m.det)];
+                const auto &g = gp[static_cast<size_t>(m.cat)];
+                if (s.flux <= 0) continue;
+                const double mm = res.zero_point - 2.5 * std::log10(s.flux);
+                if (std::abs(mm - g.mag) > mag_tol) continue;
+                ++res.stars_verified;
+                const int ix = s.x, iy = s.y;
+                if (overlap && (*overlap)[static_cast<size_t>(iy) * W + ix] == 0) continue;
+                AnnotatedStar a;
+                a.x = s.cx; a.y = s.cy; a.mag = g.mag; a.band = "G";
+                a.ra = g.ra; a.dec = g.dec; a.snr = s.snr;
+                a.offset_px = m.dist; a.mag_measured = mm;
+                verified.push_back(a);
+            }
+        }
+        if (!verified.empty()) {
+            std::sort(verified.begin(), verified.end(),
                       [](const AnnotatedStar &a, const AnnotatedStar &b) { return a.mag > b.mag; });
-            for (int i = 0; i < std::min<int>(opt.faint_stars, static_cast<int>(identified.size())); ++i)
-                res.faint.push_back(identified[static_cast<size_t>(i)]);
+            res.faintest_mag = verified.front().mag;
+            res.limit_capped_by_catalog = res.faintest_mag >= res.gaia_faintest_mag - 0.1;
+            for (int i = 0; i < std::min<int>(opt.faint_stars, static_cast<int>(verified.size())); ++i)
+                res.faint.push_back(verified[static_cast<size_t>(i)]);
         }
 
         // Named stars and deep-sky objects from Siril's catalogue.
@@ -536,8 +646,18 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         }
         std::sort(cand.begin(), cand.end(),
                   [](const AnnotatedStar &a, const AnnotatedStar &b) { return a.mag < b.mag; });
-        for (int i = 0; i < std::min<int>(opt.bright_stars, static_cast<int>(cand.size())); ++i)
-            res.bright.push_back(cand[static_cast<size_t>(i)]);
+        // A bright star is listed only when the image has a star at its
+        // place (detail::confirm_bright_star).
+        for (auto &c : cand) {
+            if (static_cast<int>(res.bright.size()) >= opt.bright_stars) break;
+            const double off = detail::confirm_bright_star(det, c.x, c.y);
+            if (off < 0) {
+                ++res.bright_unconfirmed;
+                continue;
+            }
+            c.offset_px = off;
+            res.bright.push_back(c);
+        }
 
         // ── Canvas ──
         const double scale = std::min(1.0, static_cast<double>(std::max(400, opt.max_width)) / W);
@@ -647,7 +767,12 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         auto row = [&](const std::string &k, const std::string &v, const cv::Scalar &col) {
             if (yv > h - 2 * lh) return;
             text(k, cv::Point(X0, yv), fscale, thick, key_col);
-            text(v, cv::Point(X1, yv), fscale, thick, col);
+            // A value too wide for its column is set smaller.
+            int base = 0;
+            const int avail = w + panel - X1 - static_cast<int>(0.03 * panel);
+            const int tw = cv::getTextSize(v, font, fscale, thick, &base).width;
+            const double vs = tw > avail && tw > 0 ? fscale * avail / tw : fscale;
+            text(v, cv::Point(X1, yv), vs, std::max(1, static_cast<int>(std::lround(thick * vs / fscale))), col);
             yv += lh;
         };
         head(in.title.empty() ? std::string("tile_compile") : in.title);
@@ -664,15 +789,17 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         row("Noise sigma", fmt("%.2f", res.noise_sigma) +
                                (res.background > 0 ? fmt(" (%.2f %% of bg)", 100.0 * res.noise_sigma / res.background) : std::string()),
             val_col);
-        row("Stars " + fmt("(%.0f sigma)", opt.detect_sigma),
-            std::to_string(res.stars_detected) + " (Gaia " + std::to_string(res.stars_matched) + ")", val_col);
         if (res.fwhm_px > 0)
             row("FWHM", fmt("%.2f px", res.fwhm_px) + fmt(" = %.1f\"", res.fwhm_px * res.pixel_scale_arcsec), val_col);
+        if (res.position_stars > 0)
+            row("Position check", fmt("%.2f px rms, ", res.position_rms_px) +
+                                      std::to_string(res.position_stars) + " stars", val_col);
         if (res.faintest_mag > 0) {
-            row("Faintest found", fmt("G %.2f", res.faintest_mag) +
-                                      (res.limit_capped_by_catalog ? " (catalog limit)" : ""),
+            row("Faintest verified", fmt("G %.2f", res.faintest_mag) +
+                                         (res.limit_capped_by_catalog ? " (catalog limit)" : ""),
                 faint_col);
-            row("90 % of found", fmt("brighter than G %.2f", res.limit90_mag), faint_col);
+        } else if (res.gaia_stars > 0) {
+            row("Faintest verified", "-", faint_col);
         }
         for (const auto &kv : in.process_rows) row(kv.first, kv.second, val_col);
         // The two lists share what is left of the panel: the objects get at
