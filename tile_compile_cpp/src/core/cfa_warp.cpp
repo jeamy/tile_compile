@@ -45,7 +45,16 @@ cv::Mat make_cfa_subplane_warp(const WarpMatrix& warp, float dx, float dy) {
   const float t_y = warp(1, 2) * 0.5f;
   const float new_tx = t_x + (a2_00 * dx + a2_01 * dy) - dx;
   const float new_ty = t_y + (a2_10 * dx + a2_11 * dy) - dy;
-  return (cv::Mat_<float>(2, 3) << a2_00, a2_01, new_tx, a2_10, a2_11, new_ty);
+  // Element by element: OpenCV 5.1 dropped the comma initializer
+  // (Mat_ << a, b, ...), which the Windows UCRT64 build gets.
+  cv::Mat_<float> m(2, 3);
+  m(0, 0) = a2_00;
+  m(0, 1) = a2_01;
+  m(0, 2) = new_tx;
+  m(1, 0) = a2_10;
+  m(1, 1) = a2_11;
+  m(1, 2) = new_ty;
+  return m;
 }
 
 CfaSubplaneWarps make_all_cfa_subplane_warps(const WarpMatrix& warp) {

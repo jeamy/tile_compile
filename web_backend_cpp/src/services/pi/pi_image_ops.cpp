@@ -710,9 +710,15 @@ cv::Mat apply_crop_rotated(const cv::Mat& img, int cx, int cy,
     const double radians = angle_deg * CV_PI / 180.0;
     const double alpha = std::cos(radians);
     const double beta = std::sin(radians);
-    const cv::Mat rot = (cv::Mat_<double>(2, 3) <<
-        alpha, beta, (1.0 - alpha) * static_cast<double>(cx) - beta * static_cast<double>(cy),
-        -beta, alpha, beta * static_cast<double>(cx) + (1.0 - alpha) * static_cast<double>(cy));
+    // Element by element: OpenCV 5.1 dropped the comma initializer.
+    cv::Mat_<double> rot_m(2, 3);
+    rot_m(0, 0) = alpha;
+    rot_m(0, 1) = beta;
+    rot_m(0, 2) = (1.0 - alpha) * static_cast<double>(cx) - beta * static_cast<double>(cy);
+    rot_m(1, 0) = -beta;
+    rot_m(1, 1) = alpha;
+    rot_m(1, 2) = beta * static_cast<double>(cx) + (1.0 - alpha) * static_cast<double>(cy);
+    const cv::Mat rot = rot_m;
 
     // Warp the full image so the crop region becomes axis-aligned.
     cv::Mat warped;

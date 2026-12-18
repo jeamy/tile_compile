@@ -683,7 +683,13 @@ AffineStarRefinementResult estimate_affine_star_refinement(
     return out;
   }
 
-  cv::Mat linear = (cv::Mat_<double>(2, 2) << a00, a01, a10, a11);
+  // Element by element: OpenCV 5.1 dropped the comma initializer.
+  cv::Mat_<double> linear_m(2, 2);
+  linear_m(0, 0) = a00;
+  linear_m(0, 1) = a01;
+  linear_m(1, 0) = a10;
+  linear_m(1, 1) = a11;
+  cv::Mat linear = linear_m;
   cv::SVD svd(linear, cv::SVD::NO_UV);
   out.max_scale = static_cast<float>(svd.w.at<double>(0));
   out.min_scale = static_cast<float>(svd.w.at<double>(1));
