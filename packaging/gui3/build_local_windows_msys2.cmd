@@ -32,8 +32,10 @@ verify_environment() {
     echo "This script must run on Windows." >&2
     exit 1
   fi
-  if [[ "${MSYSTEM:-}" != "MINGW64" ]]; then
-    echo "Run this script from an MSYS2 MinGW64 shell." >&2
+  # UCRT64 is the environment of the release build; MINGW64 no longer carries
+  # opencv, cfitsio, yaml-cpp or nlohmann-json, but an older full install works.
+  if [[ "${MSYSTEM:-}" != "UCRT64" && "${MSYSTEM:-}" != "MINGW64" ]]; then
+    echo "Run this script from an MSYS2 UCRT64 shell." >&2
     exit 1
   fi
 
@@ -48,7 +50,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [options]
 
-Run this script from an MSYS2 MinGW64 shell on Windows.
+Run this script from an MSYS2 UCRT64 shell on Windows.
 
 Options:
   --tag <tag>            Bundle tag suffix (default: ${TAG})

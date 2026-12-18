@@ -102,7 +102,7 @@ Notes:
 
 ### Windows
 
-- MinGW/MSYS2: `mingw-w64-x86_64-eigen3`, `mingw-w64-x86_64-opencv`, `mingw-w64-x86_64-cfitsio`, `mingw-w64-x86_64-yaml-cpp`, `mingw-w64-x86_64-nlohmann-json`, `mingw-w64-x86_64-openssl`, `mingw-w64-x86_64-curl`, `mingw-w64-x86_64-pkgconf`
+- MSYS2 UCRT64 (MINGW64 no longer carries opencv, cfitsio, yaml-cpp and nlohmann-json): `mingw-w64-ucrt-x86_64-eigen3`, `mingw-w64-ucrt-x86_64-opencv`, `mingw-w64-ucrt-x86_64-cfitsio`, `mingw-w64-ucrt-x86_64-yaml-cpp`, `mingw-w64-ucrt-x86_64-nlohmann-json`, `mingw-w64-ucrt-x86_64-openssl`, `mingw-w64-ucrt-x86_64-curl`, `mingw-w64-ucrt-x86_64-pkgconf`
 - MSVC/vcpkg: `eigen3`, `opencv`, `cfitsio`, `yaml-cpp`, `nlohmann-json`, `openssl`, `curl`, `pkgconf`
 
 ## Build

@@ -48,6 +48,7 @@
 - German report texts for the source-quality hints, the multiband selection reasons and the reconstruction-products note; keys with `< > & "` now match the escaped HTML. The HMS preview has the local_contrast fields and honours `highlight_ceiling_percentile`.
 - GUI labels and help (de/en) for `normalization.photometric_scale`, `global_metrics.noise_variance_weighting` and the three highlight keys.
 - macOS backend build fix (Apple Silicon v0.5.2: `to_string` on the 128-bit file clock count).
+- The Windows bundle is built in MSYS2 UCRT64 instead of MINGW64, whose repository no longer carries opencv, cfitsio, yaml-cpp and nlohmann-json; it needs Windows 10 or later (or the Universal C Runtime).
 
 ### (2026-11-24)
 

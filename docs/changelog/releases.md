@@ -10,7 +10,7 @@
 - Denoise and HMS follow the real coverage: under-covered stack edges become much quieter while the core stays bit-identical; local contrast no longer burns out bright cores.
 - Saturated star and nebula cores no longer turn magenta or violet after PCC: clipped pixels take the colour of their unclipped surroundings (`pcc.highlight_protection`, on by default).
 - Breaking: `hypermetric_stretch.large_scale_contrast` is removed (migrated with a warning); `reconstruction.drizzle.output_scale` accepts only 1. Clip bounds 5/5 and new reference profiles for M42, M31 and IC434.
-- Faster SOURCE_QUALITY_MAPS, PCC and SAMPLING_GEOMETRY with identical output, German report texts, and a macOS build fix.
+- Faster SOURCE_QUALITY_MAPS, PCC and SAMPLING_GEOMETRY with identical output, German report texts, and a macOS build fix. The Windows bundle is now built with MSYS2 UCRT64 (Windows 10 or later).
 
 ## v0.5.2 (2026-11-24)
 

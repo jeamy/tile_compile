@@ -58,7 +58,7 @@ Die aktuellen nativen C++-Build-Voraussetzungen für das GUI3-Release sind:
 
 - Linux: `libcurl4-openssl-dev`
 - macOS: `libcurl` (im macOS SDK enthalten, kein Homebrew-Paket nötig)
-- Windows MSYS2: `mingw-w64-x86_64-curl`
+- Windows MSYS2 (UCRT64): `mingw-w64-ucrt-x86_64-curl`
 
 Weitere Kern-Abhängigkeiten umfassen Eigen, OpenCV, cfitsio, yaml-cpp, nlohmann-json und OpenSSL.
 
@@ -83,7 +83,7 @@ Um das Release-Paketieren lokal zu reproduzieren, verwenden Sie die Skripte in d
 
 - Linux: `packaging/gui3/build_local_linux.sh`
 - macOS: `packaging/gui3/build_local_macos.sh`
-- Windows (MSYS2 MinGW64): `packaging/gui3/build_local_windows_msys2.sh`
+- Windows (MSYS2 UCRT64): `packaging/gui3/build_local_windows_msys2.sh`
 
 Sie spiegeln den Release-Workflow eng:
 
