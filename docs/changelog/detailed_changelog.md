@@ -1,5 +1,11 @@
 ## Changelog
 
+### (unreleased)
+
+**PCC highlight protection:**
+
+- A white level seen as a plateau in one channel only now counts when another channel reaches it (at least 5 pixels within 3 % below it, none more than 3 % above it); the level then holds for all channels. In a stack of shifted frames small clips often pile up in one channel only: on M45 (Dwarf II) G showed a plateau at 4061 while R and B reached 4086 and 4113 without one, and the pink cores (R/G 1.78) now match their halo (R/G 0.89, 411 pixels). Canon, M42, IC434, IC5070, M31 and M16 stay bit-identical. The PCC phase reports `white_level_channels_reaching`.
+
 ### (2026-12-18)
 
 **v0.5.3 — Photometric scale per frame, registration fixes, static defect map, support-aware denoise at the stack edges, PCC highlight protection:**

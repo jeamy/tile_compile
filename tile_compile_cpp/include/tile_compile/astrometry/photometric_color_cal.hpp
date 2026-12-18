@@ -90,6 +90,8 @@ struct WhiteLevel {
     std::array<int, 3> plateau_pixels = {{0, 0, 0}};
     int channels_detected = 0;  // channels with a plateau of their own
     int channels_agreeing = 0;  // of those, within 3 % of their median
+    int channels_reaching = 0;  // with a single plateau: other channels whose
+                                // pixels reach its level without a plateau
 };
 
 // PCC result

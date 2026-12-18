@@ -2320,6 +2320,47 @@ WhiteLevel detail::detect_white_level(const Matrix2Df &R, const Matrix2Df &G,
         if (found[c] > 0.0) levels.push_back(found[c]);
     }
     out.channels_detected = static_cast<int>(levels.size());
+    if (levels.size() == 1) {
+        // One channel shows the clip as a plateau; in a stack of shifted
+        // frames the other channels often reach the same level without
+        // piling up on it (M45: G 85 pixels on 4070, R and B at most 4086
+        // and 4113 with a few dozen pixels near it). Such a channel reaches
+        // the level when nothing of it lies more than 3 % above the level
+        // and at least kReachPixels lie within 3 % below it; the level is
+        // then common to all channels. A plateau in the stellar tail of one
+        // channel is not confirmed: the others' maxima lie far above it.
+        constexpr long long kReachPixels = 5;
+        int c0 = 0;
+        while (found[c0] <= 0.0) ++c0;
+        const double L = found[c0];
+        const size_t n = static_cast<size_t>(R.rows()) * static_cast<size_t>(R.cols());
+        const bool use_mask = mask != nullptr && mask->size() == n;
+        int reaching = 0;
+        for (int c = 0; c < 3; ++c) {
+            if (c == c0) continue;
+            const Matrix2Df &X = *ch[c];
+            if (X.rows() != R.rows() || X.cols() != R.cols()) continue;
+            float mx = 0.0f;
+            long long near = 0;
+            for (int y = 0; y < X.rows(); ++y) {
+                for (int x = 0; x < X.cols(); ++x) {
+                    const size_t p = static_cast<size_t>(y) * X.cols() + x;
+                    if (use_mask && (*mask)[p] == 0) continue;
+                    const float val = X(y, x);
+                    if (!std::isfinite(val)) continue;
+                    mx = std::max(mx, val);
+                    if (val >= 0.97 * L) ++near;
+                }
+            }
+            if (mx <= 1.03 * L && near >= kReachPixels) ++reaching;
+        }
+        out.channels_reaching = reaching;
+        if (reaching < 1) return out;
+        out.channels_agreeing = 1;
+        out.level = {{L, L, L}};
+        out.found = true;
+        return out;
+    }
     if (levels.size() < 2) return out;
     std::sort(levels.begin(), levels.end());
     const double med = levels.size() == 2 ? 0.5 * (levels[0] + levels[1])
@@ -2918,12 +2959,17 @@ PCCResult run_pcc(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
                           << " color=" << config.highlight_color
                           << " pixels=" << result.highlight_pixels
                           << " (neutral " << result.highlight_full_pixels << ")"
+                          << (result.white_level.channels_reaching > 0
+                                  ? " single plateau, channels reaching " +
+                                        std::to_string(result.white_level.channels_reaching)
+                                  : std::string())
                           << std::endl;
             } else {
                 result.highlight_protection = "no_white_level";
                 std::cout << "[PCC] Highlight protection: no white level (channels with a plateau "
                           << result.white_level.channels_detected << ", agreeing "
-                          << result.white_level.channels_agreeing << ")" << std::endl;
+                          << result.white_level.channels_agreeing << ", reaching "
+                          << result.white_level.channels_reaching << ")" << std::endl;
             }
         }
         std::cout << "[PCC] Color correction applied." << std::endl;

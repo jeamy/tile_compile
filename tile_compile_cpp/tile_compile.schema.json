@@ -1325,7 +1325,7 @@
             "auto",
             "off"
           ],
-          "description": "Highlight protection after the PCC apply. Pixels at the sensor's white level carry no colour (one channel clipped, the others still rising); the PCC gains turn them into a colour cast (e.g. a magenta core when green clips first). auto = find the white level as a plateau near the top of each channel's histogram in the PCC input (at least two channels agreeing within 3 %) and blend pixels whose input reaches highlight_knee of it in any channel towards highlight_color at the same luminance; without a plateau nothing changes. off = no protection. Pixels below the knee stay bit-identical. Default: auto.",
+          "description": "Highlight protection after the PCC apply. Pixels at the sensor's white level carry no colour (one channel clipped, the others still rising); the PCC gains turn them into a colour cast (e.g. a magenta core when green clips first). auto = find the white level as a plateau near the top of each channel's histogram in the PCC input (at least two channels agreeing within 3 %, or one plateau that another channel reaches) and blend pixels whose input reaches highlight_knee of it in any channel towards highlight_color at the same luminance; without a plateau nothing changes. off = no protection. Pixels below the knee stay bit-identical. Default: auto.",
           "default": "auto"
         },
         "highlight_knee": {

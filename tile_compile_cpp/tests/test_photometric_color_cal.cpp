@@ -142,7 +142,9 @@ struct SaturationImage {
   Matrix2Df G = Matrix2Df(200, 200);
   Matrix2Df B = Matrix2Df(200, 200);
 
-  explicit SaturationImage(std::array<bool, 3> clip) {
+  // `reach`: channels without a plateau still reach the white level with
+  // 40 pixels spread over 0.975..1.01 of it, as in a stack of shifted frames.
+  explicit SaturationImage(std::array<bool, 3> clip, bool reach = false) {
     unsigned state = 12345u;
     auto next = [&]() {
       state = state * 1664525u + 1013904223u;
@@ -162,6 +164,7 @@ struct SaturationImage {
       const int p = 20000 + i;
       for (int c = 0; c < 3; ++c) {
         if (clip[c]) (*ch[c])(p / 200, p % 200) = 4000.0f * (1.0f + 0.002f * (next() - 0.5f));
+        else if (reach && i < 40) (*ch[c])(p / 200, p % 200) = 4000.0f * (0.975f + 0.035f * next());
       }
     }
   }
@@ -194,6 +197,36 @@ TEST_CASE("PCC highlight protection finds no white level without clipping or wit
       one.R, one.G, one.B, &mask);
   REQUIRE_FALSE(white.found);
   REQUIRE(white.channels_detected == 1);
+  REQUIRE(white.channels_reaching == 0);
+}
+
+TEST_CASE("PCC highlight protection takes a single plateau when another channel reaches its level") {
+  std::vector<uint8_t> mask(200 * 200, 1);
+  SaturationImage one({false, true, false}, true);
+  const auto white = tile_compile::astrometry::detail::detect_white_level(
+      one.R, one.G, one.B, &mask);
+  REQUIRE(white.found);
+  REQUIRE(white.channels_detected == 1);
+  REQUIRE(white.channels_reaching == 2);
+  REQUIRE(white.level[1] == Catch::Approx(4000.0).epsilon(0.005));
+  REQUIRE(white.level[0] == white.level[1]);
+  REQUIRE(white.level[2] == white.level[1]);
+}
+
+TEST_CASE("PCC highlight protection does not take a single plateau the other channels pass by far") {
+  std::vector<uint8_t> mask(200 * 200, 1);
+  SaturationImage one({false, true, false});
+  // A bump in G's tail at 4000 while R and B run on up to 6000 (a ramp,
+  // no plateau of their own): not a common clip.
+  for (int i = 0; i < 40; ++i) {
+    const int p = 30000 + i;
+    one.R(p / 200, p % 200) = 3900.0f + 52.5f * static_cast<float>(i);
+    one.B(p / 200, p % 200) = 3950.0f + 51.0f * static_cast<float>(i);
+  }
+  const auto white = tile_compile::astrometry::detail::detect_white_level(
+      one.R, one.G, one.B, &mask);
+  REQUIRE_FALSE(white.found);
+  REQUIRE(white.channels_reaching == 0);
 }
 
 TEST_CASE("PCC highlight protection takes the agreeing channels' level for a channel without a plateau") {
