@@ -48,6 +48,8 @@
 - German report texts for the source-quality hints, the multiband selection reasons and the reconstruction-products note; keys with `< > & "` now match the escaped HTML. The HMS preview has the local_contrast fields and honours `highlight_ceiling_percentile`.
 - GUI labels and help (de/en) for `normalization.photometric_scale`, `global_metrics.noise_variance_weighting` and the three highlight keys.
 - macOS backend build fix (Apple Silicon v0.5.2: `to_string` on the 128-bit file clock count).
+- The PI sidecar (`agent_service`) uses `@earendil-works/pi-coding-agent` 1.10.0 (was 1.6.0); none of the breaking changes of 1.7-1.10 touch its API use (in-memory sessions, resource loader, model runtime), and its 76 tests pass.
+- Small OpenCV matrices are set element by element instead of with the comma initializer, which OpenCV 5.1 no longer has.
 - The Windows bundle is built in MSYS2 UCRT64 instead of MINGW64, whose repository no longer carries opencv, cfitsio, yaml-cpp and nlohmann-json; it needs Windows 10 or later (or the Universal C Runtime).
 
 ### (2026-11-24)
