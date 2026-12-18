@@ -390,7 +390,15 @@ VectorXf calculate_global_weights_impl(
         const float utility_min = std::min({utility[0], utility[1], utility[2]});
         const float utility_max = std::max({utility[0], utility[1], utility[2]});
 
-        if (utility_sum > 1.0e-12f && (utility_max - utility_min) > 1.0e-3f) {
+        // Uninformative utilities fall back to the static weights (Methodik
+        // §5.3.3 point 3): the strongest correlation must clear 3/sqrt(n),
+        // three standard errors of a correlation of unrelated series, so
+        // utility_max >= 9/n. Without this, correlations of ~0.08 over a
+        // few hundred frames swing 78 % of the weight onto one metric
+        // (IC5070: utilities 0.007, 0, 0).
+        const float informative_utility = 9.0f / static_cast<float>(n);
+        if (utility_sum > 1.0e-12f && (utility_max - utility_min) > 1.0e-3f &&
+            utility_max >= informative_utility) {
             float a_bg = utility[0] / utility_sum;
             float a_noise = utility[1] / utility_sum;
             float a_grad = utility[2] / utility_sum;
@@ -406,7 +414,8 @@ VectorXf calculate_global_weights_impl(
             w_noise = (a_noise / s) * base_weight_sum;
             w_grad = (a_grad / s) * base_weight_sum;
         }
-        // else: degenerate / near-tied utilities → keep static defaults
+        // else: degenerate, near-tied or uninformative utilities → keep
+        // static defaults
     }
 
     VectorXf Q = VectorXf::Zero(n);

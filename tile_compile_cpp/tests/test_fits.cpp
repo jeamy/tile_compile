@@ -184,12 +184,20 @@ TEST_CASE("adaptive global weights fall back to static weights on tied predictiv
 }
 
 TEST_CASE("adaptive global weights respond to asymmetric predictive utility") {
-    std::vector<tile_compile::FrameMetrics> ms(5);
-    ms[0] = {3.0f, 1.0f, 5.0f, 1.0f};
-    ms[1] = {1.0f, 2.0f, 4.0f, 1.0f};
-    ms[2] = {5.0f, 3.0f, 3.0f, 1.0f};
-    ms[3] = {2.0f, 4.0f, 2.0f, 1.0f};
-    ms[4] = {4.0f, 5.0f, 1.0f, 1.0f};
+    // 40 frames: noise and gradient energy move together (each predicts the
+    // other), the background is unrelated. The correlations are far above
+    // 3/sqrt(n), so the utilities are informative and the weights move.
+    std::vector<tile_compile::FrameMetrics> ms(40);
+    unsigned state = 7u;
+    auto next = [&]() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>(state) / static_cast<float>(0xFFFFFFFFu);
+    };
+    for (int i = 0; i < 40; ++i) {
+        const float t = static_cast<float>(i);
+        ms[static_cast<size_t>(i)] = {10.0f + 5.0f * next(), 1.0f + 0.1f * t + 0.05f * next(),
+                                      10.0f - 0.2f * t + 0.1f * next(), 1.0f};
+    }
 
     const auto w_static = tile_compile::metrics::calculate_global_weights(
         ms, 0.4f, 0.3f, 0.3f, -3.0f, 3.0f, false, 1.0f);
@@ -203,6 +211,26 @@ TEST_CASE("adaptive global weights respond to asymmetric predictive utility") {
         REQUIRE(w_adaptive[i] > 0.0f);
     }
     REQUIRE(max_abs_delta > 1.0e-4f);
+}
+
+TEST_CASE("adaptive global weights fall back to static weights on uninformative "
+          "predictive utility (Methodik 5.3.3 point 3)") {
+    // 400 frames of unrelated metrics: every correlation stays near
+    // 1/sqrt(n), below the 3/sqrt(n) needed to count as informative.
+    std::vector<tile_compile::FrameMetrics> ms(400);
+    unsigned state = 12345u;
+    auto next = [&]() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>(state >> 8) / static_cast<float>(1u << 24);
+    };
+    for (auto &m : ms) m = {10.0f + next(), 3.0f + 0.1f * next(), 100.0f + 5.0f * next(), 1.0f};
+
+    const auto w_static = tile_compile::metrics::calculate_global_weights(
+        ms, 0.4f, 0.3f, 0.3f, -3.0f, 3.0f, false, 1.0f);
+    const auto w_adaptive = tile_compile::metrics::calculate_global_weights(
+        ms, 0.4f, 0.3f, 0.3f, -3.0f, 3.0f, true, 1.0f);
+    for (int i = 0; i < w_static.size(); ++i)
+        REQUIRE(w_adaptive[i] == Catch::Approx(w_static[i]).margin(1.0e-6));
 }
 TEST_CASE("FITS audit: streamed byte mask preserves rows and atomic output", "[drizzle-audit]") {
     using namespace tile_compile;

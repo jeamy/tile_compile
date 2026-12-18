@@ -100,5 +100,25 @@ TEST_CASE("orientation consensus: a half-turn frame among even anchors near "
   REQUIRE(c[4].deviation_rad / kDeg > 170.0f);
 }
 
+TEST_CASE("orientation consensus: a meridian flip inside the window keeps the "
+          "short side near the start of the sequence") {
+  // Canon pattern: 9 frames at 180° before the flip, 21 at 0° after it.
+  // Frame 2 has only two anchors to its left; to its right the 12-anchor
+  // window holds six of each orientation, so its median sits on the jump.
+  std::vector<float> ang;
+  for (int i = 0; i < 9; ++i) ang.push_back((180.0f - 0.1f * i) * kDeg);
+  for (int i = 0; i < 21; ++i) ang.push_back((0.2f - 0.05f * i) * kDeg);
+  ang[22] += 90.0f * kDeg;  // one false match after the flip
+  std::vector<uint8_t> valid(ang.size(), 1), anchor(ang.size(), 1);
+  const auto c = local_orientation_consensus(ang, valid, anchor, 12, 4, 60,
+                                             15.0f * kDeg);
+  for (size_t i = 0; i < ang.size(); ++i) {
+    REQUIRE(c[i].judged);
+    const float dev_deg = c[i].deviation_rad / kDeg;
+    if (i == 22) REQUIRE(std::fabs(dev_deg - 90.0f) < 2.0f);
+    else REQUIRE(dev_deg < 3.0f);
+  }
+}
+
 } // namespace tile_compile::runner
 #endif

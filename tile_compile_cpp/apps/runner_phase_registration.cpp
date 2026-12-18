@@ -2546,7 +2546,8 @@ bool run_phase_registration_prewarp(
       }
     }
     const auto orientation_consensus = local_orientation_consensus(
-        orientation_angles, orientation_valid, orientation_anchor);
+        orientation_angles, orientation_valid, orientation_anchor, 12, 4, 60,
+        kOrientationTrendDeviationDeg * 0.017453293f);
     int orientation_judged = 0;
     for (const auto &c : orientation_consensus) orientation_judged += c.judged ? 1 : 0;
     const bool have_orientation_trend = orientation_judged > 0;

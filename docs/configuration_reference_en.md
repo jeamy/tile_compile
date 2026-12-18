@@ -988,7 +988,7 @@ Global quality metrics.
 | **Type** | boolean |
 | **Default** | `false` |
 
-**Purpose:** Auto-adjust global metric weights based on observed variance across frames. When true, weights are normalized by the inverse variance of each metric, giving less variable metrics more influence. Recommended: false (manual weights are more predictable).
+**Purpose:** Optional adaptive weighting of the three metrics background, noise and gradient energy (methodology §5.3.3). When true, each metric gets a utility `max(corr(metric, consensus of the other two), 0)²`; the weights follow the utilities, clipped to `[0.1, 0.7]` and renormalized. Tied, degenerate or uninformative utilities keep the static weights. Uninformative means the largest utility is below `9/n` (the strongest correlation below `3/√n`, three standard errors of a correlation of unrelated series over `n` frames). Without this threshold, correlations around 0.08 in a homogeneous session (IC5070) moved 78 % of the weight onto one metric. When false, the fixed `global_metrics.weights` apply.
 
 ### `global_metrics.weight_exponent_scale`
 

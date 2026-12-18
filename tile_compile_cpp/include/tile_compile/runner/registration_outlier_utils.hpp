@@ -92,11 +92,19 @@ struct OrientationConsensus {
 inline std::vector<OrientationConsensus> local_orientation_consensus(
     const std::vector<float> &angle_rad, const std::vector<uint8_t> &valid,
     const std::vector<uint8_t> &anchor, int side_window = 12,
-    int min_side_anchors = 4, int max_reach = 60) {
+    int min_side_anchors = 4, int max_reach = 60,
+    float step_rad = 0.2617994f) {
   constexpr float kTwoPi = 6.2831853071795864f;
   const int n = static_cast<int>(angle_rad.size());
   std::vector<OrientationConsensus> out(angle_rad.size());
-  std::vector<float> diffs;
+  std::vector<float> diffs, part;
+  auto median_dev = [&](size_t count) {
+    part.assign(diffs.begin(), diffs.begin() + static_cast<long>(count));
+    std::sort(part.begin(), part.end());
+    const size_t m = part.size() / 2;
+    const float med = part.size() % 2 ? part[m] : 0.5f * (part[m - 1] + part[m]);
+    return std::fabs(std::remainder(med, kTwoPi));
+  };
   for (int i = 0; i < n; ++i) {
     if (valid[static_cast<size_t>(i)] == 0) continue;
     for (const int dir : {-1, 1}) {
@@ -114,10 +122,18 @@ inline std::vector<OrientationConsensus> local_orientation_consensus(
       // split into two halves whose mean is ~0.
       const float d0 = diffs.front();
       for (float &d : diffs) d = d0 + std::remainder(d - d0, kTwoPi);
-      std::sort(diffs.begin(), diffs.end());
-      const size_t m = diffs.size() / 2;
-      const float med = diffs.size() % 2 ? diffs[m] : 0.5f * (diffs[m - 1] + diffs[m]);
-      const float dev = std::fabs(std::remainder(med, kTwoPi));
+      // The whole window, and the run of anchors up to the first jump
+      // between neighbouring anchors (a meridian flip inside the window):
+      // the nearest side of a flip judges a frame on its own. Slow field
+      // rotation never jumps between neighbours; a single false match
+      // among agreeing neighbours still deviates in both.
+      size_t run = 1;
+      while (run < diffs.size() &&
+             std::fabs(std::remainder(diffs[run] - diffs[run - 1], kTwoPi)) <= step_rad)
+        ++run;
+      float dev = median_dev(diffs.size());
+      if (run < diffs.size() && static_cast<int>(run) >= min_side_anchors)
+        dev = std::min(dev, median_dev(run));
       auto &o = out[static_cast<size_t>(i)];
       if (!o.judged || dev < o.deviation_rad) o.deviation_rad = dev;
       o.judged = true;

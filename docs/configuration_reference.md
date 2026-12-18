@@ -1007,10 +1007,10 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Adaptive Gewichtung basierend auf Metrik-Varianzen.
+**Zweck:** Optionale adaptive Gewichtung der drei Metriken Hintergrund, Rauschen und Gradientenenergie (Methodik §5.3.3).
 
-- **`true`**: α, β, γ werden automatisch angepasst (proportional zur Varianz der jeweiligen Metrik)
-- **`false`**: Feste Gewichte aus Konfiguration (empfohlen)
+- **`true`**: Jede Metrik erhält einen Nutzen `max(corr(Metrik, Konsens der beiden anderen), 0)²`; die Gewichte folgen dem Nutzen, geclippt auf `[0.1, 0.7]` und renormalisiert. Bei gleichen, degenerierten oder uninformativen Nutzen bleiben die statischen Gewichte. Uninformativ heißt: der größte Nutzen liegt unter `9/n` (die stärkste Korrelation unter `3/√n`, drei Standardfehler einer Korrelation unabhängiger Reihen bei `n` Frames). Ohne diese Schwelle verschoben Korrelationen um 0.08 in einer homogenen Session (IC5070) 78 % des Gewichts auf eine Metrik.
+- **`false`**: Feste Gewichte aus `global_metrics.weights`
 
 ---
 
