@@ -735,6 +735,9 @@ unverändert (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`).
 Auf der M31-Referenzsitzung (645 x 10 s, DWARF II) senkte es die
 Streifenamplitude des fertigen Bildes um 40 % und sein Himmelsrauschen um 11 %; auf
 einer Canon-Sitzung mit 30 Frames ließ der Gewinntest die Frames unverändert.
+Auf M42 (Gewinn 6–7) sank das Rauschen um 2–3 %; IC434 (Gewinn 2,8–3,0,
+feine Nebelstruktur) kam mit 3–6 % mehr Rauschen heraus. Deshalb überspringt
+der Default `min_gain: 5` Sitzungen mit so kleinem Gewinn (`skipped_low_gain`).
 
 ---
 

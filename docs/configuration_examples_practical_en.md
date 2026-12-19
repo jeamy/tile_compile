@@ -722,7 +722,10 @@ sky on the sensor; guided sessions with little dither are left unchanged
 (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`). On the
 M31 reference session (645 x 10 s, DWARF II) it lowered the streak amplitude
 of the final image by 40 % and its sky noise by 11 %; on a Canon session of 30
-frames the gain test left the frames unchanged.
+frames the gain test left the frames unchanged. On M42 (gain 6–7) noise fell
+by 2–3 %; IC434 (gain 2.8–3.0, fine nebulosity) came out with 3–6 % more
+noise, so the default `min_gain: 5` skips sessions with that little gain
+(`skipped_low_gain`).
 
 ---
 
