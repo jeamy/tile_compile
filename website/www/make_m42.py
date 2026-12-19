@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pictures and numbers of the M42 run for the mockup: the BGE decision, the final image and its annotation.
 
-    python3 -I website/mockup/make_m42.py <m42 run dir> [--out DIR]
+    python3 -I website/www/make_m42.py <m42 run dir> [--out DIR]
 
 Reads only. The BGE block grid is computed as in background_extraction.cpp (method "auto"): the G channel in
 64 px blocks, the median of each block, a plane z = a x + b y + c through the blocks at or below the 70th

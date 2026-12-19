@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>tile_compile · M42 film</title>
+<!-- The film of the website: a timeline of the page's pictures and GUI captures, drawn by show(t).
+     record.mjs opens it as film.html?lang=de|en&fmt=wide|tall and photographs every frame. -->
+<style>
+html, body { margin: 0; background: #000; overflow: hidden; }
+#stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #05080b; font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
+canvas { position: absolute; inset: 0; }
+#cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 2.2vh 4vw 3.2vh; color: #f2f5f7; background: linear-gradient(to top, rgba(0,0,0,.86) 55%, rgba(0,0,0,0)); font-size: 3.3vh; line-height: 1.32; }
+#cap b { color: #aed83c; font-weight: 650; }
+#cap code { font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; font-size: .86em; background: rgba(255,255,255,.1); padding: .05em .3em; }
+#brand { position: absolute; left: 3.2vw; top: 2.6vh; font: 650 2.4vh "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #e6ebef; background: rgba(0,0,0,.5); padding: .4vh .9vw; }
+#brand span { color: #aed83c; }
+#step { position: absolute; right: 3.2vw; top: 2.6vh; font: 2.2vh "Noto Sans Mono", "DejaVu Sans Mono", monospace; color: #c8d0d6; background: rgba(0,0,0,.5); padding: .4vh .9vw; }
+#title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; pointer-events: none; }
+#title h1 { margin: 0; font: 700 8vh "Noto Sans Mono", "DejaVu Sans Mono", monospace; text-shadow: 0 0 2vh #000; }
+#title h1 span { color: #aed83c; }
+#title p { margin: 1.5vh 0 0; font-size: 3.4vh; text-shadow: 0 0 1.5vh #000; }
+.tall #cap { font-size: 2.5vh; padding-bottom: 4vh; } .tall #title h1 { font-size: 5.2vh; } .tall #title p { font-size: 2.5vh; padding: 0 6vw; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas><div id="title"></div><div id="brand">tile<span>_</span>compile · M42</div><div id="step"></div><div id="cap"></div></div>
+<script>
+const q = new URLSearchParams(location.search), LANG = q.get('lang') === 'en' ? 'en' : 'de', TALL = q.get('fmt') === 'tall';
+if (TALL) document.body.classList.add('tall');
+const I = '../www/img/', F = 'img/';
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+// a view: centre (fraction of the picture) and zoom relative to "contain"; kb = [from, to]; tall overrides for portrait
+const v = (cx, cy, z) => ({ cx, cy, z });
+const S = [
+  { d: 4.5, title: true, img: I + 'final-hms.jpg', kb: [v(.47, .55, 1.0), v(.46, .56, 1.12)], kbT: [v(.46, .58, 2.0), v(.45, .58, 2.3)],
+    de: 'Aus 610 Bildern zu je 10 Sekunden wird ein Bild des Orionnebels.', en: '610 frames of 10 seconds each become one picture of the Orion Nebula.' },
+  { d: 5, img: I + 'reg-raw-0.jpg', kb: [v(.5, .5, 1.0), v(.5, .62, 1.6)], kbT: [v(.5, .55, 2.2), v(.5, .62, 3.0)],
+    de: '<b>Ein Rohbild:</b> zehn Sekunden Belichtung, fast nur Rauschen.', en: '<b>One raw frame:</b> ten seconds of exposure, almost all noise.' },
+  { d: 6, seq: [0, 1, 2, 3, 4, 5].map(k => I + `reg-al-${k}.jpg`), kb: [v(.5, .5, 1.0), v(.5, .5, 1.0)], kbT: [v(.5, .5, 1.9), v(.5, .5, 1.9)],
+    de: '<b>Registrierung:</b> über die Nacht wandert das Feld und dreht sich um 23°. Jedes Bild wird an seinen Sternen ausgerichtet.', en: '<b>Registration:</b> over the night the field drifts and turns by 23°. Every frame is aligned on its stars.' },
+  { d: 6, seq: [1, 4, 16, 64].map(n => I + `stack-${n}.jpg`), seqLab: ['1', '4', '16', '64'], kb: [v(.5, .5, 1.0), v(.5, .5, 1.05)], kbT: [v(.45, .5, 2.4), v(.45, .5, 2.5)],
+    de: '<b>Übereinander gelegt</b> fällt das Rauschen: 1, 4, 16, 64 Bilder.', en: '<b>Laid on top of each other</b> the noise falls: 1, 4, 16, 64 frames.' },
+  { d: 4.5, img: I + 'qmap-sharp.jpg', kb: [v(.5, .5, 1.0), v(.4, .65, 1.5)], kbT: [v(.42, .6, 2.0), v(.4, .65, 2.5)],
+    de: '<b>Qualität:</b> jedes Pixel jedes Bildes bekommt ein Gewicht; Sterne und Nebel sind Inseln guter Qualität.', en: '<b>Quality:</b> every pixel of every frame gets a weight; stars and nebula are islands of good quality.' },
+  { d: 4.5, img: I + 'drizzle-raw.jpg', kb: [v(.5, .5, 1.0), v(.5, .45, 1.3)], kbT: [v(.5, .45, 2.0), v(.5, .42, 2.4)],
+    de: '<b>Forward Drizzle:</b> jede Sensorprobe fällt direkt an ihre Stelle im Ergebnis, ohne Farben zu raten.', en: '<b>Forward drizzle:</b> every sensor sample drops straight into its place in the result, without guessing colours.' },
+  { d: 4, img: I + 'hms-linear.jpg', kb: [v(.5, .5, 1.0), v(.45, .6, 1.25)], kbT: [v(.45, .6, 2.2), v(.45, .6, 2.6)],
+    de: 'Das Ergebnis ist <b>linear</b>: der Himmel liegt bei 0,03 % des Wertebereichs, das Bild ist fast schwarz.', en: 'The result is <b>linear</b>: the sky lies at 0.03 % of the value range, the picture is almost black.' },
+  { d: 5.5, wipe: [I + 'bge-lin-before.jpg', I + 'bge-lin-after.jpg'], kb: [v(.5, .5, 1.0), v(.5, .5, 1.0)], kbT: [v(.5, .5, 2.0), v(.5, .5, 2.0)],
+    de: '<b>BGE</b> zieht den Hintergrundverlauf ab: links vorher, rechts nachher (Grünkanal, enges Fenster um den Himmel).', en: '<b>BGE</b> subtracts the background gradient: left before, right after (green channel, narrow window around the sky).' },
+  { d: 5.5, wipe: [I + 'pcc-before.jpg', I + 'pcc-after.jpg'], kb: [v(.5, .5, 1.0), v(.47, .55, 1.15)], kbT: [v(.47, .57, 2.2), v(.47, .57, 2.4)],
+    de: '<b>PCC</b> eicht die Farben an 272 Gaia-Sternen: ohne Eichung ist alles grün.', en: '<b>PCC</b> calibrates the colours against 272 Gaia stars: uncalibrated, everything is green.' },
+  { d: 9, seq: ['08', '12', '16'].map(t => F + `hms-${LANG}-${t}.jpg`), seqLab: ['0,08', '0,12', '0,16'], kb: [v(.5, .5, 1.0), v(.5, .5, 1.0)], kbT: [v(.32, .37, 2.3), v(.32, .37, 2.3)],
+    de: '<b>HMS-Vorschau</b> im Run Monitor: Zielhintergrund {x}. Gewählt: 0,16, äußerer Nebel und Running Man werden sichtbar.', en: '<b>HMS preview</b> in the Run Monitor: target background {x}. Chosen: 0.16, the outer nebula and the Running Man show.' },
+  { d: 5, img: I + `edit-curves-${LANG}.jpg`, kb: [v(.5, .5, 1.0), v(.5, .47, 1.18)], kbT: [v(.5, .5, 2.1), v(.5, .5, 2.1)],
+    de: '<b>Live Editor:</b> Kurven mit eigenen Stützpunkten, je Kanal oder für alle, mit Live-Vorschau.', en: '<b>Live Editor:</b> curves with your own control points, per channel or for all, with a live preview.' },
+  { d: 7.5, crop: { cx: 2145, cy: 1875, w: 3750, h: 2150, a: 8.9, W: 4532 }, img: I + 'final-hms.jpg', kb: [v(.5, .5, 1.0), v(.475, .56, 1.16)], kbT: [v(.48, .55, 1.0), v(.47, .56, 1.3)],
+    de: '<b>Drehen und Zuschneiden:</b> <code>crop_rotated 2145 1875 3750 2150 8.9</code>, parallel zur unteren Datenkante beim Running Man.', en: '<b>Rotate and crop:</b> <code>crop_rotated 2145 1875 3750 2150 8.9</code>, parallel to the lower data edge at the Running Man.' },
+  { d: 4.5, img: I + `edit-editor-${LANG}.jpg`, kb: [v(.5, .5, 1.0), v(.5, .5, 1.04)], kbT: [v(.38, .5, 1.65), v(.38, .5, 1.65)],
+    de: 'Der Editor nach Kurven und Zuschnitt: zerstörungsfrei, mit Undo, Redo und Export als PNG oder FITS.', en: 'The editor after curves and crop: non-destructive, with undo, redo and export as PNG or FITS.' },
+  { d: 6, img: I + 'm42-edit-export.jpg', kb: [v(.5, .5, 1.0), v(.43, .5, 1.25)], kbT: [v(.43, .5, 2.6), v(.43, .58, 3.0)],
+    de: '<b>Das exportierte Bild:</b> 3750 × 2150 Pixel, M42, M43 und der Running Man.', en: '<b>The exported picture:</b> 3750 × 2150 pixels, M42, M43 and the Running Man.' },
+  { d: 5, img: I + `report-top-${LANG}.png`, kb: [v(.5, .22, 1.9), v(.5, .55, 1.9)], kbT: [v(.42, .2, 1.7), v(.42, .5, 1.7)],
+    de: '<b>Statistik:</b> jeder Lauf schreibt einen Bericht über alle Phasen.', en: '<b>Statistics:</b> every run writes a report on all phases.' },
+  { d: 4.5, title: 'end', img: I + 'annotated.jpg', kb: [v(.5, .5, 1.0), v(.5, .5, 1.06)], kbT: [v(.45, .55, 2.0), v(.45, .55, 2.15)],
+    de: 'Open Source, GPL-3.0 · Linux, macOS, Windows', en: 'Open source, GPL-3.0 · Linux, macOS, Windows' },
+];
+const FADE = 0.6;
+let t0 = 0; for (const s of S) { s.t = t0; t0 += s.d; }
+const TOTAL = t0;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), imgs = {};
+const load = src => imgs[src] || (imgs[src] = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('missing ' + src)); i.src = src; }));
+const srcs = s => [s.img, ...(s.seq || []), ...(s.wipe || [])].filter(Boolean);
+const ready = Promise.all(S.flatMap(s => srcs(s).map(load))).then(list => { const m = {}; S.flatMap(srcs).forEach((src, k) => m[src] = list[k]); return m; });
+let IM = null;
+function size() { cv.width = innerWidth; cv.height = innerHeight; }
+// draw picture im with view (cx, cy, z): the picture point (cx, cy) at the stage centre, zoom z relative to "contain"
+function place(im, view) { const W = cv.width, H = cv.height, k = Math.min(W / im.width, H / im.height) * view.z;
+  return { k, x: W / 2 - view.cx * im.width * k, y: H / 2 - view.cy * im.height * k }; }
+function drawImg(im, view, alpha, clipX) { const p = place(im, view); ctx.save(); ctx.globalAlpha = alpha;
+  if (clipX != null) { ctx.beginPath(); ctx.rect(clipX, 0, cv.width - clipX, cv.height); ctx.clip(); }
+  ctx.drawImage(im, p.x, p.y, im.width * p.k, im.height * p.k); ctx.restore(); return p; }
+const lerpV = (a, b, f) => v(a.cx + (b.cx - a.cx) * f, a.cy + (b.cy - a.cy) * f, a.z + (b.z - a.z) * f);
+function drawScene(s, lt, alpha) {
+  const p = Math.min(1, lt / s.d), kb = TALL && s.kbT ? s.kbT : s.kb, view = lerpV(kb[0], kb[1], ease(p)), out = {};
+  if (s.seq) { const n = s.seq.length, k = Math.min(n - 1, Math.floor(p * n)); drawImg(IM[s.seq[k]], view, alpha); out.k = k; }
+  else if (s.wipe) { const a = IM[s.wipe[0]], b = IM[s.wipe[1]]; const pa = drawImg(a, view, alpha);
+    const f = ease((p - .15) / .55), x = cv.width * (1 - f); drawImg(b, view, alpha, x);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#aed83c'; ctx.fillRect(x - 2, 0, 4, cv.height); ctx.restore(); }
+  else { const im = IM[s.img], pl = drawImg(im, view, alpha);
+    if (s.crop) { const c = s.crop, sc = im.width / c.W, f = ease(p / .55), ang = c.a * f * Math.PI / 180, cx = pl.x + c.cx * sc * pl.k, cy = pl.y + c.cy * sc * pl.k, w = c.w * sc * pl.k, h = c.h * sc * pl.k;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(cx, cy); ctx.rotate(ang);
+      // dim outside the frame once it has turned
+      const dim = ease((p - .55) / .25) * .62; if (dim > 0) { ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.beginPath(); ctx.rect(-4e4, -4e4, 8e4, 8e4); ctx.rect(-w / 2, -h / 2, w, h); ctx.fill('evenodd'); }
+      ctx.strokeStyle = '#aed83c'; ctx.lineWidth = Math.max(2, cv.height / 300); ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = '#aed83c'; ctx.font = `600 ${Math.round(cv.height / 34)}px "Noto Sans Mono", monospace`; ctx.fillText((c.a * f).toFixed(1) + '°', -w / 2 + 8, -h / 2 - 10); ctx.restore(); } }
+  return out;
+}
+function show(t) {
+  t = Math.max(0, Math.min(TOTAL - 1e-3, t));
+  let i = S.findIndex(s => t < s.t + s.d); if (i < 0) i = S.length - 1;
+  const s = S[i], lt = t - s.t;
+  ctx.fillStyle = '#05080b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const prev = S[i - 1], fin = i > 0 && lt < FADE;
+  if (fin) drawScene(prev, prev.d, 1);
+  const o = drawScene(s, lt, fin ? ease(lt / FADE) : 1);
+  let cap = s[LANG]; if (s.seqLab && o.k != null) { const lab = LANG === 'en' ? s.seqLab[o.k].replace(',', '.') : s.seqLab[o.k]; cap = cap.replace('{x}', lab); }
+  const ti = document.getElementById('title');
+  if (s.title === true) ti.innerHTML = '<h1>tile<span>_</span>compile</h1><p>' + (LANG === 'de' ? 'Astrofotos stacken: CFA Forward Drizzle' : 'Stacking astrophotos: CFA forward drizzle') + '</p>';
+  else if (s.title === 'end') ti.innerHTML = '<h1>tile-compile<span>.</span>eibrain.org</h1><p>' + cap + '</p>';
+  else ti.innerHTML = '';
+  ti.style.opacity = s.title ? Math.min(1, lt / .5, (s.d - lt) / .5 + .3) : 0;
+  document.getElementById('cap').innerHTML = s.title === 'end' ? '' : cap;
+  document.getElementById('cap').style.opacity = s.title === 'end' ? 0 : 1;
+  document.getElementById('step').textContent = s.title ? '' : `${i}/${S.length - 2}`;
+  return `${i}|${cap}`;
+}
+window.FILM = { TOTAL, show, ready: ready.then(m => { IM = m; size(); show(0); return TOTAL; }) };
+addEventListener('resize', () => { size(); if (IM) show(window.FILM.last || 0); });
+// played in a browser (no recorder): run in real time
+if (!q.has('rec')) window.FILM.ready.then(() => { const st = performance.now(); const tick = () => { const t = (performance.now() - st) / 1000 % TOTAL; window.FILM.last = t; show(t); requestAnimationFrame(tick); }; tick(); });
+</script>
+</body>
+</html>

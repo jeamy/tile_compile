@@ -1,6 +1,7 @@
 #!/bin/sh
 # Copies the site to big. Usage: website/deploy/publish.sh [--dry-run]
-# website/www/media/ (the ten M42 frames for download) is not in git; it is copied when present.
+# website/www/media/ (the ten M42 frames for download) and website/www/video/ (the films, written by
+# website/film/record.mjs) are not in git; they are copied when present.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 test -f "$here/www/index.html" || { echo "no website/www/index.html" >&2; exit 1; }

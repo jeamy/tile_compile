@@ -2,23 +2,33 @@
 
 Eine öffentliche Seite, die erklärt, was tile_compile ist und wie es arbeitet: zuerst die Idee, dann ein Lauf
 Schritt für Schritt in der GUI (Input, Parameter, Run Monitor, History), dann jede Phase der Pipeline mit echten
-Bildern, Zahlen und, wo sich etwas bewegt, einer Animation aus den echten Daten. Durchgehendes Beispiel ist der
-M31-Lauf `m31_sp/20261219_172734_32687d69` (645 × 10 s, DWARF II, Sony IMX415, Dark-Master, Sensormuster an).
+Bildern, Zahlen und, wo sich etwas bewegt, einer Animation aus den echten Daten. Durchgehendes Beispiel ist seit dem
+19. Dezember der M42-Lauf `m42_web/20261219_205317_bea87a5c` (610 × 10 s, DWARF II, Sony IMX415, Dark-Master, Sensormuster
+an; BGE erzwungen, HMS 0,16, im Editor bearbeitet); M31 (`m31_sp/20261219_172734_32687d69`) und IC 434
+(`ic434_sp/20261219_202532_ec3195c2`) stehen als weitere Beispiele am Ende (Wunsch des Eigentümers: „m42 als beispiel,
+m31 und ic434 als zusatz“).
 
-Mockup: `website/www/index.html` (die Datei im Browser öffnen; DE/EN und Hell/Dunkel schalten). Die Bilder und
-Daten darin erzeugt `website/www/make_media.py` lesend aus dem Lauf und den Lights:
+Seite: `website/www/index.html`, online auf `tile-compile.eibrain.org` (`website/deploy/publish.sh`). Bilder und Daten
+erzeugen lesend aus den Läufen:
 
-    python3 -I website/www/make_media.py /media/tc_500/tc_ssd_2026-12-16/m31_sp/20261219_172734_32687d69 /media/tc_ssd/M31_ligths_all \
-        --quality-run /media/tc_500/tc_ssd_2026-12-16/m45_hlring/20261218_123736_cc3a0901
+    python3 -I website/www/make_media.py /media/tc_500/tc_ssd_2026-12-16/m42_web/20261219_205317_bea87a5c /media/tc_ssd/M42_02.2026_lights_all \
+        --quality-run /media/tc_500/tc_ssd_2026-12-16/m42_web/20261219_205317_bea87a5c
+    python3 -I website/www/make_m42.py /media/tc_500/tc_ssd_2026-12-16/m42_web/20261219_205317_bea87a5c   (BGE-Blöcke, -Modell)
+    python3 -I website/www/make_gallery.py m31=<m31_sp-Lauf> ic434=<ic434_sp-Lauf>
+    node website/film/record.mjs video <de|en> <wide|tall> website/www/video/tc-m42[-de][-tall].mp4
 
-(`--quality-run`: der M31-Lauf hat keine Quellqualitätskarten aufbewahrt, `cache/` ist leer, obwohl sein Event
-`run_end` `source_cache: retained` meldet; die Karten kommen aus dem M42-Lauf `m42_web`, der seinen Cache behalten hat. `media.json` enthält keine lokalen Pfade.)
-
-Voll ausgeführt sind im Mockup: Einstieg, Pipeline-Übersicht mit Zeitleiste, GUI-Schritte mit Screenshots und
-Markierungen, Kanalaufteilung (Animation), Normalisierung (Diagramm), Registrierung (Roh / Ausgerichtet /
-Überlagert, Animation), Abdeckung (n_eff), Qualität (Diagramm und Quellqualitätskarten), Forward Drizzle
-(Animation mit echten Abbildungen), Multiband mit dem Torentscheid des Laufs, PCC und Stretch (Vorher/Nachher-Regler,
-Histogramm), annotiertes Ergebnis. Geprüft in Dunkel und Hell, 1400 px und 400 px breit. Gestrichelte Kästen im Mockup sind noch zu machen.
+`make_media.py` nimmt Ausschnitte und Stern aus `annotation.json` (`--object`, `--detail`, `--star`). Die HMS-Kurve
+(`hms_curve` in `media.json`) ist aus `hypermetric_stretch.cpp` nachgerechnet (Modus `ready_to_use`, eingefrorene
+Parameter des letzten HYPERMETRIC_STRETCH-Events: Anker, log_d, Skala, MTF-Mittelton). Die Böden je Kanal sind nicht
+protokolliert: nachgemessen wie im Code (p20 des Referenzbilds `pcc_predenoise_*` nach dem Asinh-Schritt, minus der
+protokollierte Abstand) und um 1,1·10⁻⁴ auf den protokollierten Mittelton abgeglichen; danach weicht die Nachrechnung
+von `stacked_rgb_hms.fits` im Median um 0,001 ab (vorher 0,003). Die Vorschaubilder `hms-tbg-*.jpg` ändern nur den
+Mittelton, wie der Code (Böden und Skala hängen nicht von `target_bg` ab). Der Film (`website/film/film.html`) ist eine
+Zeitleiste aus den Bildern der Seite und GUI-Aufnahmen (HMS-Vorschau 0,08/0,12/0,16, Live Editor, Kurven-Dialog;
+gelesen, nichts übernommen, der Editor nicht geschlossen, damit nichts in den Lauf geschrieben wird); die Videos liegen
+nicht in git. Die Drizzle-Animation schneidet jede Probe als gedrehtes Quadrat exakt mit den Rasterzellen
+(Sutherland-Hodgman wie `forward_drizzle.cpp`), weil das Feld bei M42 um ±11,8° dreht. Die CFA-Animation stellt die
+drei Kanäle unter 640 px untereinander.
 
 ## 1. Was die Seite von transitsieve und spaces.eibrain.org übernimmt
 
@@ -153,9 +163,9 @@ Technik: einfache DOM-, Canvas- und SVG-Animationen ohne Bibliothek, Bilder als 
    `bge-model.jpg`); der schwache äußere Nebelschein wird mit abgezogen, die Seite sagt das. `m42_web` steht jetzt
    auf BGE erzwungen + HMS 0,16. Auffälligkeit der GUI: nach einem erfolgreichen Downstream-Resume bleibt der Status
    „running — <Phase>“ (auch nach Neuladen), Resume und Run-Start bleiben gesperrt; das Backend meldet `completed`.
-6. **Stretch-Kurve:** aus dem Code nachgerechnet, nicht angenähert.
-7. **Video:** ja, quer und hoch (wie transitsieve: `<name>.mp4` und `<name>-tall.mp4`, Deutsch und Englisch).
-8. **Objekte:** M31 (durchgehendes Beispiel), IC 434 und M42.
+6. **Stretch-Kurve:** aus dem Code nachgerechnet, nicht angenähert. Erledigt am 19. Dezember (oben).
+7. **Video:** ja, quer und hoch (wie transitsieve: `<name>.mp4` und `<name>-tall.mp4`, Deutsch und Englisch). Erledigt am 19. Dezember: `tc-m42[-de][-tall].mp4`, 1280 × 720 und 720 × 1280.
+8. **Objekte:** M42 (durchgehendes Beispiel seit dem 19. Dezember), M31 und IC 434 als weitere Beispiele.
 9. **Beispieldaten:** 10 M42-Lights zum Herunterladen. Gewählt: je Zehntel der Nacht das Bild mit dem höchsten
    `global_weight` von `m42_web` (Indizes 56, 117, 157, 208, 275, 309, 408, 453, 543, 587; FWHM 6,06–6,40 px,
    Median aller 610: 6,53), zusammen 166 MB, 10 s, Gain 60. Die Header enthalten keinen Aufnahmeort. Für die
