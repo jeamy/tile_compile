@@ -301,6 +301,18 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.calibration.flat_master = c["flat_master"].as<std::string>();
     if (yaml_has_value(c["pattern"]))
       cfg.calibration.pattern = c["pattern"].as<std::string>();
+    if (yaml_has_value(c["sensor_pattern"])) {
+      auto sp = c["sensor_pattern"];
+      auto &d = cfg.calibration.sensor_pattern;
+      if (yaml_has_value(sp["enabled"])) d.enabled = sp["enabled"].as<bool>();
+      if (yaml_has_value(sp["segments"])) d.segments = sp["segments"].as<int>();
+      if (yaml_has_value(sp["min_frames_per_segment"])) d.min_frames_per_segment = sp["min_frames_per_segment"].as<int>();
+      if (yaml_has_value(sp["smooth_px"])) d.smooth_px = sp["smooth_px"].as<float>();
+      if (yaml_has_value(sp["object_sigma"])) d.object_sigma = sp["object_sigma"].as<float>();
+      if (yaml_has_value(sp["star_radius_px"])) d.star_radius_px = sp["star_radius_px"].as<float>();
+      if (yaml_has_value(sp["max_shift_density"])) d.max_shift_density = sp["max_shift_density"].as<float>();
+      if (yaml_has_value(sp["min_gain"])) d.min_gain = sp["min_gain"].as<float>();
+    }
   }
 
   if (node["normalization"]) {
@@ -1230,6 +1242,18 @@ YAML::Node Config::to_yaml() const {
   node["calibration"]["dark_master"] = calibration.dark_master;
   node["calibration"]["flat_master"] = calibration.flat_master;
   node["calibration"]["pattern"] = calibration.pattern;
+  {
+    const auto &d = calibration.sensor_pattern;
+    auto n = node["calibration"]["sensor_pattern"];
+    n["enabled"] = d.enabled;
+    n["segments"] = d.segments;
+    n["min_frames_per_segment"] = d.min_frames_per_segment;
+    n["smooth_px"] = d.smooth_px;
+    n["object_sigma"] = d.object_sigma;
+    n["star_radius_px"] = d.star_radius_px;
+    n["max_shift_density"] = d.max_shift_density;
+    n["min_gain"] = d.min_gain;
+  }
 
   node["normalization"]["enabled"] = normalization.enabled;
   node["normalization"]["mode"] = normalization.mode;
@@ -1828,6 +1852,23 @@ void StaticDefectMapConfig::validate(const std::string &p) const {
   }
 }
 
+void SensorPatternConfig::validate(const std::string &p) const {
+  if (segments < 1 || segments > 64)
+    throw ValidationError(p + "segments must be in [1,64]");
+  if (min_frames_per_segment < 8)
+    throw ValidationError(p + "min_frames_per_segment must be >= 8");
+  if (!(smooth_px >= 4.0f && smooth_px <= 512.0f))
+    throw ValidationError(p + "smooth_px must be in [4,512]");
+  if (!(object_sigma > 0.0f))
+    throw ValidationError(p + "object_sigma must be > 0");
+  if (!(star_radius_px > 0.0f))
+    throw ValidationError(p + "star_radius_px must be > 0");
+  if (!(max_shift_density > 0.0f && max_shift_density < 0.5f))
+    throw ValidationError(p + "max_shift_density must be in (0,0.5)");
+  if (!(min_gain >= 1.0f))
+    throw ValidationError(p + "min_gain must be >= 1");
+}
+
 void Config::validate() const {
 
   reconstruction.validate();
@@ -1857,6 +1898,7 @@ void Config::validate() const {
     throw ValidationError(
         "calibration.dark_match_exposure_tolerance_percent must be >= 0");
   }
+  calibration.sensor_pattern.validate("calibration.sensor_pattern.");
   if (calibration.dark_match_temp_tolerance_c < 0.0f) {
     throw ValidationError(
         "calibration.dark_match_temp_tolerance_c must be >= 0");
@@ -2544,7 +2586,16 @@ std::string get_schema_json() {
                       "dark_match_temp_tolerance_c":{"type":"number","minimum":0},
                       "bias_dir":{"type":"string"}, "darks_dir":{"type":"string"}, "flats_dir":{"type":"string"},
                       "bias_master":{"type":"string"}, "dark_master":{"type":"string"}, "flat_master":{"type":"string"},
-                      "pattern":{"type":"string"} } },
+                      "pattern":{"type":"string"},
+                      "sensor_pattern":{"type":"object","properties":{
+                        "enabled":{"type":"boolean","default":false},
+                        "segments":{"type":"integer","minimum":1,"maximum":64,"default":3},
+                        "min_frames_per_segment":{"type":"integer","minimum":8,"default":60},
+                        "smooth_px":{"type":"number","minimum":4,"maximum":512,"default":30},
+                        "object_sigma":{"type":"number","exclusiveMinimum":0,"default":5},
+                        "star_radius_px":{"type":"number","exclusiveMinimum":0,"default":3},
+                        "max_shift_density":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":0.5,"default":0.4},
+                        "min_gain":{"type":"number","minimum":1,"default":2}}} } },
     "normalization": { "type":"object",
       "properties": { "enabled":{"type":"boolean"},
                       "mode":{"type":"string","enum":["background","median"]},

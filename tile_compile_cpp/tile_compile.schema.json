@@ -177,6 +177,62 @@
           "type": "string",
           "description": "Glob pattern for calibration frame file matching. Default: *.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz",
           "default": "*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz"
+        },
+        "sensor_pattern": {
+          "type": "object",
+          "description": "Sensor-fixed pattern from the lights themselves, removed before registration (walking noise from slow, one-directional drift).",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Measure the sensor-fixed pattern from the lights themselves and subtract it from every calibrated light before registration (walking-noise suppression; works with or without bias/dark/flat). Per time segment: per-pixel temporal median of the unregistered calibrated frames (each frame's parity-plane level removed), only scales below smooth_px, extended objects and star residues masked to zero. Artifacts: artifacts/sensor_pattern.json (also SCAN_INPUT event calibration.steps.sensor_pattern), artifacts/sensor_pattern_seg<N>.fits. Only raw CFA (OSC) and MONO frames. Default: false.",
+              "default": false
+            },
+            "segments": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64,
+              "description": "Number of time segments (input order); the pattern changes over a night (temperature). Fewer segments when a segment would hold less than min_frames_per_segment. Default: 3.",
+              "default": 3
+            },
+            "min_frames_per_segment": {
+              "type": "integer",
+              "minimum": 8,
+              "description": "Minimum frames per segment; a session with fewer frames is not corrected (status skipped_insufficient_frames). Default: 60.",
+              "default": 60
+            },
+            "smooth_px": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 512,
+              "description": "Sensor pixels. Only pattern scales below this are removed (the pattern minus a 3-sigma clipped box mean of smooth_px); larger scales (vignetting, gradients) stay for BGE. Default: 30.",
+              "default": 30
+            },
+            "object_sigma": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Extended objects that the drift did not move out of the median (galaxy cores, bright halos) are masked: medium scale (4*smooth_px box) above the large scale (20*smooth_px box) by more than object_sigma robust sigma, dilated by the medium box. Default: 5.",
+              "default": 5
+            },
+            "star_radius_px": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Sensor pixels. Radius of the motion test: frame offsets (phase correlation of a downscaled proxy against a key frame that follows the session, so field rotation does not break it) within this radius of one position count as the same star position. Default: 3.",
+              "default": 3
+            },
+            "max_shift_density": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 0.5,
+              "description": "A segment is corrected only when no position holds more than this share of its frames within star_radius_px; otherwise stars would stay in the median (status skipped_insufficient_motion). Range (0,0.5). Default: 0.4.",
+              "default": 0.4
+            },
+            "min_gain": {
+              "type": "number",
+              "minimum": 1,
+              "description": "A segment is corrected only when the measured pattern variance is at least min_gain times the noise variance of the median itself (1.2533 * temporal sigma / sqrt(frames), squared); otherwise the correction would add more fixed noise than it removes (status skipped_low_gain). Default: 2.",
+              "default": 2
+            }
+          }
         }
       }
     },

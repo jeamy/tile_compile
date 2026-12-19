@@ -699,6 +699,33 @@ stacking:
 
 ---
 
+## Streaks along the drift (walking noise)
+
+If the background shows fine streaks that run in the direction the frames
+drifted across the sensor during the night (often vertical or diagonal, a few
+hundred pixels long), and they become more visible after denoise, the cause is
+usually a pattern fixed on the sensor that the slow, one-directional drift
+smeared into streaks. Typical for alt-az smart telescopes without dithering.
+A master dark from few frames removes it only in part.
+
+**Recommendation:** measure the pattern from the lights themselves and remove
+it before registration:
+
+```yaml
+calibration:
+  sensor_pattern:
+    enabled: true
+```
+
+It needs at least `min_frames_per_segment` frames (60) and real motion of the
+sky on the sensor; guided sessions with little dither are left unchanged
+(`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`). On the
+M31 reference session (645 x 10 s, DWARF II) it lowered the streak amplitude
+of the final image by 40 % and its noise by 35 %; on a Canon session of 30
+frames the gain test left the frames unchanged.
+
+---
+
 ## Audit Note on Removed Parameters
 
 With the single-method cutover the blocks `aqmh.*`, `tile.*`,

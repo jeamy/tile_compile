@@ -363,6 +363,38 @@ konfigurierte Quelle:
 
 ---
 
+### `calibration.sensor_pattern.*`
+
+| Parameter | Typ | Default | Bereich |
+|-----------|-----|---------|---------|
+| `enabled` | boolean | `false` | |
+| `segments` | integer | `3` | 1–64 |
+| `min_frames_per_segment` | integer | `60` | >= 8 |
+| `smooth_px` | number (Sensorpixel) | `30` | 4–512 |
+| `object_sigma` | number | `5` | > 0 |
+| `star_radius_px` | number (Sensorpixel) | `3` | > 0 |
+| `max_shift_density` | number | `0.4` | (0, 0.5) |
+| `min_gain` | number | `2` | >= 1 |
+
+**Zweck:** Entfernt vor der Registrierung das auf dem Sensor feste Muster, gemessen aus den Lights der Sitzung selbst. Wandert der Himmel langsam und überwiegend in eine Richtung über den Sensor (kein echtes Dithering, z. B. Alt-Az-Smart-Teleskope), mittelt der Stack ein solches Muster nicht weg, sondern verschmiert es entlang der Drift zu Streifen (Walking Noise). Eine Master-Dark aus wenigen Frames, an einem anderen Tag und bei anderer Temperatur aufgenommen, trifft es nur zum Teil und bringt ihr eigenes Pixelrauschen mit.
+
+**Ablauf:** Nach Bias/Dark/Flat (es läuft auch allein; die Frames werden dann zuerst unverändert nach `outputs/calibrated` kopiert) werden die kalibrierten Frames in Eingabereihenfolge in `segments` Zeitabschnitte geteilt (weniger, wenn ein Abschnitt unter `min_frames_per_segment` Frames hätte; das Muster ändert sich über die Nacht mit der Temperatur). Je Abschnitt:
+
+1. **Bewegungstest:** die Verschiebung jedes Frames relativ zum ersten des Abschnitts (Phasenkorrelation eines verkleinerten, hochpassgefilterten Luminanz-Proxys gegen einen mitlaufenden Schlüssel-Frame: fällt die Antwort unter 0,3, etwa bei Feldrotation, wird der vorige Frame zum Schlüssel; ein Frame unter 0,1 gilt als nicht bewegt). Liegen mehr als `max_shift_density` der Frames innerhalb von `star_radius_px` um eine Position, blieben Sterne im Median: Status `skipped_insufficient_motion`, der Abschnitt bleibt unkorrigiert.
+2. **Zeitlicher Median** je Pixel der nicht registrierten Frames, vorher das Niveau jedes Frames je CFA-Paritätsebene abgezogen (Zeilenbänder innerhalb `runtime_limits.memory_budget`).
+3. **Nur kleine Skalen:** je Paritätsebene der Median minus ein 3-Sigma-geclippter Boxmittelwert von `smooth_px`; größere Skalen (Vignettierung, Gradienten) bleiben für BGE. **Auf 0 maskiert:** ausgedehnte Objekte, die die Drift nicht aus dem Median geschoben hat (die Skala `4*smooth_px` über der Skala `20*smooth_px` um mehr als `object_sigma` robuste Sigma, dilatiert), und Sternreste (positive Strukturen, die einen 3x3-Median überstehen, > 5 Sigma; einzelne Hotpixel überstehen ihn nicht).
+4. **Gewinntest:** Der Median aus N Frames trägt das Rauschen `1.2533 * temporal_sigma / sqrt(N)`, das selbst zum festen Muster wird. Korrigiert wird nur, wenn die gemessene Mustervarianz mindestens `min_gain`-mal diese Rauschvarianz ist; sonst Status `skipped_low_gain`.
+
+Das Muster jedes korrigierten Abschnitts wird von jedem seiner kalibrierten Frames abgezogen (Header `SNSRPAT = T`) und als `artifacts/sensor_pattern_seg<N>.fits` geschrieben; `artifacts/sensor_pattern.json` (auch im SCAN_INPUT-Ereignis, `calibration.steps.sensor_pattern`) nennt je Abschnitt Status, Verschiebungsdichte und -streuung, zeitliches Sigma, Muster- und Schätzer-Sigma, Gewinn und maskierte Anteile. Gesamtstatus: `ok` (mindestens ein Abschnitt korrigiert), `none_applied`, `skipped_insufficient_frames`; RGB-Eingabe: `skipped_color_mode`.
+
+**Resume:** Ein Resume, dessen `calibration.sensor_pattern` vom ursprünglichen Lauf abweicht, wird abgelehnt (`SENSOR_PATTERN_REQUIRES_NEW_RUN`); das Muster steckt in den kalibrierten Frames. Nur `tile_compile_runner reconstruct` wendet es an, nicht der getrennte Befehl `preprocess`.
+
+**Zusammenspiel:** Mit Dark wird das Muster nach der Dark gemessen und entfernt damit auch deren eigenes Pixelrauschen. In maskierten Objekten bleibt das Sensormuster. Hotpixel bleiben überwiegend Sache der Dark und von `stacking.per_frame_cosmetic_correction`.
+
+**Wann es nicht hilft:** geführte Sitzungen ohne Drift oder mit nur wenigen Pixeln Dithering (der Bewegungstest lehnt ab), kurze Sitzungen (zu wenige Frames: das Rauschen der Schätzung übersteigt das Muster), Felder, die ein Objekt größer als die Drift ausfüllt.
+
+---
+
 ## 7. Normalization
 
 Hintergrund-Normalisierung (Pflicht gemäß Methodik v3 §4).
@@ -2692,6 +2724,9 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | `calibration.dark_match_temp_tolerance_c` | number | `3.0` |
 | `calibration.bias_master`, `dark_master`, `flat_master`, `darkflat_master` | string | `""` |
 | `calibration.pattern` | string | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
+| `calibration.sensor_pattern.enabled` | boolean | `false` |
+| `calibration.sensor_pattern.segments`, `min_frames_per_segment` | integer | `3`, `60` |
+| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `2` |
 
 ### Quality und Stacking
 
@@ -2793,6 +2828,7 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 - `calibration.bias_dir`, `darks_dir`, `flats_dir`: Quellordner für Kalibrierframe-Findung.
 - `calibration.bias_master`, `dark_master`, `flat_master`: explizite Pfade zu Master-Kalibrierframes.
 - `calibration.pattern`: Glob-Muster für Kalibrierdatei-Lookup.
+- `calibration.sensor_pattern.*`: misst das auf dem Sensor feste Muster aus den Lights (je Zeitabschnitt) und entfernt es vor der Registrierung gegen Walking Noise; abgesichert durch einen Bewegungs- und einen Gewinntest.
 
 ### A.3 Normalization / Registration / Dithering
 

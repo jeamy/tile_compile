@@ -269,6 +269,14 @@ void check_same_static_defect_map(const config::Config &orig,
         "STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION: stacking.static_defect_map "
         "differs from the original run; it is applied before normalization, so "
         "a new run from NORMALIZATION is required");
+  // calibration.sensor_pattern changes the calibrated frames themselves
+  // (subtracted in SCAN_INPUT), and "calibration" is an allowed resume
+  // section as well: a changed pattern setting needs a new run.
+  if (!(orig.calibration.sensor_pattern == cur.calibration.sensor_pattern))
+    throw std::runtime_error(
+        "SENSOR_PATTERN_REQUIRES_NEW_RUN: calibration.sensor_pattern differs "
+        "from the original run; it is applied to the calibrated frames in "
+        "SCAN_INPUT, so a new run is required");
 }
 
 config::Config parse_migrated_config(const std::string &yaml_text,

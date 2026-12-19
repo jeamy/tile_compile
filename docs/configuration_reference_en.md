@@ -300,6 +300,38 @@ source:
 
 ---
 
+### `calibration.sensor_pattern.*`
+
+| Parameter | Type | Default | Range |
+|-----------|------|---------|-------|
+| `enabled` | boolean | `false` | |
+| `segments` | integer | `3` | 1–64 |
+| `min_frames_per_segment` | integer | `60` | >= 8 |
+| `smooth_px` | number (sensor px) | `30` | 4–512 |
+| `object_sigma` | number | `5` | > 0 |
+| `star_radius_px` | number (sensor px) | `3` | > 0 |
+| `max_shift_density` | number | `0.4` | (0, 0.5) |
+| `min_gain` | number | `2` | >= 1 |
+
+**Purpose:** Removes the pattern that is fixed on the sensor, measured from the session's own lights, before registration. When the sky drifts slowly and mostly in one direction across the sensor (no real dithering, e.g. alt-az smart telescopes), such a pattern is not averaged away by the stack but smeared along the drift into streaks (walking noise). A master dark from few frames, taken on another day and at another temperature, matches it only in part and adds its own pixel noise.
+
+**How it works:** After bias/dark/flat (it also runs alone; the frames are then copied to `outputs/calibrated` unchanged first), the calibrated frames are split in input order into `segments` time segments (fewer if a segment would hold less than `min_frames_per_segment`; the pattern changes over a night with temperature). Per segment:
+
+1. **Motion test:** the offset of every frame relative to the segment's first one (phase correlation of a downscaled, high-passed luminance proxy against a key frame that follows the session: when the response falls below 0.3, e.g. under field rotation, the previous frame becomes the key; a frame below 0.1 counts as not moved). If one position holds more than `max_shift_density` of the frames within `star_radius_px`, stars would stay in the median: status `skipped_insufficient_motion`, the segment stays uncorrected.
+2. **Temporal median** per pixel of the unregistered frames, each frame's level per CFA parity plane removed first (row bands within `runtime_limits.memory_budget`).
+3. **Small scales only:** per parity plane, the median minus a 3-sigma clipped box mean of `smooth_px`; larger scales (vignetting, gradients) stay for BGE. **Masked to 0:** extended objects that the drift did not move out of the median (the scale of `4*smooth_px` above that of `20*smooth_px` by more than `object_sigma` robust sigma, dilated) and star residues (positive structures that survive a 3x3 median, > 5 sigma; single hot pixels do not survive it).
+4. **Gain test:** the median of N frames carries noise `1.2533 * temporal_sigma / sqrt(N)`, which becomes a new fixed pattern. The segment is corrected only when the measured pattern variance is at least `min_gain` times that noise variance; otherwise status `skipped_low_gain`.
+
+The pattern of every corrected segment is subtracted from each of its calibrated frames (header `SNSRPAT = T`) and written as `artifacts/sensor_pattern_seg<N>.fits`; `artifacts/sensor_pattern.json` (also in the SCAN_INPUT event, `calibration.steps.sensor_pattern`) lists every segment with status, shift density and spread, temporal sigma, pattern and estimator sigma, gain and masked fractions. Overall status: `ok` (at least one segment corrected), `none_applied`, `skipped_insufficient_frames`; RGB input: `skipped_color_mode`.
+
+**Resume:** a resume whose `calibration.sensor_pattern` differs from the original run is refused (`SENSOR_PATTERN_REQUIRES_NEW_RUN`); the pattern is part of the calibrated frames. Only `tile_compile_runner reconstruct` applies it, not the separate `preprocess` command.
+
+**Interactions:** With a dark, the pattern is measured after the dark and therefore also removes the dark's own pixel noise. Inside masked objects the sensor pattern stays. Hot pixels are mostly left to the dark and `stacking.per_frame_cosmetic_correction`.
+
+**When it does not help:** guided sessions without drift or with only a few pixels of dither (the motion test refuses), short sessions (too few frames: the estimate's noise exceeds the pattern), fields filled by one object larger than the drift.
+
+---
+
 ## 7. Normalization
 
 Frame normalization settings.
@@ -2260,6 +2292,9 @@ The process shares code and algorithms with Tile-Compile but does not appear in 
 | `calibration.dark_match_temp_tolerance_c` | number | `3.0` |
 | `calibration.bias_master`, `dark_master`, `flat_master`, `darkflat_master` | string | `""` |
 | `calibration.pattern` | string | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
+| `calibration.sensor_pattern.enabled` | boolean | `false` |
+| `calibration.sensor_pattern.segments`, `min_frames_per_segment` | integer | `3`, `60` |
+| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `2` |
 
 ### Quality and Stacking
 
@@ -2361,6 +2396,7 @@ This appendix provides a compact but explicit **runtime behavior** description f
 - `calibration.bias_dir`, `darks_dir`, `flats_dir`: source folders for calibration frame discovery.
 - `calibration.bias_master`, `dark_master`, `flat_master`: explicit master calibration file paths.
 - `calibration.pattern`: file glob for calibration frame loading.
+- `calibration.sensor_pattern.*`: measures the sensor-fixed pattern from the lights (per time segment) and removes it before registration against walking noise; guarded by a motion and a gain test.
 
 ### A.3 Normalization / Registration / Dithering
 

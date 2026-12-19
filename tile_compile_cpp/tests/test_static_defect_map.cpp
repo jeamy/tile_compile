@@ -496,3 +496,17 @@ TEST_CASE("static_defect_map: resume guard refuses a changed map") {
   a.stacking.per_frame_cosmetic_correction = true;  // other stacking keys do not matter
   REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
 }
+
+TEST_CASE("sensor_pattern: resume guard refuses a changed sensor pattern") {
+  config::Config a, b;
+  b.calibration.sensor_pattern.enabled = true;
+  try {
+    tile_compile::runner::require_same_static_defect_map(a, b);
+    FAIL("expected a throw");
+  } catch (const std::runtime_error &e) {
+    REQUIRE(std::string(e.what()).rfind("SENSOR_PATTERN_REQUIRES_NEW_RUN", 0) == 0);
+  }
+  a.calibration.sensor_pattern.enabled = true;
+  a.calibration.dark_match_use_temp = true;  // other calibration keys do not matter here
+  REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
+}

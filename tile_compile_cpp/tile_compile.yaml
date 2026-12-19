@@ -19,6 +19,17 @@ calibration:
   dark_match_use_temp: false
   dark_match_temp_tolerance_c: 5
   pattern: "*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz"
+  # Sensor-fixed pattern measured from the lights and removed before
+  # registration (walking noise); off by default.
+  sensor_pattern:
+    enabled: false
+    segments: 3
+    min_frames_per_segment: 60
+    smooth_px: 30
+    object_sigma: 5
+    star_radius_px: 3
+    max_shift_density: 0.4
+    min_gain: 2
 normalization:
   enabled: true
   mode: background

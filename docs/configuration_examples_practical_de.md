@@ -711,6 +711,33 @@ stacking:
 
 ---
 
+## Streifen entlang der Drift (Walking Noise)
+
+Zeigt der Hintergrund feine Streifen in der Richtung, in der die Frames über
+die Nacht über den Sensor gewandert sind (oft senkrecht oder schräg, einige
+hundert Pixel lang), und werden sie nach dem Denoise deutlicher, ist die
+Ursache meist ein auf dem Sensor festes Muster, das die langsame, gerichtete
+Drift zu Streifen verschmiert. Typisch für Alt-Az-Smart-Teleskope ohne
+Dithering. Eine Master-Dark aus wenigen Frames entfernt es nur zum Teil.
+
+**Empfehlung:** das Muster aus den Lights selbst messen und vor der
+Registrierung abziehen:
+
+```yaml
+calibration:
+  sensor_pattern:
+    enabled: true
+```
+
+Es braucht mindestens `min_frames_per_segment` Frames (60) und echte Bewegung
+des Himmels auf dem Sensor; geführte Sitzungen mit wenig Dithering bleiben
+unverändert (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`).
+Auf der M31-Referenzsitzung (645 x 10 s, DWARF II) senkte es die
+Streifenamplitude des fertigen Bildes um 40 % und sein Rauschen um 35 %; auf
+einer Canon-Sitzung mit 30 Frames ließ der Gewinntest die Frames unverändert.
+
+---
+
 ## Audit-Hinweis zu entfernten Parametern
 
 Mit dem Single-Method-Cutover wurden die Bloecke `aqmh.*`, `tile.*`,

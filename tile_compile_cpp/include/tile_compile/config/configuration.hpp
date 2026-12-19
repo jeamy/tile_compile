@@ -29,6 +29,29 @@ struct LinearityConfig {
   std::string strictness = "strict"; // strict | moderate | permissive
 };
 
+// Sensor-fixed pattern measured from the lights themselves and removed from
+// every calibrated light before registration (walking-noise suppression).
+// Per time segment of the session (input order): the per-pixel temporal median
+// of the calibrated lights, each CFA parity plane minus its own median; only
+// its small scales (the median minus a clipped box mean of smooth_px sensor
+// pixels), set to zero on extended objects and star residues that the motion
+// of the sky did not remove. A segment is corrected only when the sky moved
+// enough on the sensor (max_shift_density) and when the measured pattern is
+// stronger than the noise its own estimate adds (min_gain). Off by default.
+struct SensorPatternConfig {
+  bool enabled = false;
+  int segments = 3;                  // time segments of the session
+  int min_frames_per_segment = 60;   // fewer segments when the session is short
+  float smooth_px = 30.0f;           // sensor px; scales above it are kept
+  float object_sigma = 5.0f;         // extended-object mask threshold
+  float star_radius_px = 3.0f;       // sensor px; motion test radius
+  float max_shift_density = 0.4f;    // max share of frames within star_radius_px of one position
+  float min_gain = 2.0f;             // pattern variance / estimator noise variance
+  bool operator==(const SensorPatternConfig &) const = default;
+  // Throws ValidationError naming `prefix` (e.g. "calibration.sensor_pattern.").
+  void validate(const std::string &prefix) const;
+};
+
 struct CalibrationConfig {
   bool use_bias = false;
   bool use_dark = false;
@@ -48,6 +71,7 @@ struct CalibrationConfig {
   std::string dark_master;
   std::string flat_master;
   std::string pattern = "*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz";
+  SensorPatternConfig sensor_pattern;
 };
 
 struct NormalizationConfig {

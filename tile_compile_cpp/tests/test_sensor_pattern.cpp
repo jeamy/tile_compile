@@ -1,0 +1,173 @@
+#include "tile_compile/config/configuration.hpp"
+#include "tile_compile/core/types.hpp"
+#include "tile_compile/image/sensor_pattern.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+#include <vector>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+namespace {
+
+using tile_compile::Matrix2Df;
+namespace image = tile_compile::image;
+namespace config = tile_compile::config;
+
+class MemorySource : public image::PilotFrameSource {
+public:
+  explicit MemorySource(std::vector<Matrix2Df> frames) : frames_(std::move(frames)) {}
+  std::size_t count() const override { return frames_.size(); }
+  int width() const override { return static_cast<int>(frames_.front().cols()); }
+  int height() const override { return static_cast<int>(frames_.front().rows()); }
+  Matrix2Df read(std::size_t k) override { return frames_[k]; }
+  Matrix2Df read_rows(std::size_t k, int row0, int rows) override {
+    max_rows_read = std::max(max_rows_read, rows);
+    return frames_[k].block(row0, 0, rows, frames_[k].cols());
+  }
+  int max_rows_read = 0;
+
+private:
+  std::vector<Matrix2Df> frames_;
+};
+
+double correlation(const Matrix2Df &a, const Matrix2Df &b, int border) {
+  double sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, n = 0;
+  for (int y = border; y < a.rows() - border; ++y)
+    for (int x = border; x < a.cols() - border; ++x) {
+      const double u = a(y, x), v = b(y, x);
+      sa += u; sb += v; saa += u * u; sbb += v * v; sab += u * v; n += 1;
+    }
+  const double cov = sab / n - (sa / n) * (sb / n);
+  const double va = saa / n - (sa / n) * (sa / n);
+  const double vb = sbb / n - (sb / n) * (sb / n);
+  return cov / std::sqrt(va * vb);
+}
+
+// A session of CFA frames: sky with a gradient, a fixed sensor pattern, stars
+// that move by (dx_per_frame, dy_per_frame) per frame, and white noise.
+struct Session {
+  Matrix2Df pattern;
+  std::vector<Matrix2Df> frames;
+};
+
+Session make_session(int n, double dx_per_frame, double dy_per_frame,
+                     unsigned seed) {
+  const int H = 256, W = 256;
+  std::mt19937 rng(seed);
+  std::normal_distribution<float> pat(0.0f, 3.0f), noise(0.0f, 10.0f);
+  std::uniform_real_distribution<double> pos(20.0, 236.0);
+  Session s;
+  s.pattern.resize(H, W);
+  for (int i = 0; i < s.pattern.size(); ++i) s.pattern.data()[i] = pat(rng);
+  std::vector<std::pair<double, double>> stars(60);
+  for (auto &st : stars) st = {pos(rng), pos(rng)};
+  for (int k = 0; k < n; ++k) {
+    Matrix2Df f(H, W);
+    const double ox = dx_per_frame * k, oy = dy_per_frame * k;
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x) {
+        double v = 300.0 + 0.05 * x + 2.0 * k + s.pattern(y, x) + noise(rng);
+        for (const auto &st : stars) {
+          const double ddx = x - std::fmod(st.first + ox, 256.0);
+          const double ddy = y - std::fmod(st.second + oy, 256.0);
+          const double r2 = ddx * ddx + ddy * ddy;
+          if (r2 < 64.0) v += 400.0 * std::exp(-r2 / (2.0 * 1.5 * 1.5));
+        }
+        f(y, x) = static_cast<float>(v);
+      }
+    s.frames.push_back(std::move(f));
+  }
+  return s;
+}
+
+config::SensorPatternConfig test_config() {
+  config::SensorPatternConfig c;
+  c.enabled = true;
+  c.segments = 1;
+  c.min_frames_per_segment = 16;
+  c.smooth_px = 16.0f;
+  return c;
+}
+
+}  // namespace
+
+TEST_CASE("sensor_pattern: segments split the session and respect the minimum") {
+  config::SensorPatternConfig c;
+  c.segments = 3;
+  c.min_frames_per_segment = 60;
+  auto s = image::sensor_pattern_segments(645, c);
+  REQUIRE(s.size() == 3);
+  CHECK(s[0].first == 0);
+  CHECK(s[0].second == 215);
+  CHECK(s[2].second == 645);
+  CHECK(image::sensor_pattern_segments(100, c).size() == 1);
+  CHECK(image::sensor_pattern_segments(59, c).empty());
+}
+
+TEST_CASE("sensor_pattern: shift density counts frames near one position") {
+  std::vector<std::array<double, 2>> line;
+  for (int i = 0; i < 20; ++i) line.push_back({static_cast<double>(i), 0.0});
+  // radius 3 around an inner point holds i-2..i+2: 5 of 20
+  CHECK(image::max_shift_density(line, 3.0) == Catch::Approx(0.25));
+  std::vector<std::array<double, 2>> still(20, {0.0, 0.0});
+  CHECK(image::max_shift_density(still, 3.0) == Catch::Approx(1.0));
+}
+
+TEST_CASE("sensor_pattern: drifting sky yields the fixed pattern, stars are not taken") {
+  auto session = make_session(64, 0.3, 1.2, 7u);
+  MemorySource source(session.frames);
+  const auto r = image::build_sensor_pattern(source, test_config(), true,
+                                             64u * 256u * sizeof(float) * 40u);
+  REQUIRE(r.segments.size() == 1);
+  const auto &seg = r.segments.front();
+  CHECK(r.status == "ok");
+  CHECK(seg.status == "applied");
+  CHECK(seg.max_shift_density <= 0.2);
+  CHECK(seg.gain > 2.0);
+  CHECK(source.max_rows_read < 256);  // the budget forced row bands
+  // The estimate holds the fixed pattern (up to its own noise, sigma ~1.6
+  // against 3): correlation well above 0.8 away from the plane borders.
+  CHECK(correlation(seg.pattern, session.pattern, 24) > 0.8);
+}
+
+TEST_CASE("sensor_pattern: a sky that stands still on the sensor is not corrected") {
+  auto session = make_session(64, 0.0, 0.0, 11u);
+  MemorySource source(session.frames);
+  const auto r = image::build_sensor_pattern(source, test_config(), true,
+                                             std::size_t{1} << 26);
+  REQUIRE(r.segments.size() == 1);
+  CHECK(r.segments.front().status == "skipped_insufficient_motion");
+  CHECK(r.segments.front().pattern.size() == 0);
+  CHECK(r.status == "none_applied");
+}
+
+TEST_CASE("sensor_pattern: a weak pattern under heavy noise is not applied") {
+  auto session = make_session(16, 0.3, 1.2, 13u);
+  // scale the pattern down: frames = frames - 0.9 * pattern
+  for (auto &f : session.frames) f -= 0.9f * session.pattern;
+  MemorySource source(session.frames);
+  const auto r = image::build_sensor_pattern(source, test_config(), true,
+                                             std::size_t{1} << 26);
+  REQUIRE(r.segments.size() == 1);
+  CHECK(r.segments.front().status == "skipped_low_gain");
+}
+
+TEST_CASE("sensor_pattern: an extended object in the median is masked") {
+  config::SensorPatternConfig c = test_config();
+  Matrix2Df median(256, 256);
+  std::mt19937 rng(3u);
+  std::normal_distribution<float> pat(0.0f, 3.0f);
+  for (int y = 0; y < 256; ++y)
+    for (int x = 0; x < 256; ++x) {
+      const double r2 = (x - 128.0) * (x - 128.0) + (y - 128.0) * (y - 128.0);
+      median(y, x) = pat(rng) + static_cast<float>(60.0 * std::exp(-r2 / (2.0 * 20.0 * 20.0)));
+    }
+  const auto p = image::sensor_pattern_from_median(median, c, true);
+  CHECK(p.object_fraction > 0.05);
+  CHECK(p.pattern(128, 128) == 0.0f);
+  CHECK(p.pattern(129, 129) == 0.0f);
+  CHECK(p.pattern_sigma == Catch::Approx(3.0).margin(0.4));
+}

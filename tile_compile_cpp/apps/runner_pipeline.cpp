@@ -16,6 +16,7 @@
 #include "tile_compile/image/hypermetric_stretch.hpp"
 #include "tile_compile/image/normalization.hpp"
 #include "tile_compile/image/processing.hpp"
+#include "tile_compile/image/sensor_pattern.hpp"
 #include "tile_compile/io/fits_io.hpp"
 #include "tile_compile/metrics/linearity.hpp"
 #include "tile_compile/metrics/metrics.hpp"
@@ -196,6 +197,115 @@ struct CalibrationRunResult {
   std::vector<fs::path> calibrated_frames;
   core::json artifact = core::json::object();
 };
+
+/// Calibrated frames as a row-readable source for the sensor pattern.
+class CalibratedFrameSource : public image::PilotFrameSource {
+public:
+  CalibratedFrameSource(const std::vector<fs::path> &frames, int height,
+                        int width)
+      : frames_(frames), height_(height), width_(width) {}
+  std::size_t count() const override { return frames_.size(); }
+  int width() const override { return width_; }
+  int height() const override { return height_; }
+  Matrix2Df read(std::size_t k) override {
+    return io::read_fits_pixels_float(frames_[k]);
+  }
+  Matrix2Df read_rows(std::size_t k, int row0, int rows) override {
+    return io::read_fits_rows_float(frames_[k], row0, rows);
+  }
+
+private:
+  const std::vector<fs::path> &frames_;
+  int height_ = 0;
+  int width_ = 0;
+};
+
+/// calibration.sensor_pattern: measures the sensor-fixed pattern of every time
+/// segment from the calibrated frames (in run order) and subtracts it from
+/// each frame of the segments where it passed the motion and gain tests. The
+/// patterns are kept as artifacts/sensor_pattern_seg<N>.fits.
+bool apply_sensor_pattern(const tile_compile::config::Config &cfg,
+                          const std::vector<fs::path> &calibrated_frames,
+                          const fs::path &run_dir, bool osc, int image_height,
+                          int image_width, const std::string &run_id,
+                          core::EventEmitter &emitter, std::ostream &log_file,
+                          core::json &artifact, std::string &error_out) {
+  const auto &sp = cfg.calibration.sensor_pattern;
+  image::SensorPatternResult result;
+  try {
+    CalibratedFrameSource source(calibrated_frames, image_height, image_width);
+    const std::size_t budget =
+        static_cast<std::size_t>(std::max(1, cfg.runtime_limits.memory_budget)) << 20;
+    result = image::build_sensor_pattern(source, sp, osc, budget);
+  } catch (const std::exception &e) {
+    error_out = std::string("sensor pattern failed: ") + e.what();
+    return false;
+  }
+  artifact["enabled"] = true;
+  artifact["status"] = result.status;
+  if (!result.reason.empty()) artifact["reason"] = result.reason;
+  artifact["segments"] = core::json::array();
+  const fs::path art_dir = run_dir / "artifacts";
+  fs::create_directories(art_dir);
+  for (std::size_t si = 0; si < result.segments.size(); ++si) {
+    const auto &seg = result.segments[si];
+    core::json js = {{"first_frame", seg.first},
+                     {"last_frame", seg.last - 1},
+                     {"frames", seg.last - seg.first},
+                     {"status", seg.status},
+                     {"max_shift_density", seg.max_shift_density},
+                     {"shift_spread_px", seg.shift_spread_px}};
+    if (seg.status != "skipped_insufficient_motion") {
+      js["temporal_sigma"] = seg.temporal_sigma;
+      js["pattern_sigma"] = seg.pattern_sigma;
+      js["estimator_sigma"] = seg.estimator_sigma;
+      js["gain"] = seg.gain;
+      js["object_fraction"] = seg.object_fraction;
+      js["star_fraction"] = seg.star_fraction;
+    }
+    std::ostringstream msg;
+    msg << "[SCAN_INPUT] sensor_pattern segment " << (si + 1) << " (frames "
+        << seg.first << "-" << (seg.last - 1) << "): " << seg.status
+        << " shift_density=" << seg.max_shift_density
+        << " spread_px=" << seg.shift_spread_px;
+    if (seg.status != "skipped_insufficient_motion")
+      msg << " pattern_sigma=" << seg.pattern_sigma << " gain=" << seg.gain;
+    std::cout << msg.str() << std::endl;
+    if (seg.status != "applied") {
+      emitter.warning(run_id,
+                      "sensor_pattern: segment " + std::to_string(si + 1) +
+                          " not corrected (" + seg.status + ")",
+                      log_file);
+      artifact["segments"].push_back(js);
+      continue;
+    }
+    const fs::path pat_path =
+        art_dir / ("sensor_pattern_seg" + std::to_string(si + 1) + ".fits");
+    io::FitsHeader pat_header;
+    try {
+      io::write_fits_float(pat_path, seg.pattern, pat_header);
+      for (std::size_t k = seg.first; k < seg.last; ++k) {
+        auto [frame, header] = io::read_fits_float(calibrated_frames[k]);
+        frame -= seg.pattern;
+        header.set("SNSRPAT", true);
+        io::write_fits_float(calibrated_frames[k], frame, header);
+      }
+    } catch (const std::exception &e) {
+      error_out = std::string("sensor pattern apply failed: ") + e.what();
+      return false;
+    }
+    js["pattern_file"] = pat_path.filename().string();
+    artifact["segments"].push_back(js);
+  }
+  core::write_text_atomic(art_dir / "sensor_pattern.json", artifact.dump(2));
+  if (result.status != "ok") {
+    emitter.warning(run_id,
+                    "sensor_pattern: " + result.status +
+                        (result.reason.empty() ? "" : " (" + result.reason + ")"),
+                    log_file);
+  }
+  return true;
+}
 
 /// @brief Implements trim copy.
 /// @details Part of the production runner pipeline that coordinates scan, registration, metrics, reconstruction, stacking, astrometry, BGE, and PCC phases; this helper keeps the implementation
@@ -674,12 +784,14 @@ bool run_scan_input_calibration(
     int image_width, CalibrationRunResult &out, std::string &error_out) {
   out = CalibrationRunResult{};
   const auto &cal = cfg.calibration;
-  out.requested = cal.use_bias || cal.use_dark || cal.use_flat;
+  const bool masters_requested = cal.use_bias || cal.use_dark || cal.use_flat;
+  out.requested = masters_requested || cal.sensor_pattern.enabled;
   out.artifact["requested"] = out.requested;
   out.artifact["steps"] = {
       {"bias", {{"enabled", cal.use_bias}}},
       {"dark", {{"enabled", cal.use_dark}}},
       {"flat", {{"enabled", cal.use_flat}}},
+      {"sensor_pattern", {{"enabled", cal.sensor_pattern.enabled}}},
   };
 
   if (!out.requested) {
@@ -688,6 +800,16 @@ bool run_scan_input_calibration(
     return true;
   }
 
+  if (detected_mode == ColorMode::RGB && !masters_requested) {
+    // The sensor pattern needs raw sensor frames; RGB cubes are skipped.
+    emitter.warning(run_id,
+                    "sensor_pattern: skipped, only raw CFA (OSC) and MONO frames",
+                    log_file);
+    out.artifact["steps"]["sensor_pattern"]["status"] = "skipped_color_mode";
+    out.calibrated_frames = input_frames;
+    out.artifact["applied"] = false;
+    return true;
+  }
   if (detected_mode == ColorMode::RGB) {
     error_out =
         "calibration.* is only supported for mono/CFA FITS inputs, not RGB cubes";
@@ -844,6 +966,14 @@ bool run_scan_input_calibration(
       return false;
     }
     out.calibrated_frames.push_back(out_path);
+  }
+
+  if (cal.sensor_pattern.enabled &&
+      !apply_sensor_pattern(cfg, out.calibrated_frames, run_dir,
+                            detected_mode == ColorMode::OSC, image_height,
+                            image_width, run_id, emitter, log_file,
+                            out.artifact["steps"]["sensor_pattern"], error_out)) {
+    return false;
   }
 
   out.applied = true;
@@ -1426,7 +1556,7 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
 
   CalibrationRunResult calibration_result;
   if (cfg.calibration.use_bias || cfg.calibration.use_dark ||
-      cfg.calibration.use_flat) {
+      cfg.calibration.use_flat || cfg.calibration.sensor_pattern.enabled) {
     std::string calibration_error;
     if (!run_scan_input_calibration(cfg, proj_root, frames, run_dir, run_id,
                                     emitter, log_file, detected_mode, height,
