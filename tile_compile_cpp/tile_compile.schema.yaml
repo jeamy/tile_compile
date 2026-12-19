@@ -54,7 +54,7 @@ properties:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Threshold for the share of sampled frames judged linear; it is only recorded in the SCAN_INPUT event and not evaluated (a warning is issued as soon as any sampled frame is flagged). Range 0-1. Default: 0.9.'
+        description: 'Threshold for the share of sampled frames judged linear (overall_linearity). Below it the run emits a warning (no abort) and writes below_min_overall_linearity to the linearity artifact; frames flagged non-linear are rejected one by one regardless of it. Range 0-1. Default: 0.9.'
         default: 0.9
       strictness:
         type: string
@@ -304,18 +304,6 @@ properties:
         exclusiveMinimum: 0
         description: 'Median rotation per frame in degrees at or above which auto_engine switches the engine; 0.05 is about 0.6°/min with 5 s exposures, above the residual rotation of an equatorial mount (< 0.01°/frame) and below Alt/Az values. Default: 0.05.'
         default: 0.05
-      max_blind_chain_depth:
-        type: integer
-        minimum: 0
-        maximum: 100
-        description: 'Compatibility parameter of the disabled blind-chain rescue: parsed, validated and logged (0 = auto, clamp(N/10, 12, 50)) but without effect on registration. Range 0-100. Default: 0.'
-        default: 0
-      blind_chain_strong_anchor_cc:
-        type: number
-        minimum: 0.01
-        maximum: 0.5
-        description: 'Compatibility parameter of the disabled blind-chain rescue: parsed, validated and logged but without effect on registration. Range 0.01-0.5. Default: 0.08.'
-        default: 0.08
       use_astrometry:
         type: boolean
         description: 'Enables astrometric rescue (ASTAP plate solving against the nearest anchor frame) for unregistered or weakly registered frames, model-predicted ones included. It does not need astrometry.enabled, but needs the ASTAP binary and catalog; without them the stage is skipped silently. Default: true.'
@@ -947,11 +935,7 @@ properties:
     properties:
       enabled:
         type: boolean
-        description: 'Enables photometric colour calibration after astrometry and BGE: star aperture photometry compared with catalog colours (Gaia/APASS) gives R and B gains relative to G. Needs a WCS from astrometry; for OSC data hypermetric_stretch.enabled=true requires PCC on, otherwise the run aborts. Default: false.'
-        default: false
-      apply_attenuation:
-        type: boolean
-        description: 'Attenuation of a full 3x3 PCC colour matrix in deep shadows and bright highlights. The PCC fit currently always yields diagonal gains, which are applied without attenuation, so the switch has no effect. Default: false.'
+        description: 'Enables photometric colour calibration after astrometry and BGE: star aperture photometry compared with catalog colours (Gaia/APASS) gives R and B gains relative to G. Needs a WCS from astrometry. Without a successful PCC, hypermetric_stretch.require_successful_pcc decides whether HMS is skipped or stretches the uncalibrated RGB. Default: false.'
         default: false
       chroma_strength:
         type: number
@@ -1094,11 +1078,11 @@ properties:
     properties:
       enabled:
         type: boolean
-        description: 'Enables HyperMetric Stretch after PCC: the linear PCC result is stretched and written to output_rgb; with false the output stays linear. HMS runs only after a successful PCC, and for OSC data it requires astrometry.enabled and pcc.enabled, otherwise the run aborts. Default: true.'
+        description: 'Enables HyperMetric Stretch after PCC: the linear PCC result is stretched and written to output_rgb; with false the output stays linear. Without a successful PCC (PCC off, no WCS, no catalog stars, fit failed) require_successful_pcc decides whether HMS is skipped or stretches the uncalibrated RGB; the run does not abort for that. Default: true.'
         default: true
       require_successful_pcc:
         type: boolean
-        description: 'Meant to run HMS only after a successful PCC. The switch is not evaluated: HMS always runs only after a successful PCC, also with false. Default: true.'
+        description: 'What HMS does when PCC did not run or did not succeed (disabled, no_wcs, no_catalog_stars, fit_failed). true = HMS is skipped (reason pcc_not_successful); a disabled PCC leaves the run successful, an enabled PCC that fails fails the run. false = HMS stretches the uncalibrated RGB (input_stage without_pcc:<reason>) and a PCC failure is not fatal. The separate preprocessing pipeline always skips HMS without a successful PCC. Default: true.'
         default: true
       mode:
         type: string
@@ -1214,13 +1198,6 @@ properties:
         maximum: 7
         description: 'Fixed logarithmic stretch strength log D used with log_d_mode=fixed; higher values brighten faint structure more. Range 0-7. Default: 2.0.'
         default: 2.0
-      color_strategy:
-        type: string
-        enum:
-        - auto
-        - fixed
-        description: 'Colour strategy. auto and fixed currently behave the same: both use fixed_color_strategy (there is no automatic selection), and it acts only in mode=ready_to_use. Default: fixed.'
-        default: fixed
       fixed_color_strategy:
         type: number
         minimum: -1
@@ -1709,12 +1686,12 @@ properties:
     properties:
       per_frame_cosmetic_correction:
         type: boolean
-        description: 'Per-frame hot-pixel correction before the warp: single pixels more than per_frame_cosmetic_correction_sigma robust sigmas above the median (OSC per Bayer position) are replaced. Only the separate preprocessing pipeline (tile_compile_runner preprocess) applies it; the forward-drizzle main run parses but does not apply it (use stacking.static_defect_map there). Default: false.'
+        description: 'Sigma-based per-frame hot-pixel correction before the warp: single pixels more than per_frame_cosmetic_correction_sigma robust sigmas above the median (OSC per Bayer position) are replaced. The main run applies it in NORMALIZATION, after the static defect map and before normalization, so it reaches the normalized-frame cache; a resume with a changed value is refused (PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION). The preprocessing pipeline (tile_compile_runner preprocess) applies it before its prewarp. Default: false.'
         default: false
       per_frame_cosmetic_correction_sigma:
         type: number
         exclusiveMinimum: 0
-        description: 'Threshold in robust (MAD) sigma for stacking.per_frame_cosmetic_correction; lower values correct more pixels and may hit faint stars. Only effective in the separate preprocessing pipeline. Default: 5.0.'
+        description: 'Threshold in robust (MAD) sigma for stacking.per_frame_cosmetic_correction; lower values correct more pixels and may hit faint stars. Acts only while that is on, in the main run and in the preprocessing pipeline; a resume with a changed value is refused while it is on. Default: 5.0.'
         default: 5.0
       static_defect_map:
         type: object

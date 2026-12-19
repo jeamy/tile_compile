@@ -114,7 +114,6 @@ nlohmann::json default_config() {
             {"convergence_power", 3.5},
             {"log_d_mode", "auto"},
             {"fixed_log_d", 2.0},
-            {"color_strategy", "fixed"},
             {"fixed_color_strategy", 0.0},
             {"color_grip", 1.0},
             {"shadow_convergence", 0.0},

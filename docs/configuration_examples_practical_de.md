@@ -237,7 +237,6 @@ pcc:
   annulus_inner_fwhm_mult: 3.0
   annulus_outer_fwhm_mult: 5.0
   min_aperture_px: 4.0
-  apply_attenuation: false
   chroma_strength: 1.0
   background_neutralization_mode: auto  # always | auto | off
   k_max: 3.2
@@ -611,12 +610,13 @@ hypermetric_stretch:
   adaptive_anchor: true
   target_bg: 0.15
   log_d_mode: auto
-  color_strategy: fixed
   fixed_color_strategy: 0
   output_rgb: stacked_rgb_hms.fits
 ```
 
 `ready_to_use` folgt dem VeraLux-GUI-Default: Auto LogD, adaptives Output-Scaling auf den Zielhintergrund und finaler Soft Clip. Das ist der empfohlene Modus für normale finale RGB-Ausgaben.
+
+Ohne erfolgreiche PCC (PCC aus, kein WCS, keine Katalogsterne, Fit gescheitert) überspringt `require_successful_pcc: true` HMS (`skipped`, `reason: pcc_not_successful`); eine eingeschaltete, gescheiterte PCC lässt den Lauf scheitern. Mit `require_successful_pcc: false` streckt HMS das unkalibrierte RGB, und ein PCC-Fehler ist nicht fatal.
 
 Mit Denoise: `params_from_pre_denoise: true` (Standard) streckt zuerst das Bild ohne Denoise und wendet dessen Parameter (Anker, `log D`, Floors, Skalierung, Mittelton) auf das entrauschte Bild an. Das Output-Scaling hängt an den Extremwerten des Rauschens; ohne diesen Schalter würde weniger Rauschen den Himmel steiler anheben. `phase_end` von HYPERMETRIC_STRETCH nennt in `params_from_pre_denoise` und `pre_denoise_post_stack`, ob und wie es angewandt wurde (in den PCC-Modi `attenuated` lässt sich `luma_denoise` nicht herausrechnen).
 
@@ -692,7 +692,7 @@ Overlap-Add-Stacking). Wenn sichtbare Artefakte auftreten, pruefe:
 
 Wenn im finalen Bild **isolierte rote/grüne/blaue Einzelpixel** bleiben, sind das meist **fixe Hot Pixel** (Sensorfehler), die in jedem Frame an der gleichen Position auftreten. Diese überleben Sigma-Clipping im Stack, weil sie nicht als Ausreißer über Frames hinweg erscheinen.
 
-**Empfehlung:** Hotpixel **pro Frame vor dem Stack** korrigieren.
+**Empfehlung:** Hotpixel **pro Frame vor dem Stack** korrigieren. Im Hauptlauf geschieht das in NORMALIZATION vor der Normalisierung; eine Änderung verlangt einen neuen Lauf ab NORMALIZATION (ein Resume wird mit `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION` abgelehnt).
 
 ```yaml
 stacking:
@@ -806,9 +806,6 @@ registration:
   reject_shift_median_multiplier: 5.0
   reject_scale_min: 0.92
   reject_scale_max: 1.08
-  # Legacy-Kompatibilitaet; bei independent_global_consensus_v2 ohne Einfluss
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true            # Astrometrische Rescue bei Bedarf
   enable_local_background_subtraction: false
   star_shift_radius_px: 200       # Alt/Az: 200-400, Äquatorial: 60
@@ -822,9 +819,6 @@ registration:
   engine: robust_phase_ecc
   allow_rotation: true
   reject_outliers: true
-  # Legacy-Kompatibilitaet; bei independent_global_consensus_v2 ohne Einfluss
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true
   enable_local_background_subtraction: true  # Bei Mondlicht/Gradienten
   star_shift_radius_px: 200
@@ -836,8 +830,6 @@ registration:
   engine: triangle_star_matching
   allow_rotation: true
   # Neue Parameter (v2.0) — Defaults
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true
   enable_local_background_subtraction: false
   star_shift_radius_px: 60        # Äquatorial mit gutem Tracking

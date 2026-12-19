@@ -604,73 +604,54 @@ nlohmann::json fallback_parse_message(const std::string& msg, const cv::Mat& ima
     // Derive conservative local parameters from the current image when the
     // AI sidecar is unavailable. The command text still selects the
     // operation; these statistics only determine its strength.
-    double median_luma = 0.25;
-    double p10_luma = 0.05;
-    double p90_luma = 0.60;
-    double mean_saturation = 0.35;
-    if (!image.empty() && image.depth() == CV_32F) {
-        cv::Mat luminance;
-        if (image.channels() >= 3) cv::cvtColor(image, luminance, cv::COLOR_BGR2GRAY);
-        else luminance = image;
-        std::vector<float> samples;
-        samples.reserve(static_cast<size_t>(luminance.total() / 16 + 1));
-        for (int y = 0; y < luminance.rows; y += 4) {
-            for (int x = 0; x < luminance.cols; x += 4) {
-                const float v = luminance.at<float>(y, x);
-                if (std::isfinite(v)) samples.push_back(std::clamp(v, 0.0f, 1.0f));
-            }
-        }
-        if (!samples.empty()) {
-            std::sort(samples.begin(), samples.end());
-            auto quantile = [&](double q) {
-                const size_t idx = std::min(samples.size() - 1,
-                    static_cast<size_t>(q * static_cast<double>(samples.size() - 1)));
-                return static_cast<double>(samples[idx]);
-            };
-            p10_luma = quantile(0.10);
-            median_luma = quantile(0.50);
-            p90_luma = quantile(0.90);
-        }
-        if (image.channels() >= 3) {
-            cv::Mat hsv;
-            cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
-            std::vector<cv::Mat> hsv_channels;
-            cv::split(hsv, hsv_channels);
-            mean_saturation = cv::mean(hsv_channels[1])[0];
-            mean_saturation = std::clamp(mean_saturation, 0.0, 1.0);
-        }
-    }
+    const auto stats = tile_compile::pi::compute_live_image_stats(image);
+    const double median_luma = stats.median_luma;
+    const double p10_luma = stats.p10_luma;
+    const double p90_luma = stats.p90_luma;
+    const double mean_saturation = stats.mean_saturation;
     const double brighten_amount = std::clamp((0.32 - median_luma) * 0.75, 0.04, 0.25);
     const double darken_amount = std::clamp((median_luma - 0.10) * 0.75, 0.04, 0.25);
     const double contrast_amount = std::clamp((0.45 - (p90_luma - p10_luma)) * 0.7, 0.04, 0.25);
     const double saturation_amount = std::clamp((0.55 - mean_saturation) * 0.7, 0.04, 0.25);
 
-    if (has("heller") || has("aufhellen") || has("brighter")) {
+    if (has("heller") || has("aufhell") || has("hell das bild") || has("helle das bild") ||
+        has("brighter") || has("brighten")) {
         operations.push_back({{"type", "brightness"}, {"params", {{"midtones", brighten_amount}, {"shadows", 0.0}, {"highlights", 0.0}}}});
-        summary = "Helligkeit erhoeht.";
+        summary = "Helligkeit erhöht.";
         adjustable = true;
         adjust_step = {{"type", "brightness"}, {"params", {{"midtones", brighten_amount * 0.35}, {"shadows", 0.0}, {"highlights", 0.0}}}};
-    } else if (has("dunkler") || has("darker")) {
+    } else if (has("dunkler") || has("dunkle das bild") || has("abdunkeln") ||
+               has("darker") || has("darken")) {
         operations.push_back({{"type", "brightness"}, {"params", {{"midtones", -darken_amount}, {"shadows", 0.0}, {"highlights", 0.0}}}});
         summary = "Helligkeit reduziert.";
         adjustable = true;
         adjust_step = {{"type", "brightness"}, {"params", {{"midtones", -darken_amount * 0.35}, {"shadows", 0.0}, {"highlights", 0.0}}}};
-    } else if (has("kontrast") && !has("lokal") && !has("local") &&
-               (has("mehr") || has("erhoeh"))) {
+    } else if ((has("kontrast") || has("contrast")) && !has("lokal") && !has("local") &&
+               (has("mehr") || has("erhoeh") || has("erhöh") || has("more") || has("increase"))) {
         operations.push_back({{"type", "contrast"}, {"params", {{"amount", contrast_amount}}}});
-        summary = "Kontrast erhoeht.";
+        summary = "Kontrast erhöht.";
         adjustable = true;
         adjust_step = {{"type", "contrast"}, {"params", {{"amount", contrast_amount * 0.5}}}};
-    } else if (has("kontrast") && has("weniger")) {
+    } else if ((has("kontrast") || has("contrast")) && !has("lokal") && !has("local") &&
+               (has("weniger") || has("verringer") || has("reduzier") || has("less") ||
+                has("decrease") || has("reduce"))) {
         operations.push_back({{"type", "contrast"}, {"params", {{"amount", -contrast_amount}}}});
         summary = "Kontrast reduziert.";
         adjustable = true;
         adjust_step = {{"type", "contrast"}, {"params", {{"amount", -contrast_amount * 0.5}}}};
-    } else if ((has("saettigung") || has("farbe")) && (has("mehr") || has("erhoeh"))) {
+    } else if ((has("saettigung") || has("sättigung") || has("farbe") || has("saturation")) &&
+               (has("mehr") || has("erhoeh") || has("erhöh") || has("more") || has("increase"))) {
         operations.push_back({{"type", "saturation"}, {"params", {{"amount", saturation_amount}}}});
-        summary = "Saettigung erhoeht.";
+        summary = "Sättigung erhöht.";
         adjustable = true;
         adjust_step = {{"type", "saturation"}, {"params", {{"amount", saturation_amount * 0.5}}}};
+    } else if ((has("saettigung") || has("sättigung") || has("saturation")) &&
+               (has("weniger") || has("verringer") || has("reduzier") || has("less") ||
+                has("decrease") || has("reduce"))) {
+        operations.push_back({{"type", "saturation"}, {"params", {{"amount", -saturation_amount}}}});
+        summary = "Sättigung verringert.";
+        adjustable = true;
+        adjust_step = {{"type", "saturation"}, {"params", {{"amount", -saturation_amount * 0.5}}}};
     } else if (has("crop_rotated") || (has("crop") && lower.find("angle") != std::string::npos)) {
         int cx = 0, cy = 0, cw = 0, ch = 0;
         double angle = 0.0;
@@ -728,19 +709,21 @@ nlohmann::json fallback_parse_message(const std::string& msg, const cv::Mat& ima
         summary = "Bild zugeschnitten.";
     } else if (has("schae") || has("sharpen")) {
         operations.push_back({{"type", "sharpen"}, {"params", {{"amount", 0.3}, {"radius", 2.0}}}});
-        summary = "Schaerfe erhoeht.";
+        summary = "Schärfe erhöht.";
         repeatable = true;
+    } else if (has("bilateral") || has("ohne detailverlust") || has("detailerhalt")) {
+        operations.push_back({{"type", "bilateral"}, {"params", {{"d", 7}, {"sigma_color", 40.0}, {"sigma_space", 40.0}}}});
+        summary = "Rauschen detailerhaltend reduziert.";
     } else if ((has("rausch") || has("denoise") || has("noise")) &&
                !has("farbrausch") && !has("chroma")) {
         operations.push_back({{"type", "denoise"}, {"params", {{"strength", 0.5}, {"luminance", false}}}});
         summary = "Rauschen reduziert.";
-    } else if (has("gruen")) {
+    } else if (has("gruen") || has("grün") || has("green")) {
         operations.push_back({{"type", "rmgreen"}, {"params", {{"strength", 0.5}}}});
-        summary = "Gruenanteil reduziert.";
+        summary = "Grünstich reduziert.";
     } else if (has("levels") || has("tonwerte") || has("tonwert")) {
-        const double black = std::clamp(p10_luma * 0.5, 0.0, 0.4);
-        const double white = std::clamp(p90_luma + 0.15, 0.6, 1.0);
-        operations.push_back({{"type", "levels"}, {"params", {{"black", black}, {"white", white}, {"gamma", 1.0}}}});
+        operations.push_back({{"type", "levels"},
+                              {"params", tile_compile::pi::suggest_levels_params(image, "levels")}});
         summary = "Tonwerte angepasst.";
     } else if (has("schatten") || has("shadow")) {
         operations.push_back({{"type", "shadow_recovery"}, {"params", {{"strength", 0.45}}}});
@@ -748,54 +731,64 @@ nlohmann::json fallback_parse_message(const std::string& msg, const cv::Mat& ima
     } else if (has("spitzlich") || has("highlight")) {
         operations.push_back({{"type", "highlight_recovery"}, {"params", {{"strength", 0.45}}}});
         summary = "Spitzlichter wiederhergestellt.";
-    } else if (has("farbbalance") || has("color balance") || has("farben waermer") || has("farben kuehler")) {
-        const double red = has("waermer") ? 0.10 : (has("kuehler") ? -0.10 : 0.0);
-        operations.push_back({{"type", "color_balance"}, {"params", {{"red", red}, {"green", 0.0}, {"blue", -red}}}});
+    } else if (has("farbbalance") || has("color balance")) {
+        operations.push_back({{"type", "color_balance"}, {"params", {{"red", 0.0}, {"green", 0.0}, {"blue", 0.0}}}});
         summary = "Farbbalance angepasst.";
-    } else if (has("lokal kontrast") || has("local contrast")) {
+    } else if (has("lokal kontrast") || has("lokalen kontrast") || has("lokaler kontrast") ||
+               has("local contrast")) {
         operations.push_back({{"type", "local_contrast"}, {"params", {{"strength", 0.4}, {"radius", 3.0}}}});
-        summary = "Lokaler Kontrast erhoeht.";
+        summary = "Lokaler Kontrast erhöht.";
     } else if (has("chrom") || has("farbrausch")) {
         operations.push_back({{"type", "chroma_denoise"}, {"params", {{"strength", 0.5}, {"protect", 0.5}, {"mode", "soft"}}}});
         summary = "Farbrauschen reduziert.";
     } else if (has("lebendig") || has("vibrance")) {
         operations.push_back({{"type", "vibrance"}, {"params", {{"amount", 0.1}}}});
-        summary = "Lebendigkeit erhoeht.";
+        summary = "Lebendigkeit erhöht.";
         adjustable = true;
         adjust_step = {{"type", "vibrance"}, {"params", {{"amount", 0.05}}}};
-    } else if (has("warm") || has("waerm") || has("temperatur")) {
+    } else if (has("kuehl") || has("kühl") || has("cool")) {
+        operations.push_back({{"type", "color_temperature"}, {"params", {{"amount", -0.1}}}});
+        summary = "Farben kühler gemacht.";
+        adjustable = true;
+        adjust_step = {{"type", "color_temperature"}, {"params", {{"amount", -0.05}}}};
+    } else if (has("warm") || has("waerm") || has("wärm") || has("temperatur")) {
         operations.push_back({{"type", "color_temperature"}, {"params", {{"amount", 0.1}}}});
-        summary = "Farben erwaermt.";
+        summary = "Farben erwärmt.";
         adjustable = true;
         adjust_step = {{"type", "color_temperature"}, {"params", {{"amount", 0.05}}}};
     } else if (has("lila") || has("purple")) {
         operations.push_back({{"type", "unpurple"}, {"params", {{"amount", 0.6}}}});
-        summary = "Lila Farbsaueme reduziert.";
+        summary = "Lila Farbsäume reduziert.";
     } else if (has("streifen") || has("banding")) {
         operations.push_back({{"type", "fixbanding"}, {"params", {{"amount", 0.5}, {"sigma", 2.0}}}});
         summary = "Streifenartefakte reduziert.";
     } else if (has("stern") && (has("saett") || has("entsaett"))) {
         operations.push_back({{"type", "star_desaturation"}, {"params", {{"amount", 0.5}}}});
-        summary = "Uebersteuerte Sterne entsaettigt.";
+        summary = "Übersteuerte Sterne entsättigt.";
     } else if (has("dunst") || has("dehaze")) {
         operations.push_back({{"type", "dehaze"}, {"params", {{"amount", 0.4}}}});
         summary = "Dunst reduziert.";
     } else if (has("detail") || has("lokal") || has("clahe")) {
         operations.push_back({{"type", "clahe"}, {"params", {{"cliplimit", 3.0}, {"tilesize", 8}}}});
-        summary = "Lokaler Kontrast erhoeht (CLAHE).";
-    } else if (has("invert")) {
+        summary = "Lokaler Kontrast erhöht (CLAHE).";
+    } else if (has("invert") || has("negativ") || has("negative")) {
         operations.push_back({{"type", "invert"}, {"params", nlohmann::json::object()}});
         summary = "Bild invertiert.";
     } else if (has("zurueck") || has("reset")) {
         operations.push_back({{"type", "reset"}, {"params", nlohmann::json::object()}});
-        summary = "Bild zurueckgesetzt.";
+        summary = "Bild zurückgesetzt.";
     } else {
-        summary = "Keine passende Operation gefunden. Versuche: heller, dunkler, Kontrast, Saettigung, SchaeRfe, Rauschen, Gruen, Details.";
+        summary = "Keine passende Operation gefunden. Versuche z. B.: heller, dunkler, mehr Kontrast, mehr Sättigung, schärfen, Rauschen, Grünstich, Details.";
     }
 
+    // summary_key/summary_params let the GUI show the summary in its own
+    // language; summary stays as the German text for older clients.
+    const bool matched = !operations.empty();
     return {
         {"operations", operations},
         {"summary", summary},
+        {"summary_key", matched ? "liveImage.summary.applied" : "liveImage.summary.noMatch"},
+        {"summary_params", nlohmann::json::object()},
         {"adjustable", adjustable},
         {"repeatable", repeatable},
         {"adjust_step", adjust_step},
@@ -1120,6 +1113,46 @@ void add_live_image_state(nlohmann::json& response,
     if (include_dimensions) {
         response["image_width"] = snapshot.width;
         response["image_height"] = snapshot.height;
+    }
+}
+
+bool live_session_exists(const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
+                         const std::string& session_id) {
+    return !session_id.empty() &&
+        store->with_session(session_id, [](tile_compile::pi::LiveImageSession&) {});
+}
+
+// Sessions are evicted after 30 minutes without activity or when more than
+// five are open; the GUI recognizes this code and offers to reopen.
+crow::response live_session_not_found() {
+    return err_resp("SESSION_NOT_FOUND", "session not found", 404);
+}
+
+// Adds fields (message keys and their parameters) to the newest chat entry,
+// so a reopened editor can show the history in the GUI's language.
+void tag_last_live_chat_entry(const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
+                              const std::string& session_id,
+                              const nlohmann::json& fields) {
+    if (!fields.is_object() || fields.empty()) return;
+    store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+        if (!s.chat_history.is_array() || s.chat_history.empty()) return;
+        auto& entry = s.chat_history.back();
+        for (const auto& [key, value] : fields.items()) entry[key] = value;
+    });
+}
+
+void append_live_assistant_chat(const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
+                                const std::string& session_id,
+                                const std::string& summary,
+                                const std::string& summary_key,
+                                const nlohmann::json& summary_params,
+                                const nlohmann::json& operations) {
+    store->append_chat(session_id, "assistant", summary, operations);
+    if (!summary_key.empty()) {
+        tag_last_live_chat_entry(store, session_id, {
+            {"summary_key", summary_key},
+            {"summary_params", summary_params.is_object() ? summary_params : nlohmann::json::object()}
+        });
     }
 }
 
@@ -4007,9 +4040,19 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
         const std::string session_id = body->value("session_id", std::string());
-        const std::string message = body->value("message", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
-        if (message.empty()) return err_resp("BAD_REQUEST", "message is required", 400);
+        // A structured request (a GUI command from the dropdown or the crop
+        // tool) carries the operation itself. It never goes to the AI model
+        // or the text parser, so it behaves the same with and without a model.
+        const bool structured = body->contains("operation") && (*body)["operation"].is_object();
+        const std::string label_key = body->value("label_key", std::string());
+        std::string message = body->value("message", std::string());
+        if (!structured && message.empty()) return err_resp("BAD_REQUEST", "message is required", 400);
+        if (structured && message.empty()) message = label_key.empty()
+            ? (*body)["operation"].value("type", std::string("operation")) : label_key;
+        // UI language for the model's summary ("de", "en", ...).
+        std::string locale = body->value("locale", std::string());
+        if (locale.size() > 16) locale.clear();
 
         // Count user messages to decide whether to send image
         int user_msg_count = 0;
@@ -4024,14 +4067,16 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             op_history = s.operation_history;
             // Send image every 3rd user message (1st, 4th, 7th, ...)
             // to limit vision API costs while keeping analysis fresh
-            if (user_msg_count % 3 == 0) {
+            if (!structured && user_msg_count % 3 == 0) {
                 vision_b64 = mat_to_vision_jpeg_base64(s.current_fits, 1568, 85);
             }
         });
-        if (!found) return err_resp("NOT_FOUND", "session not found", 404);
+        if (!found) return live_session_not_found();
 
         // Append user message to chat history
         live_store->append_chat(session_id, "user", message);
+        if (structured && !label_key.empty())
+            tag_last_live_chat_entry(live_store, session_id, {{"label_key", label_key}});
 
         // Crop is a deterministic geometry operation and must never require
         // or invoke the AI sidecar. Handle it through the local parser.
@@ -4058,7 +4103,35 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             const size_t begin = op_history.size() > 10 ? op_history.size() - 10 : 0;
             for (size_t i = begin; i < op_history.size(); ++i) prompt_history.push_back(op_history[i]);
         }
+        if (structured) {
+            nlohmann::json op = (*body)["operation"];
+            const std::string op_type = op.value("type", std::string());
+            if (!op.contains("params") || !op["params"].is_object())
+                op["params"] = nlohmann::json::object();
+            // Image-dependent starting values for the levels dialog.
+            const std::string suggest = body->value("suggest", std::string());
+            if (op_type == "levels" && (suggest == "levels" || suggest == "black_point"))
+                op["params"] = tile_compile::pi::suggest_levels_params(analysis_image, suggest);
+            nlohmann::json adjust_step = body->contains("adjust_step") && (*body)["adjust_step"].is_object()
+                ? (*body)["adjust_step"] : nlohmann::json();
+            if (!adjust_step.is_null() && (!adjust_step.contains("params") || !adjust_step["params"].is_object() ||
+                    adjust_step.value("type", std::string()) != op_type))
+                adjust_step = nlohmann::json();
+            ai_result = {
+                {"operations", nlohmann::json::array({op})},
+                {"summary", "Angewendet: " + op_type},
+                {"summary_key", "liveImage.summary.applied"},
+                {"summary_params", nlohmann::json::object()},
+                {"adjustable", !adjust_step.is_null()},
+                {"adjust_step", adjust_step},
+                {"repeatable", body->value("repeatable", false)},
+                {"warnings", nlohmann::json::array()},
+                {"mode", "structured"}
+            };
+            sidecar_ok = true;  // nothing to fall back to
+        }
         try {
+            if (structured) throw std::runtime_error("structured request");
             if (local_crop_request) throw std::runtime_error("crop is local-only");
             auto ai_config = current_pi_ai_config(state);
             if (!ai_config.model.empty()) {
@@ -4073,6 +4146,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                     {"image_height", analysis_image.rows},
                     {"operation_history", prompt_history}
                 };
+                if (!locale.empty()) payload["locale"] = locale;
                 auto response = client.post("/live-image-chat", payload);
                 if (response.contains("operations")) {
                     ai_result = response;
@@ -4080,7 +4154,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                 }
             }
         } catch (const std::exception& e) {
-            sidecar_error = e.what();
+            if (!structured) sidecar_error = e.what();
             // Sidecar not available, fall through to local
         }
 
@@ -4090,6 +4164,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             if (fallback_operations.is_array() && fallback_operations.empty() && !local_crop_request) {
                 if (!ai_model_configured) {
                     ai_result["summary"] = "PI: Kein KI-Provider/Modell ausgewählt. Bitte unter Tools > KI & API einen Provider und ein Modell auswählen.";
+                    ai_result["summary_key"] = "liveImage.summary.noModel";
                 } else {
                     std::string error_lower = sidecar_error;
                     std::transform(error_lower.begin(), error_lower.end(), error_lower.begin(),
@@ -4102,6 +4177,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                     ai_result["summary"] = missing_api_key
                         ? "PI: Für den ausgewählten Provider wird ein API-Key benötigt. Bitte unter Tools > KI & API eingeben und speichern."
                         : "PI: Der ausgewählte KI-Provider/Modell ist nicht verbunden. Bitte die Verbindung unter Tools > KI & API prüfen.";
+                    ai_result["summary_key"] = missing_api_key
+                        ? "liveImage.summary.missingApiKey" : "liveImage.summary.notConnected";
                 }
             }
         }
@@ -4128,6 +4205,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         else if (contains_message("farbrausch") || contains_message("chroma"))
             requested_dialog_type = "chroma_denoise";
 
+        if (structured) requested_dialog_type.clear();
         if (!requested_dialog_type.empty()) {
             const auto returned_ops = ai_result.value("operations", nlohmann::json::array());
             const bool correct_type = returned_ops.is_array() && returned_ops.size() == 1 &&
@@ -4142,6 +4220,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                     ai_result["operations"] = fallback_ops;
                     ai_result["summary"] = deterministic_suggestion.value(
                         "summary", std::string("Parameter vorgeschlagen."));
+                    ai_result["summary_key"] = deterministic_suggestion.value("summary_key", std::string());
+                    ai_result["summary_params"] = nlohmann::json::object();
                     ai_result["adjustable"] = false;
                     ai_result["repeatable"] = false;
                 }
@@ -4224,10 +4304,27 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const bool repeatable = has_repeatable_operation &&
             (sharpen_operation || ai_result.value("repeatable", false) || !adjustable);
 
-        // Append assistant response to chat history
+        // Append assistant response to chat history. Model summaries are
+        // free text in the UI language; the deterministic paths also carry a
+        // message key for the GUI.
         std::string summary = ai_result.value("summary", std::string());
-        live_store->append_chat(session_id, "assistant", summary,
-                                applied_ops.empty() ? nlohmann::json(nullptr) : applied_ops);
+        std::string summary_key = ai_result.value("summary_key", std::string());
+        nlohmann::json summary_params = ai_result.value("summary_params", nlohmann::json::object());
+        if (!summary_params.is_object()) summary_params = nlohmann::json::object();
+        if (requires_confirmation && !proposed_ops.empty() && !summary_key.empty()) {
+            summary_key = "liveImage.summary.proposed";
+            summary = "Werte im Dialog einstellen, dann „Anwenden“.";
+        }
+        const nlohmann::json& summary_ops = requires_confirmation ? proposed_ops : applied_ops;
+        if (!summary_key.empty() && !summary_ops.empty())
+            summary_params["operation_type"] = summary_ops.front().value("type", std::string());
+        if (summary_key == "liveImage.summary.applied" && applied_ops.empty() && !last_error.empty()) {
+            summary_key = "liveImage.summary.failed";
+            summary = "Operation nicht angewendet: " + last_error;
+            summary_params["error"] = last_error;
+        }
+        append_live_assistant_chat(live_store, session_id, summary, summary_key, summary_params,
+                                   applied_ops.empty() ? nlohmann::json(nullptr) : applied_ops);
 
         // Persist the float working copy and render preview
         if (!applied_ops.empty()) persist_live_edit_fits(state, live_store, session_id);
@@ -4238,6 +4335,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             {"schema_version", "pi.live-image-chat.v1"},
             {"session_id", session_id},
             {"summary", summary},
+            {"summary_key", summary_key},
+            {"summary_params", summary_params},
             {"operations", requires_confirmation ? proposed_ops : applied_ops},
             {"requires_confirmation", requires_confirmation && !proposed_ops.empty()},
             {"adjustable", adjustable},
@@ -4262,6 +4361,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
         auto result = live_store->repeat_operation(session_id);
         if (!result.success)
             return err_resp("REPEAT_FAILED", result.error, 400);
@@ -4269,13 +4369,17 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
             if (!s.undo_stack.empty()) repeated_op = s.undo_stack.back();
         });
-        live_store->append_chat(session_id, "assistant", "Operation erneut angewendet.", repeated_op);
+        append_live_assistant_chat(live_store, session_id, "Operation erneut angewendet.",
+                                   "liveImage.repeatDone", nlohmann::json::object(),
+                                   repeated_op.is_null() ? nlohmann::json(nullptr) : nlohmann::json::array({repeated_op}));
         persist_live_edit_fits(state, live_store, session_id);
         const auto persistence_error = try_persist_live_session(state, live_store, session_id);
         const auto snapshot = live_image_state_snapshot(live_store, session_id);
         nlohmann::json response = {
             {"session_id", session_id},
             {"summary", "Operation erneut angewendet."},
+            {"summary_key", "liveImage.repeatDone"},
+            {"summary_params", nlohmann::json::object()},
             {"operations", repeated_op.is_null() ? nlohmann::json::array() : nlohmann::json::array({repeated_op})},
             {"repeatable", true}
         };
@@ -4294,15 +4398,24 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (operations.is_object()) operations = nlohmann::json::array({operations});
         if (session_id.empty() || !operations.is_array() || operations.empty())
             return err_resp("BAD_REQUEST", "session_id and operations are required", 400);
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        // origin "dialog": the parameter dialog or the curves editor applies
+        // its operation for the first time; otherwise a chat entry is reused.
+        const bool first_application = body->value("origin", std::string()) == "dialog";
+        const std::string summary = first_application ? "Operation angewendet." : "Operation erneut angewendet.";
+        const std::string summary_key = first_application ? "liveImage.operationApplied" : "liveImage.repeatDone";
         auto result = live_store->apply_preset(session_id, operations);
         if (!result.success) return err_resp("REAPPLY_FAILED", result.error, 400);
-        live_store->append_chat(session_id, "assistant", "Operation erneut angewendet.", operations);
+        append_live_assistant_chat(live_store, session_id, summary, summary_key,
+                                   nlohmann::json::object(), operations);
         persist_live_edit_fits(state, live_store, session_id);
         const auto persistence_error = try_persist_live_session(state, live_store, session_id);
         const auto snapshot = live_image_state_snapshot(live_store, session_id);
         nlohmann::json response = {
             {"ok", true},
-            {"summary", "Operation erneut angewendet."},
+            {"summary", summary},
+            {"summary_key", summary_key},
+            {"summary_params", nlohmann::json::object()},
             {"operations", operations}
         };
         add_live_image_state(response, snapshot);
@@ -4317,8 +4430,9 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const auto session_id = body->value("session_id", std::string());
         auto operation = body->value("operation", nlohmann::json::object());
         cv::Mat current;
-        if (session_id.empty() || !live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { current = s.current_fits.clone(); }))
-            return err_resp("NOT_FOUND", "session not found", 404);
+        if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
+        if (!live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { current = s.current_fits.clone(); }))
+            return live_session_not_found();
         auto result = tile_compile::pi::apply_image_op_fits(current, operation);
         if (!result.success) return err_resp("PREVIEW_FAILED", result.error, 400);
         return json_resp({{"ok", true}, {"image_base64", mat_to_jpeg_base64(result.image, 85)},
@@ -4335,6 +4449,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         if (direction != "increase" && direction != "decrease")
             return err_resp("BAD_REQUEST", "direction must be 'increase' or 'decrease'", 400);
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
 
         auto res = live_store->apply_adjust(session_id, direction);
         if (!res.success && !res.error.empty())
@@ -4360,9 +4475,10 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
         auto res = live_store->undo(session_id);
         if (res.image.empty())
-            return err_resp("NOT_FOUND", "session not found or nothing to undo", 404);
+            return err_resp("NOTHING_TO_UNDO", "nothing to undo", 409);
 
         persist_live_edit_fits(state, live_store, session_id);
 
@@ -4381,9 +4497,10 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
         auto res = live_store->redo(session_id);
         if (res.image.empty())
-            return err_resp("NOT_FOUND", "session not found or nothing to redo", 404);
+            return err_resp("NOTHING_TO_REDO", "nothing to redo", 409);
 
         persist_live_edit_fits(state, live_store, session_id);
 
@@ -4404,7 +4521,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
 
         auto img = live_store->reset(session_id);
         if (img.empty())
-            return err_resp("NOT_FOUND", "session not found", 404);
+            return live_session_not_found();
 
         // Reset is a new editing session boundary: replace the old canonical
         // working image with a fresh copy of the immutable source and remove
@@ -4466,7 +4583,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             img = s.current_fits.clone();
             run_id = s.run_id;
         });
-        if (!found) return err_resp("NOT_FOUND", "session not found", 404);
+        if (!found) return live_session_not_found();
         if (img.empty()) return err_resp("INTERNAL", "current image is empty", 500);
 
         fs::path run_dir;
@@ -4535,7 +4652,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             operations = s.operation_history;
             timeline = s.edit_history;
         });
-        if (!found) return err_resp("NOT_FOUND", "session not found", 404);
+        if (!found) return live_session_not_found();
         auto now = utc_now_iso();
         nlohmann::json preset = {{"schema_version", "pi.live-image-preset.v1"}, {"id", id}, {"name", name},
                                  {"operations", operations.is_array() ? operations : nlohmann::json::array()},
@@ -4554,11 +4671,11 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const auto id = body->value("preset_id", std::string());
         auto preset = read_live_preset(state, id);
         if (session_id.empty() || id.empty()) return err_resp("BAD_REQUEST", "session_id and preset_id are required", 400);
-        if (!preset.is_object()) return err_resp("NOT_FOUND", "preset not found", 404);
+        if (!preset.is_object()) return err_resp("PRESET_NOT_FOUND", "preset not found", 404);
         nlohmann::json operations, timeline;
         if (!live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
             operations = s.operation_history; timeline = s.edit_history;
-        })) return err_resp("NOT_FOUND", "session not found", 404);
+        })) return live_session_not_found();
         preset["operations"] = operations.is_array() ? operations : nlohmann::json::array();
         preset["edit_history"] = timeline.is_array() ? timeline : nlohmann::json::array();
         preset["updated_at"] = utc_now_iso();
@@ -4574,12 +4691,14 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const auto session_id = body->value("session_id", std::string());
         const auto id = body->value("preset_id", std::string());
         if (session_id.empty() || id.empty()) return err_resp("BAD_REQUEST", "session_id and preset_id are required", 400);
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
         auto preset = read_live_preset(state, id);
-        if (!preset.is_object()) return err_resp("NOT_FOUND", "preset not found", 404);
+        if (!preset.is_object()) return err_resp("PRESET_NOT_FOUND", "preset not found", 404);
         auto result = live_store->apply_preset(session_id, preset.value("operations", nlohmann::json::array()));
         if (!result.success) return err_resp("PRESET_FAILED", result.error, 400);
-        live_store->append_chat(session_id, "assistant", "Preset angewendet: " + preset.value("name", id),
-                                preset.value("operations", nlohmann::json::array()));
+        append_live_assistant_chat(live_store, session_id, "Preset angewendet: " + preset.value("name", id),
+                                   "liveImage.summary.presetApplied", {{"name", preset.value("name", id)}},
+                                   preset.value("operations", nlohmann::json::array()));
         persist_live_edit_fits(state, live_store, session_id);
         const auto snapshot = live_image_state_snapshot(live_store, session_id);
         nlohmann::json response = {

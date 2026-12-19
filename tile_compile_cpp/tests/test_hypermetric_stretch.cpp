@@ -75,7 +75,6 @@ TEST_CASE("hypermetric_ready_to_use_rgb_run_produces_unit_range_output") {
   cfg.sensor_profile = "rec709";
   cfg.adaptive_anchor = true;
   cfg.log_d_mode = "auto";
-  cfg.color_strategy = "fixed";
 
   const auto diag =
       tile_compile::image::run_hypermetric_stretch_rgb(R, G, B, cfg);
@@ -133,7 +132,6 @@ TEST_CASE("hypermetric_ready_to_use_floors_do_not_follow_channel_min") {
   cfg.adaptive_anchor = false;
   cfg.log_d_mode = "fixed";
   cfg.fixed_log_d = 2.0f;
-  cfg.color_strategy = "fixed";
   cfg.target_bg = 0.15f;
 
   const auto diag =
@@ -183,7 +181,6 @@ TEST_CASE("hypermetric_output_scaling_margin_follows_chroma_noise_extremes") {
     cfg.adaptive_anchor = false;
     cfg.log_d_mode = "fixed";
     cfg.fixed_log_d = 2.0f;
-    cfg.color_strategy = "fixed";
     cfg.target_bg = 0.15f;
     return tile_compile::image::run_hypermetric_stretch_rgb(R, G, B, cfg);
   };
@@ -234,7 +231,6 @@ TEST_CASE("hypermetric_ready_to_use_scaling_preserves_weak_blue_channel") {
   cfg.adaptive_anchor = false;
   cfg.log_d_mode = "fixed";
   cfg.fixed_log_d = 2.0f;
-  cfg.color_strategy = "fixed";
   cfg.target_bg = 0.15f;
 
   const auto diag =
@@ -414,7 +410,7 @@ TEST_CASE("hypermetric_normalizes_16bit_like_float_input_before_anchor") {
   REQUIRE(B(12, 12) < 0.95f);
 }
 
-TEST_CASE("hypermetric_auto_color_strategy_keeps_python_slider_default") {
+TEST_CASE("hypermetric_color_strategy_keeps_python_slider_default") {
   tile_compile::Matrix2Df R(48, 48);
   tile_compile::Matrix2Df G(48, 48);
   tile_compile::Matrix2Df B(48, 48);
@@ -436,7 +432,6 @@ TEST_CASE("hypermetric_auto_color_strategy_keeps_python_slider_default") {
   tile_compile::image::HyperMetricStretchConfig cfg;
   cfg.enabled = true;
   cfg.sensor_profile = "rec709";
-  cfg.color_strategy = "auto";
   cfg.fixed_color_strategy = 0.0f;
 
   const auto diag =
@@ -478,7 +473,6 @@ TEST_CASE("hypermetric_scientific_mode_applies_linear_expansion") {
   cfg.adaptive_anchor = false;
   cfg.log_d_mode = "fixed";
   cfg.fixed_log_d = 2.0f;
-  cfg.color_strategy = "fixed";
 
   const auto diag0 =
       tile_compile::image::run_hypermetric_stretch_rgb(R0, G0, B0, cfg);

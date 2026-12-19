@@ -27,9 +27,9 @@ Available operations:
 - saturation: { amount: -1..1 }
 - sharpen: { amount: 0..1, radius: 0.5..5 }
 - denoise: { strength: 0..1, luminance: bool }
-- rmgreen: { strength: 0..1 }
+- rmgreen: { strength: 0..1 } (SCNR average neutral: green limited to (R+B)/2; neutral areas stay unchanged)
 - clahe: { cliplimit: 1..10, tilesize: 8..64 }
-- bilateral: { d: 3..15, sigma_color: 10..150, sigma_space: 10..150 }
+- bilateral: { d: 3..15, sigma_color: 10..150, sigma_space: 10..150 } (edge-preserving; sigma_color on the 0..255 scale, around 20..60 keeps star and nebula edges)
 - threshold: { black_point: 0..1, white_point: 0..1 }
 - invert: {}
 - reset: {}
@@ -68,7 +68,7 @@ curves operation: curves are edited only by the user in the GUI.
 Return exactly:
 {
   "schema_version": "pi.live-image-chat.v1",
-  "summary": "string — was wurde gemacht (auf Deutsch)",
+  "summary": "string — what was done, written in {{LANGUAGE}}",
   "operations": [...],
   "adjustable": false,
   "adjust_step": { "type": "string", "params": {...}, "label": "string" },
@@ -131,6 +131,22 @@ function parseJsonObject(text: string): Record<string, unknown> {
   const parsed = JSON.parse(match[0]);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("PI live-image-chat response is not an object");
   return parsed as Record<string, unknown>;
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  de: "German",
+  en: "English",
+};
+
+// The GUI sends its locale ("de", "en", ...); summaries are written in that
+// language. Without a locale the editor's historical default, German, stays.
+export function liveImageSummaryLanguage(locale: unknown): string {
+  const code = String(locale || "").trim().toLowerCase().split(/[-_]/)[0];
+  return LANGUAGE_NAMES[code] || (code && /^[a-z]{2,3}$/.test(code) ? `the language with code "${code}"` : "German");
+}
+
+export function liveImageSystemPrompt(locale: unknown): string {
+  return SYSTEM_PROMPT.replace("{{LANGUAGE}}", liveImageSummaryLanguage(locale));
 }
 
 export class LiveImageChatService {
@@ -201,7 +217,7 @@ export class LiveImageChatService {
       const imageContext = hasImage
         ? "CURRENT IMAGE ANALYSIS: <analyze the provided image>"
         : "CURRENT IMAGE ANALYSIS: <no image provided this turn — rely on previous analysis and operation history>";
-      const prompt = `${SYSTEM_PROMPT}\n\nUSER MESSAGE: ${userMessage}\n${imageContext}${operationHistory}`;
+      const prompt = `${liveImageSystemPrompt(body.locale)}\n\nUSER MESSAGE: ${userMessage}\n${imageContext}${operationHistory}`;
       appendTrafficLog(`live_image_chat prompt model=${model.id} has_image=${hasImage ? "yes" : "no"} prompt_length=${prompt.length}`);
       appendTrafficLog(`live_image_chat prompt_text ${prompt.substring(0, 50000)}`);
       await waitForProviderSlot(model, prompt, this.config, "live_image_chat");

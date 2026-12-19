@@ -144,7 +144,6 @@ hypermetric_stretch:
     object_sigma: 3
     target_ratio: 1
   color_grip: 1
-  color_strategy: fixed
   convergence_power: 4
   enabled: true
   fallback_profile: Sony IMX415 (DWARF II)
@@ -207,7 +206,6 @@ pcc:
   annulus_outer_px: 16
   aperture_fwhm_mult: 1.8
   aperture_radius_px: 8
-  apply_attenuation: true
   background_model: plane
   background_neutralization_mode: always
   chroma_strength: 1
@@ -282,12 +280,10 @@ registration:
   allow_rotation: true
   auto_engine: true
   auto_engine_rotation_threshold_deg: 0.05
-  blind_chain_strong_anchor_cc: 0.05
   debayer_first: true
   enable_local_background_subtraction: false
   enable_star_pair_fallback: true
   engine: triangle_star_matching
-  max_blind_chain_depth: 0
   reject_cc_min_abs: 0.25
   reject_outliers: true
   reject_scale_max: 1.08

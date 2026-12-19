@@ -235,7 +235,6 @@ pcc:
   annulus_inner_fwhm_mult: 3.0
   annulus_outer_fwhm_mult: 5.0
   min_aperture_px: 4.0
-  apply_attenuation: false
   chroma_strength: 1.0
   background_neutralization_mode: auto  # always | auto | off
   k_max: 3.2
@@ -599,12 +598,13 @@ hypermetric_stretch:
   adaptive_anchor: true
   target_bg: 0.15
   log_d_mode: auto
-  color_strategy: fixed
   fixed_color_strategy: 0
   output_rgb: stacked_rgb_hms.fits
 ```
 
 `ready_to_use` follows the VeraLux GUI default: Auto LogD, adaptive output scaling to the target background, and final soft clip. This is the recommended mode for normal final RGB output.
+
+Without a successful PCC (PCC off, no WCS, no catalog stars, fit failed) `require_successful_pcc: true` skips HMS (`skipped`, `reason: pcc_not_successful`); an enabled PCC that fails fails the run. With `require_successful_pcc: false` HMS stretches the uncalibrated RGB and a PCC failure is not fatal.
 
 With denoise: `params_from_pre_denoise: true` (default) first stretches the image without denoise and applies its parameters (anchor, `log D`, floors, scale, midtone) to the denoised image. The output scaling follows the extremes of the noise; without the switch less noise would lift the sky more steeply. HYPERMETRIC_STRETCH `phase_end` says in `params_from_pre_denoise` and `pre_denoise_post_stack` whether and how it was applied (in the `attenuated` PCC modes `luma_denoise` cannot be taken out).
 
@@ -680,7 +680,7 @@ overlap-add stacking). When visible artifacts appear, check:
 
 If the final image still shows **isolated red/green/blue single pixels**, these are typically **fixed hot pixels** (sensor defects) that occur at the same coordinates in every frame. They can survive stack sigma clipping because they are not outliers across frames.
 
-**Recommendation:** Correct hot pixels **per frame before stacking**.
+**Recommendation:** Correct hot pixels **per frame before stacking**. In the main run this happens in NORMALIZATION before normalization; a change needs a new run from NORMALIZATION (a resume is refused with `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION`).
 
 ```yaml
 stacking:
@@ -794,9 +794,6 @@ registration:
   reject_shift_median_multiplier: 5.0
   reject_scale_min: 0.92
   reject_scale_max: 1.08
-  # Legacy compatibility; no effect with independent_global_consensus_v2
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true            # Astrometric rescue when needed
   enable_local_background_subtraction: false
   star_shift_radius_px: 200       # Alt/Az: 200-400, equatorial: 60
@@ -810,9 +807,6 @@ registration:
   engine: robust_phase_ecc
   allow_rotation: true
   reject_outliers: true
-  # Legacy compatibility; no effect with independent_global_consensus_v2
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true
   enable_local_background_subtraction: true  # For moonlight/gradients
   star_shift_radius_px: 200
@@ -824,8 +818,6 @@ registration:
   engine: triangle_star_matching
   allow_rotation: true
   # New parameters (v2.0) — defaults
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.08
   use_astrometry: true
   enable_local_background_subtraction: false
   star_shift_radius_px: 60        # Equatorial with good tracking

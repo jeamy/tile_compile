@@ -113,9 +113,9 @@ struct RegistrationConfig {
   float reject_shift_median_multiplier = 5.0f;
   float reject_scale_min = 0.92f;
   float reject_scale_max = 1.08f;
-  // Neue Parameter für Blind-Chain Rescue (§4.1, §8.B)
-  int max_blind_chain_depth = 0;               // 0 = auto (N/10), >0 = manual
-  float blind_chain_strong_anchor_cc = 0.08f;  // CC threshold for strong anchors
+  // max_blind_chain_depth and blind_chain_strong_anchor_cc were removed
+  // 2026-12-19: the registration never builds a blind chain deeper than one
+  // step, so neither limit was ever reached. The migration strips them.
   // Astrometric rescue (§4.13)
   bool use_astrometry = true;                  // Enable astrometric rescue
   // Local background subtraction for star detection (§4.4, §8.D)
@@ -140,13 +140,8 @@ struct RegistrationConfig {
   // cubic, no demosaic step read the method). The migration strips them.
 };
 
-// §4.1, §8.B — Berechnung effektiver Chain-Tiefe
-// 0 = auto (N/10, min 12, max 50), >0 = manuelle Überschreibung
-inline int get_effective_chain_depth(int num_frames, const RegistrationConfig& cfg) {
-  if (cfg.max_blind_chain_depth > 0) {
-    return cfg.max_blind_chain_depth;  // Manuelle Überschreibung
-  }
-  // Auto: N/10, mindestens 12, maximal 50
+// §4.1, §8.B — effective blind-chain depth: N/10, at least 12, at most 50.
+inline int get_effective_chain_depth(int num_frames) {
   return std::clamp(num_frames / 10, 12, 50);
 }
 
@@ -755,7 +750,8 @@ struct PCCConfig {
 
   std::string siril_catalog_dir;  // empty = default path
   
-  bool apply_attenuation = false;
+  // apply_attenuation was removed 2026-12-19: the PCC fit is always diagonal,
+  // so the attenuated apply never ran. The migration strips it.
   float chroma_strength = 1.00f;
   float k_max = 3.20f;
   std::string background_neutralization_mode = "auto"; // always | auto | off
@@ -791,7 +787,8 @@ struct HyperMetricStretchConfig {
   float convergence_power = 3.5f;
   std::string log_d_mode = "auto";         // auto | fixed
   float fixed_log_d = 2.0f;
-  std::string color_strategy = "fixed";    // auto | fixed
+  // color_strategy was removed 2026-12-19: "auto" used fixed_color_strategy
+  // as well. The migration strips it.
   float fixed_color_strategy = 0.0f;       // [-1,1]
   float color_grip = 1.0f;
   float shadow_convergence = 0.0f;

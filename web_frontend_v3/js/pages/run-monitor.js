@@ -10,6 +10,7 @@ import { API_ENDPOINTS } from "../api/endpoints.js";
 import { loadAiTrafficLines } from "../components/ai-traffic.js";
 import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { getRunState, setRunState } from "../state/run-state.js";
+import { CLEARED_RESUME, isActiveRunStatus, isTerminalRunStatus, reconcileBackendStatus, reconcileRunEvent, restoreRunDecision } from "../state/run-status-sync.js";
 import { setAiState } from "../state/ai-state.js";
 import { getStore } from "../state/store.js";
 import { getConfigState, setConfigState, validateConfig, getOutgoingConfig } from "../state/config-state.js";
@@ -296,14 +297,25 @@ function setResumeActive(v) { setRunState({ resumeActive: v }); }
 function getResumeFromPhase() { return getRunState().resumeFromPhase || ""; }
 function setResumeFromPhase(v) { setRunState({ resumeFromPhase: v || "" }); }
 
-function isRunTerminalStatus(status) {
-  return ["completed", "failed", "stopped", "error", "aborted", "unknown"].includes(String(status || "").toLowerCase());
+// Sequence of `/status` requests; `resumeStatusEpoch` is the last one issued
+// before the current resume request returned (see reconcileBackendStatus).
+let statusRequestSeq = 0;
+let resumeStatusEpoch = 0;
+
+// Ends the local resume marker. Called when the backend (or the runner's own
+// `run_end`) says the resume is over; the runner does not write `resume_end`.
+function clearResumeMarker() {
+  if (resumePendingTimer) { clearTimeout(resumePendingTimer); resumePendingTimer = null; }
+  setRunState({ ...CLEARED_RESUME });
 }
 
-function sameRunIdentity(a, b, aDir = "", bDir = "") {
-  if (!a || !b || a !== b) return false;
-  if (!aDir || !bDir) return true;
-  return aDir === bDir;
+// The run is over: stop following it and offer what a finished run offers.
+function settleFinishedRun(runId) {
+  setRunButtonsActive(false);
+  stopPolling();
+  disconnectWebSocket();
+  if (runId) enableStatsButtons(runId);
+  refreshCurrentImagePreview(true);
 }
 
 function completionAnalysisText(value, fallback = "") {
@@ -830,9 +842,12 @@ function startPolling(runId) {
   startLogTailPolling(runId, getRunState().currentRunDir || "");
   pollTimer = setInterval(async () => {
     await refreshRunStatus(runId);
+    // refreshRunStatus applies the backend's status and ends a resume marker
+    // once the backend reports a terminal state; the marker alone must not
+    // keep the poll (and the disabled buttons) alive.
     if (getResumePending() || getResumeActive()) return;
     const { status: runStatus } = getRunState();
-    if (runStatus === "completed" || runStatus === "failed" || runStatus === "stopped" || runStatus === "error") {
+    if (isTerminalRunStatus(runStatus)) {
       stopPolling();
       setRunButtonsActive(false);
       disconnectWebSocket();
@@ -913,14 +928,10 @@ async function restoreCurrentRun() {
   try {
     const appState = await api.get(API_ENDPOINTS.app.state);
     const storedRun = getRunState();
-    const backendCurrent = appState?.run?.current;
-    const current = backendCurrent?.run_id
-      ? backendCurrent
-      : (storedRun.currentRunId ? {
-          run_id: storedRun.currentRunId,
-          run_dir: storedRun.currentRunDir || "",
-          status: storedRun.status || storedRun.runStatus || "unknown",
-        } : null);
+    // The backend decides which run is current and whether it is active; the
+    // run state persisted in localStorage (status, resume marker) cannot pin
+    // a run as running (restoreRunDecision).
+    const current = restoreRunDecision(appState?.run?.current, storedRun);
     const scan = appState?.scan?.last_scan;
 
     // Always show scan info immediately, even without active run
@@ -938,42 +949,33 @@ async function restoreCurrentRun() {
     if (sd.color_mode && (!scan || !scan.color_mode)) updateStat("info-color-mode", sd.color_mode);
     if (sd.run_name) updateStat("info-run-name", sd.run_name);
 
-    if (current?.run_id) {
-      const backendRunning = current.status === "running";
-      const runDir = current.run_dir || storedRun.currentRunDir || "";
-      const storedResumeForCurrent = sameRunIdentity(
-        storedRun.currentRunId,
-        current.run_id,
-        storedRun.currentRunDir || "",
-        runDir || "",
-      );
-      const allowStoredResumeState =
-        storedResumeForCurrent && !isRunTerminalStatus(current.status);
-      const isRunning =
-        backendRunning ||
-        (allowStoredResumeState && (getResumeActive() || getResumePending()));
-      if (!allowStoredResumeState && (getResumeActive() || getResumePending())) {
-        setRunState({ resumeActive: false, resumePending: false, resumeFromPhase: "" });
+    if (current?.runId) {
+      const runDir = current.runDir || "";
+      if (!current.keepResume && (getResumeActive() || getResumePending())) {
+        clearResumeMarker();
       }
-      setRunState({ currentRunId: current.run_id, currentRunDir: runDir || null, status: current.status || "running" });
-      setRunButtonsActive(isRunning);
-      updateStat("stat-run-id", current.run_id);
-      updateStat("stat-status", isRunning ? "running" : (current.status || "running"));
-      updateStat("info-run-id", current.run_id);
-      updateStat("info-status", isRunning ? "running" : (current.status || "running"));
-      if (current.run_dir) updateStat("info-run-dir", current.run_dir);
-      const runName = current.run_id.replace(/_\d{4}-\d{2}-\d{2}.*$/, "");
+      setRunState({ currentRunId: current.runId, currentRunDir: runDir || null, status: current.status });
+      setRunButtonsActive(current.running);
+      updateStat("stat-run-id", current.runId);
+      updateStat("stat-status", current.status);
+      updateStat("info-run-id", current.runId);
+      updateStat("info-status", current.status);
+      if (runDir) updateStat("info-run-dir", runDir);
+      const runName = current.runId.replace(/_\d{4}-\d{2}-\d{2}.*$/, "");
       updateStat("info-run-name", runName);
-      await refreshRunStatus(current.run_id);
+      await refreshRunStatus(current.runId);
       refreshCurrentImagePreview();
+      // The run's own `/status` is the last word (it also answers when the
+      // backend has no current run, e.g. after a restart).
+      const isRunning = isActiveRunStatus(getRunState().status);
       setRunButtonsActive(isRunning);
       // Load existing logs from REST endpoint
-      await loadInitialLogs(current.run_id, activeLogViewer, activeWarningBanner, runDir || getRunState().currentRunDir || "");
+      await loadInitialLogs(current.runId, activeLogViewer, activeWarningBanner, runDir || getRunState().currentRunDir || "");
       if (isRunning) {
-        connectWebSocket(current.run_id, getResumeActive() || getResumePending(), runDir || getRunState().currentRunDir || "");
-        startPolling(current.run_id);
+        connectWebSocket(current.runId, getResumeActive() || getResumePending(), runDir || getRunState().currentRunDir || "");
+        startPolling(current.runId);
       } else {
-        enableStatsButtons(current.run_id);
+        enableStatsButtons(current.runId);
       }
     } else {
       resetRunMonitorNoRun();
@@ -1180,16 +1182,21 @@ function getEventPhaseName(data, payload) {
 
 async function refreshRunStatus(runId) {
   try {
+    const requestSeq = ++statusRequestSeq;
     const status = await api.get(API_ENDPOINTS.runs.status(runId));
     if (!status) return;
 
-    // While a resume is only queued, the REST endpoint may still expose the
-    // old terminal status. Once it reports running, its phase state is the
-    // authoritative source and must restore the UI after a page refresh.
-    if ((getResumePending() || getResumeActive()) && status.status !== "running") {
+    // The backend's status is authoritative. The only answer ignored is a
+    // terminal one to a request sent before the resume request returned: it
+    // describes the run before the resume. The backend marks the resume job
+    // running before it answers the resume request, so every later terminal
+    // status means the resume is over -- the runner writes no `resume_end`.
+    const decision = reconcileBackendStatus(getRunState(), status.status, { requestSeq, resumeEpoch: resumeStatusEpoch });
+    if (decision.action === "ignore") {
       if (status.run_dir) setRunState({ currentRunDir: status.run_dir });
       return;
     }
+    if (decision.clearResume) clearResumeMarker();
 
     // Resume events and the log-tail replay are the authoritative live source
     // for the phase list. The in-place runner has historically emitted a
@@ -1248,6 +1255,12 @@ async function refreshRunStatus(runId) {
 
     updateStat("stat-run-id", status.run_id || runId);
     updateStat("stat-status", status.status || "\u2014");
+    setRunButtonsActive(decision.running);
+    if (decision.wasResuming && decision.clearResume) {
+      settleFinishedRun(status.run_id || runId);
+      const panel = document.getElementById("resume-panel");
+      if (panel) panel.style.display = "none";
+    }
 
     if (status.status === "running" || status.status === "completed") {
       const appState = await api.get(API_ENDPOINTS.app.state).catch(() => null);
@@ -1426,6 +1439,8 @@ async function resumeRun() {
     if (activeLogViewer) activeLogViewer.addLine(formatTime(), "INFO", `Resume | queued | ${phase}`);
     const result = await api.post(API_ENDPOINTS.runs.resume(currentRunId), payload);
     const jobId = result?.job_id;
+    // Status requests sent until now describe the run before this resume.
+    resumeStatusEpoch = statusRequestSeq;
     replayedRunLogEvents = new Set();
     setResumePending(true);
     setResumeFromPhase(phase);
@@ -1471,6 +1486,12 @@ async function monitorResumeStartup(jobId, phase, runId) {
       continue;
     }
     const state = String(job?.state || "").toLowerCase();
+    if (state === "ok" || state === "completed") {
+      // A short resume can finish before any poll; let the backend's status
+      // end the resume marker.
+      await refreshRunStatus(runId);
+      return;
+    }
     if (!["error", "failed", "cancelled"].includes(state)) continue;
 
     setResumePending(false);
@@ -1700,12 +1721,13 @@ function handleWsMessage(data, logViewer, phases, warningBanner) {
     addStructuredLogLine(logViewer, data, "INFO", formatEventMessage(data));
   }
 
-  // Run status with full phase array. During resume, accept only an active
-  // `running` snapshot: this is the backend's authoritative overlay and also
-  // restores progress when `resume_start` was delayed or missed. Older
-  // terminal snapshots remain ignored until the resume state has cleared.
+  // Run status with full phase array. The socket is opened after the resume
+  // request returned, so its snapshot is the backend's authoritative state: a
+  // terminal one ends the resume marker (the runner writes no `resume_end`).
   if (type === "run_status") {
     const runStatus = data.state || payload.status || data.status || "";
+    const sync = reconcileRunEvent(getRunState(), data);
+    if (sync.settle) clearResumeMarker();
     const acceptSnapshot = (!getResumePending() && !getResumeActive()) || runStatus === "running";
     if (acceptSnapshot) {
       // Live phase events (or the REST log-tail fallback) advance the visible
@@ -1726,6 +1748,11 @@ function handleWsMessage(data, logViewer, phases, warningBanner) {
       if (currentPhase && currentPhase !== "null" && runStatus === "running") {
         updateStat("info-status", `${runStatus} — ${currentPhase}`);
       }
+    }
+    if (sync.settle) {
+      settleFinishedRun(getRunState().currentRunId);
+      const panel = document.getElementById("resume-panel");
+      if (panel) panel.style.display = "none";
     }
   }
 
@@ -1788,24 +1815,43 @@ function handleWsMessage(data, logViewer, phases, warningBanner) {
     if (payload.message) logViewer.addLine(data.ts || formatTime(), "INFO", payload.message);
   }
 
-  // Terminal events — skip if resume is pending or active (stale status from previous run)
+  // A resumed runner ends with `run_end` (with `resume_from`), not with
+  // `resume_end`. The resume socket's cursor starts at the resume boundary, so
+  // a `run_end` on it belongs to this resume and ends the marker.
+  let runEnd = null;
+  if (type === "run_end") {
+    runEnd = reconcileRunEvent(getRunState(), data);
+    if (runEnd.settle) clearResumeMarker();
+  }
+
+  // Other terminal events while a resume is pending or active describe the
+  // run before the resume; skip them.
   if ((getResumePending() || getResumeActive()) && type !== "resume_end") {
     return;
   }
   const terminalStatuses = ["completed", "failed", "cancelled", "aborted", "error", "done", "finished", "ok"];
-  const statusStr = String(data.status || payload.status || payload.state || "").toLowerCase();
+  // A phase's or the downstream block's own `status: "ok"` is not the run's.
+  const ownStatusEvent = type.startsWith("phase_") || type === "downstream_end";
+  const statusStr = ownStatusEvent ? "" : String(data.status || payload.status || payload.state || "").toLowerCase();
   if (type === "run_end" || type === "run_start" || terminalStatuses.includes(statusStr)) {
     if (type === "run_start") {
       logViewer.addLine(data.ts || formatTime(), "INFO", "Run gestartet");
       return;
     }
-    const finalStatus = data.status || payload.status || payload.state || "completed";
+    // `run_end.status` is the runner's outcome word (`final_image_ready`), not
+    // a run status; the `/status` refresh below brings the backend's value.
+    const finalStatus = runEnd ? runEnd.status : (data.status || payload.status || payload.state || "completed");
     updateStat("stat-status", finalStatus);
     updateStat("info-status", finalStatus);
     setRunState({ status: finalStatus });
     setRunButtonsActive(false);
     stopPolling();
     if (type === "run_end") {
+      if (runEnd?.settle) {
+        clearSelectedPhase();
+        const panel = document.getElementById("resume-panel");
+        if (panel) panel.style.display = "none";
+      }
       disconnectWebSocket();
       toastSuccess(t("ui.toast.run_done", "Run abgeschlossen"));
       enableStatsButtons(getRunState().currentRunId);

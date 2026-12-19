@@ -137,6 +137,56 @@ nlohmann::json validate_op(const nlohmann::json& op) {
     return {};
 }
 
+LiveImageStats compute_live_image_stats(const cv::Mat& image) {
+    LiveImageStats stats;
+    if (image.empty() || image.depth() != CV_32F) return stats;
+    cv::Mat luminance;
+    if (image.channels() >= 3) cv::cvtColor(image, luminance, cv::COLOR_BGR2GRAY);
+    else luminance = image;
+    std::vector<float> samples;
+    samples.reserve(static_cast<size_t>(luminance.total() / 16 + 1));
+    for (int y = 0; y < luminance.rows; y += 4) {
+        for (int x = 0; x < luminance.cols; x += 4) {
+            const float v = luminance.at<float>(y, x);
+            if (std::isfinite(v)) samples.push_back(std::clamp(v, 0.0f, 1.0f));
+        }
+    }
+    if (!samples.empty()) {
+        std::sort(samples.begin(), samples.end());
+        auto quantile = [&](double q) {
+            const size_t idx = std::min(samples.size() - 1,
+                static_cast<size_t>(q * static_cast<double>(samples.size() - 1)));
+            return static_cast<double>(samples[idx]);
+        };
+        stats.p10_luma = quantile(0.10);
+        stats.median_luma = quantile(0.50);
+        stats.p90_luma = quantile(0.90);
+    }
+    if (image.channels() >= 3) {
+        cv::Mat hsv;
+        cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
+        std::vector<cv::Mat> hsv_channels;
+        cv::split(hsv, hsv_channels);
+        stats.mean_saturation = std::clamp(cv::mean(hsv_channels[1])[0], 0.0, 1.0);
+    }
+    return stats;
+}
+
+nlohmann::json suggest_levels_params(const cv::Mat& image, const std::string& mode) {
+    const auto stats = compute_live_image_stats(image);
+    if (mode == "black_point") {
+        // Three quarters of the 10th percentile: fewer than 10 % of the
+        // pixels are clipped. When the darkest 10 % are black already, 0.01
+        // starts the dialog with a visible raise.
+        const double black = stats.p10_luma > 0.0
+            ? std::clamp(stats.p10_luma * 0.75, 0.0, 0.4) : 0.01;
+        return {{"black", black}, {"white", 1.0}, {"gamma", 1.0}};
+    }
+    const double black = std::clamp(stats.p10_luma * 0.5, 0.0, 0.4);
+    const double white = std::clamp(stats.p90_luma + 0.15, 0.6, 1.0);
+    return {{"black", black}, {"white", white}, {"gamma", 1.0}};
+}
+
 // ---------------------------------------------------------------------------
 // Operations
 // ---------------------------------------------------------------------------
@@ -596,24 +646,25 @@ cv::Mat apply_denoise(const cv::Mat& img, double strength, bool luminance) {
     }
 }
 
+// SCNR "average neutral": green is limited to the mean of red and blue,
+// G' = min(G, (R+B)/2), blended with the original by strength. Neutral grey
+// and mono data (three equal channels) stay unchanged; green never rises.
 cv::Mat apply_rmgreen(const cv::Mat& img, double strength) {
     strength = clamp_param(strength, 0.0, 1.0);
+    if (img.channels() < 3) return img.clone();
 
     std::vector<cv::Mat> channels;
     cv::split(img, channels);
     // BGR: channels[0]=B, channels[1]=G, channels[2]=R
-    cv::Mat minBR;
-    cv::min(channels[0], channels[2], minBR);
-    // G_new = G - min(B, R) * strength
-    cv::Mat subtracted;
-    minBR.convertTo(subtracted, CV_32F, strength);
-    cv::Mat g_float;
-    channels[1].convertTo(g_float, CV_32F);
-    cv::subtract(g_float, subtracted, g_float);
-    // Clamp to [0, 255]
-    cv::threshold(g_float, g_float, 255.0, 255.0, cv::THRESH_TRUNC);
-    cv::threshold(g_float, g_float, 0.0, 0.0, cv::THRESH_TOZERO);
-    g_float.convertTo(channels[1], CV_8U);
+    cv::Mat b, g, r;
+    channels[0].convertTo(b, CV_32F);
+    channels[1].convertTo(g, CV_32F);
+    channels[2].convertTo(r, CV_32F);
+    cv::Mat neutral = (r + b) * 0.5;
+    cv::Mat limited;
+    cv::min(g, neutral, limited);
+    cv::Mat g_new = g + (limited - g) * strength;
+    g_new.convertTo(channels[1], channels[1].depth());
 
     cv::Mat out;
     cv::merge(channels, out);
@@ -1045,25 +1096,8 @@ cv::Mat apply_denoise_fits(const cv::Mat& img, double strength, bool luminance) 
 }
 
 cv::Mat apply_rmgreen_fits(const cv::Mat& img, double strength) {
-    strength = clamp_param(strength, 0.0, 1.0);
-
-    std::vector<cv::Mat> channels;
-    cv::split(img, channels);
-    if (channels.size() >= 3) {
-        cv::Mat minBR;
-        cv::min(channels[0], channels[2], minBR);
-        cv::Mat subtracted;
-        minBR.convertTo(subtracted, CV_32F, strength);
-        cv::Mat g_float;
-        channels[1].convertTo(g_float, CV_32F);
-        cv::subtract(g_float, subtracted, g_float);
-        cv::threshold(g_float, g_float, 1.0, 1.0, cv::THRESH_TRUNC);
-        cv::threshold(g_float, g_float, 0.0, 0.0, cv::THRESH_TOZERO);
-        g_float.convertTo(channels[1], CV_32F);
-    }
-    cv::Mat out;
-    cv::merge(channels, out);
-    return out;
+    // Same SCNR average-neutral rule as the 8-bit path, on float data.
+    return apply_rmgreen(img, strength);
 }
 
 cv::Mat apply_clahe_fits(const cv::Mat& img, double cliplimit, int tilesize) {
@@ -1096,8 +1130,11 @@ cv::Mat apply_bilateral_fits(const cv::Mat& img, int d,
     sigma_color = clamp_param(sigma_color, 10.0, 150.0);
     sigma_space = clamp_param(sigma_space, 10.0, 150.0);
 
+    // sigma_color is given on the 0..255 scale of 8-bit data (UI range
+    // 10..150). The working data lies in [0,1]; unscaled, the range kernel
+    // would be flat and the filter a plain blur across edges.
     cv::Mat out;
-    cv::bilateralFilter(img, out, d, sigma_color, sigma_space);
+    cv::bilateralFilter(img, out, d, sigma_color / 255.0, sigma_space);
     return out;
 }
 

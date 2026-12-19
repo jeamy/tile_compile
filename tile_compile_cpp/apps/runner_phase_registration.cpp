@@ -315,7 +315,8 @@ bool write_registration_sampling_plan(
     float local_model_coordinate_scale, int offset_x, int offset_y,
     int source_width, int source_height, int canvas_width, int canvas_height,
     ColorMode detected_mode, BayerPattern detected_bayer,
-    const config::RegistrationConfig &registration_cfg, const fs::path &run_dir,
+    const config::RegistrationConfig &registration_cfg,
+    const config::StackingConfig &stacking_cfg, const fs::path &run_dir,
     core::EventEmitter &emitter, const std::string &run_id,
     std::ostream &log_file, std::string &out_plan_hash,
     registration::RegistrationSamplingPlan *out_plan = nullptr) {
@@ -352,6 +353,16 @@ bool write_registration_sampling_plan(
       const auto j = core::json::parse(core::read_text(sdm));
       plan.defect_map_hash = j.value("defect_map_hash", std::string());
     }
+  }
+  // stacking.per_frame_cosmetic_correction is applied in the same place, so
+  // it is part of that identity as well.
+  if (stacking_cfg.per_frame_cosmetic_correction) {
+    std::ostringstream cosmetic;
+    cosmetic << "per_frame_cosmetic_sigma="
+             << stacking_cfg.per_frame_cosmetic_correction_sigma;
+    plan.defect_map_hash = plan.defect_map_hash.empty()
+                               ? cosmetic.str()
+                               : plan.defect_map_hash + "+" + cosmetic.str();
   }
 
   const float det_min = registration_cfg.reject_scale_min * registration_cfg.reject_scale_min;
@@ -860,10 +871,10 @@ bool run_phase_registration_prewarp(
   float global_reg_scale = 1.0f;
   std::vector<int> requested_anchor_indices;
   int requested_anchor_count = 1;
-  // §4.1, §8.B — Konfigurierbare Blind-Chain Parameter aus Config
-  const int kMaxBlindChainAnchorDepth = get_effective_chain_depth(
-      static_cast<int>(frames.size()), cfg.registration);
-  const float kBlindChainStrongAnchorCc = cfg.registration.blind_chain_strong_anchor_cc;
+  // §4.1, §8.B — blind-chain limits (fixed since 2026-12-19, no config keys)
+  const int kMaxBlindChainAnchorDepth =
+      config::get_effective_chain_depth(static_cast<int>(frames.size()));
+  const float kBlindChainStrongAnchorCc = 0.08f;
   const float kWeakGlobalRegistrationCc =
       std::max(0.05f, cfg.registration.reject_cc_min_abs * 0.25f);
   const float kStrongActiveAnchorCc =
@@ -873,9 +884,7 @@ bool run_phase_registration_prewarp(
 
   // Logging der effektiven Chain-Tiefe
   std::cout << "[REG-CHAIN] Using max_blind_chain_depth=" << kMaxBlindChainAnchorDepth
-            << " (config=" << (cfg.registration.max_blind_chain_depth == 0 ? "auto" :
-                              std::to_string(cfg.registration.max_blind_chain_depth))
-            << ", N=" << frames.size() << ")" << std::endl;
+            << " (N=" << frames.size() << ")" << std::endl;
 
   auto set_registration_state =
       [&](size_t fi, const WarpMatrix &warp, float cc, bool chain_validated,
@@ -4146,7 +4155,7 @@ bool run_phase_registration_prewarp(
         (global_reg_scale > 1.0e-6f) ? (1.0f / global_reg_scale) : 1.0f,
         offset_x, offset_y, width, height, canvas_width, canvas_height,
         detected_mode, string_to_bayer_pattern(detected_bayer_str),
-        registration_cfg, run_dir, emitter, run_id, log_file,
+        registration_cfg, cfg.stacking, run_dir, emitter, run_id, log_file,
         sampling_plan_hash, &sampling_plan);
 
     if (!sampling_written || global_reg_status != "ok") {

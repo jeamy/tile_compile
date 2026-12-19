@@ -1513,7 +1513,25 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
       linearity_info["failed_frame_names"] = failed_names;
     }
 
-    if (failed > 0) {
+    const bool below_min =
+        !indices.empty() &&
+        overall_linearity < cfg.linearity.min_overall_linearity;
+    linearity_info["below_min_overall_linearity"] = below_min;
+    if (below_min) {
+      // A warning, not an abort: the flagged frames are already rejected one
+      // by one; the threshold says the data set as a whole looks non-linear.
+      emitter.warning(
+          run_id,
+          "Linearity check: overall_linearity=" +
+              std::to_string(overall_linearity) +
+              " is below linearity.min_overall_linearity=" +
+              std::to_string(cfg.linearity.min_overall_linearity) + " (" +
+              std::to_string(failed) + " of " +
+              std::to_string(indices.size()) +
+              " sampled frames flagged non-linear); check the input data "
+              "(stretched or compressed frames?)",
+          log_file);
+    } else if (failed > 0) {
       emitter.warning(
           run_id,
           "Linearity check: " + std::to_string(failed) +

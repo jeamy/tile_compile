@@ -1,4 +1,6 @@
+#include "../apps/runner_forward_drizzle.hpp"
 #include "tile_compile/config/configuration.hpp"
+#include "tile_compile/config/legacy_config_migration.hpp"
 #include "tile_compile/astrometry/wcs.hpp"
 #include "tile_compile/registration/global_registration.hpp"
 #include "tile_compile/registration/astrometric_rescue.hpp"
@@ -7,6 +9,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -16,47 +19,17 @@
 
 namespace tile_compile::config {
 
-// §4.1, §8.B — Tests für get_effective_chain_depth
+// §4.1, §8.B — get_effective_chain_depth: N/10, at least 12, at most 50
 TEST_CASE("get_effective_chain_depth auto calculation") {
-    RegistrationConfig cfg;
-    
-    // Test: auto (0) mit verschiedenen Frame-Anzahlen
-    cfg.max_blind_chain_depth = 0;  // auto
-    
-    // N=100 -> N/10=10, aber min=12 -> 12
-    REQUIRE(get_effective_chain_depth(100, cfg) == 12);
-    
-    // N=200 -> N/10=20 -> 20
-    REQUIRE(get_effective_chain_depth(200, cfg) == 20);
-    
-    // N=500 -> N/10=50 -> 50
-    REQUIRE(get_effective_chain_depth(500, cfg) == 50);
-    
-    // N=1000 -> N/10=100, aber max=50 -> 50
-    REQUIRE(get_effective_chain_depth(1000, cfg) == 50);
-    
-    // N=50 -> N/10=5, aber min=12 -> 12
-    REQUIRE(get_effective_chain_depth(50, cfg) == 12);
-}
-
-TEST_CASE("get_effective_chain_depth manual override") {
-    RegistrationConfig cfg;
-    
-    // Manuelle Überschreibung
-    cfg.max_blind_chain_depth = 25;
-    REQUIRE(get_effective_chain_depth(100, cfg) == 25);
-    REQUIRE(get_effective_chain_depth(1000, cfg) == 25);
-    
-    cfg.max_blind_chain_depth = 15;
-    REQUIRE(get_effective_chain_depth(200, cfg) == 15);
+    REQUIRE(get_effective_chain_depth(100) == 12);
+    REQUIRE(get_effective_chain_depth(200) == 20);
+    REQUIRE(get_effective_chain_depth(500) == 50);
+    REQUIRE(get_effective_chain_depth(1000) == 50);
+    REQUIRE(get_effective_chain_depth(50) == 12);
 }
 
 TEST_CASE("RegistrationConfig new parameter defaults") {
     RegistrationConfig cfg;
-    
-    // §4.1, §8.B — Blind-Chain Parameter
-    REQUIRE(cfg.max_blind_chain_depth == 0);  // auto
-    REQUIRE(cfg.blind_chain_strong_anchor_cc == Catch::Approx(0.08f));
     
     // §4.13 — Astrometrische Rescue
     REQUIRE(cfg.use_astrometry == true);
@@ -123,14 +96,48 @@ registration:
     REQUIRE_NOTHROW(reparsed.validate());
 }
 
-TEST_CASE("RegistrationConfig parameter validation ranges") {
-    // max_blind_chain_depth: [0, 100]
-    REQUIRE(RegistrationConfig{}.max_blind_chain_depth >= 0);
-    
-    // blind_chain_strong_anchor_cc: [0.01, 0.5]
-    REQUIRE(RegistrationConfig{}.blind_chain_strong_anchor_cc >= 0.01f);
-    REQUIRE(RegistrationConfig{}.blind_chain_strong_anchor_cc <= 0.5f);
+TEST_CASE("Removed dead switches are stripped by the migration") {
+    ConfigMigrationReport report;
+    const Config cfg = Config::from_yaml_text_migrated(
+        "data:\n  color_mode: MONO\n  bayer_pattern: auto\n"
+        "registration:\n"
+        "  max_blind_chain_depth: 7\n"
+        "  blind_chain_strong_anchor_cc: 0.05\n"
+        "pcc:\n"
+        "  apply_attenuation: true\n"
+        "hypermetric_stretch:\n"
+        "  color_strategy: auto\n",
+        report);
+    REQUIRE(report.applied);
+    for (const char* key : {"registration.max_blind_chain_depth",
+                            "registration.blind_chain_strong_anchor_cc",
+                            "pcc.apply_attenuation",
+                            "hypermetric_stretch.color_strategy"}) {
+        INFO(key);
+        REQUIRE(std::find(report.stripped_keys.begin(), report.stripped_keys.end(),
+                          std::string(key)) != report.stripped_keys.end());
+    }
+    const YAML::Node dumped = cfg.to_yaml();
+    REQUIRE_FALSE(dumped["registration"]["max_blind_chain_depth"].IsDefined());
+    REQUIRE_FALSE(dumped["pcc"]["apply_attenuation"].IsDefined());
+    REQUIRE_FALSE(dumped["hypermetric_stretch"]["color_strategy"].IsDefined());
+}
 
+TEST_CASE("per_frame_cosmetic_correction: resume guard refuses a change") {
+    Config a, b;
+    REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
+    b.stacking.per_frame_cosmetic_correction = true;
+    try {
+        tile_compile::runner::require_same_static_defect_map(a, b);
+        FAIL("expected a throw");
+    } catch (const std::runtime_error &e) {
+        REQUIRE(std::string(e.what()).rfind(
+                    "PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION", 0) == 0);
+    }
+    a.stacking.per_frame_cosmetic_correction = true;
+    REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
+    b.stacking.per_frame_cosmetic_correction_sigma = 3.0f;
+    REQUIRE_THROWS(tile_compile::runner::require_same_static_defect_map(a, b));
 }
 
 } // namespace tile_compile::config

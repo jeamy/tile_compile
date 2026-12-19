@@ -28,7 +28,6 @@ TEST_CASE("preprocessing_contract_defaults_are_separate_from_main_pipeline") {
   REQUIRE(cfg.hypermetric_stretch.convergence_power == 3.5f);
   REQUIRE(cfg.hypermetric_stretch.log_d_mode == "auto");
   REQUIRE(cfg.hypermetric_stretch.fixed_log_d == 2.0f);
-  REQUIRE(cfg.hypermetric_stretch.color_strategy == "fixed");
   REQUIRE(cfg.hypermetric_stretch.fixed_color_strategy == 0.0f);
   REQUIRE(cfg.hypermetric_stretch.color_grip == 1.0f);
   REQUIRE(cfg.hypermetric_stretch.shadow_convergence == 0.0f);

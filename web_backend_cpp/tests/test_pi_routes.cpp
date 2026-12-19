@@ -1132,6 +1132,41 @@ int main(int argc, char** argv) {
         expect_true(adjust_resp.contains("image_base64"), "live-image-chat adjust has image_base64");
         expect_true(adjust_resp.contains("adjust_count"), "live-image-chat adjust has adjust_count");
 
+        // 3a'. GUI commands send a structured operation: no model and no text
+        // parser, the same result with or without an AI provider.
+        const auto preset_resp = harness.post_json("/api/pi/live-image-chat", {
+            {"session_id", session_id},
+            {"operation", {{"type", "brightness"}, {"params", {{"midtones", 0.0}, {"shadows", 0.15}, {"highlights", 0.0}}}}},
+            {"adjust_step", {{"type", "brightness"}, {"params", {{"midtones", 0.0}, {"shadows", 0.05}, {"highlights", 0.0}}}}},
+            {"label_key", "liveImage.cmd.shadowsUp"},
+            {"message", "Brighten shadows"}
+        });
+        expect_equal(preset_resp["_http_status"].get<long>(), 200L,
+                     "live-image-chat structured operation status");
+        expect_equal(preset_resp["mode"].get<std::string>(), "structured",
+                     "live-image-chat structured operation bypasses model and parser");
+        expect_true(preset_resp.value("adjustable", false),
+                    "live-image-chat structured operation with adjust_step is adjustable");
+        expect_equal(preset_resp["summary_key"].get<std::string>(), "liveImage.summary.applied",
+                     "live-image-chat structured operation has a summary key");
+        expect_equal(preset_resp["next_undo"]["type"].get<std::string>(), "brightness",
+                     "live-image-chat structured operation is applied");
+        const auto black_point_resp = harness.post_json("/api/pi/live-image-chat", {
+            {"session_id", session_id},
+            {"operation", {{"type", "levels"}}},
+            {"suggest", "black_point"},
+            {"label_key", "liveImage.cmd.blackLevel"},
+            {"message", "Lift black level"}
+        });
+        expect_equal(black_point_resp["_http_status"].get<long>(), 200L,
+                     "live-image-chat black point status");
+        expect_true(black_point_resp.value("requires_confirmation", false),
+                    "live-image-chat black point opens the levels dialog");
+        expect_true(black_point_resp["operations"][0]["params"]["black"].get<double>() > 0.0,
+                    "live-image-chat black point suggests a raised black point");
+        expect_equal(black_point_resp["summary_key"].get<std::string>(), "liveImage.summary.proposed",
+                     "live-image-chat dialog proposal has a summary key");
+
         // The model selected through the backend AI configuration must be
         // forwarded explicitly; the sidecar process may have no model in its
         // startup environment.
@@ -1207,6 +1242,13 @@ int main(int argc, char** argv) {
         });
         expect_equal(chat_bad["_http_status"].get<long>(), 404L,
                      "live-image-chat chat invalid session returns 404");
+        expect_equal(chat_bad["code"].get<std::string>(), "SESSION_NOT_FOUND",
+                     "live-image-chat chat invalid session names SESSION_NOT_FOUND");
+        const auto undo_bad = harness.post_json("/api/pi/live-image-chat/undo", {
+            {"session_id", "invalid_session_id"}
+        });
+        expect_equal(undo_bad["code"].get<std::string>(), "SESSION_NOT_FOUND",
+                     "live-image-chat undo tells a missing session from nothing to undo");
 
         // 5. Undo
         const auto undo_resp = harness.post_json("/api/pi/live-image-chat/undo", {

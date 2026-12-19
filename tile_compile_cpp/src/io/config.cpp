@@ -372,10 +372,6 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.registration.auto_engine_rotation_threshold_deg =
           r["auto_engine_rotation_threshold_deg"].as<float>();
     // Neue Blind-Chain Parameter (§4.1, §8.B)
-    if (yaml_has_value(r["max_blind_chain_depth"]))
-      cfg.registration.max_blind_chain_depth = r["max_blind_chain_depth"].as<int>();
-    if (yaml_has_value(r["blind_chain_strong_anchor_cc"]))
-      cfg.registration.blind_chain_strong_anchor_cc = r["blind_chain_strong_anchor_cc"].as<float>();
     // Astrometric rescue (§4.13)
     if (yaml_has_value(r["use_astrometry"]))
       cfg.registration.use_astrometry = r["use_astrometry"].as<bool>();
@@ -1030,8 +1026,6 @@ Config Config::from_yaml(const YAML::Node &node) {
     if (yaml_has_value(p["siril_catalog_dir"]))
       cfg.pcc.siril_catalog_dir = p["siril_catalog_dir"].as<std::string>();
 
-    if (yaml_has_value(p["apply_attenuation"]))
-      cfg.pcc.apply_attenuation = p["apply_attenuation"].as<bool>();
     if (yaml_has_value(p["chroma_strength"]))
       cfg.pcc.chroma_strength = p["chroma_strength"].as<float>();
     if (yaml_has_value(p["k_max"]))
@@ -1079,9 +1073,6 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.hypermetric_stretch.log_d_mode = h["log_d_mode"].as<std::string>();
     if (yaml_has_value(h["fixed_log_d"]))
       cfg.hypermetric_stretch.fixed_log_d = h["fixed_log_d"].as<float>();
-    if (yaml_has_value(h["color_strategy"]))
-      cfg.hypermetric_stretch.color_strategy =
-          h["color_strategy"].as<std::string>();
     if (yaml_has_value(h["fixed_color_strategy"]))
       cfg.hypermetric_stretch.fixed_color_strategy =
           h["fixed_color_strategy"].as<float>();
@@ -1286,8 +1277,6 @@ YAML::Node Config::to_yaml() const {
   node["registration"]["auto_engine_rotation_threshold_deg"] =
       registration.auto_engine_rotation_threshold_deg;
   // Neue Blind-Chain Parameter (§4.1, §8.B)
-  node["registration"]["max_blind_chain_depth"] = registration.max_blind_chain_depth;
-  node["registration"]["blind_chain_strong_anchor_cc"] = registration.blind_chain_strong_anchor_cc;
   // Astrometric rescue (§4.13)
   node["registration"]["use_astrometry"] = registration.use_astrometry;
   // Local background subtraction (§4.4, §8.D)
@@ -1533,7 +1522,6 @@ YAML::Node Config::to_yaml() const {
   node["pcc"]["annulus_outer_fwhm_mult"] = pcc.annulus_outer_fwhm_mult;
   node["pcc"]["min_aperture_px"] = pcc.min_aperture_px;
   node["pcc"]["siril_catalog_dir"] = pcc.siril_catalog_dir;
-  node["pcc"]["apply_attenuation"] = pcc.apply_attenuation;
   node["pcc"]["chroma_strength"] = pcc.chroma_strength;
   node["pcc"]["k_max"] = pcc.k_max;
   node["pcc"]["background_neutralization_mode"] =
@@ -1560,8 +1548,6 @@ YAML::Node Config::to_yaml() const {
       hypermetric_stretch.convergence_power;
   node["hypermetric_stretch"]["log_d_mode"] = hypermetric_stretch.log_d_mode;
   node["hypermetric_stretch"]["fixed_log_d"] = hypermetric_stretch.fixed_log_d;
-  node["hypermetric_stretch"]["color_strategy"] =
-      hypermetric_stretch.color_strategy;
   node["hypermetric_stretch"]["fixed_color_strategy"] =
       hypermetric_stretch.fixed_color_strategy;
   node["hypermetric_stretch"]["color_grip"] = hypermetric_stretch.color_grip;
@@ -2004,13 +1990,6 @@ void Config::validate() const {
         "registration.reject_scale_max must be >= reject_scale_min");
   }
   // Neue Parameter Validierung (§4.1, §4.4, §4.13)
-  if (registration.max_blind_chain_depth < 0 || registration.max_blind_chain_depth > 100) {
-    throw ValidationError("registration.max_blind_chain_depth must be in [0, 100]");
-  }
-  if (registration.blind_chain_strong_anchor_cc < 0.01f ||
-      registration.blind_chain_strong_anchor_cc > 0.5f) {
-    throw ValidationError("registration.blind_chain_strong_anchor_cc must be in [0.01, 0.5]");
-  }
   if (registration.star_shift_radius_px < 10.0f ||
       registration.star_shift_radius_px > 2000.0f) {
     throw ValidationError("registration.star_shift_radius_px must be in [10, 2000]");
@@ -2257,7 +2236,9 @@ void Config::validate() const {
     throw ValidationError(
         "bge.auto_detect.extended_source_dilate_px must be in [0,200]");
   }
-  if (bge.method == "autobge" || bge.method == "auto") {
+  // The bge.autobge ranges hold whatever bge.method says, so an invalid value
+  // fails when it is written, not only after the method is switched on.
+  {
     if (bge.autobge.num_sample_points < 0 || bge.autobge.num_sample_points > 3000) {
       throw ValidationError("bge.autobge.num_sample_points must be in [0,3000]");
     }
@@ -2459,11 +2440,6 @@ void Config::validate() const {
   if (hypermetric_stretch.fixed_log_d < 0.0f ||
       hypermetric_stretch.fixed_log_d > 7.0f) {
     throw ValidationError("hypermetric_stretch.fixed_log_d must be in [0,7]");
-  }
-  if (hypermetric_stretch.color_strategy != "auto" &&
-      hypermetric_stretch.color_strategy != "fixed") {
-    throw ValidationError(
-        "hypermetric_stretch.color_strategy must be 'auto' or 'fixed'");
   }
   if (hypermetric_stretch.fixed_color_strategy < -1.0f ||
       hypermetric_stretch.fixed_color_strategy > 1.0f) {

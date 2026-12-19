@@ -10,7 +10,7 @@ const FIELDS = {
   mode: ["ready_to_use", "scientific"], sensor_profile: "rec709", fallback_profile: "rec709",
   adaptive_anchor: true, target_bg: 0.15, protect_b: 6, convergence_power: 3.5,
   log_d_mode: ["auto", "fixed"], fixed_log_d: 2,
-  color_strategy: ["auto", "fixed"], fixed_color_strategy: 0,
+  fixed_color_strategy: 0,
   color_grip: 1, shadow_convergence: 0, linear_expansion: 0,
   highlight_ceiling_percentile: 100,
   "local_contrast.enabled": false, "local_contrast.radius_px": 40, "local_contrast.strength": 0.6,
@@ -183,7 +183,7 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     return [key, input.type === "checkbox" ? input.checked : input.value];
   }));
   function updateDependencies() {
-    controls.fixed_log_d.disabled = controls.log_d_mode.value !== "fixed"; controls.fixed_color_strategy.disabled = controls.color_strategy.value !== "fixed";
+    controls.fixed_log_d.disabled = controls.log_d_mode.value !== "fixed"; controls.fixed_color_strategy.disabled = controls.mode.value !== "ready_to_use";
     const lc = controls["local_contrast.enabled"].checked;
     for (const key of ["local_contrast.radius_px", "local_contrast.strength", "local_contrast.local_noise_shrink", "local_contrast.protect_highlights"]) controls[key].disabled = !lc;
     controls["local_contrast.detail_noise_k"].disabled = !lc || !controls["local_contrast.local_noise_shrink"].checked;
@@ -233,7 +233,7 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     field("fallback_profile", t("param.hypermetric_stretch.fallback_profile.label", "Fallback profile")), field("adaptive_anchor", t("param.hypermetric_stretch.adaptive_anchor.label", "Adaptive anchor")),
     field("target_bg", t("param.hypermetric_stretch.target_bg.label", "Target background"), { numeric:true,min:.05,max:.5,step:.01 }), field("protect_b", t("param.hypermetric_stretch.protect_b.label", "Protect B"), { numeric:true,min:.1,max:15,step:.1 }),
     field("convergence_power", t("param.hypermetric_stretch.convergence_power.label", "Convergence power"), { numeric:true,min:1,max:10,step:.1 }), field("log_d_mode", t("param.hypermetric_stretch.log_d_mode.label", "log D mode")),
-    field("fixed_log_d", t("param.hypermetric_stretch.fixed_log_d.label", "Fixed log D"), { numeric:true,min:0,max:7,step:.05 }), field("color_strategy", t("param.hypermetric_stretch.color_strategy.label", "Color strategy")),
+    field("fixed_log_d", t("param.hypermetric_stretch.fixed_log_d.label", "Fixed log D"), { numeric:true,min:0,max:7,step:.05 }),
     field("fixed_color_strategy", t("param.hypermetric_stretch.fixed_color_strategy.label", "Fixed color strategy"), { numeric:true,min:-1,max:1,step:.01 }), field("color_grip", t("param.hypermetric_stretch.color_grip.label", "Color grip"), { numeric:true,min:0,max:1,step:.05 }),
     field("shadow_convergence", t("param.hypermetric_stretch.shadow_convergence.label", "Shadow convergence"), { numeric:true,min:0,max:3,step:.1 }), field("linear_expansion", t("param.hypermetric_stretch.linear_expansion.label", "Linear expansion"), { numeric:true,min:0,max:1,step:.01 }),
     field("highlight_ceiling_percentile", t("param.hypermetric_stretch.highlight_ceiling_percentile.label", "Highlight ceiling percentile"), { numeric:true,min:90,max:100,step:.1 }),

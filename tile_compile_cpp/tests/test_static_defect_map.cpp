@@ -493,7 +493,7 @@ TEST_CASE("static_defect_map: resume guard refuses a changed map") {
     REQUIRE(std::string(e.what()).rfind("STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION", 0) == 0);
   }
   a.stacking.static_defect_map.enabled = true;
-  a.stacking.per_frame_cosmetic_correction = true;  // other stacking keys do not matter
+  a.stacking.per_frame_cosmetic_correction_sigma = 3.0f;  // unused while correction is off
   REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
 }
 

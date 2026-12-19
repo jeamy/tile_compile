@@ -1227,11 +1227,7 @@ HyperMetricStretchDiagnostics run_hypermetric_stretch_rgb(
   }
   diag.derived.log_d = diag.log_d;
 
-  float strategy = cfg.fixed_color_strategy;
-  if (cfg.color_strategy == "auto") {
-    strategy = cfg.fixed_color_strategy;
-  }
-  strategy = std::clamp(strategy, -1.0f, 1.0f);
+  const float strategy = std::clamp(cfg.fixed_color_strategy, -1.0f, 1.0f);
   diag.color_strategy = strategy;
   float color_grip = cfg.color_grip;
   float shadow_conv = cfg.shadow_convergence;

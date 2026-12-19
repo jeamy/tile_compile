@@ -8,9 +8,9 @@ const OPERATION_LABELS = {
   sharpen: ["liveImage.operation.sharpen", "Sharpen"],
   denoise: ["liveImage.operation.denoise", "Reduce noise"],
   rmgreen: ["liveImage.operation.rmgreen", "Remove green cast"],
-  clahe: ["liveImage.operation.clahe", "Apply local contrast"],
-  bilateral: ["liveImage.operation.bilateral", "Apply detail-preserving denoise"],
-  threshold: ["liveImage.operation.threshold", "Apply threshold"],
+  clahe: ["liveImage.operation.clahe", "Apply local contrast (CLAHE)"],
+  bilateral: ["liveImage.operation.bilateral", "Edge-preserving noise smoothing"],
+  threshold: ["liveImage.operation.threshold", "Set black and white point"],
   invert: ["liveImage.operation.invert", "Invert image"],
   crop: ["liveImage.operation.crop", "Crop image"],
   crop_rotated: ["liveImage.operation.cropRotated", "Rotate and crop image"],
@@ -37,7 +37,7 @@ function signedOperationLabel(type, params) {
   );
   if (type === "brightness") {
     if (Number(params.shadows) > 0) return ["liveImage.operation.shadowsUp", "Brighten shadows"];
-    if (Number(params.highlights) < 0) return ["liveImage.operation.highlightsDown", "Recover highlights"];
+    if (Number(params.highlights) < 0) return ["liveImage.operation.highlightsDown", "Darken highlights"];
     return value < 0
       ? ["liveImage.operation.brightnessDown", "Decrease brightness"]
       : ["liveImage.operation.brightnessUp", "Increase brightness"];
@@ -62,7 +62,7 @@ function signedOperationLabel(type, params) {
     : ["liveImage.operation.temperatureWarm", "Warm colors"];
 }
 
-function liveImageOperationLabel(operation, translate = t) {
+export function liveImageOperationLabel(operation, translate = t) {
   const type = String(operation?.type || "").trim();
   if (!type) return translate("liveImage.operationUnknown", "the last operation");
   const params = operation?.params && typeof operation.params === "object"
@@ -77,37 +77,164 @@ function liveImageOperationLabel(operation, translate = t) {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-const PRESET_COMMANDS = [
-  { category: "brightness", label: "liveImage.cmd.brightnessUp", command: "helle das Bild auf", help: "liveImage.cmd.brightnessUp.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.brightnessDown", command: "dunkle das Bild ab", help: "liveImage.cmd.brightnessDown.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.shadowsUp", command: "helle die Schatten auf", help: "liveImage.cmd.shadowsUp.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.highlightsDown", command: "reduziere die Spitzlichter", help: "liveImage.cmd.highlightsDown.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.contrastUp", command: "erhoehe den Kontrast", help: "liveImage.cmd.contrastUp.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.contrastDown", command: "verringere den Kontrast", help: "liveImage.cmd.contrastDown.help", phase: 1 },
-  { category: "brightness", label: "liveImage.cmd.blackLevel", command: "hebe den Schwarzwert an", help: "liveImage.cmd.blackLevel.help", phase: 1 },
-  { category: "color", label: "liveImage.cmd.saturationUp", command: "erhoehe die Farbsaettigung", help: "liveImage.cmd.saturationUp.help", phase: 1 },
-  { category: "color", label: "liveImage.cmd.saturationDown", command: "verringere die Farbsaettigung", help: "liveImage.cmd.saturationDown.help", phase: 1 },
-  { category: "color", label: "liveImage.cmd.rmgreen", command: "entferne gruene Farbnebel", help: "liveImage.cmd.rmgreen.help", phase: 1 },
-  { category: "noise", label: "liveImage.cmd.denoise", command: "unterdruecke das Rauschen", help: "liveImage.cmd.denoise.help", phase: 1 },
-  { category: "noise", label: "liveImage.cmd.bilateral", command: "entferne Rauschen ohne Detailverlust", help: "liveImage.cmd.bilateral.help", phase: 1 },
-  { category: "noise", label: "liveImage.cmd.sharpen", command: "schaerfe das Bild", help: "liveImage.cmd.sharpen.help", phase: 1 },
-  { category: "misc", label: "liveImage.cmd.invert", command: "zeige das Bild als Negativ", help: "liveImage.cmd.invert.help", phase: 1 },
-  { category: "misc", label: "liveImage.cmd.reset", command: "setze das Bild zurueck", help: "liveImage.cmd.reset.help", phase: 1 },
-  { category: "color", label: "liveImage.cmd.vibrance", command: "erhoehe die Lebendigkeit", help: "liveImage.cmd.vibrance.help", phase: 2 },
-  { category: "color", label: "liveImage.cmd.temperatureWarm", command: "mache die Farben waermer", help: "liveImage.cmd.temperatureWarm.help", phase: 2 },
-  { category: "color", label: "liveImage.cmd.unpurple", command: "entferne lila Farbsaeume", help: "liveImage.cmd.unpurple.help", phase: 2 },
-  { category: "details", label: "liveImage.cmd.fixbanding", command: "reduziere Streifenartefakte", help: "liveImage.cmd.fixbanding.help", phase: 2 },
-  { category: "details", label: "liveImage.cmd.starDesaturation", command: "entsaettige uebersteuerte Sterne", help: "liveImage.cmd.starDesaturation.help", phase: 2 },
-  { category: "details", label: "liveImage.cmd.dehaze", command: "reduziere den Dunst", help: "liveImage.cmd.dehaze.help", phase: 2 },
-  { category: "brightness", label: "liveImage.cmd.levels", command: "passe die Tonwerte an", help: "liveImage.cmd.levels.help", phase: 2 },
-  { category: "brightness", label: "liveImage.cmd.shadowRecovery", command: "stelle die Schatten wieder her", help: "liveImage.cmd.shadowRecovery.help", phase: 2 },
-  { category: "brightness", label: "liveImage.cmd.highlightRecovery", command: "stelle die Spitzlichter wieder her", help: "liveImage.cmd.highlightRecovery.help", phase: 2 },
-  { category: "color", label: "liveImage.cmd.colorBalance", command: "passe die Farbbalance an", help: "liveImage.cmd.colorBalance.help", phase: 2 },
-  { category: "details", label: "liveImage.cmd.localContrast", command: "erhoehe den lokalen Kontrast", help: "liveImage.cmd.localContrast.help", phase: 2 },
-  { category: "noise", label: "liveImage.cmd.chromaDenoise", command: "reduziere Farbrauschen", help: "liveImage.cmd.chromaDenoise.help", phase: 2 },
-  { category: "details", label: "liveImage.cmd.curves", action: "curves", help: "liveImage.cmd.curves.help", phase: 2 },
-  { category: "misc", label: "liveImage.cmd.crop", action: "crop", help: "liveImage.cmd.crop.help", phase: 1 },
+// Text of an assistant message: a message key from the backend (with its
+// parameters) is shown in the GUI's language; model answers and entries of
+// older backends carry only text.
+export function liveImageSummaryText(entry, translate = t) {
+  const text = String(entry?.summary ?? entry?.content ?? entry?.text ?? "");
+  const key = typeof entry?.summary_key === "string" ? entry.summary_key : "";
+  if (!key) return text;
+  const params = entry.summary_params && typeof entry.summary_params === "object"
+    ? { ...entry.summary_params }
+    : {};
+  const operations = Array.isArray(entry.operations) ? entry.operations : [];
+  const operation = operations[0] || (params.operation_type ? { type: params.operation_type } : null);
+  params.operation = liveImageOperationLabel(operation, translate);
+  delete params.operation_type;
+  return translate(key, text, params);
+}
+
+// GUI commands. Each one sends a structured operation (type and params) to
+// the chat endpoint, which applies it without the AI model or the text
+// parser: the result is the same with and without a model. adjustStep makes
+// the +/- buttons available (+ adds a step, - removes one); dialog types
+// (levels, shadow_recovery, highlight_recovery, color_balance,
+// local_contrast, chroma_denoise) open their parameter dialog first;
+// suggest asks the backend for image-derived starting values.
+function presetCommand(id, category, phase, spec) {
+  return {
+    id,
+    category,
+    phase,
+    label: `liveImage.cmd.${id}`,
+    help: `liveImage.cmd.${id}.help`,
+    ...spec,
+  };
+}
+
+const brightnessParams = (midtones, shadows, highlights) => ({ midtones, shadows, highlights });
+
+export const PRESET_COMMANDS = [
+  presetCommand("brightnessUp", "brightness", 1, {
+    operation: { type: "brightness", params: brightnessParams(0.12, 0, 0) },
+    adjustStep: { type: "brightness", params: brightnessParams(0.04, 0, 0) },
+  }),
+  presetCommand("brightnessDown", "brightness", 1, {
+    operation: { type: "brightness", params: brightnessParams(-0.12, 0, 0) },
+    adjustStep: { type: "brightness", params: brightnessParams(-0.04, 0, 0) },
+  }),
+  presetCommand("shadowsUp", "brightness", 1, {
+    operation: { type: "brightness", params: brightnessParams(0, 0.15, 0) },
+    adjustStep: { type: "brightness", params: brightnessParams(0, 0.05, 0) },
+  }),
+  presetCommand("highlightsDown", "brightness", 1, {
+    operation: { type: "brightness", params: brightnessParams(0, 0, -0.15) },
+    adjustStep: { type: "brightness", params: brightnessParams(0, 0, -0.05) },
+  }),
+  presetCommand("contrastUp", "brightness", 1, {
+    operation: { type: "contrast", params: { amount: 0.1 } },
+    adjustStep: { type: "contrast", params: { amount: 0.05 } },
+  }),
+  presetCommand("contrastDown", "brightness", 1, {
+    operation: { type: "contrast", params: { amount: -0.1 } },
+    adjustStep: { type: "contrast", params: { amount: -0.05 } },
+  }),
+  presetCommand("blackLevel", "brightness", 1, {
+    operation: { type: "levels", params: { black: 0.02, white: 1, gamma: 1 } },
+    suggest: "black_point",
+  }),
+  presetCommand("saturationUp", "color", 1, {
+    operation: { type: "saturation", params: { amount: 0.15 } },
+    adjustStep: { type: "saturation", params: { amount: 0.075 } },
+  }),
+  presetCommand("saturationDown", "color", 1, {
+    operation: { type: "saturation", params: { amount: -0.15 } },
+    adjustStep: { type: "saturation", params: { amount: -0.075 } },
+  }),
+  presetCommand("rmgreen", "color", 1, { operation: { type: "rmgreen", params: { strength: 0.8 } } }),
+  presetCommand("denoise", "noise", 1, { operation: { type: "denoise", params: { strength: 0.5, luminance: false } } }),
+  presetCommand("bilateral", "noise", 1, {
+    operation: { type: "bilateral", params: { d: 7, sigma_color: 40, sigma_space: 40 } },
+  }),
+  presetCommand("sharpen", "noise", 1, {
+    operation: { type: "sharpen", params: { amount: 0.3, radius: 2.0 } },
+    repeatable: true,
+  }),
+  presetCommand("invert", "misc", 1, { operation: { type: "invert", params: {} } }),
+  presetCommand("reset", "misc", 1, { action: "reset" }),
+  presetCommand("vibrance", "color", 2, {
+    operation: { type: "vibrance", params: { amount: 0.1 } },
+    adjustStep: { type: "vibrance", params: { amount: 0.05 } },
+  }),
+  presetCommand("temperatureWarm", "color", 2, {
+    operation: { type: "color_temperature", params: { amount: 0.1 } },
+    adjustStep: { type: "color_temperature", params: { amount: 0.05 } },
+  }),
+  presetCommand("unpurple", "color", 2, { operation: { type: "unpurple", params: { amount: 0.6 } } }),
+  presetCommand("fixbanding", "details", 2, { operation: { type: "fixbanding", params: { amount: 0.5, sigma: 2.0 } } }),
+  presetCommand("starDesaturation", "details", 2, { operation: { type: "star_desaturation", params: { amount: 0.5 } } }),
+  presetCommand("dehaze", "details", 2, { operation: { type: "dehaze", params: { amount: 0.4 } } }),
+  presetCommand("levels", "brightness", 2, {
+    operation: { type: "levels", params: { black: 0, white: 1, gamma: 1 } },
+    suggest: "levels",
+  }),
+  presetCommand("shadowRecovery", "brightness", 2, { operation: { type: "shadow_recovery", params: { strength: 0.45 } } }),
+  presetCommand("highlightRecovery", "brightness", 2, { operation: { type: "highlight_recovery", params: { strength: 0.45 } } }),
+  presetCommand("colorBalance", "color", 2, { operation: { type: "color_balance", params: { red: 0, green: 0, blue: 0 } } }),
+  presetCommand("localContrast", "details", 2, { operation: { type: "local_contrast", params: { strength: 0.4, radius: 3.0 } } }),
+  presetCommand("chromaDenoise", "noise", 2, {
+    operation: { type: "chroma_denoise", params: { strength: 0.5, protect: 0.5, mode: "soft" } },
+  }),
+  presetCommand("curves", "details", 2, { action: "curves" }),
+  presetCommand("crop", "misc", 1, { action: "crop" }),
 ];
+
+// Operation types whose command opens a parameter dialog before anything is
+// applied (pi_routes.cpp requires_parameter_dialog).
+export const DIALOG_OPERATION_TYPES = [
+  "levels", "shadow_recovery", "highlight_recovery", "color_balance", "local_contrast", "chroma_denoise",
+];
+
+// The structured request a GUI command sends to the chat endpoint.
+export function presetChatRequest(command, sessionId, translate = t, locale = "") {
+  const request = {
+    session_id: sessionId,
+    operation: JSON.parse(JSON.stringify(command.operation)),
+    label_key: command.label,
+    message: translate(command.label, command.label),
+  };
+  if (command.adjustStep) request.adjust_step = JSON.parse(JSON.stringify(command.adjustStep));
+  if (command.suggest) request.suggest = command.suggest;
+  if (command.repeatable) request.repeatable = true;
+  if (locale) request.locale = locale;
+  return request;
+}
+
+function uiLocale() {
+  const lang = globalThis.document?.documentElement?.lang;
+  return typeof lang === "string" ? lang : "";
+}
+
+// The backend evicts sessions (30 minutes idle, more than five open); every
+// call then answers SESSION_NOT_FOUND.
+export function isLiveSessionGone(err) {
+  if (err?.payload?.code === "SESSION_NOT_FOUND") return true;
+  return err?.status === 404 && /^session not found$/i.test(String(err?.message || "").trim());
+}
+
+function localizedErrorMessage(err) {
+  const code = err?.payload?.code;
+  if (code === "CONFLICT") return t("liveImage.presetExists", "A preset with this name already exists.");
+  if (code === "PRESET_NOT_FOUND") return t("liveImage.presetNotFound", "The preset no longer exists.");
+  return String(err?.message || err || "");
+}
+
+function warningText(warning) {
+  const text = String(warning ?? "");
+  const match = text.match(/^invalid_operation:\s*(.*)$/s);
+  if (match) return t("liveImage.warning.invalidOperation", "Operation rejected: {detail}", { detail: match[1] });
+  return text;
+}
 
 export function createLiveImageViewer(runId, runDir, onClose) {
   const state = {
@@ -139,6 +266,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     previewTimer: null,
     previewEnabled: true,
     editorOperationProvider: null,
+    sessionExpired: false,
   };
 
   const overlay = document.createElement("div");
@@ -201,7 +329,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   const imgEl = document.createElement("img");
   imgEl.className = "live-image-viewer__image";
-  imgEl.alt = "Live preview";
+  imgEl.alt = t("liveImage.previewAlt", "Live preview of the edited image");
   imgEl.draggable = false;
   imageWrap.appendChild(imgEl);
 
@@ -279,7 +407,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     if (src) imgEl.src = src;
     compareBtn.style.display = state.previousImageSrc ? "block" : "none";
     compareBtn.textContent = state.showingPrevious
-      ? t("liveImage.compareAfter", "AFTER")
+      ? t("liveImage.compareAfter", "CURRENT")
       : t("liveImage.compareBefore", "BEFORE");
     compareBtn.title = state.showingPrevious
       ? t("liveImage.compareAfterTitle", "Show current image")
@@ -331,6 +459,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   const adjustDown = document.createElement("button");
   adjustDown.className = "live-image-viewer__adjust-btn";
   adjustDown.textContent = "\u2212";
+  adjustDown.title = t("liveImage.adjustDecreaseTitle", "Remove the last + step");
   adjustDown.addEventListener("click", () => doAdjust("decrease"));
 
   const adjustLabelEl = document.createElement("span");
@@ -339,6 +468,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   const adjustUp = document.createElement("button");
   adjustUp.className = "live-image-viewer__adjust-btn";
   adjustUp.textContent = "+";
+  adjustUp.title = t("liveImage.adjustIncreaseTitle", "Add one more step");
   adjustUp.addEventListener("click", () => doAdjust("increase"));
 
   adjustRow.appendChild(adjustDown);
@@ -356,6 +486,22 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   repeatBtn.addEventListener("click", () => doRepeat());
   repeatRow.appendChild(repeatBtn);
   chatPanel.appendChild(repeatRow);
+
+  // Shown when the backend has evicted the session.
+  const expiredRow = document.createElement("div");
+  expiredRow.className = "live-image-viewer__expired";
+  expiredRow.setAttribute("role", "alert");
+  expiredRow.style.cssText = "display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 8px;"
+    + "border:1px solid #f59e0b;border-radius:4px;color:#fde68a;font-size:12px;";
+  const expiredText = document.createElement("span");
+  expiredText.textContent = t("liveImage.sessionExpired", "The editing session has expired. Your edits so far are saved.");
+  const reopenBtn = document.createElement("button");
+  reopenBtn.type = "button";
+  reopenBtn.className = "live-image-viewer__btn live-image-viewer__btn--reopen";
+  reopenBtn.textContent = t("liveImage.reopen", "Reopen");
+  reopenBtn.addEventListener("click", () => reopenSession());
+  expiredRow.append(expiredText, reopenBtn);
+  chatPanel.appendChild(expiredRow);
 
   const operationEditor = document.createElement("div");
   operationEditor.className = "live-image-viewer__operation-editor";
@@ -392,20 +538,20 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   presetSelect.className = "live-image-viewer__dropdown live-image-viewer__preset-select";
   const presetPlaceholder = document.createElement("option");
   presetPlaceholder.value = "";
-  presetPlaceholder.textContent = t("liveImage.presetSelect", "Preset auswählen...");
+  presetPlaceholder.textContent = t("liveImage.presetSelect", "Select preset...");
   presetSelect.appendChild(presetPlaceholder);
   const presetApplyBtn = document.createElement("button");
   presetApplyBtn.type = "button";
   presetApplyBtn.className = "live-image-viewer__btn";
-  presetApplyBtn.textContent = t("liveImage.presetApply", "Anwenden");
+  presetApplyBtn.textContent = t("liveImage.presetApply", "Apply");
   const presetSaveBtn = document.createElement("button");
   presetSaveBtn.type = "button";
   presetSaveBtn.className = "live-image-viewer__btn";
-  presetSaveBtn.textContent = t("liveImage.presetSave", "Sichern");
+  presetSaveBtn.textContent = t("liveImage.presetSave", "Save");
   const presetSaveAsBtn = document.createElement("button");
   presetSaveAsBtn.type = "button";
   presetSaveAsBtn.className = "live-image-viewer__btn";
-  presetSaveAsBtn.textContent = t("liveImage.presetSaveAs", "Sichern unter");
+  presetSaveAsBtn.textContent = t("liveImage.presetSaveAs", "Save as");
   const presetControls = document.createElement("div");
   presetControls.className = "live-image-viewer__preset-controls";
   const presetSaveActions = document.createElement("div");
@@ -439,9 +585,8 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       dropdown.appendChild(group);
     }
     const opt = document.createElement("option");
-    opt.value = cmd.command || cmd.action || "";
+    opt.value = cmd.id;
     opt.dataset.help = cmd.help;
-    if (cmd.action) opt.dataset.action = cmd.action;
     opt.textContent = t(cmd.label, cmd.label);
     categories[cmd.category].appendChild(opt);
   }
@@ -507,15 +652,18 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       helpBox.textContent = t(helpKey, helpKey);
       helpBox.style.display = "block";
     }
-    const cropAction = selected.dataset.action;
-    if (cropAction === "crop") {
-      openCropOverlay();
-    } else if (cropAction === "curves") {
-      openCurvesEditor();
-    } else {
-      sendChat(selected.value);
-    }
+    const command = PRESET_COMMANDS.find((item) => item.id === selected.value);
     dropdown.selectedIndex = 0;
+    if (!command) return;
+    if (command.action === "crop") {
+      openCropOverlay();
+    } else if (command.action === "curves") {
+      openCurvesEditor();
+    } else if (command.action === "reset") {
+      doReset();
+    } else if (command.operation) {
+      sendStructured(presetChatRequest(command, state.sessionId, t, uiLocale()), command.label);
+    }
   });
 
   // --- Functions ---
@@ -551,7 +699,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     previewCheckbox.type = "checkbox";
     previewCheckbox.checked = true;
     const previewText = document.createElement("span");
-    previewText.textContent = t("liveImage.previewToggle", "Vorher/Aktuell");
+    previewText.textContent = t("liveImage.previewToggle", "Live preview");
     previewLabel.append(previewCheckbox, previewText);
     previewCheckbox.addEventListener("change", () => {
       state.previewEnabled = previewCheckbox.checked;
@@ -569,12 +717,12 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     const apply = document.createElement("button");
     apply.type = "button";
     apply.className = "live-image-viewer__btn";
-    apply.textContent = t("liveImage.apply", "Anwenden");
+    apply.textContent = t("liveImage.apply", "Apply");
     apply.addEventListener("click", onApply);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "live-image-viewer__btn";
-    cancel.textContent = t("liveImage.cancel", "Abbrechen");
+    cancel.textContent = t("liveImage.cancel", "Cancel");
     cancel.addEventListener("click", clearOperationPreview);
     actions.append(apply, cancel);
     footer.append(previewLabel, actions);
@@ -582,7 +730,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   }
 
   function openCurvesEditor() {
-    beginOperationDialog(t("liveImage.cmd.curves", "Kurven"));
+    beginOperationDialog(t("liveImage.cmd.curves", "Curves"));
     operationEditor.classList.add("live-image-viewer__operation-editor--curves");
     const defaultPts = () => [[0, 0], [0.25, 0.25], [0.5, 0.5], [0.75, 0.75], [1, 1]];
     const curves = { all: defaultPts(), r: null, g: null, b: null };
@@ -590,7 +738,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     const channelColors = { all: "#60a5fa", r: "#ef4444", g: "#22c55e", b: "#3b82f6" };
     const channelKeys = ["all", "r", "g", "b"];
     const channelLabels = {
-      all: t("liveImage.curves.channelAll", "Alle"),
+      all: t("liveImage.curves.channelAll", "All"),
       r: t("liveImage.curves.channelR", "R"),
       g: t("liveImage.curves.channelG", "G"),
       b: t("liveImage.curves.channelB", "B"),
@@ -698,10 +846,13 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     if (!state.sessionId || state.isLoading) return;
     const beforeSrc = beginOperation(); setLoading(true);
     try {
-      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reapply, { session_id: state.sessionId, operations: [operation] });
-      addChatBubble("assistant", resp.summary || t("liveImage.operationApplied", "Operation angewendet."), resp.operations || [operation]);
-      commitOperation(resp.image_base64, beforeSrc); updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo); renderOperationEditor(resp.operations || [operation]);
-    } catch (err) { cancelOperation(); addChatBubble("assistant", `Error: ${err.message}`); }
+      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reapply, { session_id: state.sessionId, operations: [operation], origin: "dialog" });
+      const ops = resp.operations || [operation];
+      addChatBubble("assistant", t("liveImage.operationApplied", "Operation applied."), ops);
+      commitOperation(resp.image_base64, beforeSrc); updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
+      updateAdjustControls(false, "", 0);
+      updateRepeatControl(false);
+    } catch (err) { cancelOperation(); reportError(err); }
     finally { setLoading(false); }
   }
 
@@ -721,7 +872,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     bubble.textContent = text;
     if (role === "assistant" && Array.isArray(operations) && operations.length > 0) {
       bubble.classList.add("live-image-viewer__chat-bubble--reapply");
-      bubble.title = t("liveImage.reapplyTitle", "Klicken, um diesen Befehl erneut anzuwenden");
+      bubble.title = t("liveImage.reapplyTitle", "Click to apply this command again");
       bubble.addEventListener("click", () => reapplyOperations(operations));
     }
     chatHistoryEl.appendChild(bubble);
@@ -733,28 +884,35 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     chatHistoryEl.innerHTML = "";
     for (const entry of history) {
       if (!entry || !entry.role) continue;
-      addChatBubble(entry.role, entry.content || entry.text || "", entry.operations);
+      const text = entry.role === "user"
+        ? (entry.label_key ? t(entry.label_key, entry.content || "") : (entry.content || entry.text || ""))
+        : liveImageSummaryText(entry);
+      addChatBubble(entry.role, text, entry.operations);
     }
   }
 
-  async function reapplyOperations(operations, askConfirmation = true) {
+  async function reapplyOperations(operations, askConfirmation = true, origin = "") {
     if (!state.sessionId || state.isLoading || !Array.isArray(operations) || !operations.length) return;
-    if (askConfirmation && !window.confirm(t("liveImage.reapplyConfirm", "Befehl noch einmal anwenden?"))) return;
+    if (askConfirmation && !window.confirm(t("liveImage.reapplyConfirm", "Apply this command again?"))) return;
     const beforeSrc = beginOperation();
     setLoading(true);
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reapply, {
         session_id: state.sessionId,
         operations,
+        ...(origin ? { origin } : {}),
       });
-      addChatBubble("assistant", resp.summary || t("liveImage.repeatDone", "Operation erneut angewendet."), resp.operations || operations);
+      const text = origin === "dialog"
+        ? t("liveImage.operationApplied", "Operation applied.")
+        : t("liveImage.repeatDone", "Operation applied again.");
+      addChatBubble("assistant", text, resp.operations || operations);
       commitOperation(resp.image_base64, beforeSrc);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
     } catch (err) {
       cancelOperation();
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
@@ -776,7 +934,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   function renderOperationEditor(operations) {
     const op = Array.isArray(operations) && operations.length ? operations[0] : null;
     if (!op || op.type === "curves" || !op.params || typeof op.params !== "object") { operationEditor.style.display = "none"; return; }
-    beginOperationDialog(op.label || op.type.replaceAll("_", " "));
+    beginOperationDialog(liveImageOperationLabel(op));
     const controls = [];
     const boundsFor = (type, key) => {
       if (type === "brightness" || type === "color_balance") return [-1, 1, 0.01];
@@ -848,7 +1006,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     appendOperationDialogFooter(() => {
       const operation = operationWithControls();
       clearOperationPreview();
-      reapplyOperations([operation], false);
+      reapplyOperations([operation], false, "dialog");
     });
     operationEditor.style.display = "flex";
   }
@@ -869,9 +1027,9 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.previewOperation, { session_id: state.sessionId, operation });
       if (requestId === state.previewRequestId && resp.image_base64) imgEl.src = `data:image/jpeg;base64,${resp.image_base64}`;
     } catch (err) {
-      if (requestId === state.previewRequestId) {
-        addChatBubble("assistant", `${t("liveImage.previewFailed", "Live-Vorschau fehlgeschlagen")}: ${err.message}`);
-      }
+      if (requestId !== state.previewRequestId) return;
+      if (isLiveSessionGone(err)) { clearOperationPreview(); showSessionExpired(); return; }
+      addChatBubble("assistant", t("liveImage.previewFailed", "Live preview failed: {message}", { message: localizedErrorMessage(err) }));
     }
   }
 
@@ -913,29 +1071,29 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       const resp = await api.get(API_ENDPOINTS.pi.liveImageChat.presets);
       populatePresets(resp.items || []);
     } catch (err) {
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     }
   }
 
   presetSelect.addEventListener("change", () => { state.selectedPresetId = presetSelect.value; });
   async function doSavePresetAs() {
     if (!state.sessionId || state.isLoading) return;
-    const name = window.prompt(t("liveImage.presetNamePrompt", "Name des Presets:"));
+    const name = window.prompt(t("liveImage.presetNamePrompt", "Preset name:"));
     if (!name || !name.trim()) return;
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.presetSaveAs, { session_id: state.sessionId, name: name.trim() });
       state.selectedPresetId = resp.preset?.id || "";
       await loadPresets();
       presetSelect.value = state.selectedPresetId;
-    } catch (err) { window.alert(err.message); }
+    } catch (err) { alertError(err); }
   }
   presetSaveAsBtn.addEventListener("click", () => doSavePresetAs());
   presetSaveBtn.addEventListener("click", async () => {
     if (!state.sessionId) return;
     if (!state.selectedPresetId) { await doSavePresetAs(); return; }
-    if (!window.confirm(t("liveImage.presetOverwriteConfirm", "Ausgewähltes Preset überschreiben?"))) return;
+    if (!window.confirm(t("liveImage.presetOverwriteConfirm", "Overwrite the selected preset with all editing steps of this session?"))) return;
     try { await api.post(API_ENDPOINTS.pi.liveImageChat.presetSave, { session_id: state.sessionId, preset_id: state.selectedPresetId }); await loadPresets(); }
-    catch (err) { window.alert(err.message); }
+    catch (err) { alertError(err); }
   });
   presetApplyBtn.addEventListener("click", () => doApplyPreset());
 
@@ -956,13 +1114,20 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   async function open() {
     document.body.appendChild(overlay);
+    await startSession();
+  }
+
+  async function startSession() {
     setLoading(true);
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.create, { run_id: runId, ...(runDir ? { run_dir: runDir } : {}) });
       state.sessionId = resp.session_id;
+      state.sessionExpired = false;
+      expiredRow.style.display = "none";
       updateImage(resp.image_base64);
       imgEl.style.cursor = "grab";
 
+      chatHistoryEl.innerHTML = "";
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
@@ -970,66 +1135,111 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       await loadPresets();
     } catch (err) {
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
   }
 
+  function showSessionExpired() {
+    if (state.sessionExpired) return;
+    state.sessionExpired = true;
+    state.sessionId = null;
+    closeCropOverlay();
+    if (operationEditor.style.display !== "none") clearOperationPreview();
+    updateUndoRedo(false, false);
+    undoBtn.title = t("liveImage.sessionExpiredShort", "Session expired");
+    redoBtn.title = undoBtn.title;
+    updateAdjustControls(false, "", 0);
+    updateRepeatControl(false);
+    expiredRow.style.display = "flex";
+  }
+
+  async function reopenSession() {
+    if (state.isLoading) return;
+    state.previousImageSrc = null;
+    state.pendingBeforeImageSrc = null;
+    state.showingPrevious = false;
+    await startSession();
+  }
+
+  function reportError(err) {
+    if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+    addChatBubble("assistant", t("liveImage.error", "Error: {message}", { message: localizedErrorMessage(err) }));
+  }
+
+  function alertError(err) {
+    if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+    window.alert(localizedErrorMessage(err));
+  }
+
   async function doApplyPreset() {
-    if (!state.sessionId || state.isLoading || !state.selectedPresetId) { window.alert(t("liveImage.presetNoSelection", "Bitte zuerst ein Preset auswählen.")); return; }
+    if (!state.sessionId || state.isLoading) return;
+    if (!state.selectedPresetId) { window.alert(t("liveImage.presetNoSelection", "Please select a preset first.")); return; }
     const beforeSrc = beginOperation();
     setLoading(true);
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.presetApply, { session_id: state.sessionId, preset_id: state.selectedPresetId });
-      addChatBubble("assistant", t("liveImage.presetApplied", "Preset angewendet."));
+      addChatBubble("assistant", t("liveImage.presetApplied", "Preset applied."));
       commitOperation(resp.image_base64, beforeSrc);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
-    } catch (err) { cancelOperation(); addChatBubble("assistant", `Error: ${err.message}`); }
+    } catch (err) { cancelOperation(); reportError(err); }
     finally { setLoading(false); }
   }
 
+  // Free text goes to the AI model (or, without one, to the backend's text
+  // parser); the model answers in the GUI's language.
   async function sendChat(msg) {
     if (!state.sessionId || state.isLoading) return;
+    const locale = uiLocale();
+    await postChat({ session_id: state.sessionId, message: msg, ...(locale ? { locale } : {}) }, msg);
+  }
+
+  // A GUI command: a structured operation, the same with and without a model.
+  async function sendStructured(request, labelKey) {
+    if (!state.sessionId || state.isLoading) return;
+    await postChat({ ...request, session_id: state.sessionId }, t(labelKey, labelKey));
+  }
+
+  async function postChat(body, userText) {
     const beforeSrc = beginOperation();
-    addChatBubble("user", msg);
+    addChatBubble("user", userText);
     setLoading(true);
     updateAdjustControls(false, "", 0);
     updateRepeatControl(false);
     try {
-      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.chat, {
-        session_id: state.sessionId,
-        message: msg,
-      });
+      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.chat, body);
+      const summary = liveImageSummaryText(resp);
       if (resp.requires_confirmation === true) {
-        addChatBubble("assistant", resp.summary || "");
+        if (summary) addChatBubble("assistant", summary);
         cancelOperation();
         renderOperationEditor(resp.operations);
         window.setTimeout(() => {
           if (state.editorOperationProvider) previewOperation(state.editorOperationProvider());
         }, 0);
       } else {
-        addChatBubble("assistant", resp.summary || "", resp.operations);
+        if (summary) addChatBubble("assistant", summary, resp.operations);
         commitOperation(resp.image_base64, beforeSrc);
       }
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
 
       if (resp.adjustable) {
-        const label = resp.adjust_step?.label || resp.adjust_step?.type || t("liveImage.adjustStep", "Adjust");
+        const step = resp.adjust_step || (Array.isArray(resp.operations) ? resp.operations[0] : null);
+        const label = step ? liveImageOperationLabel(step) : t("liveImage.adjustStep", "Adjust");
         updateAdjustControls(true, label, 0);
       }
       updateRepeatControl(resp.repeatable === true && !resp.adjustable);
 
-      if (resp.warnings && resp.warnings.length > 0) {
+      if (Array.isArray(resp.warnings)) {
         for (const w of resp.warnings) {
-          addChatBubble("assistant", `\u26a0 ${w}`);
+          addChatBubble("assistant", `\u26a0 ${warningText(w)}`);
         }
       }
     } catch (err) {
       cancelOperation();
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
@@ -1049,7 +1259,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
     } catch (err) {
       cancelOperation();
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
@@ -1063,16 +1273,22 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.repeat, {
         session_id: state.sessionId,
       });
-      addChatBubble("assistant", resp.summary || t("liveImage.repeatDone", "Operation applied again."), resp.operations);
+      addChatBubble("assistant", t("liveImage.repeatDone", "Operation applied again."), resp.operations);
       commitOperation(resp.image_base64, beforeSrc);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateRepeatControl(resp.repeatable !== false);
     } catch (err) {
       cancelOperation();
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
+  }
+
+  // 409 (NOTHING_TO_UNDO/REDO; older backends: 404 with another text) only
+  // means the stack is empty; a vanished session is reported.
+  function stackIsEmpty(err) {
+    return !isLiveSessionGone(err) && (err?.status === 409 || err?.status === 404);
   }
 
   async function doUndo() {
@@ -1088,10 +1304,10 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateUndoRedo(resp.can_undo, resp.can_redo, resp.next_undo, resp.next_redo);
     } catch (err) {
       cancelOperation();
-      if (err.status === 404) {
+      if (stackIsEmpty(err)) {
         updateUndoRedo(false, state.canRedo, null, state.nextRedo);
       } else {
-        addChatBubble("assistant", `Error: ${err.message}`);
+        reportError(err);
       }
     } finally {
       setLoading(false);
@@ -1110,10 +1326,10 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateUndoRedo(resp.can_undo, resp.can_redo, resp.next_undo, resp.next_redo);
     } catch (err) {
       cancelOperation();
-      if (err.status === 404) {
+      if (stackIsEmpty(err)) {
         updateUndoRedo(state.canUndo, false, state.nextUndo, null);
       } else {
-        addChatBubble("assistant", `Error: ${err.message}`);
+        reportError(err);
       }
     } finally {
       setLoading(false);
@@ -1122,7 +1338,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   async function doReset() {
     if (!state.sessionId || state.isLoading) return;
-    if (!window.confirm(t("liveImage.confirmReset", "Delete chat history and restore the original image?"))) return;
+    if (!window.confirm(t("liveImage.confirmReset", "Delete all editing steps, undo/redo and the chat history and restore the original image? This cannot be undone."))) return;
     setLoading(true);
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reset, {
@@ -1138,7 +1354,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       chatHistoryEl.innerHTML = "";
       if (typeof onClose === "function") onClose();
     } catch (err) {
-      addChatBubble("assistant", `Error: ${err.message}`);
+      reportError(err);
     } finally {
       setLoading(false);
     }
@@ -1154,7 +1370,8 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       });
       addChatBubble("assistant", t("liveImage.exportDone", "Exported: {path}", { path: resp.path || "" }));
     } catch (err) {
-      addChatBubble("assistant", `Export error: ${err.message}`);
+      if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+      addChatBubble("assistant", t("liveImage.exportError", "Export failed: {message}", { message: localizedErrorMessage(err) }));
     } finally {
       setLoading(false);
     }
@@ -1477,30 +1694,30 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
       closeCropOverlay();
 
-      const beforeSrc = beginOperation();
-      addChatBubble("user", t("liveImage.cmd.crop", "Crop"));
-      setLoading(true);
-      updateAdjustControls(false, "", 0);
-      updateRepeatControl(false);
-
-      const msg = (Math.abs(cropAngle) < 0.5)
-        ? `crop ${px - Math.round(pw / 2)} ${py - Math.round(ph / 2)} ${pw} ${ph}`
-        : `crop_rotated ${px} ${py} ${pw} ${ph} ${cropAngle.toFixed(1)}`;
-
-      api.post(API_ENDPOINTS.pi.liveImageChat.chat, {
-        session_id: state.sessionId,
-        message: msg,
-      }).then((resp) => {
-        addChatBubble("assistant", resp.summary || "");
-        commitOperation(resp.image_base64, beforeSrc);
-        updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
-        updateRepeatControl(resp.repeatable === true && !resp.adjustable);
-      }).catch((err) => {
-        cancelOperation();
-        addChatBubble("assistant", `Error: ${err.message}`);
-      }).finally(() => {
-        setLoading(false);
-      });
+      // Pixel coordinates of the working image (the preview is 1:1).
+      const natW = imgEl.naturalWidth;
+      const natH = imgEl.naturalHeight;
+      const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+      const angle = Number(((((cropAngle + 180) % 360) + 360) % 360 - 180).toFixed(1));
+      let operation;
+      if (Math.abs(angle) < 0.5) {
+        const x = clampInt(px - pw / 2, 0, natW - 1);
+        const y = clampInt(py - ph / 2, 0, natH - 1);
+        operation = { type: "crop", params: {
+          x, y, w: clampInt(pw, 1, natW - x), h: clampInt(ph, 1, natH - y),
+        } };
+      } else {
+        operation = { type: "crop_rotated", params: {
+          cx: clampInt(px, 0, natW - 1), cy: clampInt(py, 0, natH - 1),
+          w: clampInt(pw, 1, natW), h: clampInt(ph, 1, natH),
+          angle,
+        } };
+      }
+      sendStructured({
+        operation,
+        label_key: "liveImage.cmd.crop",
+        message: t("liveImage.cmd.crop", "Crop"),
+      }, "liveImage.cmd.crop");
     }
 
     cropOverlayEl._closeCropOverlay = closeCropOverlay;

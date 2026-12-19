@@ -300,10 +300,25 @@ bool run_phase_channel_split_normalization_global_metrics(
       }
     }
   }
+  // stacking.per_frame_cosmetic_correction: a sigma-based hot-pixel
+  // correction of every frame, after the static defect map and before
+  // normalization, so it reaches the normalized-frame cache and everything
+  // read from it (the preprocess runner applies it in its own prewarp).
+  const bool per_frame_cosmetic = cfg.stacking.per_frame_cosmetic_correction;
+  const float per_frame_cosmetic_sigma =
+      cfg.stacking.per_frame_cosmetic_correction_sigma;
+  const bool per_frame_cosmetic_cfa = (detected_mode == ColorMode::OSC);
   auto repair_defects = [&](Matrix2Df &img) {
     if (!out.static_defect_pixels.empty() && img.size() > 0)
       image::apply_static_defect_map_inplace(img, out.static_defect_pixels,
                                              out.static_defect_osc);
+    if (per_frame_cosmetic && img.size() > 0) {
+      img = per_frame_cosmetic_cfa
+                ? image::cosmetic_correction_cfa(img, per_frame_cosmetic_sigma,
+                                                 true, 0, 0)
+                : image::cosmetic_correction(img, per_frame_cosmetic_sigma,
+                                             true);
+    }
   };
 
   auto load_or_build_normalized = [&](size_t frame_index) -> Matrix2Df {

@@ -16,7 +16,8 @@ This documentation describes all configuration options for `tile_compile.yaml` b
 - Removed `reconstruction.clipping.min_fraction`, `min_n_eff` and `guard_fallback`: the old path's step-8 veto is not part of the v2 kernel. The kernel has no post-clip veto: a pixel without source support stays unsupported, below `drizzle.min_clip_contributors` candidates it takes the unclipped weighted mean, otherwise the weighted mean of the sigma-clip survivors. The legacy migration strips the keys with a warning.
 - `bge.fit.robust_loss` and `bge.fit.huber_delta` are documented and user-configurable.
 - `bge.min_valid_sample_fraction_for_apply` and `bge.min_valid_samples_for_apply` are documented as BGE channel-apply guards.
-- PCC coverage includes active stability and apply controls (`max_condition_number`, `max_residual_rms`, `apply_attenuation`, `chroma_strength`, `k_max`).
+- PCC coverage includes active stability and apply controls (`max_condition_number`, `max_residual_rms`, `chroma_strength`, `k_max`).
+- Removed `registration.max_blind_chain_depth`, `registration.blind_chain_strong_anchor_cc`, `pcc.apply_attenuation` and `hypermetric_stretch.color_strategy` (2026-12-19): switches without effect (no blind chain goes deeper than one step, the PCC fit is always diagonal, `color_strategy: auto` used `fixed_color_strategy` as well). The legacy migration strips the keys with a warning.
 - `bge.tile_weight_lambda_structure` is aligned with the current default `1.0`.
 - The classic/AQMH stacking parameters were removed; `stacking.common_overlap_required_fraction` lives on as `reconstruction.common_overlap_required_fraction` (§1, §14).
 
@@ -71,6 +72,7 @@ configuration. Semantic method selectors are rejected fail-closed.
 | `runtime_limits.tile_analysis_max_factor_vs_stack`, `runtime_limits.tile_reconstruction_diagnostics` | removed |
 | `stacking.method`, `stacking.sigma_clip.*`, `stacking.cluster_quality_weighting.*`, `stacking.output_stretch`, `stacking.tile_common_valid_min_fraction`, `stacking.cosmetic_correction*` | removed (STACKING is a pass-through) |
 | `registration.prewarp_interpolation`, `registration.pre_debayer_method` | removed (2026-11-23): parsed but never passed on; the prewarp always interpolates `cubic`, no demosaic step read the method |
+| `registration.max_blind_chain_depth`, `registration.blind_chain_strong_anchor_cc`, `pcc.apply_attenuation`, `hypermetric_stretch.color_strategy` | removed (2026-12-19): without effect; no blind chain goes deeper than one step, the PCC fit is always diagonal (the attenuated apply never ran), `color_strategy: auto` used `fixed_color_strategy` as well |
 | `hypermetric_stretch.large_scale_contrast` | removed (2026-12-13): with `amount` 2 it burnt the M42 core into the clip (42 % of the central 500x500 px at >= 98 % of the channel maximum) and put a glow around Alnitak on IC 434 |
 
 **Mapped (migrated) keys:**
@@ -196,7 +198,7 @@ Input-frame linearity diagnostics. The check looks for evidence of non-linear pr
 
 **Purpose:** Threshold for the fraction of sampled frames judged linear (`overall_linearity`).
 
-**Currently without effect:** The runner only writes the value together with `overall_linearity` into the SCAN_INPUT event and does not compare the two. A warning is emitted as soon as a single sampled frame is flagged, regardless of this threshold; no frame is dropped.
+**Behaviour:** If `overall_linearity` is below this value, the run emits a warning (no abort) and writes `below_min_overall_linearity: true` into the linearity artifact: the data set as a whole looks non-linear (stretched or compressed frames?). Frames flagged non-linear are rejected one by one regardless of this threshold. Above it, a warning is emitted only when single frames are flagged.
 
 ### `linearity.strictness`
 
@@ -345,7 +347,7 @@ The pattern of every corrected segment is subtracted from each of its calibrated
 
 **Resume:** a resume whose `calibration.sensor_pattern` differs from the original run is refused (`SENSOR_PATTERN_REQUIRES_NEW_RUN`); the pattern is part of the calibrated frames. Only `tile_compile_runner reconstruct` applies it, not the separate `preprocess` command.
 
-**Interactions:** With a dark, the pattern is measured after the dark and therefore also removes the dark's own pixel noise. Inside masked objects the sensor pattern stays. Hot pixels are mostly left to the dark and to `stacking.static_defect_map` (`stacking.per_frame_cosmetic_correction` acts only in the separate `preprocess` command).
+**Interactions:** With a dark, the pattern is measured after the dark and therefore also removes the dark's own pixel noise. Inside masked objects the sensor pattern stays. Hot pixels are mostly left to the dark and to `stacking.static_defect_map` (`stacking.per_frame_cosmetic_correction` also corrects per-frame outliers in NORMALIZATION).
 
 **When it does not help:** guided sessions without drift or with only a few pixels of dither (the motion test refuses), short sessions (too few frames: the estimate's noise exceeds the pattern), fields filled by one object larger than the drift.
 
@@ -454,7 +456,7 @@ Set to `false` to disable the star-pair stage for a stricter fallback policy: tr
 
 **Note (Strict v3.3.9):** Set `registration.enable_star_pair_fallback: false` for the strict profile.
 
-**No warp chaining:** The current registration has no temporal chaining `i→(i-1)→ref` (`temporal_chain_transforms_enabled=false` in the diagnostics); unregistered frames are rescued directly against the reference (see `registration.max_blind_chain_depth`).
+**No warp chaining:** The current registration has no temporal chaining `i→(i-1)→ref` (`temporal_chain_transforms_enabled=false` in the diagnostics); unregistered frames are rescued directly against the reference: independently by seeded ECC against the master reference frame, then falling back to astrometry or the global transform model.
 
 **Adaptive Star Detection (v3.2.3+, automatically active):** When fewer than max(4, `star_topk / 2`) stars are detected, a second detection pass with a lower threshold (2.5σ instead of 3.5σ) is automatically performed.
 
@@ -616,34 +618,6 @@ A switch shows as the warning `auto_engine: … overriding engine` in the run.
 
 ----
 
-### `registration.max_blind_chain_depth`
-
-| Property | Value |
-|----------|-------|
-| **Type** | integer |
-| **Minimum** | 0 |
-| **Maximum** | 100 |
-| **Default** | `0` |
-
-**No effect:** Historical parameter for the disabled blind-chain rescue. It is still parsed, validated and serialized so existing configurations remain valid, but it does not change the registration with the current `independent_global_consensus_v2` strategy (it chains no frames). `0` still resolves to `clamp(N/10, 12, 50)` when legacy artifacts or tools inspect the value.
-
-**Fallback behavior:** Unresolved frames are not recovered through chain depth. They are independently optimized by seeded ECC directly against the master reference, then fall back to astrometry or the global transform model.
-
-----
-
-### `registration.blind_chain_strong_anchor_cc`
-
-| Property | Value |
-|----------|-------|
-| **Type** | number |
-| **Minimum** | 0.01 |
-| **Maximum** | 0.5 |
-| **Default** | `0.08` |
-
-**No effect:** Historical CC threshold for strong blind-chain anchors. The value is still parsed, validated and logged, but the anchor promotion that read it is switched off in `independent_global_consensus_v2`; it does not change the registration.
-
-----
-
 ### `registration.use_astrometry`
 
 | Property | Value |
@@ -760,7 +734,7 @@ A switch shows as the warning `auto_engine: … overriding engine` in the run.
 
 ## 9b. Chroma Denoise {#chroma-denoise}
 
-Chroma (color) noise denoise for OSC data. Removes color noise blotches while preserving luma detail and star colors. Operates in a transformed color space (YCbCr or opponent) to isolate chroma from luma. Disabled by default (`enabled: false`); the examples below show it turned on. The `enabled` switches count only with `chroma_denoise.mode: manual` (the default; `auto` decides by the measured chroma noise excess and ignores them, `off` overrides them). With `apply_stage: post_pcc` the pass runs only when PCC runs: if `pcc.enabled` is off or there is no WCS, the downstream chain ends before the chroma pass and the image stays without chroma denoise.
+Chroma (color) noise denoise for OSC data. Removes color noise blotches while preserving luma detail and star colors. Operates in a transformed color space (YCbCr or opponent) to isolate chroma from luma. Disabled by default (`enabled: false`); the examples below show it turned on. The `enabled` switches count only with `chroma_denoise.mode: manual` (the default; `auto` decides by the measured chroma noise excess and ignores them, `off` overrides them). With `apply_stage: post_pcc` the pass runs only when PCC runs: if `pcc.enabled` is off or there is no WCS, the chroma pass does not run and the image stays without chroma denoise.
 
 ### `chroma_denoise.enabled`
 
@@ -1392,7 +1366,7 @@ All parameters from `bge.tile_weight_lambda_structure` down (except `bge.structu
 | **Range** | `0 – 3000` |
 | **Default** | `0` |
 
-**Note:** The range checks of the `bge.autobge.*` values run only with `bge.method: autobge` or `auto`; with `none`/`classic` out-of-range values are accepted silently.
+**Note:** The range checks of the `bge.autobge.*` values run for every `bge.method`; an out-of-range value is rejected with `none`/`classic` as well.
 
 **Purpose:** Number of AutoBGE sample points. `0` lets the implementation derive a deterministic image-size-based count (~1 point per 800 downsampled pixels, clamped to 200–3000). Higher values produce denser spatial sampling but increase runtime. Recommended: `0` (auto) for most cases, `800–1500` for large images with complex gradients.
 
@@ -1549,7 +1523,7 @@ All parameters from `bge.tile_weight_lambda_structure` down (except `bge.structu
 | **Type** | array of polygons |
 | **Default** | `[]` |
 
-**Purpose:** Manual exclusion areas for the AutoBGE sampling in normalized image coordinates. Each polygon is a list of points `[x, y]` or `{x, y}` with `x`, `y` in `[0, 1]`; a polygon with fewer than 3 points is rejected by the validation (with `bge.method: autobge`/`auto`). Used only with `autobge` and `auto`. Pixels inside a polygon give no background samples (e.g. extended nebulosity the automatic mask misses). The model itself is still applied to the whole image.
+**Purpose:** Manual exclusion areas for the AutoBGE sampling in normalized image coordinates. Each polygon is a list of points `[x, y]` or `{x, y}` with `x`, `y` in `[0, 1]`; a polygon with fewer than 3 points is rejected by the validation (with every `bge.method`). Used only with `autobge` and `auto`. Pixels inside a polygon give no background samples (e.g. extended nebulosity the automatic mask misses). The model itself is still applied to the whole image.
 
 ### `bge.tile_weight_lambda_structure`
 
@@ -1802,7 +1776,7 @@ Photometric Color Calibration settings.
 
 **Implementation note:** PCC reads no tile metrics; the former tile-based per-star weighting (v3.3.6) no longer exists in the single-method pipeline. Only `bge.method: classic` uses tile data of the reconstruction.
 
-**Flow:** PCC runs after ASTROMETRY and BGE and needs a WCS. If `pcc.enabled` is off or there is no WCS, the downstream chain ends before PCC: HYPERMETRIC_STRETCH and a `chroma_denoise` with `apply_stage: post_pcc` then do not run either.
+**Flow:** PCC runs after ASTROMETRY and BGE and needs a WCS. If `pcc.enabled` is off or there is no WCS, PCC is skipped and a `chroma_denoise` with `apply_stage: post_pcc` does not run. Whether HYPERMETRIC_STRETCH runs without a successful PCC is decided by `hypermetric_stretch.require_successful_pcc`.
 
 ### `pcc.enabled`
 
@@ -1811,9 +1785,9 @@ Photometric Color Calibration settings.
 | **Type** | boolean |
 | **Default** | `false` |
 
-**Purpose:** Enable/disable photometric color calibration. The aperture photometry of the stars in the stacked image is compared with catalog colors (Gaia/APASS); this gives channel gains for R and B relative to G. PCC needs a valid WCS (`astrometry.enabled`); without a WCS the phase ends with an error.
+**Purpose:** Enable/disable photometric color calibration. The aperture photometry of the stars in the stacked image is compared with catalog colors (Gaia/APASS); this gives channel gains for R and B relative to G. PCC needs a valid WCS (`astrometry.enabled`); without a WCS the phase ends as `skipped` (`no_wcs`), and `hypermetric_stretch.require_successful_pcc` decides whether the run fails.
 
-**Caution, defaults:** With the C++ defaults (`hypermetric_stretch.enabled: true`, `pcc.enabled: false`, `astrometry.enabled: false`) an OSC run aborts after MULTIBAND with `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC`: for OSC data HMS requires `astrometry.enabled` and `pcc.enabled` to be on. Either turn both on or set `hypermetric_stretch.enabled: false`.
+**Note, defaults:** With the C++ defaults (`hypermetric_stretch.enabled: true`, `hypermetric_stretch.require_successful_pcc: true`, `pcc.enabled: false`, `astrometry.enabled: false`) an OSC run completes, but without PCC and without HMS: HYPERMETRIC_STRETCH is skipped with `reason: pcc_not_successful`, `pcc_reason: disabled`, and the output stays linear. For a calibrated, stretched image turn on `astrometry.enabled` and `pcc.enabled`; if PCC is on and fails (no WCS, no catalog stars, fit failed), the run fails with `require_successful_pcc: true`. With `require_successful_pcc: false` HMS stretches the uncalibrated RGB instead.
 
 ### `pcc.source`
 
@@ -1937,17 +1911,6 @@ Photometric Color Calibration settings.
 
 **Path check:** Configured (non-empty) paths are checked in the parameter window, at run start, and by the runner before the first phase. If the path holds no Siril Gaia catalog, the default location is used when it has one (warning). Otherwise `pcc.source: auto` queries VizieR online (warning, needs internet); `pcc.source: siril` aborts the run.
 
-### `pcc.apply_attenuation`
-
-| Property | Value |
-|----------|-------|
-| **Type** | boolean |
-| **Default** | `false` |
-
-**Purpose:** Switches on an attenuation in deep shadows and bright highlights for a full 3×3 color matrix (apply mode `attenuated` instead of `linear`).
-
-**Currently without effect:** The current PCC fit determines only diagonal gains for R and B; they are always applied in mode `affine_diagonal` around the channel background, without this attenuation. The correction strength is controlled by `chroma_strength` and `k_max`.
-
 ### `pcc.background_neutralization_mode`
 
 | Property | Value |
@@ -2012,9 +1975,9 @@ Photometric Color Calibration settings.
 
 ## 19. HyperMetric Stretch
 
-VeraLux HyperMetric Stretch (HMS) is an optional final RGB stretch phase after PCC. It reads the PCC RGB result and writes `outputs/stacked_rgb_hms.fits` by default. HMS runs only after a successful PCC: with PCC off or failed, or without a WCS, the downstream chain ends before HMS and the output stays linear.
+VeraLux HyperMetric Stretch (HMS) is an optional final RGB stretch phase after PCC. It reads the PCC RGB result and writes `outputs/stacked_rgb_hms.fits` by default. Without a successful PCC (PCC off or failed, or no WCS) `require_successful_pcc` decides whether HMS is skipped (output stays linear) or stretches the uncalibrated RGB.
 
-**Caution:** `hypermetric_stretch.enabled` defaults to `true`. For OSC data HMS requires `astrometry.enabled` and `pcc.enabled`, otherwise the run aborts after MULTIBAND with `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC`. Since both are off by default, an OSC run with plain C++ defaults fails on this (see `pcc.enabled`).
+**Note:** `hypermetric_stretch.enabled` defaults to `true`, `pcc.enabled` and `astrometry.enabled` to `false`. An OSC run with plain C++ defaults therefore ends without HMS (HYPERMETRIC_STRETCH `skipped`, `reason: pcc_not_successful`, `pcc_reason: disabled`); the run does not abort (see `pcc.enabled`).
 
 | Key | Type | Default | Constraint |
 |-----|------|---------|------------|
@@ -2030,7 +1993,6 @@ VeraLux HyperMetric Stretch (HMS) is an optional final RGB stretch phase after P
 | `hypermetric_stretch.convergence_power` | number | `3.5` | 1.0 - 10.0 |
 | `hypermetric_stretch.log_d_mode` | string | `auto` | `auto`, `fixed` |
 | `hypermetric_stretch.fixed_log_d` | number | `2.0` | 0 - 7 |
-| `hypermetric_stretch.color_strategy` | string | `fixed` | `auto`, `fixed` |
 | `hypermetric_stretch.fixed_color_strategy` | number | `0.0` | -1 - 1 |
 | `hypermetric_stretch.color_grip` | number | `1.0` | 0 - 1 |
 | `hypermetric_stretch.shadow_convergence` | number | `0.0` | >= 0 |
@@ -2056,12 +2018,11 @@ VeraLux HyperMetric Stretch (HMS) is an optional final RGB stretch phase after P
 
 **Key meanings:**
 
-- `require_successful_pcc`: **currently without effect**. It is only read and stored; the downstream chain ends before HMS anyway when PCC is off or fails, and the preprocessing path skips HMS without a successful PCC. A resume of historical runs can start HMS directly with existing PCC artifacts (`outputs/stacked_rgb_pcc.fits`) via `--from-phase HYPERMETRIC_STRETCH`.
+- `require_successful_pcc`: decides what HMS does when PCC did not run or did not succeed (`pcc_reason`: `disabled`, `no_wcs`, `no_catalog_stars`, `fit_failed`). `true` (default) skips HMS (HYPERMETRIC_STRETCH `skipped`, `reason: pcc_not_successful` with `pcc_reason`) and the output stays linear; a disabled PCC leaves the downstream successful, an enabled PCC that fails fails the run. `false` stretches the uncalibrated RGB (`input_stage: without_pcc:<pcc_reason>` in the phase end), and a PCC failure is not fatal. The separate preprocessing path (`tile_compile_runner preprocess`) always skips HMS without a successful PCC. A resume of historical runs can start HMS directly with existing PCC artifacts (`outputs/stacked_rgb_pcc.fits`) via `--from-phase HYPERMETRIC_STRETCH`.
 - `sensor_profile` / `fallback_profile`: luminance weights with which VeraLux forms the luminance for anchor, log D and stretch from R, G and B. `fallback_profile` is evaluated only with `sensor_profile: auto` (accepted for compatibility, not in the schema enum). An unknown name in `sensor_profile` silently falls back to `rec709`, not to `fallback_profile`; an unknown name in `fallback_profile` likewise. The phase reports the chosen profile in `profile` and `profile_source`.
 - `adaptive_anchor`: adaptive VeraLux anchor from the luminance histogram; with `false` the statistical anchor from the 0.5 % percentile of the channels is used.
 - `target_bg`: target background for auto log D and the ready-to-use output scaling.
 - `protect_b` / `convergence_power`: VeraLux stretches the luminance with `(asinh(D·x + b) − asinh(b)) / (asinh(D + b) − asinh(b))`, `D = 10^logD`. `protect_b` is the `b` of this curve: it shifts the stretch away from the shadows and spares stars and bright areas; with `log_d_mode: auto` log D is solved for `protect_b` and `target_bg`. `convergence_power` controls the color convergence to white: after the stretch the color ratios of each pixel are mixed towards white with the weight `k = L^convergence_power` (L = stretched luminance); larger values keep colors further into the bright areas.
-- `color_strategy`: `auto` and `fixed` behave the same in the code: both take `fixed_color_strategy` (`auto` currently has no effect of its own).
 - `fixed_color_strategy`: only in `ready_to_use`; there the value `s` replaces `color_grip` and `shadow_convergence`: `s > 0` gives `color_grip = 1 − 0.6·s` (more per-channel stretch, less color preservation everywhere), `s < 0` gives `shadow_convergence = 3·|s|` with `color_grip = 1` (per-channel stretch mainly in the shadows). The default `0` matches the Python slider default and keeps the color ratios fully. No effect in `scientific`.
 - `color_grip`, `shadow_convergence`, `linear_expansion`: only in `scientific`. `color_grip` mixes the color-preserving result (weight `color_grip`) with the per-channel stretch (weight `1 − color_grip`). `shadow_convergence` multiplies `color_grip` per pixel by `L^shadow_convergence`: dark pixels go to the per-channel stretch, bright ones keep their color ratios; higher values extend the effect into the midtones, `0` switches it off. `linear_expansion` stretches the luminance linearly after the stretch so that the 0.001 percentile falls on 0 and the 99.999 percentile on 1, and mixes it in with this fraction.
 - `output_rgb`: file name of the stretched RGB output (not a color space): a relative name lies under `outputs/` of the run directory, an absolute path is used as is; empty is not allowed. `write_channels: true` also writes `hms_R.fit`, `hms_G.fit`, `hms_B.fit` to `outputs/`.
@@ -2109,9 +2070,9 @@ The default is the explicit `rec709` profile. Concrete VeraLux profile names can
 In the forward-drizzle pipeline the classic stacking step is a
 pass-through: the reconstructed image comes from FORWARD_DRIZZLE/MULTIBAND;
 no stack methods, sigma clips or cluster weightings are executed anymore.
-In the main run only the static defect map (`stacking.static_defect_map.*`)
-of this block acts; the per-frame cosmetic correction is read and validated
-there but not applied.
+In the main run the static defect map (`stacking.static_defect_map.*`) and
+the per-frame cosmetic correction (`stacking.per_frame_cosmetic_correction`)
+of this block act, both in NORMALIZATION before normalization.
 
 ### `stacking.per_frame_cosmetic_correction`
 
@@ -2120,9 +2081,11 @@ there but not applied.
 | **Type** | boolean |
 | **Default** | `false` |
 
-**Purpose:** Hot-pixel correction **per frame before the warp**: in every frame, after normalization and before PREWARP, single pixels more than `per_frame_cosmetic_correction_sigma` robust sigma above the median (OSC per Bayer position) are replaced from their surroundings.
+**Purpose:** Sigma-based hot-pixel correction **per frame before the warp**: in every frame, single pixels more than `per_frame_cosmetic_correction_sigma` robust sigma above the median (OSC per Bayer position) are replaced from their surroundings.
 
-**Preprocessing only:** Only the separate preprocessing pipeline (`tile_compile_runner preprocess`, section 23) has this step. The forward-drizzle main run (`tile_compile_runner reconstruct`) reads the value but does not apply it. For fixed hot and cold pixels in the main run use `stacking.static_defect_map`.
+**Main run:** In NORMALIZATION, after the static defect map and before normalization (CFA-aware for OSC); the result goes into the normalized-frame cache and so into everything read from it. The value is part of the sampling plan's defect identity; a resume with a changed value (or a changed sigma while it is on) is refused with `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION`, a new run from NORMALIZATION is needed.
+
+**Preprocessing:** The separate preprocessing pipeline (`tile_compile_runner preprocess`, section 23) applies it in its own prewarp. For fixed hot and cold pixels also use `stacking.static_defect_map`.
 
 ---
 
@@ -2134,7 +2097,7 @@ there but not applied.
 | **Minimum** | >0 |
 | **Default** | `5.0` |
 
-**Purpose:** MAD-sigma threshold for `stacking.per_frame_cosmetic_correction`; acts only when that is on, and only in `tile_compile_runner preprocess`. Lower values correct more pixels and can hit faint stars.
+**Purpose:** MAD-sigma threshold for `stacking.per_frame_cosmetic_correction`; acts only when that is on (in the main run and in `tile_compile_runner preprocess`). Lower values correct more pixels and can hit faint stars.
 
 **Recommendation:** `5.0` (often suitable for OSC/Seestar/DWARF).
 
@@ -2182,9 +2145,9 @@ resume with a changed map is refused
 frames, RGB input or a frame over `runtime_limits.memory_budget` give a
 `skipped_*` status without correction.
 
-**Recommendation:** Turn it on when fixed single pixels are visible; in the
-main run it is the only step for them (the per-frame cosmetic correction
-does not act there).
+**Recommendation:** Turn it on when fixed single pixels are visible; it
+catches hot and cold pixels fixed across the frames, the per-frame cosmetic
+correction (`stacking.per_frame_cosmetic_correction`) outliers per frame.
 
 ---
 
@@ -2392,7 +2355,7 @@ These defaults come from the preprocessing contract (`web_backend_cpp/src/servic
 | `rejection.low`, `rejection.high` | number | `3.0` | > 0 |
 | `stacking.normalization` | string | `addscale` | `addscale`, `background`, `median`, `none` |
 | `stacking.weighting` | string | `quality` | `quality`, `uniform` |
-| `stacking.per_frame_cosmetic_correction` | boolean | `false` | Hot-pixel correction per frame before PREWARP; acts only here, not in the main run (section 20) |
+| `stacking.per_frame_cosmetic_correction` | boolean | `false` | Hot-pixel correction per frame before PREWARP; acts here and in the main run (in NORMALIZATION, section 20) |
 | `stacking.per_frame_cosmetic_correction_sigma` | number | `5.0` | > 0 |
 
 ### Postprocess and HMS
@@ -2419,7 +2382,6 @@ HMS is enabled by default. Its detailed parameters match the normal Tile-Compile
 | `hypermetric_stretch.convergence_power` | number | `3.5` |
 | `hypermetric_stretch.log_d_mode` | string | `auto` |
 | `hypermetric_stretch.fixed_log_d` | number | `2.0` |
-| `hypermetric_stretch.color_strategy` | string | `fixed` |
 | `hypermetric_stretch.fixed_color_strategy` | number | `0.0` |
 | `hypermetric_stretch.color_grip` | number | `1.0` |
 | `hypermetric_stretch.shadow_convergence` | number | `0.0` |
@@ -2469,7 +2431,7 @@ This appendix provides a compact but explicit **runtime behavior** description f
 
 - `linearity.enabled`: enables linearity diagnostics in scan/early validation.
 - `linearity.max_frames`: sample size for linearity checks (tradeoff speed vs certainty).
-- `linearity.min_overall_linearity`: currently without effect (only written into the SCAN_INPUT event, not compared).
+- `linearity.min_overall_linearity`: minimum share of linear frames in the sample; below it a warning (no abort) and `below_min_overall_linearity` in the linearity artifact.
 - `linearity.strictness`: threshold preset for robust distribution and clipping diagnostics.
 - `calibration.use_bias`, `use_dark`, `use_flat`: activate master-frame correction stages.
 - `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: order of the sources (master first, otherwise directory first; the other one is the fallback).
@@ -2500,7 +2462,6 @@ This appendix provides a compact but explicit **runtime behavior** description f
 - `registration.model_prediction_max_residual_px`: limit for the median star residual of model-predicted warps; above it, or unmeasurable, the frame is dropped.
 - `registration.reject_shift_median_multiplier`: relative shift threshold scale from median shift.
 - `registration.reject_scale_min`, `reject_scale_max`: accepted similarity scale band.
-- `registration.max_blind_chain_depth`, `blind_chain_strong_anchor_cc`: no effect (only parsed and logged).
 - `registration.debayer_first`: OSC — allows the local refinement; no demosaicing step any more.
 - `dithering.enabled`: enables dither diagnostics output in registration artifacts.
 - `dithering.min_shift_px`: minimum shift relative to the reference frame to count as dither.
@@ -2614,7 +2575,7 @@ protected regions and produces dark pixels/chroma fringing at star edges.
 - `astrometry.astap_bin`: ASTAP executable path.
 - `astrometry.astap_data_dir`: ASTAP star catalog/data path.
 - `astrometry.search_radius`: blind vs constrained solve radius.
-- `pcc.enabled`: enables photometric color calibration (needs a WCS; required for OSC with HMS).
+- `pcc.enabled`: enables photometric color calibration (needs a WCS; without it `hypermetric_stretch.require_successful_pcc` decides about HMS).
 - `pcc.source`: catalog/provider selection (`auto`: local Siril Gaia, VizieR Gaia DR3, VizieR APASS DR9).
 - `pcc.mag_limit`, `mag_bright_limit`: star selection magnitude limits.
 - `pcc.aperture_radius_px`, `annulus_inner_px`, `annulus_outer_px`: photometric aperture geometry.
@@ -2625,20 +2586,19 @@ protected regions and produces dark pixels/chroma fringing at star edges.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive radius controls.
 - `pcc.siril_catalog_dir`: local Siril catalog path override.
 - `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optional PCC apply/background-neutralization controls.
-- `pcc.apply_attenuation`: currently without effect (the PCC fit yields only diagonal gains, applied without attenuation).
-- `hypermetric_stretch.enabled`: enables VeraLux HyperMetric Stretch after PCC (default on; for OSC only with `astrometry.enabled` and `pcc.enabled`, otherwise abort).
-- `hypermetric_stretch.require_successful_pcc`: currently without effect; HMS runs only after a successful PCC anyway.
+- `hypermetric_stretch.enabled`: enables VeraLux HyperMetric Stretch after PCC (default on; without a successful PCC `require_successful_pcc` decides).
+- `hypermetric_stretch.require_successful_pcc`: `true` skips HMS without a successful PCC (an enabled PCC that fails fails the run), `false` stretches the uncalibrated RGB and a PCC failure is not fatal.
 - `hypermetric_stretch.mode`: `ready_to_use` with final scaling/soft clip or `scientific` (same hyperbolic stretch, without the ready-to-use polish).
 - `hypermetric_stretch.sensor_profile`, `fallback_profile`: VeraLux luminance weights (`fallback_profile` only with `sensor_profile: auto`).
 - `hypermetric_stretch.adaptive_anchor`, `target_bg`, `protect_b`, `convergence_power`: anchor, background target, and stretch controls.
 - `hypermetric_stretch.params_from_pre_denoise`: HMS first stretches the pre-denoise state - the image as HMS would get it with every denoise pass off - and applies its derived parameters to the denoised image: input normalization, black-point anchor, `log D`, the channel floors, the scale and the midtone that pins the background to `target_bg`. The denoise passes then lower the noise only, not how bright the sky, the noise and the stars come out. Why: ready_to_use's output scaling places each channel floor a shared margin below its sky; the margin is bounded by the widest channel's sky-to-minimum span and so follows the extremes of the channel noise. Less noise narrows it, the sky lands lower before the MTF, and the MTF lifts it more steeply. Measured on IC434 (2026-11-22, chroma only, `auto`): margin -9 %, midtone 0.151 -> 0.137, visible luma noise +12 %, stars +2 % wider; with the switch: luma noise x1.000, star FWHM +-0 %. **Pre-denoise state:** the state right before the chroma pass at `post_pcc` (after PCC and the speckle suppressor). The post-stack passes (`luma_denoise`, `chroma_denoise` at `post_stack_linear`) run before BGE/PCC; their change (delta, after - before) is kept and taken out with PCC's linear part: BGE subtracts a background per channel, PCC is linear plus offsets in its `affine_diagonal` and `linear` modes, so the state = PCC output - J * delta. Not possible in the `attenuated` modes (`pre_denoise_post_stack: pcc_apply_nonlinear`); the reference then compensates only the chroma pass at `post_pcc`. For a PCC resume the delta is kept as `outputs/post_stack_denoise_delta_R.fit` (`luma_denoise` alone: one plane, the same in R, G, B) or `_{R,G,B}.fit`; every run of the post-stack passes removes older files. No effect without the pre-denoise state; HYPERMETRIC_STRETCH `phase_end` names the reason in `params_from_pre_denoise` (`used`, `disabled`, `denoise_inactive`, `denoise_not_applied`, `post_stack_denoise_not_compensated`, `reference_missing`, `reference_stretch_failed`, `reference_size_mismatch`), how the post-stack passes were taken out in `pre_denoise_post_stack` (`compensated`, `none`, `delta_missing`, `pcc_apply_nonlinear`, `delta_size_mismatch`, `from_saved_reference`) and the source in `params_source` (`pre_denoise_reference` | `image`). For a HYPERMETRIC_STRETCH-only resume the state is kept as `outputs/pcc_predenoise_{R,G,B}.fit`; every PCC run removes older files. The web UI's HMS preview uses these files too when they exist (opt out with `params_from_pre_denoise: false` in the preview parameters; diagnostic `params_source`). `color_cast_correction` and `local_contrast` (when on) still read the denoised image. Replaces `anchor_from_reference` (renamed on load), which took over only the anchor and had no effect on real data. Default: `true` (since 2026-11-23; no effect without a denoise pass).
 - `hypermetric_stretch.log_d_mode`, `fixed_log_d`: automatic or fixed stretch strength.
-- `hypermetric_stretch.color_strategy`, `fixed_color_strategy`, `color_grip`, `shadow_convergence`: color strategy and hybrid grip controls (`color_strategy: auto` acts like `fixed`; `fixed_color_strategy` only in `ready_to_use`, `color_grip`/`shadow_convergence` only in `scientific`).
+- `hypermetric_stretch.fixed_color_strategy`, `color_grip`, `shadow_convergence`: color strategy and hybrid grip controls (`fixed_color_strategy` only in `ready_to_use`, `color_grip`/`shadow_convergence` only in `scientific`).
 - `hypermetric_stretch.linear_expansion`: scientific-mode-only linear expansion.
 - `hypermetric_stretch.highlight_ceiling_percentile`: percentile ceiling (instead of the true max pixel) for ready_to_use's highlight-protection scale; lower than 100 trades bounded clipping for more contrast, without moving the target_bg-pinned background.
 - `hypermetric_stretch.write_channels`, `output_rgb`: HMS output controls.
 - `annotation.enabled`, `annotation.output`, `annotation.max_width`, `annotation.bright_stars`, `annotation.faint_stars`, `annotation.object_catalog_dir`: annotated JPEG preview after HMS (objects, brightest and faintest verified stars, image data panel); needs a WCS, never fails the run (section 21).
-- `stacking.per_frame_cosmetic_correction`, `per_frame_cosmetic_correction_sigma`: per-frame hot-pixel correction, only in `tile_compile_runner preprocess`.
+- `stacking.per_frame_cosmetic_correction`, `per_frame_cosmetic_correction_sigma`: sigma-based per-frame hot-pixel correction, in the main run in NORMALIZATION before normalization and in `tile_compile_runner preprocess`.
 - `stacking.static_defect_map.*`: static defect map in CFA sensor space (main run).
 - `runtime_limits.parallel_workers`: upper bound for worker threads.
 - `runtime_limits.memory_budget`: start value of the reconstruction's memory budget (grows in 1 GiB steps when needed); does not cap the number of workers.

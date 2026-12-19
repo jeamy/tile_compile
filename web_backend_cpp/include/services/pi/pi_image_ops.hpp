@@ -55,4 +55,21 @@ cv::Mat apply_dehaze(const cv::Mat& img, double amount);
 double clamp_param(double val, double lo, double hi);
 nlohmann::json validate_op(const nlohmann::json& op);
 
+// Luminance and saturation statistics of a float working image (CV_32F,
+// values in [0,1]), sampled on a 4-pixel grid. Defaults apply to an empty or
+// non-float image.
+struct LiveImageStats {
+    double p10_luma = 0.05;
+    double median_luma = 0.25;
+    double p90_luma = 0.60;
+    double mean_saturation = 0.35;
+};
+LiveImageStats compute_live_image_stats(const cv::Mat& image);
+
+// Initial levels parameters derived from the image for the levels dialog.
+// mode "levels": black = p10/2, white = p90 + 0.15, gamma 1.
+// mode "black_point": a raised black point below the 10th percentile, white 1,
+// gamma 1 (only the darkest pixels are clipped to black).
+nlohmann::json suggest_levels_params(const cv::Mat& image, const std::string& mode);
+
 } // namespace tile_compile::pi

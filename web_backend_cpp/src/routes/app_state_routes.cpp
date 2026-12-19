@@ -87,12 +87,24 @@ void register_app_state_routes(CrowApp& app,
         nlohmann::json current_run = nlohmann::json::object();
         if (!current_run_id.empty()) {
             const auto job = latest_run_job(state->job_store, current_run_id);
-            std::string alt_runs_dir = current_run_dir_hint;
-            if (alt_runs_dir.empty() && job && job->data.is_object()) {
-                alt_runs_dir = job->data.value("runs_dir", "");
-            }
             try {
-                auto run_dir    = rt.resolve_run_dir(current_run_id, alt_runs_dir);
+                // current_run_dir names the run directory itself (set-current,
+                // resume), not a runs root: passing it to resolve_run_dir as
+                // alt_runs_dir looked for <run_dir>/<run_id>, failed for runs
+                // outside runs_dir and dropped run_dir and the event-log status
+                // from the answer (only the latest job's state was left).
+                fs::path run_dir;
+                if (!current_run_dir_hint.empty()) {
+                    const auto hinted = rt.resolve_input_path(fs::path(current_run_dir_hint), true);
+                    std::error_code dir_ec;
+                    if (hinted.status == PathStatus::ok && fs::is_directory(hinted.path, dir_ec) && !dir_ec)
+                        run_dir = hinted.path;
+                }
+                if (run_dir.empty()) {
+                    std::string alt_runs_dir;
+                    if (job && job->data.is_object()) alt_runs_dir = job->data.value("runs_dir", "");
+                    run_dir = rt.resolve_run_dir(current_run_id, alt_runs_dir);
+                }
                 auto run_status = read_run_status(run_dir);
                 apply_job_state_to_run_status(run_status, job);
                 apply_runtime_liveness_to_run_status(run_status, job, rt.runner_exe, current_run_id, run_dir.string());

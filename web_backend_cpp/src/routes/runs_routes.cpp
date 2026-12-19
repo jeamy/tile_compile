@@ -1447,6 +1447,7 @@ void register_runs_routes(CrowApp& app,
                     {
                         std::lock_guard<std::mutex> lk(state->state_mutex);
                         state->current_run_id = current_run_id;
+                        state->current_run_dir.clear();
                     }
 
                     fs::path input_dir = fs::path(queue[i].value("input_dir", ""));
@@ -1653,6 +1654,8 @@ void register_runs_routes(CrowApp& app,
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
             state->current_run_id = effective_run_id;
+            // A run dir of an earlier set-current/resume must not stand for this run.
+            state->current_run_dir.clear();
             state->active_config_revision_id = revision_id;
         }
         state->ui_event_store.push(
@@ -2058,6 +2061,7 @@ void register_runs_routes(CrowApp& app,
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
             state->current_run_id = run_id;
+            state->current_run_dir = run_dir.string();
         }
         state->ui_event_store.push(
             "run.resume",

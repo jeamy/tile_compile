@@ -167,7 +167,7 @@ Non-linearly stretches the linear RGB stack into the visually displayable range.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `require_successful_pcc` | Only run HMS if PCC was successful | `true` |
+| `require_successful_pcc` | Main run: `true` skips HMS without a successful PCC, `false` stretches the uncalibrated RGB; Raw Stack always skips HMS without a successful PCC | `true` |
 | `mode` | Operating mode: `ready_to_use` (visual) or `scientific` | `ready_to_use` |
 | `sensor_profile` | Color profile for luminance weights (e.g. `rec709`, `veralux`) | `rec709` |
 | `fallback_profile` | Fallback if `sensor_profile` is not found | `rec709` |
@@ -176,7 +176,6 @@ Non-linearly stretches the linear RGB stack into the visually displayable range.
 | `protect_b` | Protection factor for the blue channel (color balance) | `6.0` |
 | `convergence_power` | Convergence exponent of the stretch curve | `3.5` |
 | `log_d_mode` | How to determine the Log-D value: `auto` or `fixed` | `auto` |
-| `color_strategy` | Color strategy: `fixed` or `adaptive` | `fixed` |
 | `color_grip` | Color saturation strength (0 = neutral) | `1.0` |
 | `output_rgb` | Output filename in the `outputs/` folder | `stacked_rgb_hms.fits` |
 
@@ -325,4 +324,4 @@ The normal Run Monitor (`run-monitor.html`) detects the URL parameter `preproces
 - **No Tile Processing**: Tile grid, tile reconstruction, synthetic frames, and state clustering are not started. Raw Stack produces a simple stacked frame, not a tile-reconstructed one.
 - **Manual Frame Overrides**: The data model is prepared. The interactive frame table with per-frame override is a next development step.
 - **Dark Auto-Select**: Recommended when the dark folder contains frames with very different exposure times. For homogeneous darks, a simple folder without auto-select is sufficient.
-- **HMS and PCC**: HMS uses `require_successful_pcc: true` by default. If PCC fails (no WCS, no reference stars), HMS is marked as `skipped`. This value can be set to `false` in the Parameter Editor to run HMS independently of PCC.
+- **HMS and PCC**: If PCC fails (no WCS, no reference stars), Raw Stack marks HMS as `skipped` (`missing_successful_astrometry` or `missing_successful_pcc`), regardless of `require_successful_pcc`. The switch acts only in the main run: there HMS stretches the uncalibrated RGB with `false`.

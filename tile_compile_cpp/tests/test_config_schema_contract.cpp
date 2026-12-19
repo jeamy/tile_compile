@@ -119,6 +119,14 @@ TEST_CASE("validation: astrometry.search_radius, bge polynomial order, common ov
   CHECK_THROWS_AS(
       parse(data, "luma_denoise:\n  wavelet:\n    boost: -0.5\n").validate(),
       ValidationError);
+  // bge.autobge ranges hold for every bge.method, not only autobge/auto.
+  for (const char *method : {"none", "classic", "autobge"}) {
+    INFO(method);
+    CHECK_THROWS_AS(parse(data, std::string("bge:\n  method: ") + method +
+                                    "\n  autobge:\n    poly_degree: 9\n")
+                        .validate(),
+                    ValidationError);
+  }
 }
 
 TEST_CASE("to_yaml writes luma_denoise.wavelet.boost, so a saved config keeps it") {

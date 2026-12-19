@@ -45,6 +45,33 @@ int main(int argc, char** argv) {
         expect_equal(app_state["_http_status"].get<long>(), 200L, "app state status");
         expect_equal(app_state["project"]["current_run_id"].get<std::string>(), "set_current_run", "project current run");
         expect_equal(app_state["run"]["current"]["run_id"].get<std::string>(), "set_current_run", "run current run");
+
+        // A run outside runs_dir, made current with its run directory (the run
+        // history does that; resume records it too). app/state must resolve
+        // that directory itself -- it used to look for <run_dir>/<run_id>,
+        // fail, and answer without run_dir and without the event-log status.
+        // The events end like a resumed run's (run_end with resume_from and
+        // status final_image_ready, no resume_end).
+        const std::string ext_events =
+            nlohmann::json({{"ts", "2026-12-19T21:09:48.457Z"}, {"type", "phase_start"}, {"phase_name", "HYPERMETRIC_STRETCH"}}).dump() + "\n" +
+            nlohmann::json({{"ts", "2026-12-19T21:09:51.069Z"}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"}, {"status", "ok"}}).dump() + "\n" +
+            nlohmann::json({{"ts", "2026-12-19T21:09:51.069Z"}, {"type", "downstream_end"}, {"status", "ok"}, {"success", true}}).dump() + "\n" +
+            nlohmann::json({{"ts", "2026-12-19T21:09:52.080Z"}, {"type", "run_end"}, {"resume_from", "BGE"},
+                            {"status", "final_image_ready"}, {"success", true}}).dump() + "\n";
+        harness.make_file("external_runs/ext_current_run/config.yaml", "data:\n  color_mode: OSC\n");
+        const auto ext_log = harness.make_file("external_runs/ext_current_run/logs/run_events.jsonl", ext_events);
+        const std::string ext_dir = ext_log.parent_path().parent_path().string();
+        const auto ext_set = harness.post_json("/api/runs/ext_current_run/set-current", {{"run_dir", ext_dir}});
+        expect_equal(ext_set["_http_status"].get<long>(), 200L, "external set current status");
+        const auto ext_state = harness.get_json("/api/app/state");
+        const auto& ext_current = ext_state["run"]["current"];
+        expect_equal(ext_current["run_id"].get<std::string>(), "ext_current_run", "external current run id");
+        expect_true(ext_current.contains("run_dir") && ext_current["run_dir"].is_string(), "external current run_dir present");
+        // app/state answers the normalized (weakly canonical) path.
+        expect_equal(ext_current["run_dir"].get<std::string>(),
+                     std::filesystem::weakly_canonical(std::filesystem::path(ext_dir)).string(),
+                     "external current run_dir");
+        expect_equal(ext_current["status"].get<std::string>(), "completed", "external current status from run_end");
     } catch (const std::exception& e) {
         harness.stop();
         std::fprintf(stderr, "%s\n", e.what());

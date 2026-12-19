@@ -1357,6 +1357,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
   // The caller emits phase_start(HYPERMETRIC_STRETCH) so the phase event is
   // recorded exactly once for both the PCC fall-through and the resume
   // entry.
+  std::string hms_input_stage = "pcc";
   auto run_hms_phase = [&]() -> int {
     if (!cfg.hypermetric_stretch.enabled) return 0;
     core::EventEmitter hms_emitter;
@@ -1460,7 +1461,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     hms_emitter.phase_end(
         run_id, Phase::HYPERMETRIC_STRETCH, "ok",
         {{"annotation", annotation_json},
-         {"input_stage", "pcc"},
+         {"input_stage", hms_input_stage},
          {"output_rgb", hms_rgb_path.string()},
          {"profile", hms_diag.profile},
          {"profile_source", hms_diag.profile_source},
@@ -1798,6 +1799,30 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     core::EventEmitter emitter;
     emitter.phase_start(run_id, Phase::PCC, "PCC", log_file);
 
+    // PCC did not run or did not succeed. hypermetric_stretch.
+    // require_successful_pcc decides: true skips HMS (and the annotated
+    // preview inside it) with the reason, false stretches the uncalibrated
+    // RGB. Returns false when the stretch itself failed.
+    auto hms_without_pcc = [&](const std::string &pcc_reason) -> bool {
+      if (!cfg.hypermetric_stretch.enabled) return true;
+      core::EventEmitter skip_emitter;
+      skip_emitter.phase_start(run_id, Phase::HYPERMETRIC_STRETCH,
+                               "HYPERMETRIC_STRETCH", log_file);
+      if (cfg.hypermetric_stretch.require_successful_pcc) {
+        skip_emitter.phase_end(run_id, Phase::HYPERMETRIC_STRETCH, "skipped",
+                               {{"reason", "pcc_not_successful"},
+                                {"pcc_reason", pcc_reason}},
+                               log_file);
+        return true;
+      }
+      pcc_cfg = tile_compile::runner::to_astrometry_pcc_config(cfg.pcc);
+      if (!load_pcc_masks_for_rgb(Phase::HYPERMETRIC_STRETCH)) return false;
+      hms_input_stage = "without_pcc:" + pcc_reason;
+      return run_hms_phase() == 0;
+    };
+    // A failed PCC fails the downstream only when HMS needs it.
+    const bool pcc_failure_fatal = cfg.hypermetric_stretch.require_successful_pcc;
+
     out_hdr = rgb.header;
     if (have_wcs) {
       inject_wcs_keywords(out_hdr, wcs);
@@ -1808,6 +1833,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                         {{"reason", "disabled"},
                          {"input_rgb", pcc_input_rgb_path.string()}},
                         log_file);
+      if (!hms_without_pcc("disabled")) return 1;
       core::emit_event("downstream_end", run_id,
                        {{"success", true}, {"status", "ok"}}, log_file);
       return 0;
@@ -1818,12 +1844,13 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                         {{"reason", "no_wcs"},
                          {"input_rgb", pcc_input_rgb_path.string()}},
                         log_file);
+      if (!hms_without_pcc("no_wcs")) return 1;
       core::emit_event("downstream_end", run_id,
-                       {{"success", false},
+                       {{"success", !pcc_failure_fatal},
                         {"status", "no_wcs"},
                         {"error", "no valid WCS solution available for PCC"}},
                        log_file);
-      return 1;
+      return pcc_failure_fatal ? 1 : 0;
     }
 
     // Step times of the PCC phase, reported in phase_end as timing_seconds
@@ -1853,15 +1880,16 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                          {"source", source},
                          {"input_rgb", pcc_input_rgb_path.string()}},
                         log_file);
+      if (!hms_without_pcc("no_catalog_stars")) return 1;
       core::emit_event(
           "downstream_end", run_id,
-          {{"success", false},
+          {{"success", !pcc_failure_fatal},
            {"status", "no_catalog_stars"},
            {"error", "PCC catalog query returned no stars"},
            {"search_radius_deg", search_r},
            {"source", used_source}},
           log_file);
-      return 1;
+      return pcc_failure_fatal ? 1 : 0;
     }
 
     pcc_cfg = tile_compile::runner::to_astrometry_pcc_config(cfg.pcc);
@@ -1918,15 +1946,16 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                          {"source", used_source},
                          {"input_rgb", pcc_input_rgb_path.string()}},
                         log_file);
+      if (!hms_without_pcc("fit_failed")) return 1;
       core::emit_event("downstream_end", run_id,
-                       {{"success", false},
+                       {{"success", !pcc_failure_fatal},
                         {"status", "fit_failed"},
                         {"error", result.error_message},
                         {"residual_rms", result.residual_rms},
                         {"stars_matched", result.n_stars_matched},
                         {"stars_used", result.n_stars_used}},
                        log_file);
-      return 1;
+      return pcc_failure_fatal ? 1 : 0;
     }
 
     // The pre-denoise state: what HMS would get with every denoise pass off,

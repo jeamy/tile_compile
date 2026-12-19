@@ -104,7 +104,6 @@ void validate_preprocessing_config(const nlohmann::json& cfg) {
     const double convergence = number_at(hms, "convergence_power", 0.0);
     if (convergence < 1.0 || convergence > 10.0) throw std::runtime_error("preprocessing.hypermetric_stretch.convergence_power must be in [1,10]");
     if (!one_of(hms.value("log_d_mode", ""), {"auto", "fixed"})) throw std::runtime_error("preprocessing.hypermetric_stretch.log_d_mode must be auto or fixed");
-    if (!one_of(hms.value("color_strategy", ""), {"auto", "fixed"})) throw std::runtime_error("preprocessing.hypermetric_stretch.color_strategy must be auto or fixed");
     const double grip = number_at(hms, "color_grip", -1.0);
     if (grip < 0.0 || grip > 1.0) throw std::runtime_error("preprocessing.hypermetric_stretch.color_grip must be in [0,1]");
     if (hms.value("output_rgb", std::string()).empty()) throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb must not be empty");

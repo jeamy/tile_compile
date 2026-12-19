@@ -288,7 +288,6 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
         cfg.convergence_power = value<float>(params, "convergence_power", cfg.convergence_power);
         cfg.log_d_mode = value<std::string>(params, "log_d_mode", cfg.log_d_mode);
         cfg.fixed_log_d = value<float>(params, "fixed_log_d", cfg.fixed_log_d);
-        cfg.color_strategy = value<std::string>(params, "color_strategy", cfg.color_strategy);
         cfg.fixed_color_strategy = value<float>(params, "fixed_color_strategy", cfg.fixed_color_strategy);
         cfg.color_grip = value<float>(params, "color_grip", cfg.color_grip);
         cfg.shadow_convergence = value<float>(params, "shadow_convergence", cfg.shadow_convergence);
@@ -326,8 +325,6 @@ HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::jso
             invalid_enum("mode", cfg.mode, "ready_to_use or scientific");
         if (cfg.log_d_mode != "auto" && cfg.log_d_mode != "fixed")
             invalid_enum("log_d_mode", cfg.log_d_mode, "auto or fixed");
-        if (cfg.color_strategy != "auto" && cfg.color_strategy != "fixed")
-            invalid_enum("color_strategy", cfg.color_strategy, "auto or fixed");
         invalid_number("target_bg", cfg.target_bg, .05f, .5f);
         invalid_number("protect_b", cfg.protect_b, .1f, 15.f);
         invalid_number("convergence_power", cfg.convergence_power, 1.f, 10.f);

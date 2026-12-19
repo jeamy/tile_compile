@@ -207,9 +207,6 @@ void validate(const Config& config) {
       config.hypermetric_stretch.fixed_log_d > 7.0f) {
     throw ValidationError("preprocessing.hypermetric_stretch.fixed_log_d must be in [0,7]");
   }
-  if (!one_of(config.hypermetric_stretch.color_strategy, {"auto", "fixed"})) {
-    throw ValidationError("preprocessing.hypermetric_stretch.color_strategy must be auto or fixed");
-  }
   if (config.hypermetric_stretch.fixed_color_strategy < -1.0f ||
       config.hypermetric_stretch.fixed_color_strategy > 1.0f) {
     throw ValidationError("preprocessing.hypermetric_stretch.fixed_color_strategy must be in [-1,1]");

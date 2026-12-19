@@ -94,7 +94,6 @@ struct HyperMetricStretchConfig {
   float convergence_power = 3.5f;
   std::string log_d_mode = "auto";
   float fixed_log_d = 2.0f;
-  std::string color_strategy = "fixed";
   float fixed_color_strategy = 0.0f;
   float color_grip = 1.0f;
   float shadow_convergence = 0.0f;

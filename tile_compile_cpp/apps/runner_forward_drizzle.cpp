@@ -279,6 +279,17 @@ void check_same_static_defect_map(const config::Config &orig,
         "STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION: stacking.static_defect_map "
         "differs from the original run; it is applied before normalization, so "
         "a new run from NORMALIZATION is required");
+  // stacking.per_frame_cosmetic_correction is applied in the same place.
+  if (orig.stacking.per_frame_cosmetic_correction !=
+          cur.stacking.per_frame_cosmetic_correction ||
+      (cur.stacking.per_frame_cosmetic_correction &&
+       orig.stacking.per_frame_cosmetic_correction_sigma !=
+           cur.stacking.per_frame_cosmetic_correction_sigma))
+    throw std::runtime_error(
+        "PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION: "
+        "stacking.per_frame_cosmetic_correction differs from the original run; "
+        "it is applied before normalization, so a new run from NORMALIZATION "
+        "is required");
   // calibration.sensor_pattern changes the calibrated frames themselves
   // (subtracted in SCAN_INPUT), and "calibration" is an allowed resume
   // section as well: a changed pattern setting needs a new run.
@@ -1419,9 +1430,9 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     }
 
     if (final_image_available && downstream_requested) {
-      if (sampling.color_mode == ColorMode::OSC && cfg.hypermetric_stretch.enabled &&
-          (!cfg.pcc.enabled || !cfg.astrometry.enabled))
-        throw std::runtime_error("FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC");
+      // HMS without a successful PCC is decided downstream by
+      // hypermetric_stretch.require_successful_pcc (skip or stretch anyway);
+      // the run no longer aborts here after the whole reconstruction.
       begin(Phase::STACKING);
       write_forward_downstream_inputs(dir,sampling,drizzle,&emitter,run_id,&log);
       end({{"mode","forward_drizzle_pass_through"},

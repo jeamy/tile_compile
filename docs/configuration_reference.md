@@ -16,7 +16,8 @@ Diese Dokumentation beschreibt alle Konfigurationsoptionen für `tile_compile.ya
 - `reconstruction.clipping.min_fraction`, `min_n_eff` und `guard_fallback` entfernt: das Schritt-8-Veto des alten Pfads ist nicht Teil des v2-Kernels. Der Kernel hat kein nachgelagertes Veto: ohne Quellbeitrag bleibt ein Pixel unbelegt, unterhalb von `drizzle.min_clip_contributors` Kandidaten wird ungeclippt gewichtet gemittelt, sonst der gewichtete Mittelwert der Sigma-Clip-Ueberlebenden verwendet. Die Legacy-Migration entfernt die Keys mit Warnung.
 - `bge.fit.robust_loss` und `bge.fit.huber_delta` sind als Benutzerparameter dokumentiert und konfigurierbar.
 - `bge.min_valid_sample_fraction_for_apply` und `bge.min_valid_samples_for_apply` sind als kanalweise BGE-Apply-Grenzwerte dokumentiert.
-- PCC-Dokumentation umfasst die aktiven Stabilitäts- und Apply-Parameter (`max_condition_number`, `max_residual_rms`, `apply_attenuation`, `chroma_strength`, `k_max`).
+- PCC-Dokumentation umfasst die aktiven Stabilitäts- und Apply-Parameter (`max_condition_number`, `max_residual_rms`, `chroma_strength`, `k_max`).
+- `registration.max_blind_chain_depth`, `registration.blind_chain_strong_anchor_cc`, `pcc.apply_attenuation` und `hypermetric_stretch.color_strategy` entfernt (19.12.2026): Schalter ohne Wirkung (keine Blind-Chain geht tiefer als einen Schritt, der PCC-Fit ist immer diagonal, `color_strategy: auto` nahm ebenfalls `fixed_color_strategy`). Die Legacy-Migration entfernt die Keys mit Warnung.
 - `bge.tile_weight_lambda_structure` ist auf den aktuellen Default `1.0` abgeglichen.
 - Die Classic-/AQMH-Stacking-Parameter wurden entfernt; `stacking.common_overlap_required_fraction` lebt als `reconstruction.common_overlap_required_fraction` weiter (§1, §14).
 
@@ -72,6 +73,7 @@ Konfiguration. Semantische Methoden-Selektoren werden fail-closed abgelehnt.
 | `runtime_limits.tile_analysis_max_factor_vs_stack`, `runtime_limits.tile_reconstruction_diagnostics` | entfernt |
 | `stacking.method`, `stacking.sigma_clip.*`, `stacking.cluster_quality_weighting.*`, `stacking.output_stretch`, `stacking.tile_common_valid_min_fraction`, `stacking.cosmetic_correction*` | entfernt (STACKING ist Pass-Through) |
 | `registration.prewarp_interpolation`, `registration.pre_debayer_method` | entfernt (2026-11-23): gelesen, aber nie weitergegeben; der Prewarp interpoliert immer `cubic`, kein Demosaicing-Schritt las die Methode |
+| `registration.max_blind_chain_depth`, `registration.blind_chain_strong_anchor_cc`, `pcc.apply_attenuation`, `hypermetric_stretch.color_strategy` | entfernt (2026-12-19): ohne Wirkung; keine Blind-Chain geht tiefer als einen Schritt, der PCC-Fit ist immer diagonal (die gedämpfte Anwendung lief nie), `color_strategy: auto` nahm ebenfalls `fixed_color_strategy` |
 | `hypermetric_stretch.large_scale_contrast` | entfernt (2026-12-13): mit `amount` 2 brannte er den M42-Kern in den Clip (42 % der zentralen 500×500 px bei ≥ 98 % des Kanalmaximums) und legte bei IC 434 einen Hof um Alnitak |
 
 **Zugeordnete (migrierte) Schluessel:**
@@ -224,7 +226,7 @@ Linearitätsdiagnostik der Input-Frames. Die Prüfung sucht Hinweise auf nichtli
 
 **Zweck:** Schwelle für den Anteil der als linear beurteilten Frames der Stichprobe (`overall_linearity`).
 
-**Derzeit ohne Wirkung:** Der Runner schreibt den Wert nur zusammen mit `overall_linearity` in das SCAN_INPUT-Ereignis und vergleicht die beiden nicht. Eine Warnung entsteht, sobald ein einzelner Frame der Stichprobe auffällt, unabhängig von dieser Schwelle; kein Frame wird verworfen.
+**Verhalten:** Liegt `overall_linearity` unter diesem Wert, gibt der Lauf eine Warnung aus (kein Abbruch) und schreibt `below_min_overall_linearity: true` in das Linearitäts-Artefakt; die Daten wirken als Ganzes nicht linear (gestreckte oder komprimierte Frames?). Die einzeln als nicht linear erkannten Frames werden unabhängig von dieser Schwelle verworfen. Liegt der Anteil darüber, entsteht nur dann eine Warnung, wenn einzelne Frames auffallen.
 
 ---
 
@@ -393,7 +395,7 @@ Das Muster jedes korrigierten Abschnitts wird von jedem seiner kalibrierten Fram
 
 **Resume:** Ein Resume, dessen `calibration.sensor_pattern` vom ursprünglichen Lauf abweicht, wird abgelehnt (`SENSOR_PATTERN_REQUIRES_NEW_RUN`); das Muster steckt in den kalibrierten Frames. Nur `tile_compile_runner reconstruct` wendet es an, nicht der getrennte Befehl `preprocess`.
 
-**Zusammenspiel:** Mit Dark wird das Muster nach der Dark gemessen und entfernt damit auch deren eigenes Pixelrauschen. In maskierten Objekten bleibt das Sensormuster. Hotpixel bleiben überwiegend Sache der Dark und von `stacking.static_defect_map` (`stacking.per_frame_cosmetic_correction` wirkt nur im getrennten Befehl `preprocess`).
+**Zusammenspiel:** Mit Dark wird das Muster nach der Dark gemessen und entfernt damit auch deren eigenes Pixelrauschen. In maskierten Objekten bleibt das Sensormuster. Hotpixel bleiben überwiegend Sache der Dark und von `stacking.static_defect_map` (`stacking.per_frame_cosmetic_correction` korrigiert zusätzlich Ausreißer je Frame in NORMALIZATION).
 
 **Wann es nicht hilft:** geführte Sitzungen ohne Drift oder mit nur wenigen Pixeln Dithering (der Bewegungstest lehnt ab), kurze Sitzungen (zu wenige Frames: das Rauschen der Schätzung übersteigt das Muster), Felder, die ein Objekt größer als die Drift ausfüllt.
 
@@ -510,7 +512,7 @@ Auf `false` setzen, um die Sternpaar-Stufe für eine strengere Fallback-Politik 
 
 **Hinweis (Strict v3.3.9):** Für das strikte Profil `registration.enable_star_pair_fallback: false` setzen.
 
-**Keine Warp-Verkettung:** Eine zeitliche Verkettung `i→(i-1)→ref` gibt es in der aktuellen Registrierung nicht (`temporal_chain_transforms_enabled=false` in der Diagnose); nicht registrierte Frames werden direkt gegen die Referenz gerettet (siehe `registration.max_blind_chain_depth`).
+**Keine Warp-Verkettung:** Eine zeitliche Verkettung `i→(i-1)→ref` gibt es in der aktuellen Registrierung nicht (`temporal_chain_transforms_enabled=false` in der Diagnose); nicht registrierte Frames werden direkt gegen die Referenz gerettet: unabhängig per Seeded-ECC gegen den Master-Referenzframe, danach Rückfall auf Astrometrie bzw. das globale Transformationsmodell.
 
 ---
 
@@ -713,34 +715,6 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 ----
 
-### `registration.max_blind_chain_depth`
-
-| Eigenschaft | Wert |
-|-------------|------|
-| **Typ** | integer |
-| **Minimum** | 0 |
-| **Maximum** | 100 |
-| **Default** | `0` |
-
-**Ohne Wirkung:** Historischer Parameter der deaktivierten Blind-Chain-Rescue. Er wird weiterhin geparst, validiert und serialisiert, damit bestehende Konfigurationen gültig bleiben, ändert die Registrierung mit der aktuellen Strategie `independent_global_consensus_v2` aber nicht (sie verkettet keine Frames). `0` wird weiterhin als `clamp(N/10, 12, 50)` aufgelöst und im Artefakt protokolliert.
-
-**Fallback-Verhalten:** Ungeloeste Frames werden nicht ueber Kettentiefe gerettet. Sie werden unabhaengig per Seeded-ECC direkt gegen den Master-Referenzframe validiert und fallen danach auf Astrometrie bzw. das globale Transformationsmodell zurueck.
-
-----
-
-### `registration.blind_chain_strong_anchor_cc`
-
-| Eigenschaft | Wert |
-|-------------|------|
-| **Typ** | number |
-| **Minimum** | 0.01 |
-| **Maximum** | 0.5 |
-| **Default** | `0.08` |
-
-**Ohne Wirkung:** Historische CC-Schwelle für starke Blind-Chain-Anker. Der Wert wird weiterhin geparst, validiert und protokolliert, die Anker-Beförderung, die ihn las, ist in `independent_global_consensus_v2` aber abgeschaltet; er ändert die Registrierung nicht.
-
-----
-
 ### `registration.use_astrometry`
 
 | Eigenschaft | Wert |
@@ -861,7 +835,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 Optionale, **chroma-selektive** Denoise-Erweiterung für OSC-Daten. Idee: Luminanz/Struktur möglichst erhalten, Farbrauschen primär in Cb/Cr (oder äquivalenten Opponent-Kanälen) reduzieren.
 
-> Hinweis: Wirkt nur im OSC-Pfad. Standardmäßig deaktiviert (`enabled: false`) -- die folgenden Beispiele zeigen es aktiviert. `apply_stage` wählt genau eine Stelle: auf dem finalen linearen RGB-Stack vor BGE/PCC (`post_stack_linear`) oder nach der photometrischen Farbkalibrierung (`post_pcc`). `post_pcc` fängt Chroma-Rauschen ab, das durch die PCC-Matrix-Verstärkung neu entsteht, und ist der Default unter den `apply_stage`-Werten. Mit `post_pcc` läuft der Pass nur, wenn PCC läuft: Ist `pcc.enabled` aus oder fehlt ein WCS, endet die Downstream-Strecke vor dem Chroma-Pass, und das Bild bleibt ohne Chroma-Denoise. Die Schalter `enabled` gelten nur mit `mode: manual` (`auto` ignoriert sie, `off` überstimmt sie).
+> Hinweis: Wirkt nur im OSC-Pfad. Standardmäßig deaktiviert (`enabled: false`) -- die folgenden Beispiele zeigen es aktiviert. `apply_stage` wählt genau eine Stelle: auf dem finalen linearen RGB-Stack vor BGE/PCC (`post_stack_linear`) oder nach der photometrischen Farbkalibrierung (`post_pcc`). `post_pcc` fängt Chroma-Rauschen ab, das durch die PCC-Matrix-Verstärkung neu entsteht, und ist der Default unter den `apply_stage`-Werten. Mit `post_pcc` läuft der Pass nur, wenn PCC läuft: Ist `pcc.enabled` aus oder fehlt ein WCS, läuft der Chroma-Pass nicht, und das Bild bleibt ohne Chroma-Denoise. Die Schalter `enabled` gelten nur mit `mode: manual` (`auto` ignoriert sie, `off` überstimmt sie).
 
 ```yaml
 chroma_denoise:
@@ -1364,7 +1338,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Bereich** | `0 – 3000` |
 | **Default** | `0` |
 
-**Hinweis:** Die Bereichsprüfungen der `bge.autobge.*`-Werte laufen nur bei `bge.method: autobge` oder `auto`; mit `none`/`classic` werden Werte außerhalb des Bereichs ohne Meldung angenommen.
+**Hinweis:** Die Bereichsprüfungen der `bge.autobge.*`-Werte laufen für jede `bge.method`; ein Wert außerhalb des Bereichs wird auch mit `none`/`classic` abgelehnt.
 
 **Zweck:** Anzahl der AutoBGE-Sample-Punkte. `0` = automatische Berechnung anhand der Bildgröße (ca. 1 Punkt pro 800 downsampled Pixel, begrenzt auf 200–3000). Höhere Werte = dichtere Abtastung, langsamere Verarbeitung. Empfohlen: `0` (auto) für die meisten Fälle, `800–1500` für große Bilder mit komplexen Gradienten.
 
@@ -1521,7 +1495,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Typ** | array von Polygonen |
 | **Default** | `[]` |
 
-**Zweck:** Manuelle Ausschlussflächen für die AutoBGE-Stichprobe in normierten Bildkoordinaten. Jedes Polygon ist eine Liste von mindestens 3 Punkten `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`; ein Polygon mit weniger Punkten lehnt die Validierung ab (bei `bge.method: autobge`/`auto`). Nur bei `autobge` und `auto` verwendet. Pixel innerhalb eines Polygons liefern keine Hintergrund-Stichproben (z. B. ausgedehnter Nebel, den die automatische Maske nicht erfasst). Das Modell selbst wird weiterhin auf das ganze Bild angewandt.
+**Zweck:** Manuelle Ausschlussflächen für die AutoBGE-Stichprobe in normierten Bildkoordinaten. Jedes Polygon ist eine Liste von mindestens 3 Punkten `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`; ein Polygon mit weniger Punkten lehnt die Validierung ab (bei jeder `bge.method`). Nur bei `autobge` und `auto` verwendet. Pixel innerhalb eines Polygons liefern keine Hintergrund-Stichproben (z. B. ausgedehnter Nebel, den die automatische Maske nicht erfasst). Das Modell selbst wird weiterhin auf das ganze Bild angewandt.
 
 ### `bge.tile_weight_lambda_structure`
 
@@ -1848,7 +1822,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 
 **Implementationshinweis:** PCC liest keine Tile-Metriken; die frühere tile-basierte Sterngewichtung (v3.3.6) gibt es in der Single-Method-Pipeline nicht mehr. Tile-Daten der Rekonstruktion nutzt nur `bge.method: classic`.
 
-**Ablauf:** PCC läuft nach ASTROMETRY und BGE und braucht ein WCS. Ist `pcc.enabled` aus oder fehlt ein WCS, endet die Downstream-Strecke vor PCC: HYPERMETRIC_STRETCH und ein `chroma_denoise` mit `apply_stage: post_pcc` laufen dann ebenfalls nicht.
+**Ablauf:** PCC läuft nach ASTROMETRY und BGE und braucht ein WCS. Ist `pcc.enabled` aus oder fehlt ein WCS, wird PCC übersprungen, und ein `chroma_denoise` mit `apply_stage: post_pcc` läuft nicht. Ob HYPERMETRIC_STRETCH ohne erfolgreiche PCC läuft, entscheidet `hypermetric_stretch.require_successful_pcc`.
 
 ### `pcc.enabled`
 
@@ -1857,9 +1831,9 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Aktiviert photometrische Farbkalibrierung (PCC). Die Aperturphotometrie der Sterne im gestackten Bild wird mit Katalogfarben (Gaia/APASS) verglichen; daraus folgen Kanalverstärkungen für R und B relativ zu G. PCC braucht ein gültiges WCS (`astrometry.enabled`); ohne WCS endet die Phase mit einem Fehler.
+**Zweck:** Aktiviert photometrische Farbkalibrierung (PCC). Die Aperturphotometrie der Sterne im gestackten Bild wird mit Katalogfarben (Gaia/APASS) verglichen; daraus folgen Kanalverstärkungen für R und B relativ zu G. PCC braucht ein gültiges WCS (`astrometry.enabled`); ohne WCS endet die Phase als `skipped` (`no_wcs`), und `hypermetric_stretch.require_successful_pcc` entscheidet, ob der Lauf scheitert.
 
-**Achtung, Defaults:** Mit den C++-Defaults (`hypermetric_stretch.enabled: true`, `pcc.enabled: false`, `astrometry.enabled: false`) bricht ein OSC-Lauf nach MULTIBAND mit `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC` ab: Für OSC-Daten verlangt HMS, dass `astrometry.enabled` und `pcc.enabled` an sind. Entweder beide einschalten oder `hypermetric_stretch.enabled: false` setzen.
+**Hinweis, Defaults:** Mit den C++-Defaults (`hypermetric_stretch.enabled: true`, `hypermetric_stretch.require_successful_pcc: true`, `pcc.enabled: false`, `astrometry.enabled: false`) läuft ein OSC-Lauf durch, aber ohne PCC und ohne HMS: HYPERMETRIC_STRETCH wird mit `reason: pcc_not_successful`, `pcc_reason: disabled` übersprungen, die Ausgabe bleibt linear. Für ein kalibriertes, gestrecktes Bild `astrometry.enabled` und `pcc.enabled` einschalten; ist PCC eingeschaltet und scheitert (kein WCS, keine Katalogsterne, Fit gescheitert), scheitert der Lauf bei `require_successful_pcc: true`. Mit `require_successful_pcc: false` streckt HMS stattdessen das unkalibrierte RGB.
 
 ---
 
@@ -2007,17 +1981,6 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 
 **Pfadprüfung:** Konfigurierte (nicht leere) Pfade werden im Parameterfenster, beim Run-Start und vom Runner vor der ersten Phase geprüft. Enthält der Pfad keinen Siril-Gaia-Katalog, wird der Standardpfad verwendet, falls dort einer liegt (Warnung). Sonst: `pcc.source: auto` fragt VizieR online ab (Warnung, Internet nötig); `pcc.source: siril` bricht den Run ab.
 
-### `pcc.apply_attenuation`
-
-| Eigenschaft | Wert |
-|-------------|------|
-| **Typ** | boolean |
-| **Default** | `false` |
-
-**Zweck:** Schaltet eine Dämpfung in tiefen Schatten und hellen Highlights für eine volle 3×3-Farbmatrix ein (Apply-Modus `attenuated` statt `linear`).
-
-**Derzeit ohne Wirkung:** Der aktuelle PCC-Fit bestimmt nur diagonale Verstärkungen für R und B; diese werden immer im Modus `affine_diagonal` um den Kanalhintergrund angewandt, ohne diese Dämpfung. Die Korrekturstärke steuern `chroma_strength` und `k_max`.
-
 ### `pcc.background_neutralization_mode`
 
 | Eigenschaft | Wert |
@@ -2091,9 +2054,9 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Aktiviert die HMS-Phase nach PCC: Sie streckt das lineare PCC-Ergebnis und schreibt es nach `output_rgb`. Bei `false` wird die Phase übersprungen und die Ausgabe bleibt linear. HMS läuft nur nach erfolgreicher PCC.
+**Zweck:** Aktiviert die HMS-Phase nach PCC: Sie streckt das lineare PCC-Ergebnis und schreibt es nach `output_rgb`. Bei `false` wird die Phase übersprungen und die Ausgabe bleibt linear. Ohne erfolgreiche PCC entscheidet `require_successful_pcc`, ob HMS übersprungen wird oder das unkalibrierte RGB streckt.
 
-**Achtung:** Für OSC-Daten verlangt HMS `astrometry.enabled` und `pcc.enabled`, sonst bricht der Lauf nach MULTIBAND mit `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC` ab. Da `pcc.enabled` und `astrometry.enabled` per Default aus sind, scheitert ein OSC-Lauf mit reinen C++-Defaults daran (siehe `pcc.enabled`).
+**Hinweis:** Da `pcc.enabled` und `astrometry.enabled` per Default aus sind, endet ein OSC-Lauf mit reinen C++-Defaults ohne HMS (HYPERMETRIC_STRETCH `skipped`, `reason: pcc_not_successful`, `pcc_reason: disabled`); der Lauf bricht nicht ab (siehe `pcc.enabled`).
 
 ### `hypermetric_stretch.require_successful_pcc`
 
@@ -2102,9 +2065,12 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Soll HMS von unkalibrierten Farben fernhalten.
+**Zweck:** Entscheidet, was HMS tut, wenn PCC nicht lief oder nicht gelang (`pcc_reason`: `disabled`, `no_wcs`, `no_catalog_stars`, `fit_failed`).
 
-**Derzeit ohne Wirkung:** Der Schalter wird nur gelesen und gespeichert. Unabhängig davon endet die Downstream-Strecke vor HMS, wenn PCC aus ist oder scheitert, und der Preprocessing-Pfad überspringt HMS ohne erfolgreiche PCC; `false` ändert daran nichts. Beim Resume historischer Runs kann HMS mit vorhandenen PCC-Artefakten (`outputs/stacked_rgb_pcc.fits`) direkt über `--from-phase HYPERMETRIC_STRETCH` gestartet werden.
+- `true` (Default): HMS wird übersprungen (HYPERMETRIC_STRETCH `skipped`, `reason: pcc_not_successful` mit `pcc_reason`), die Ausgabe bleibt linear. War PCC abgeschaltet (`disabled`), bleibt der Downstream erfolgreich; ist PCC eingeschaltet und scheitert, scheitert der Lauf.
+- `false`: HMS streckt das unkalibrierte RGB (`input_stage: without_pcc:<pcc_reason>` im Phasenende); ein Scheitern der PCC lässt den Lauf dann nicht scheitern.
+
+Der getrennte Preprocessing-Pfad (`tile_compile_runner preprocess`) überspringt HMS ohne erfolgreiche PCC immer. Beim Resume historischer Runs kann HMS mit vorhandenen PCC-Artefakten (`outputs/stacked_rgb_pcc.fits`) direkt über `--from-phase HYPERMETRIC_STRETCH` gestartet werden.
 
 ### `hypermetric_stretch.mode`
 
@@ -2209,14 +2175,13 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 
 **Zweck:** `auto` berechnet LogD aus dem VeraLux-AutoSolver. `fixed` verwendet `fixed_log_d`.
 
-### `hypermetric_stretch.color_strategy`, `hypermetric_stretch.fixed_color_strategy`
+### `hypermetric_stretch.fixed_color_strategy`
 
 | Key | Typ | Default | Constraint |
 |-----|-----|---------|------------|
-| `hypermetric_stretch.color_strategy` | string | `fixed` | `auto`, `fixed` |
 | `hypermetric_stretch.fixed_color_strategy` | number | `0.0` | -1 – 1 |
 
-**Zweck:** Steuert die VeraLux-GUI-Farbstrategie. Im Code verhalten sich `auto` und `fixed` gleich: beide nehmen `fixed_color_strategy` (`auto` hat derzeit keine eigene Wirkung). Die Strategie wirkt nur in `mode: ready_to_use`; dort ersetzt der Wert `s = fixed_color_strategy` `color_grip` und `shadow_convergence`: `s > 0` ergibt `color_grip = 1 − 0,6·s` (mehr kanalweiser Stretch, weniger Farberhalt überall), `s < 0` ergibt `shadow_convergence = 3·|s|` bei `color_grip = 1` (kanalweiser Stretch vor allem in den Schatten). Der Default `0` entspricht dem Python-Slider-Default und erhält die Farbverhältnisse vollständig. In `scientific` ohne Wirkung.
+**Zweck:** Steuert die VeraLux-GUI-Farbstrategie (der frühere Schalter `color_strategy` ist entfernt; die Legacy-Migration streicht ihn mit Warnung). Die Strategie wirkt nur in `mode: ready_to_use`; dort ersetzt der Wert `s = fixed_color_strategy` `color_grip` und `shadow_convergence`: `s > 0` ergibt `color_grip = 1 − 0,6·s` (mehr kanalweiser Stretch, weniger Farberhalt überall), `s < 0` ergibt `shadow_convergence = 3·|s|` bei `color_grip = 1` (kanalweiser Stretch vor allem in den Schatten). Der Default `0` entspricht dem Python-Slider-Default und erhält die Farbverhältnisse vollständig. In `scientific` ohne Wirkung.
 
 ### `hypermetric_stretch.color_grip`, `hypermetric_stretch.shadow_convergence`, `hypermetric_stretch.linear_expansion`
 
@@ -2269,9 +2234,10 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 Der klassische Stacking-Schritt ist in der Forward-Drizzle-Pipeline ein
 Pass-Through: das rekonstruierte Bild stammt aus FORWARD_DRIZZLE/MULTIBAND;
 es werden keine Stack-Methoden, Sigma-Clips oder Cluster-Gewichtungen mehr
-ausgeführt. Im Hauptlauf wirkt aus diesem Block nur die statische Defektkarte
-(`stacking.static_defect_map.*`); die Per-Frame-Kosmetik wird dort gelesen und
-validiert, aber nicht angewandt.
+ausgeführt. Im Hauptlauf wirken aus diesem Block die statische Defektkarte
+(`stacking.static_defect_map.*`) und die Per-Frame-Kosmetik
+(`stacking.per_frame_cosmetic_correction`), beide in NORMALIZATION vor der
+Normalisierung.
 
 ### `stacking.per_frame_cosmetic_correction`
 
@@ -2280,9 +2246,11 @@ validiert, aber nicht angewandt.
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Hotpixel-Korrektur **pro Frame vor dem Warp**: Ersetzt in jedem Frame nach der Normalisierung und vor PREWARP Einzelpixel, die mehr als `per_frame_cosmetic_correction_sigma` robuste Sigma über dem Median liegen (OSC je Bayer-Position), durch ihre Umgebung.
+**Zweck:** Sigma-basierte Hotpixel-Korrektur **pro Frame vor dem Warp**: Ersetzt in jedem Frame Einzelpixel, die mehr als `per_frame_cosmetic_correction_sigma` robuste Sigma über dem Median liegen (OSC je Bayer-Position), durch ihre Umgebung.
 
-**Nur im Preprocessing:** Diesen Schritt hat nur die getrennte Preprocessing-Pipeline (`tile_compile_runner preprocess`, Abschnitt 23). Der Forward-Drizzle-Hauptlauf (`tile_compile_runner reconstruct`) liest den Wert, wendet ihn aber nicht an. Für fixe Hot- und Cold-Pixel im Hauptlauf `stacking.static_defect_map` verwenden.
+**Hauptlauf:** In NORMALIZATION nach der statischen Defektkarte und vor der Normalisierung (OSC CFA-bewusst); das Ergebnis geht in den Cache der normalisierten Frames und damit in alles, was daraus liest. Der Wert gehört zur Defekt-Identität des Sampling-Plans; ein Resume mit geändertem Wert (oder geändertem Sigma bei eingeschalteter Korrektur) wird mit `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION` abgelehnt, nötig ist ein neuer Lauf ab NORMALIZATION.
+
+**Preprocessing:** Die getrennte Preprocessing-Pipeline (`tile_compile_runner preprocess`, Abschnitt 23) wendet sie in ihrem eigenen Prewarp an. Für fixe Hot- und Cold-Pixel zusätzlich `stacking.static_defect_map` verwenden.
 
 ---
 
@@ -2294,7 +2262,7 @@ validiert, aber nicht angewandt.
 | **Minimum** | >0 |
 | **Default** | `5.0` |
 
-**Zweck:** Schwellwert (MAD-Sigma) für `stacking.per_frame_cosmetic_correction`; wirkt nur, wenn diese an ist, und nur in `tile_compile_runner preprocess`. Niedrigere Werte korrigieren mehr Pixel und können schwache Sterne treffen.
+**Zweck:** Schwellwert (MAD-Sigma) für `stacking.per_frame_cosmetic_correction`; wirkt nur, wenn diese an ist (im Hauptlauf und in `tile_compile_runner preprocess`). Niedrigere Werte korrigieren mehr Pixel und können schwache Sterne treffen.
 
 **Empfehlung:** `5.0` (OSC/Seestar/DWARF: typischerweise passend).
 
@@ -2341,8 +2309,9 @@ Normalisierungs-Cache ein. Ein Resume mit geaenderter Karte wird abgelehnt
 Pilotframes, RGB-Eingang oder ein Frame ueber `runtime_limits.memory_budget`
 fuehren zu einem `skipped_*`-Status ohne Korrektur.
 
-**Empfehlung:** Bei sichtbaren fixen Einzelpixeln einschalten; im Hauptlauf
-ist sie der einzige Schritt dafür (die Per-Frame-Kosmetik wirkt dort nicht).
+**Empfehlung:** Bei sichtbaren fixen Einzelpixeln einschalten; sie erfasst
+fixe Hot- und Cold-Pixel über die Frames hinweg, die Per-Frame-Kosmetik
+(`stacking.per_frame_cosmetic_correction`) dagegen Ausreißer je Frame.
 
 ---
 
@@ -2637,7 +2606,7 @@ pcc:
 
 # HyperMetric Stretch
 hypermetric_stretch:
-  enabled: false                 # Default true; für OSC nur mit astrometry + pcc
+  enabled: false                 # Default true; ohne erfolgreiche PCC entscheidet require_successful_pcc
   require_successful_pcc: true
   mode: ready_to_use
   sensor_profile: rec709
@@ -2648,7 +2617,6 @@ hypermetric_stretch:
   convergence_power: 3.5
   log_d_mode: auto
   fixed_log_d: 2.0
-  color_strategy: fixed
   fixed_color_strategy: 0.0
   color_grip: 1.0
   shadow_convergence: 0.0
@@ -2656,7 +2624,7 @@ hypermetric_stretch:
   write_channels: false
   output_rgb: stacked_rgb_hms.fits
 
-# Stacking (Per-Frame-Kosmetik wirkt nur in `preprocess`; STACKING ist Pass-Through)
+# Stacking (Per-Frame-Kosmetik wirkt in NORMALIZATION und in `preprocess`; STACKING ist Pass-Through)
 stacking:
   per_frame_cosmetic_correction: false
   per_frame_cosmetic_correction_sigma: 5.0
@@ -2691,7 +2659,7 @@ Die Datei `tile_compile.yaml` im Repository enthält eine **Beispiel-/Szenario-K
 | `runtime_limits.parallel_workers` | `8` | `4` | Mehr Worker |
 | `runtime_limits.memory_budget` | `16384` | `512` | Größeres Speicherbudget |
 
-Die Tabelle ist eine Auswahl: Die Datei weicht in vielen weiteren Werten von den C++-Defaults ab, u. a. bei der Dark-Auswahl (`dark_auto_select: false`, Toleranzen 10 % / 5 °C), `dithering`, `registration.transform_model: affine`, `chroma_denoise`, `bge` (`method: auto`, Autotune), `pcc` (an, `source: siril`), `astrometry.enabled: true` und `hypermetric_stretch` (Sensorprofil, festes log D). Sie setzt auch `stacking.per_frame_cosmetic_correction: true`, das im Hauptlauf ohne Wirkung ist (§20).
+Die Tabelle ist eine Auswahl: Die Datei weicht in vielen weiteren Werten von den C++-Defaults ab, u. a. bei der Dark-Auswahl (`dark_auto_select: false`, Toleranzen 10 % / 5 °C), `dithering`, `registration.transform_model: affine`, `chroma_denoise`, `bge` (`method: auto`, Autotune), `pcc` (an, `source: siril`), `astrometry.enabled: true` und `hypermetric_stretch` (Sensorprofil, festes log D). Sie setzt auch `stacking.per_frame_cosmetic_correction: true` (Hotpixel-Korrektur je Frame in NORMALIZATION, §20).
 
 ### Schema-Validierung
 
@@ -2776,7 +2744,7 @@ Diese Defaults stammen aus dem Preprocessing-Vertrag (`web_backend_cpp/src/servi
 | `rejection.low`, `rejection.high` | number | `3.0` | > 0 |
 | `stacking.normalization` | string | `addscale` | `addscale`, `background`, `median`, `none` |
 | `stacking.weighting` | string | `quality` | `quality`, `uniform` |
-| `stacking.per_frame_cosmetic_correction` | boolean | `false` | Hotpixel-Korrektur je Frame vor PREWARP; wirkt nur hier, nicht im Hauptlauf (§20) |
+| `stacking.per_frame_cosmetic_correction` | boolean | `false` | Hotpixel-Korrektur je Frame vor PREWARP; wirkt hier und im Hauptlauf (in NORMALIZATION, §20) |
 | `stacking.per_frame_cosmetic_correction_sigma` | number | `5.0` | > 0 |
 
 ### Postprocess und HMS
@@ -2803,7 +2771,6 @@ HMS ist per Default aktiv. Die Detailparameter entsprechen dem normalen Tile-Com
 | `hypermetric_stretch.convergence_power` | number | `3.5` |
 | `hypermetric_stretch.log_d_mode` | string | `auto` |
 | `hypermetric_stretch.fixed_log_d` | number | `2.0` |
-| `hypermetric_stretch.color_strategy` | string | `fixed` |
 | `hypermetric_stretch.fixed_color_strategy` | number | `0.0` |
 | `hypermetric_stretch.color_grip` | number | `1.0` |
 | `hypermetric_stretch.shadow_convergence` | number | `0.0` |
@@ -2853,7 +2820,7 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 
 - `linearity.enabled`: aktiviert Linearitätsdiagnostik in Scan/Frühvalidierung.
 - `linearity.max_frames`: Stichprobengröße der Linearitätsprüfung (Speed vs. Sicherheit).
-- `linearity.min_overall_linearity`: derzeit ohne Wirkung (wird nur ins SCAN_INPUT-Ereignis geschrieben, nicht verglichen).
+- `linearity.min_overall_linearity`: Mindestanteil linearer Frames der Stichprobe; darunter Warnung (kein Abbruch) und `below_min_overall_linearity` im Linearitäts-Artefakt.
 - `linearity.strictness`: Schwellenpreset für robuste Verteilungs- und Clippingdiagnostik.
 - `calibration.use_bias`, `use_dark`, `use_flat`: schaltet jeweilige Master-Kalibrierstufe ein.
 - `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: Reihenfolge der Quellen (Master zuerst, sonst Verzeichnis zuerst; die jeweils andere ist Ersatz).
@@ -2884,7 +2851,6 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 - `registration.model_prediction_max_residual_px`: Grenze für den Median-Sternfehler modell-vorhergesagter Warps; darüber oder unmessbar fällt der Frame weg.
 - `registration.reject_shift_median_multiplier`: relativer Shift-Schwellwert zur Median-Shift.
 - `registration.reject_scale_min`, `reject_scale_max`: erlaubtes Similarity-Scale-Band.
-- `registration.max_blind_chain_depth`, `blind_chain_strong_anchor_cc`: ohne Wirkung (nur noch geparst und protokolliert).
 - `registration.debayer_first`: OSC — erlaubt die lokale Feinregistrierung; kein Demosaicing-Schritt mehr.
 - `dithering.enabled`: aktiviert Dither-Diagnostik im Registration-Artefakt.
 - `dithering.min_shift_px`: Mindest-Shift gegenüber dem Referenz-Frame, um als Dither zu zählen.
@@ -2997,7 +2963,7 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `astrometry.astap_bin`: Pfad zur ASTAP-Binary.
 - `astrometry.astap_data_dir`: Pfad zu ASTAP-Katalogdaten.
 - `astrometry.search_radius`: Blind-Solve vs. eingeschränkter Suchradius.
-- `pcc.enabled`: aktiviert photometrische Farbkalibrierung (braucht WCS; für OSC mit HMS Pflicht).
+- `pcc.enabled`: aktiviert photometrische Farbkalibrierung (braucht WCS; ohne sie entscheidet `hypermetric_stretch.require_successful_pcc` über HMS).
 - `pcc.source`: Katalog-/Provider-Auswahl (`auto`: lokaler Siril-Gaia, VizieR Gaia DR3, VizieR APASS DR9).
 - `pcc.mag_limit`, `mag_bright_limit`: Magnitudengrenzen für Sternselektion.
 - `pcc.aperture_radius_px`, `annulus_inner_px`, `annulus_outer_px`: Photometrie-Aperturgeometrie.
@@ -3008,21 +2974,20 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive Radiussteuerung.
 - `pcc.siril_catalog_dir`: optionaler lokaler Siril-Katalogpfad.
 - `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
-- `pcc.apply_attenuation`: derzeit ohne Wirkung (der PCC-Fit liefert nur diagonale Verstärkungen, die ohne Dämpfung angewandt werden).
-- `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC (Default an; für OSC nur mit `astrometry.enabled` und `pcc.enabled`, sonst Abbruch).
-- `hypermetric_stretch.require_successful_pcc`: derzeit ohne Wirkung; HMS läuft ohnehin nur nach erfolgreicher PCC.
+- `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC (Default an; ohne erfolgreiche PCC entscheidet `require_successful_pcc`).
+- `hypermetric_stretch.require_successful_pcc`: `true` überspringt HMS ohne erfolgreiche PCC (eine eingeschaltete, gescheiterte PCC lässt den Lauf scheitern), `false` streckt das unkalibrierte RGB, und ein PCC-Fehler ist nicht fatal.
 - `hypermetric_stretch.mode`: `ready_to_use` mit finalem Scaling/Soft-Clip oder `scientific` (gleicher hyperbolischer Stretch, ohne Ready-to-Use-Polish).
 - `hypermetric_stretch.sensor_profile`, `fallback_profile`: Luminanzgewichte für VeraLux (`fallback_profile` nur bei `sensor_profile: auto`).
 - `hypermetric_stretch.adaptive_anchor`: adaptiver Histogramm-Anchor statt statistischem 0,5-%-Perzentil-Anker.
 - `hypermetric_stretch.target_bg`: Zielhintergrund fuer Auto-LogD und Ready-to-Use-Scaling.
 - `hypermetric_stretch.protect_b`, `convergence_power`: VeraLux-Stretch- und Farbkonvergenzparameter.
 - `hypermetric_stretch.log_d_mode`, `fixed_log_d`: automatische oder fixe Stretch-Stärke.
-- `hypermetric_stretch.color_strategy`, `fixed_color_strategy`, `color_grip`, `shadow_convergence`: Farbstrategie und Hybrid-Grip-Parameter (`color_strategy: auto` wirkt wie `fixed`; `fixed_color_strategy` nur in `ready_to_use`, `color_grip`/`shadow_convergence` nur in `scientific`).
+- `hypermetric_stretch.fixed_color_strategy`, `color_grip`, `shadow_convergence`: Farbstrategie und Hybrid-Grip-Parameter (`fixed_color_strategy` nur in `ready_to_use`, `color_grip`/`shadow_convergence` nur in `scientific`).
 - `hypermetric_stretch.linear_expansion`: nur in `mode: scientific` wirksame lineare Expansion.
 - `hypermetric_stretch.highlight_ceiling_percentile`: Perzentil-Ceiling (statt des tatsächlichen Max-Pixels) für den Highlight-Schutz in `ready_to_use`; niedriger als 100 tauscht begrenztes Clipping gegen mehr Kontrast, ohne den an `target_bg` gepinnten Hintergrund zu bewegen.
 - `hypermetric_stretch.write_channels`, `output_rgb`: HMS-Ausgabeoptionen.
 - `annotation.enabled`, `annotation.output`, `annotation.max_width`, `annotation.bright_stars`, `annotation.faint_stars`, `annotation.object_catalog_dir`: beschriftete JPEG-Vorschau nach HMS (Objekte, hellste und schwächste verifizierte Sterne, Panel mit Bilddaten); braucht ein WCS, lässt den Lauf nie scheitern (Abschnitt 21).
-- `stacking.per_frame_cosmetic_correction`, `per_frame_cosmetic_correction_sigma`: Hotpixel-Korrektur je Frame, nur in `tile_compile_runner preprocess`.
+- `stacking.per_frame_cosmetic_correction`, `per_frame_cosmetic_correction_sigma`: sigma-basierte Hotpixel-Korrektur je Frame, im Hauptlauf in NORMALIZATION vor der Normalisierung und in `tile_compile_runner preprocess`.
 - `stacking.static_defect_map.*`: statische Defektkarte im CFA-Sensorraum (Hauptlauf).
 - `runtime_limits.parallel_workers`: Obergrenze für Worker-Threads.
 - `runtime_limits.memory_budget`: Startwert des Speicherbudgets der Rekonstruktion (wächst bei Bedarf in 1-GiB-Schritten); begrenzt nicht die Zahl der Worker.

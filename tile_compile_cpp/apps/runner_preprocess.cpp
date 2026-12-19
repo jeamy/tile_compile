@@ -384,7 +384,6 @@ prep::Config parse_preprocessing_config(const json& j) {
         json_float(p, "annulus_outer_fwhm_mult", cfg.pcc.annulus_outer_fwhm_mult);
     cfg.pcc.min_aperture_px = json_float(p, "min_aperture_px", cfg.pcc.min_aperture_px);
     cfg.pcc.siril_catalog_dir = json_string(p, "siril_catalog_dir", cfg.pcc.siril_catalog_dir);
-    cfg.pcc.apply_attenuation = json_bool(p, "apply_attenuation", cfg.pcc.apply_attenuation);
     cfg.pcc.chroma_strength = json_float(p, "chroma_strength", cfg.pcc.chroma_strength);
     cfg.pcc.k_max = json_float(p, "k_max", cfg.pcc.k_max);
     cfg.pcc.background_neutralization_mode =
@@ -416,8 +415,6 @@ prep::Config parse_preprocessing_config(const json& j) {
         json_string(h, "log_d_mode", cfg.hypermetric_stretch.log_d_mode);
     cfg.hypermetric_stretch.fixed_log_d =
         json_float(h, "fixed_log_d", cfg.hypermetric_stretch.fixed_log_d);
-    cfg.hypermetric_stretch.color_strategy =
-        json_string(h, "color_strategy", cfg.hypermetric_stretch.color_strategy);
     cfg.hypermetric_stretch.fixed_color_strategy =
         json_float(h, "fixed_color_strategy", cfg.hypermetric_stretch.fixed_color_strategy);
     cfg.hypermetric_stretch.color_grip =
@@ -549,7 +546,6 @@ json config_to_json(const prep::Config& cfg) {
           {"convergence_power", cfg.hypermetric_stretch.convergence_power},
           {"log_d_mode", cfg.hypermetric_stretch.log_d_mode},
           {"fixed_log_d", cfg.hypermetric_stretch.fixed_log_d},
-          {"color_strategy", cfg.hypermetric_stretch.color_strategy},
           {"fixed_color_strategy", cfg.hypermetric_stretch.fixed_color_strategy},
           {"color_grip", cfg.hypermetric_stretch.color_grip},
           {"shadow_convergence", cfg.hypermetric_stretch.shadow_convergence},
@@ -1704,7 +1700,6 @@ PreprocessPostprocessResult run_preprocess_postprocess(
         hms_cfg.convergence_power = cfg.hypermetric_stretch.convergence_power;
         hms_cfg.log_d_mode = cfg.hypermetric_stretch.log_d_mode;
         hms_cfg.fixed_log_d = cfg.hypermetric_stretch.fixed_log_d;
-        hms_cfg.color_strategy = cfg.hypermetric_stretch.color_strategy;
         hms_cfg.fixed_color_strategy = cfg.hypermetric_stretch.fixed_color_strategy;
         hms_cfg.color_grip = cfg.hypermetric_stretch.color_grip;
         hms_cfg.shadow_convergence = cfg.hypermetric_stretch.shadow_convergence;

@@ -69,8 +69,6 @@ registration:
   reject_scale_max: 1.08
   auto_engine: true
   auto_engine_rotation_threshold_deg: 0.05
-  max_blind_chain_depth: 0
-  blind_chain_strong_anchor_cc: 0.05
   use_astrometry: true
   enable_local_background_subtraction: false
   star_shift_radius_px: 200
@@ -235,7 +233,6 @@ pcc:
   annulus_outer_fwhm_mult: 5
   min_aperture_px: 4
   siril_catalog_dir: /media/data/Astro/siril_catalog
-  apply_attenuation: true
   chroma_strength: 1
   k_max: 2.4
   highlight_protection: auto
@@ -256,7 +253,6 @@ hypermetric_stretch:
   convergence_power: 4
   log_d_mode: fixed
   fixed_log_d: 3.5
-  color_strategy: fixed
   fixed_color_strategy: 0
   color_grip: 1
   shadow_convergence: 0

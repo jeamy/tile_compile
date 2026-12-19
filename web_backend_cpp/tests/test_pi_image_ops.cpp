@@ -135,10 +135,10 @@ int main() {
             // G channel should be reduced
             EXPECT(channel_mean(result, 1) < channel_mean(green_img, 1),
                    "rmgreen strength=1.0 reduces green channel");
-            // G should be reduced by min(B,R)*strength = 50*1.0 = 50
+            // SCNR average neutral: G is limited to (R+B)/2 = 50
             cv::Scalar s = cv::mean(result);
-            EXPECT_NEAR(s[1], 200.0 - 50.0, 2.0,
-                        "rmgreen: G reduced by min(B,R)*strength");
+            EXPECT_NEAR(s[1], 50.0, 1.0,
+                        "rmgreen: G limited to (R+B)/2");
         }
 
         // --- clahe ---
@@ -431,6 +431,117 @@ int main() {
             EXPECT(ld_res.success, "32-bit a-trous luma denoise succeeds on CV_32FC3");
             EXPECT(luma_at(ld_res.image, 48, 48) > star_y_in * 0.92f,
                    "32-bit a-trous luma denoise preserves >92% of sharp star peak");
+        }
+
+        // --- bilateral on linear float data keeps edges ---
+        // The UI sigma_color values (10..150) are given on the 0..255 scale;
+        // on 0..1 float data they must be scaled, otherwise the range kernel
+        // is flat and the filter is a plain blur across the edge.
+        {
+            cv::Mat edge(32, 32, CV_32FC3, cv::Scalar(0.1f, 0.1f, 0.1f));
+            edge(cv::Rect(16, 0, 16, 32)).setTo(cv::Scalar(0.8f, 0.8f, 0.8f));
+            // Mild noise in the flat parts so the filter has something to smooth.
+            cv::Mat noise(edge.size(), CV_32FC3);
+            cv::randn(noise, cv::Scalar::all(0.0), cv::Scalar::all(0.01));
+            cv::Mat noisy = edge + noise;
+            auto res = tile_compile::pi::apply_image_op_fits(noisy, {
+                {"type", "bilateral"},
+                {"params", {{"d", 9}, {"sigma_color", 40.0}, {"sigma_space", 40.0}}}
+            });
+            EXPECT(res.success, "bilateral succeeds on CV_32FC3");
+            const float left = res.image.at<cv::Vec3f>(16, 15)[1];
+            const float right = res.image.at<cv::Vec3f>(16, 16)[1];
+            EXPECT(left < 0.16f, "bilateral keeps the dark side of an edge dark");
+            EXPECT(right > 0.74f, "bilateral keeps the bright side of an edge bright");
+            cv::Scalar m_in, sd_in, m_out, sd_out;
+            cv::meanStdDev(noisy(cv::Rect(2, 2, 10, 28)), m_in, sd_in);
+            cv::meanStdDev(res.image(cv::Rect(2, 2, 10, 28)), m_out, sd_out);
+            EXPECT(sd_out[1] < sd_in[1] * 0.7, "bilateral smooths noise in flat areas");
+        }
+
+        // --- rmgreen is SCNR average neutral: G' = min(G, (R+B)/2) ---
+        {
+            auto rm = [](const cv::Mat& m, double s) {
+                return tile_compile::pi::apply_image_op_fits(m, {
+                    {"type", "rmgreen"}, {"params", {{"strength", s}}}});
+            };
+            cv::Mat grey(8, 8, CV_32FC3, cv::Scalar(0.4f, 0.4f, 0.4f));
+            auto g_res = rm(grey, 1.0);
+            EXPECT(g_res.success, "rmgreen succeeds on CV_32FC3");
+            cv::Mat diff;
+            cv::absdiff(g_res.image, grey, diff);
+            EXPECT(cv::sum(diff)[0] + cv::sum(diff)[1] + cv::sum(diff)[2] < 1e-6,
+                   "rmgreen leaves a neutral grey unchanged (no magenta cast)");
+
+            // A mono image is loaded as three equal channels.
+            cv::Mat mono_plane(16, 16, CV_32F);
+            cv::randu(mono_plane, cv::Scalar(0.0), cv::Scalar(1.0));
+            cv::Mat mono;
+            cv::merge(std::vector<cv::Mat>{mono_plane, mono_plane, mono_plane}, mono);
+            auto m_res = rm(mono, 1.0);
+            cv::absdiff(m_res.image, mono, diff);
+            EXPECT(cv::sum(diff)[1] < 1e-6, "rmgreen leaves a mono image unchanged");
+
+            // BGR: B=0.2, G=0.6, R=0.3 -> neutral (R+B)/2 = 0.25.
+            cv::Mat cast(8, 8, CV_32FC3, cv::Scalar(0.2f, 0.6f, 0.3f));
+            auto full = rm(cast, 1.0);
+            EXPECT_NEAR(full.image.at<cv::Vec3f>(3, 3)[1], 0.25f, 1e-5f,
+                        "rmgreen strength 1 limits G to (R+B)/2");
+            EXPECT_NEAR(full.image.at<cv::Vec3f>(3, 3)[0], 0.2f, 1e-6f, "rmgreen keeps blue");
+            EXPECT_NEAR(full.image.at<cv::Vec3f>(3, 3)[2], 0.3f, 1e-6f, "rmgreen keeps red");
+            auto half = rm(cast, 0.5);
+            EXPECT_NEAR(half.image.at<cv::Vec3f>(3, 3)[1], 0.425f, 1e-5f,
+                        "rmgreen strength 0.5 blends halfway to (R+B)/2");
+
+            // Pixels whose green is already below the neutral level stay.
+            cv::Mat magenta(8, 8, CV_32FC3, cv::Scalar(0.5f, 0.2f, 0.5f));
+            auto mg = rm(magenta, 1.0);
+            EXPECT_NEAR(mg.image.at<cv::Vec3f>(1, 1)[1], 0.2f, 1e-6f,
+                        "rmgreen never raises green");
+
+            // 8-bit path follows the same rule.
+            cv::Mat cast8(4, 4, CV_8UC3, cv::Vec3b(50, 200, 100));
+            auto r8 = tile_compile::pi::apply_rmgreen(cast8, 1.0);
+            EXPECT(r8.at<cv::Vec3b>(1, 1)[1] == 75, "8-bit rmgreen limits G to (R+B)/2");
+            cv::Mat grey8(4, 4, CV_8UC3, cv::Vec3b(90, 90, 90));
+            auto rg8 = tile_compile::pi::apply_rmgreen(grey8, 1.0);
+            EXPECT(rg8.at<cv::Vec3b>(1, 1)[1] == 90, "8-bit rmgreen leaves grey unchanged");
+        }
+
+        // --- levels suggestions from image statistics ---
+        {
+            cv::Mat ramp(64, 64, CV_32FC3);
+            for (int y = 0; y < ramp.rows; ++y)
+                for (int x = 0; x < ramp.cols; ++x) {
+                    const float v = 0.05f + 0.5f * static_cast<float>(y * ramp.cols + x) /
+                        static_cast<float>(ramp.total());
+                    ramp.at<cv::Vec3f>(y, x) = cv::Vec3f(v, v, v);
+                }
+            const auto stats = tile_compile::pi::compute_live_image_stats(ramp);
+            EXPECT_NEAR(stats.p10_luma, 0.10, 0.03, "stats p10 of a ramp");
+            EXPECT_NEAR(stats.median_luma, 0.30, 0.03, "stats median of a ramp");
+
+            const auto lv = tile_compile::pi::suggest_levels_params(ramp, "levels");
+            EXPECT(tile_compile::pi::validate_op({{"type", "levels"}, {"params", lv}}).empty(),
+                   "suggested levels are valid");
+            EXPECT_NEAR(lv["black"].get<double>(), 0.05, 0.01, "levels suggestion: black = p10/2");
+
+            const auto bp = tile_compile::pi::suggest_levels_params(ramp, "black_point");
+            EXPECT(tile_compile::pi::validate_op({{"type", "levels"}, {"params", bp}}).empty(),
+                   "suggested black point levels are valid");
+            EXPECT(bp["black"].get<double>() > 0.0 && bp["black"].get<double>() < stats.p10_luma,
+                   "black point suggestion is raised but below the 10th percentile");
+            EXPECT_NEAR(bp["white"].get<double>(), 1.0, 1e-9, "black point suggestion keeps white at 1");
+            EXPECT_NEAR(bp["gamma"].get<double>(), 1.0, 1e-9, "black point suggestion keeps gamma 1");
+
+            cv::Mat black(8, 8, CV_32FC3, cv::Scalar::all(0.0));
+            const auto bp0 = tile_compile::pi::suggest_levels_params(black, "black_point");
+            EXPECT(bp0["black"].get<double>() > 0.0, "black point suggestion is raised on a black image");
+            cv::Mat dark(64, 64, CV_32FC3, cv::Scalar::all(0.008));
+            dark(cv::Rect(0, 32, 64, 32)).setTo(cv::Scalar::all(0.3));
+            const auto bp_dark = tile_compile::pi::suggest_levels_params(dark, "black_point");
+            EXPECT(bp_dark["black"].get<double>() > 0.0 && bp_dark["black"].get<double>() < 0.008,
+                   "black point suggestion on a dark sky stays below the 10th percentile");
         }
 
     } catch (const std::exception& e) {
