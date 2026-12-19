@@ -1,0 +1,1 @@
+{"bge":{"strength":0.0256,"threshold":0.02,"sky":24.29,"reason":"","applied":true,"recomputed":{"blocks":2708,"fit_blocks":1896,"sky":24.31,"strength":0.025,"grid":[70,52],"corners":[24.253,24.186,23.711,23.644]}},"bge_applied":{"threshold":0.02,"guards":false,"sky":24.41,"g_centre":1.14,"g_left":0.03,"g_right":0.09,"shift":{"R":-5.15,"G":-0.16,"B":-3.6}}}

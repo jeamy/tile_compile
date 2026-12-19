@@ -510,3 +510,38 @@ TEST_CASE("sensor_pattern: resume guard refuses a changed sensor pattern") {
   a.calibration.dark_match_use_temp = true;  // other calibration keys do not matter here
   REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
 }
+
+TEST_CASE("resume: original config of a run started outside the GUI") {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::temp_directory_path() / "tile_compile_original_config_test";
+  fs::remove_all(dir);
+  fs::create_directories(dir / "artifacts/config_revisions");
+  const std::string orig = "hypermetric_stretch:\n  target_bg: 0.12\n";
+  const std::string edited = "hypermetric_stretch:\n  target_bg: 0.16\n";
+  core::write_text(dir / "config.yaml", orig);
+  core::json provenance = {{"config", {{"sha256", core::sha256_file(dir / "config.yaml")}}}};
+
+  // Unchanged config.yaml and no revisions: config.yaml itself.
+  REQUIRE(tile_compile::runner::verified_original_config_yaml(dir, provenance) == orig);
+
+  // The GUI saved the original as resume_previous_config and wrote the edit.
+  core::write_text(dir / "config.yaml", edited);
+  REQUIRE(tile_compile::runner::verified_original_config_yaml(dir, provenance).empty());
+  core::write_text(dir / "artifacts/config_revisions/prev.yaml", orig);
+  core::write_text(dir / "artifacts/config_revisions/sel.yaml", edited);
+  core::write_text(dir / "artifacts/config_revisions/index.json",
+                   R"([{"file_name":"prev.yaml","source":"resume_previous_config"},
+                       {"file_name":"sel.yaml","source":"resume_selected_config"}])");
+  REQUIRE(tile_compile::runner::verified_original_config_yaml(dir, provenance) == orig);
+
+  // A revision whose hash does not match provenance is never taken.
+  core::write_text(dir / "artifacts/config_revisions/prev.yaml", edited);
+  REQUIRE(tile_compile::runner::verified_original_config_yaml(dir, provenance).empty());
+
+  // A run_start revision still wins.
+  core::write_text(dir / "artifacts/config_revisions/start.yaml", "run: start\n");
+  core::write_text(dir / "artifacts/config_revisions/index.json",
+                   R"([{"file_name":"start.yaml","source":"run_start"}])");
+  REQUIRE(tile_compile::runner::verified_original_config_yaml(dir, provenance) == "run: start\n");
+  fs::remove_all(dir);
+}

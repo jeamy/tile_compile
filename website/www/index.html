@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="de" data-mode="dark" data-lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tile_compile – Astrofotos stacken: CFA Forward Drizzle</title>
+<style>
+/* The tile_compile website (https://tile-compile.eibrain.org). Tokens and components follow help-site/client/styles/layout.css of phi-spaces
+   (spaces.eibrain.org), as taken over by transitsieve/site/static/site.css. */
+:root { --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-a: #AED83C; --color-b: #152B35; --color-c: #5C8EA0; --accent-ink: #101010;
+  --ch-r: #e5484d; --ch-g: #46a758; --ch-b: #3e7bfa; }
+:root, :root[data-mode="dark"] {
+  --bg: color-mix(in srgb, var(--color-b) 34%, #090d12); --surface: color-mix(in srgb, var(--color-b) 48%, #0e141b);
+  --surface-raised: color-mix(in srgb, var(--color-b) 62%, #151d26); --header-bg: color-mix(in srgb, var(--color-b) 40%, #0a0f15);
+  --card-surface: color-mix(in srgb, var(--color-b) 44%, #0c1218); --line: color-mix(in srgb, var(--color-c) 20%, #1b2430);
+  --line-strong: color-mix(in srgb, var(--color-c) 36%, #283546); --text-strong: #E8EAED; --text: #d5dce3; --muted: #969CA3;
+  --accent: var(--color-a); --accent-readable: var(--color-a); --link: var(--color-a); --code-bg: #070a0e; color-scheme: dark; }
+:root[data-mode="light"] {
+  --bg: color-mix(in srgb, var(--color-b) 18%, #f5f7f9); --surface: color-mix(in srgb, var(--color-b) 12%, #ffffff);
+  --surface-raised: color-mix(in srgb, var(--color-b) 22%, #eef2f6); --header-bg: color-mix(in srgb, var(--color-b) 14%, #f9fbfd);
+  --card-surface: #ffffff; --line: color-mix(in srgb, var(--color-c) 22%, #d5dde6); --line-strong: color-mix(in srgb, var(--color-c) 38%, #b8c4d2);
+  --text-strong: #0f1722; --text: #222d3a; --muted: #5c6877; --accent-readable: color-mix(in srgb, var(--color-a) 68%, #0a1017);
+  --link: #075fae; --code-bg: #f1f4f8; color-scheme: light; }
+html[data-lang="de"] [lang="en"], html[data-lang="en"] [lang="de"] { display: none !important; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 70px; scroll-behavior: smooth; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font-sans); }
+a { color: var(--link); } img { max-width: 100%; display: block; }
+code { font: 0.9em var(--font-mono); background: var(--code-bg); border: 1px solid var(--line); padding: 0 4px; overflow-wrap: anywhere; }
+.bar { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 20px;
+  background: var(--header-bg); border-bottom: 1px solid var(--line-strong); }
+.bar__brand { color: var(--text-strong); font-weight: 700; letter-spacing: -0.02em; font-size: 17px; text-decoration: none; font-family: var(--font-mono); }
+.bar__brand span { color: var(--accent-readable); }
+.bar nav { display: flex; gap: 16px; margin-left: auto; font-size: 13.5px; }
+.bar nav a { color: var(--muted); text-decoration: none; } .bar nav a:hover { color: var(--text-strong); }
+.seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); background: var(--surface); }
+.seg button { min-height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-strong); }
+.shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
+.side { position: sticky; top: 54px; align-self: start; height: calc(100vh - 54px); overflow: auto; padding: 18px 14px 40px 20px; border-right: 1px solid var(--line); }
+.side h2 { font: 650 10px/1 var(--font-mono); letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.side a { display: flex; gap: 8px; padding: 4px 8px; color: var(--text); text-decoration: none; font-size: 13px; border-left: 2px solid transparent; }
+.side a:hover { background: var(--surface); } .side a.is-here { border-left-color: var(--accent); background: var(--surface); color: var(--text-strong); }
+.side .n { color: var(--muted); font: 11.5px var(--font-mono); min-width: 20px; }
+.tag { margin-left: auto; font: 650 9px/1.6 var(--font-mono); letter-spacing: 0.08em; padding: 0 5px; border: 1px solid var(--line-strong); color: var(--accent-readable); }
+.tag--off { color: var(--muted); }
+main { padding: 26px clamp(16px, 3vw, 40px) 80px; min-width: 0; }
+.intro { border: 1px solid var(--line-strong); padding: 0; max-width: 1100px; margin-bottom: 26px; overflow: hidden; background: var(--card-surface); }
+.intro__img { position: relative; aspect-ratio: 3924 / 2314; background: #000 url(img/final-hms.jpg) center / cover; }
+.intro__img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, var(--card-surface) 100%); }
+.intro__body { padding: 0 clamp(24px, 4vw, 48px) clamp(24px, 4vw, 44px); margin-top: -70px; position: relative; z-index: 1;
+  background: radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%); }
+.kicker { color: var(--accent-readable); font: 650 10px/1 var(--font-mono); letter-spacing: 0.13em; text-transform: uppercase; margin: 0 0 14px; }
+h1 { color: var(--text-strong); font-size: clamp(28px, 4vw, 46px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 14px; }
+.lead { color: var(--muted); font-size: 16.5px; line-height: 1.6; max-width: 780px; margin: 0 0 24px; }
+.chapter { max-width: 1100px; border-top: 1px solid var(--line); padding: 34px 0 10px; }
+.chapter h2 { color: var(--text-strong); font-size: 24px; letter-spacing: -0.02em; margin: 0 0 10px; }
+.chapter h3 { color: var(--text-strong); font-size: 16px; margin: 22px 0 8px; }
+.chapter p, .chapter li { font-size: 14.5px; line-height: 1.62; max-width: 780px; }
+.chapter p { margin: 0 0 12px; }
+.note { color: var(--muted); font-size: 12.5px !important; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 22px; }
+.tile { border: 1px solid var(--line); background: var(--surface); padding: 12px 14px; }
+.tile b { display: block; color: var(--text-strong); font-size: 26px; letter-spacing: -0.03em; line-height: 1.1; }
+.tile span { color: var(--muted); font-size: 12.5px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.btn { display: inline-flex; align-items: center; min-height: 42px; padding: 0 18px; border: 1px solid transparent; font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer; font-family: inherit; }
+.btn--primary { color: var(--accent-ink); background: var(--accent); } .btn--secondary { border-color: var(--line-strong); color: var(--text-strong); background: var(--surface); }
+.btn--secondary:hover { border-color: var(--accent); }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 18px 0; }
+.files { columns: 2; font-size: 13px; padding-left: 18px; } .files li { margin: 2px 0; }
+.card { border: 1px solid var(--line); background: var(--card-surface); padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; } .card p { font-size: 13.5px !important; margin: 0 !important; color: var(--muted); }
+.card .num { font: 650 11px var(--font-mono); color: var(--accent-readable); letter-spacing: 0.1em; }
+/* pipeline strip */
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 18px 0 8px; }
+.pipe__grp { border: 1px solid var(--line); background: var(--surface); padding: 10px; }
+.pipe__grp h4 { margin: 0 0 8px; font: 650 10px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.pipe__grp a { display: flex; justify-content: space-between; gap: 6px; padding: 5px 7px; margin-bottom: 4px; font: 11.5px var(--font-mono);
+  color: var(--text-strong); text-decoration: none; border: 1px solid var(--line); background: var(--card-surface); }
+.pipe__grp a:hover { border-color: var(--accent); } .pipe__grp a i { font-style: normal; color: var(--muted); }
+.pipe__grp a.skip { opacity: .55; }
+.timeline { display: flex; height: 26px; border: 1px solid var(--line); margin: 14px 0 4px; }
+.timeline span { height: 100%; border-right: 1px solid var(--bg); background: color-mix(in srgb, var(--color-c) 55%, transparent); position: relative; }
+.timeline span:hover { background: var(--accent); }
+.timeline span[data-big] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+/* figures */
+figure { margin: 18px 0; border: 1px solid var(--line); background: var(--card-surface); }
+figure .fig__body { position: relative; background: #000; }
+figcaption { padding: 10px 14px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+figcaption b { color: var(--text-strong); font-weight: 600; }
+.shot { background: var(--surface) !important; padding: 0; }
+.shot__chrome { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface-raised); }
+.shot__chrome i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.shot__chrome code { margin-left: 10px; font-size: 11px; color: var(--muted); }
+.callout { position: absolute; width: 24px; height: 24px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink);
+  font: 700 12px var(--font-mono); border-radius: 50%; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+ol.callouts { counter-reset: c; list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+ol.callouts li { counter-increment: c; display: flex; gap: 10px; font-size: 13.5px; }
+ol.callouts li::before { content: counter(c); flex: none; width: 22px; height: 22px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font: 700 11px var(--font-mono); border-radius: 50%; }
+.steps { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; align-items: start; }
+.steps nav { display: grid; gap: 6px; }
+.steps nav button { text-align: left; padding: 12px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.steps nav button b { display: block; color: var(--text-strong); font-size: 14px; } .steps nav button span { font-size: 12.5px; color: var(--muted); }
+.steps nav button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+/* phase card */
+.phase { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 22px; }
+.facts { border: 1px solid var(--line); background: var(--surface); padding: 12px 14px; align-self: start; font-size: 12.5px; }
+.facts h4 { margin: 0 0 8px; font: 650 10px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.facts dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; color: var(--text-strong); font-family: var(--font-mono); font-size: 12px; text-align: right; }
+.facts .art { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font: 11px/1.5 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.badge { display: inline-block; font: 650 10px/1.7 var(--font-mono); letter-spacing: 0.06em; padding: 0 6px; border: 1px solid var(--line-strong); color: var(--muted); margin-left: 8px; vertical-align: middle; }
+.badge--anim { color: var(--accent-readable); border-color: var(--accent); }
+.stub { border: 1px dashed var(--line-strong); padding: 16px; color: var(--muted); font-size: 13px; margin: 14px 0; }
+/* controls */
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+.ctl input[type=range] { accent-color: var(--color-a); width: 220px; }
+.ctl output { font: 12px var(--font-mono); color: var(--text-strong); }
+.ctl .grow { flex: 1; }
+/* registration */
+.reg { position: relative; aspect-ratio: 981 / 578; overflow: hidden; }
+.reg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .18s; }
+.reg img.on { opacity: 1; }
+.reg img.raw { width: calc(100% * 960 / 981); height: calc(100% * 540 / 578); left: calc(100% * 12.5 / 981); top: calc(100% * 2 / 578); }
+.reg .hud, .stackview .hud { z-index: 2; } .reg .hud { position: absolute; left: 10px; top: 10px; font: 12px/1.5 var(--font-mono); color: #e8eaed; background: rgba(0,0,0,.55); padding: 6px 9px; pointer-events: none; }
+.reg .ring { z-index: 2; position: absolute; width: 4.5%; aspect-ratio: 1; border: 2px solid var(--color-a); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; transition: left .18s, top .18s; }
+.stackview { position: relative; aspect-ratio: 480 / 300; }
+.stackview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; image-rendering: auto; }
+.stackview img.on { opacity: 1; } .stackview .hud { position: absolute; left: 10px; top: 10px; font: 12px/1.5 var(--font-mono); color: #e8eaed; background: rgba(0,0,0,.55); padding: 6px 9px; }
+/* cfa */
+.cfa { position: relative; height: 330px; max-width: 100%; background: var(--code-bg); overflow: hidden; }
+.cfa div { position: absolute; width: 24px; height: 24px; transition: transform .9s cubic-bezier(.6,.05,.3,1), opacity .4s; font: 8px/24px var(--font-mono); text-align: center; color: rgba(255,255,255,.7); }
+.cfa .lbl { position: absolute; font: 650 11px var(--font-mono); color: var(--muted); width: auto; height: auto; }
+/* drizzle */
+canvas { display: block; width: 100%; }
+/* compare */
+.cmp { position: relative; aspect-ratio: 1962 / 1157; overflow: hidden; cursor: ew-resize; }
+.cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cmp .after { clip-path: inset(0 0 0 50%); }
+.cmp .split { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--color-a); }
+.cmp .lab { position: absolute; top: 10px; font: 650 11px var(--font-mono); background: rgba(0,0,0,.6); color: #fff; padding: 3px 7px; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); background: var(--surface); }
+.tabs button { padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: 600 12.5px var(--font-mono); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--accent); }
+.chart { background: var(--card-surface) !important; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font: 10px var(--font-mono); fill: var(--muted); }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--surface-raised); border: 1px solid var(--line-strong); padding: 5px 8px; font: 11.5px var(--font-mono); color: var(--text-strong); display: none; }
+.mock-note { max-width: 1100px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); padding: 10px 14px; font-size: 13px; margin-bottom: 20px; }
+footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px; padding-top: 18px; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 980px) { .shell { grid-template-columns: 1fr; } .side { display: none; } .phase, .steps { grid-template-columns: 1fr; } .pipe { grid-template-columns: 1fr; } .bar nav { display: none; } }
+</style>
+<script src="img/media.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="bar__brand" href="#top">tile<span>_</span>compile</a>
+  <nav>
+    <a href="#how"><span lang="de">So funktioniert's</span><span lang="en">How it works</span></a>
+    <a href="#gui">GUI</a>
+    <a href="#phases"><span lang="de">Phasen</span><span lang="en">Phases</span></a>
+    <a href="#m31">M31</a>
+    <a href="https://github.com/jeamy/tile_compile">GitHub</a>
+  </nav>
+  <div class="seg" id="lang"><button data-l="de" aria-pressed="true">DE</button><button data-l="en" aria-pressed="false">EN</button></div>
+  <div class="seg" id="mode"><button data-m="dark" aria-pressed="true">◐</button><button data-m="light" aria-pressed="false">☀</button></div>
+</header>
+
+<div class="shell">
+<aside class="side">
+  <h2><span lang="de">Überblick</span><span lang="en">Overview</span></h2>
+  <a href="#top" class="is-here"><span class="n">0</span><span lang="de">Was ist tile_compile</span><span lang="en">What tile_compile is</span></a>
+  <a href="#how"><span class="n">1</span><span lang="de">Die Idee in vier Bildern</span><span lang="en">The idea in four pictures</span></a>
+  <a href="#pipeline"><span class="n">2</span><span lang="de">Die Pipeline</span><span lang="en">The pipeline</span></a>
+  <h2><span lang="de">Schritt für Schritt</span><span lang="en">Step by step</span></h2>
+  <a href="#gui"><span class="n">3</span>Input &amp; Scan</a>
+  <a href="#gui" data-step="1"><span class="n">4</span>Parameter</a>
+  <a href="#gui" data-step="2"><span class="n">5</span>Run Monitor</a>
+  <a href="#gui" data-step="3"><span class="n">6</span>History &amp; Report</a>
+  <h2><span lang="de">Die Phasen</span><span lang="en">The phases</span></h2>
+  <a href="#p-scan"><span class="n">P1</span>SCAN_INPUT</a>
+  <a href="#p-split"><span class="n">P2</span>CHANNEL_SPLIT<span class="tag">ANIM</span></a>
+  <a href="#p-norm"><span class="n">P3</span>NORMALIZATION</a>
+  <a href="#p-reg"><span class="n">P4</span>REGISTRATION<span class="tag">ANIM</span></a>
+  <a href="#p-geo"><span class="n">P5–7</span>GEOMETRY</a>
+  <a href="#p-qual"><span class="n">P8–9</span>QUALITY</a>
+  <a href="#p-driz"><span class="n">P10</span>FORWARD_DRIZZLE<span class="tag">ANIM</span></a>
+  <a href="#p-mb"><span class="n">P11</span>MULTIBAND</a>
+  <a href="#p-astro"><span class="n">P12</span>ASTROMETRY</a>
+  <a href="#p-bge"><span class="n">P13</span>BGE<span class="tag tag--off">SKIP</span></a>
+  <a href="#p-pcc"><span class="n">P14</span>PCC<span class="tag">ANIM</span></a>
+  <a href="#p-hms"><span class="n">P15</span>HYPERMETRIC_STRETCH</a>
+  <a href="#p-ann"><span class="n">+</span>Annotation</a>
+  <h2><span lang="de">Beispiel</span><span lang="en">Example</span></h2>
+  <a href="#m31"><span class="n">M31</span><span lang="de">Der ganze Lauf</span><span lang="en">The whole run</span></a>
+  <a href="#stats"><span class="n">≡</span><span lang="de">Statistik</span><span lang="en">Statistics</span></a>
+  <a href="#get"><span class="n">↓</span><span lang="de">Download &amp; Doku</span><span lang="en">Download &amp; docs</span></a>
+</aside>
+
+<main id="top">
+
+  <section class="intro">
+    <div class="intro__img" role="img" aria-label="M31, final image of the run"></div>
+    <div class="intro__body">
+      <p class="kicker"><span lang="de">Open-Source-Astrofoto-Pipeline · C++20 · GPL-3.0</span><span lang="en">Open-source astrophotography pipeline · C++20 · GPL-3.0</span></p>
+      <h1><span lang="de">Aus 645 verrauschten Zehn-Sekunden-Bildern wird ein Bild der Andromedagalaxie.</span><span lang="en">645 noisy ten-second frames become one picture of the Andromeda Galaxy.</span></h1>
+      <p class="lead"><span lang="de">tile_compile nimmt die Rohbilder eines Abends (FITS, Farbe oder Mono), misst jedes einzelne, richtet sie aneinander aus und legt jede gemessene Probe des Sensors direkt an ihre richtige Stelle im Ergebnis, ohne vorher Farben zu interpolieren. Danach löst es die Himmelsposition, kalibriert die Farben an Gaia-Sternen und streckt das Bild. Jeder Schritt schreibt auf, was er getan hat.</span>
+      <span lang="en">tile_compile takes the raw frames of a night (FITS, colour or mono), measures each one, aligns them and puts every measured sensor sample straight into its place in the result, without interpolating colours first. Then it solves the sky position, calibrates the colours against Gaia stars and stretches the picture. Every step writes down what it did.</span></p>
+      <div class="tiles">
+        <div class="tile"><b>645</b><span lang="de">Rohbilder × 10 s</span><span lang="en">raw frames × 10 s</span></div>
+        <div class="tile"><b>1 h 47 m</b><span lang="de">Belichtung gesamt</span><span lang="en">total exposure</span></div>
+        <div class="tile"><b>32 m 41 s</b><span lang="de">Laufzeit, GTX 1660 Ti</span><span lang="en">run time, GTX 1660 Ti</span></div>
+        <div class="tile"><b>15</b><span lang="de">Phasen, alle protokolliert</span><span lang="en">phases, all logged</span></div>
+        <div class="tile"><b>3 625</b><span lang="de">Sterne gegen Gaia geprüft</span><span lang="en">stars verified against Gaia</span></div>
+      </div>
+      <div class="actions">
+        <a class="btn btn--primary" href="#how"><span lang="de">So funktioniert's</span><span lang="en">How it works</span></a>
+        <a class="btn btn--secondary" href="#gui"><span lang="de">Schritt für Schritt in der GUI</span><span lang="en">Step by step in the GUI</span></a>
+        <a class="btn btn--secondary" href="https://github.com/jeamy/tile_compile/releases">Download</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="how">
+    <p class="kicker">1 · <span lang="de">Die Idee</span><span lang="en">The idea</span></p>
+    <h2><span lang="de">Die Idee in vier Bildern</span><span lang="en">The idea in four pictures</span></h2>
+    <p><span lang="de">Ein einzelnes Zehn-Sekunden-Bild ist fast nur Rauschen. Erst viele übereinandergelegte Bilder zeigen die schwachen Spiralarme. Das klingt einfach, aber jedes Bild ist anders: der Himmel dreht sich unter einer Alt-Az-Montierung, Wolken und Wind verschmieren einzelne Bilder, der Sensor hat ein festes Muster. tile_compile löst das in vier Gedanken:</span>
+    <span lang="en">A single ten-second frame is almost all noise. Only many frames laid on top of each other show the faint spiral arms. That sounds easy, but every frame is different: the sky turns under an alt-az mount, clouds and wind smear single frames, the sensor has a fixed pattern. tile_compile solves this in four ideas:</span></p>
+    <div class="grid3">
+      <div class="card"><div class="num">01 · <span lang="de">MESSEN</span><span lang="en">MEASURE</span></div><h3><span lang="de">Jedes Bild wird vermessen</span><span lang="en">Every frame is measured</span></h3><p><span lang="de">Hintergrund, Helligkeit, Sternschärfe (FWHM), Sternzahl, Rauschen: pro Bild und pro Farbkanal.</span><span lang="en">Background, brightness, star sharpness (FWHM), star count, noise: per frame and per colour channel.</span></p></div>
+      <div class="card"><div class="num">02 · <span lang="de">AUSRICHTEN</span><span lang="en">ALIGN</span></div><h3><span lang="de">Sterne als Passpunkte</span><span lang="en">Stars as tie points</span></h3><p><span lang="de">Sterndreiecke finden dieselben Sterne in jedem Bild; eine affine Abbildung pro Bild beschreibt Drift und Drehung.</span><span lang="en">Star triangles find the same stars in every frame; one affine map per frame describes drift and rotation.</span></p></div>
+      <div class="card"><div class="num">03 · <span lang="de">GEWICHTEN</span><span lang="en">WEIGHT</span></div><h3><span lang="de">Gute Pixel zählen mehr</span><span lang="en">Good pixels count more</span></h3><p><span lang="de">Qualitätskarten geben jedem Pixel jedes Bildes ein Gewicht; unscharfe oder gestörte Stellen zählen weniger.</span><span lang="en">Quality maps give every pixel of every frame a weight; blurred or disturbed places count less.</span></p></div>
+      <div class="card"><div class="num">04 · <span lang="de">VORWÄRTS LEGEN</span><span lang="en">FORWARD-MAP</span></div><h3><span lang="de">Keine Farbinterpolation</span><span lang="en">No colour interpolation</span></h3><p><span lang="de">Jede rote, grüne und blaue Probe des Bayer-Sensors fällt direkt an ihre Stelle im Ergebnis (CFA Forward Drizzle).</span><span lang="en">Every red, green and blue sample of the Bayer sensor drops straight into its place in the result (CFA forward drizzle).</span></p></div>
+    </div>
+  </section>
+
+  <section class="chapter" id="pipeline">
+    <p class="kicker">2 · Pipeline</p>
+    <h2><span lang="de">Fünfzehn Phasen, in dieser Reihenfolge</span><span lang="en">Fifteen phases, in this order</span></h2>
+    <p><span lang="de">Alles bis einschließlich PCC bleibt linear; erst der Stretch am Ende ist nichtlinear. Bei GLOBAL_QUALITY, FORWARD_DRIZZLE und jeder Nachbearbeitungsphase kann ein Lauf wieder aufgenommen werden.</span><span lang="en">Everything up to and including PCC stays linear; only the stretch at the end is non-linear. A run can be resumed at GLOBAL_QUALITY, FORWARD_DRIZZLE and every post-processing phase.</span></p>
+    <div class="pipe">
+      <div class="pipe__grp"><h4><span lang="de">Eingang</span><span lang="en">Input</span></h4>
+        <a href="#p-scan">SCAN_INPUT<i>4:01</i></a><a href="#p-split">CHANNEL_SPLIT<i>0:00</i></a><a href="#p-norm">NORMALIZATION<i>1:06</i></a></div>
+      <div class="pipe__grp"><h4><span lang="de">Geometrie</span><span lang="en">Geometry</span></h4>
+        <a href="#p-reg">REGISTRATION<i>3:10</i></a><a href="#p-geo">NORMALIZED_CACHE<i>0:35</i></a><a href="#p-geo">SAMPLING_GEOMETRY<i>3:28</i></a><a href="#p-geo">COMMON_OVERLAP<i>0:00</i></a></div>
+      <div class="pipe__grp"><h4><span lang="de">Qualität</span><span lang="en">Quality</span></h4>
+        <a href="#p-qual">SOURCE_QUALITY_MAPS<i>7:31</i></a><a href="#p-qual">GLOBAL_QUALITY<i>0:00</i></a></div>
+      <div class="pipe__grp"><h4><span lang="de">Rekonstruktion</span><span lang="en">Reconstruction</span></h4>
+        <a href="#p-driz">FORWARD_DRIZZLE<i>9:49</i></a><a href="#p-mb">MULTIBAND<i>0:56</i></a></div>
+      <div class="pipe__grp"><h4><span lang="de">Nachbearbeitung</span><span lang="en">Post-processing</span></h4>
+        <a href="#p-astro">ASTROMETRY<i>0:27</i></a><a href="#p-bge" class="skip">BGE<i>skip</i></a><a href="#p-pcc">PCC<i>0:27</i></a><a href="#p-hms">HYPERMETRIC_STRETCH<i>0:02</i></a></div>
+    </div>
+    <div class="timeline" id="timeline"></div>
+    <p class="note"><span lang="de">Zeitleiste des M31-Laufs (Dauer aus <code>logs/run_events.jsonl</code>, min:s). Fahren Sie über einen Abschnitt.</span><span lang="en">Timeline of the M31 run (durations from <code>logs/run_events.jsonl</code>, min:s). Hover a segment.</span></p>
+  </section>
+
+  <section class="chapter" id="gui">
+    <p class="kicker">3–6 · <span lang="de">Schritt für Schritt</span><span lang="en">Step by step</span></p>
+    <h2><span lang="de">Ein Lauf in der GUI: Input, Parameter, Run Monitor</span><span lang="en">A run in the GUI: input, parameters, run monitor</span></h2>
+    <p><span lang="de">Die GUI läuft im Browser (<code>http://127.0.0.1:8080/ui/</code>); das C++-Backend ruft <code>tile_compile_runner</code> auf. Die vier Schritte eines Laufs:</span><span lang="en">The GUI runs in the browser (<code>http://127.0.0.1:8080/ui/</code>); the C++ backend calls <code>tile_compile_runner</code>. The four steps of a run:</span></p>
+    <div class="steps">
+      <nav id="stepnav">
+        <button aria-pressed="true" data-i="0"><b>1 · Input &amp; Scan</b><span lang="de">Ordner, Muster, Farbmodus, Kalibrierbilder; der Scan prüft alles vorab.</span><span lang="en">Folder, pattern, colour mode, calibration frames; the scan checks everything first.</span></button>
+        <button aria-pressed="false" data-i="1"><b>2 · Parameter</b><span lang="de">Kategorien durchsuchen, Werte im Editor ändern, Empfehlungen ansehen.</span><span lang="en">Browse categories, change values in the editor, view recommendations.</span></button>
+        <button aria-pressed="false" data-i="2"><b>3 · Run Monitor</b><span lang="de">Starten, die Phasen live verfolgen, fortsetzen.</span><span lang="en">Start, follow the phases live, resume.</span></button>
+        <button aria-pressed="false" data-i="3"><b>4 · History &amp; Report</b><span lang="de">Alle Läufe mit Status, Läufe vergleichen.</span><span lang="en">All runs with their status, compare runs.</span></button>
+      </nav>
+      <figure class="shot" style="margin:0">
+        <div class="shot__chrome"><i></i><i></i><i></i><code id="shoturl">127.0.0.1:8080/ui/#processing · input-scan</code></div>
+        <div class="fig__body" style="background:var(--surface)"><img id="shotimg" src="img/gui-input-scan-de.png" alt="GUI screenshot">
+          <span class="callout" id="co1" style="left:4%;top:20%">1</span><span class="callout" id="co2" style="left:4%;top:59%">2</span><span class="callout" id="co3" style="left:52%;top:9%">3</span></div>
+        <figcaption><ol class="callouts" id="callouts"></ol></figcaption>
+      </figure>
+    </div>
+    <p class="note"><span lang="de">Screenshots der GUI mit dem M42-Lauf geladen; lokale Pfade sind gekürzt.</span><span lang="en">Screenshots of the GUI with the M42 run loaded; local paths are shortened.</span></p>
+  </section>
+
+  <section class="chapter" id="phases">
+    <p class="kicker"><span lang="de">Die Phasen</span><span lang="en">The phases</span></p>
+    <h2><span lang="de">Was jede Phase tut, am M31-Lauf gezeigt</span><span lang="en">What every phase does, shown on the M31 run</span></h2>
+    <p><span lang="de">Jede Phase hat dieselbe Gliederung: was sie tut, warum, was sie im M31-Lauf gemessen hat, welche Dateien sie schreibt. Wo sich etwas bewegt, gibt es eine Animation aus den echten Daten.</span><span lang="en">Every phase has the same layout: what it does, why, what it measured in the M31 run, which files it writes. Where something moves, there is an animation from the real data.</span></p>
+  </section>
+
+  <section class="chapter" id="p-scan">
+    <p class="kicker">P1 · SCAN_INPUT</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Eingang lesen und prüfen</span><span lang="en">Read and check the input</span></h2>
+      <p><span lang="de">Liest alle FITS-Köpfe, erkennt Mono oder Farbe und das Bayer-Muster, prüft an bis zu 64 Bildern, dass die Daten linear sind, und ob der Platz auf der Platte reicht. Hier wird auch der Dunkelbild-Master abgezogen und das Sensormuster aus den Lights selbst geschätzt.</span><span lang="en">Reads every FITS header, detects mono or colour and the Bayer pattern, checks on up to 64 frames that the data are linear, and whether the disk has room. The dark master is subtracted here, and the sensor pattern is estimated from the lights themselves.</span></p>
+      <figure><div class="fig__body"><img src="img/sensor-pattern.jpg" alt="sensor pattern, segment 1"></div>
+        <figcaption><b><span lang="de">Sensormuster, Segment 1 von 3</span><span lang="en">Sensor pattern, segment 1 of 3</span></b> · <span lang="de">aus 215 Lights geschätzt, nicht aus Darks: das feste Muster, das sonst als „walking noise“ durch den Stapel wandert.</span><span lang="en">estimated from 215 lights, not from darks: the fixed pattern that otherwise walks through the stack as "walking noise".</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt>Frames</dt><dd>645</dd><dt>Sensor</dt><dd>3840×2160</dd><dt>Bayer</dt><dd>GBRG</dd><dt>Dark</dt><dd>10 s, gain 80</dd><dt><span lang="de">Muster</span><span lang="en">Pattern</span></dt><dd>3 × 215</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>4:01</dd></dl>
+      <div class="art">artifacts/sensor_pattern.json<br>artifacts/sensor_pattern_seg1..3.fits</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-split">
+    <p class="kicker">P2 · CHANNEL_SPLIT <span class="badge badge--anim">ANIMATION</span></p>
+    <div class="phase"><div>
+      <h2><span lang="de">Kanäle trennen, ohne zu interpolieren</span><span lang="en">Separating channels without interpolating</span></h2>
+      <p><span lang="de">Ein Farbsensor misst pro Pixel nur eine Farbe. Übliche Programme „debayern“ zuerst: sie raten die fehlenden zwei Farben aus den Nachbarn. tile_compile tut das nicht. Diese Phase hält nur fest, welches Pixel welche Farbe misst; erst im Drizzle fällt jede Probe einzeln in ihren Kanal. Die Lücken füllen die anderen 644 Bilder, weil sich jedes ein wenig verschoben hat.</span><span lang="en">A colour sensor measures only one colour per pixel. Usual programs "debayer" first: they guess the missing two colours from the neighbours. tile_compile does not. This phase only records which pixel measures which colour; only in the drizzle does each sample fall into its channel on its own. The gaps are filled by the other 644 frames, because each one has moved a little.</span></p>
+      <figure><div class="fig__body cfa" id="cfa"></div>
+        <div class="ctl"><button class="btn btn--secondary" id="cfaBtn" style="min-height:32px"><span lang="de">Aufteilen</span><span lang="en">Split</span></button>
+          <span class="grow note" id="cfaNote"><span lang="de">12 × 16 echte Rohwerte um einen Stern im Referenzbild 346 (GBRG).</span><span lang="en">12 × 16 real raw values around a star in reference frame 346 (GBRG).</span></span></div>
+        <figcaption><b><span lang="de">Bayer-Mosaik → drei dünn besetzte Kanäle.</span><span lang="en">Bayer mosaic → three sparse channels.</span></b> <span lang="de">Grün hat doppelt so viele Proben wie Rot und Blau.</span><span lang="en">Green has twice as many samples as red and blue.</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Modus</span><span lang="en">Mode</span></dt><dd>OSC</dd><dt>Bayer</dt><dd>GBRG</dd><dt>Debayer</dt><dd><span lang="de">nein</span><span lang="en">no</span></dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:00</dd></dl>
+      <div class="art"><span lang="de">nur Metadaten</span><span lang="en">metadata only</span></div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-norm">
+    <p class="kicker">P3 · NORMALIZATION</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Jedes Bild auf denselben Himmel bringen</span><span lang="en">Bringing every frame onto the same sky</span></h2>
+      <p><span lang="de">Der Himmel wird im Lauf der Nacht heller oder dunkler, Dunst schluckt Licht. Pro Bild und Farbkanal werden ein Hintergrund <code>B</code> und ein Helligkeitsfaktor <code>P</code> (aus Sternfotometrie) bestimmt, damit alle Bilder vergleichbar sind.</span><span lang="en">The sky gets brighter or darker during the night, haze swallows light. Per frame and colour channel a background <code>B</code> and a brightness factor <code>P</code> (from star photometry) are fitted so that all frames are comparable.</span></p>
+      <figure class="chart"><div class="fig__body" style="background:transparent"><svg id="normChart" viewBox="0 0 800 220"></svg></div>
+        <figcaption><b><span lang="de">Hintergrund B pro Bild</span><span lang="en">Background B per frame</span></b> · R, G, B · <span lang="de">645 Bilder</span><span lang="en">645 frames</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Modus</span><span lang="en">Mode</span></dt><dd>background</dd><dt><span lang="de">pro Kanal</span><span lang="en">per channel</span></dt><dd>ja</dd><dt>P R p10–p90</dt><dd>0.958–1.031</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>1:06</dd></dl>
+      <div class="art">artifacts/normalization.json<br>artifacts/photometric_scale.json</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-reg">
+    <p class="kicker">P4 · REGISTRATION <span class="badge badge--anim">ANIMATION</span></p>
+    <div class="phase"><div>
+      <h2><span lang="de">Ausrichten: Drift und Felddrehung</span><span lang="en">Alignment: drift and field rotation</span></h2>
+      <p><span lang="de">Die DWARF II steht auf einer Alt-Az-Montierung: über die Nacht wandert das Feld und dreht sich. Pro Bild findet tile_compile dieselben Sterne über Dreiecke (rotationsfest) und rechnet eine affine Abbildung auf das Referenzbild 346. „Roh“ zeigt sechs Bilder über die Nacht, wie der Sensor sie sah; „Ausgerichtet“ zeigt dieselben Bilder mit der gemessenen Abbildung auf der Leinwand: die Sterne stehen still, der Bildrand wandert und dreht sich.</span><span lang="en">The DWARF II sits on an alt-az mount: over the night the field drifts and turns. For each frame tile_compile finds the same stars through triangles (rotation-invariant) and fits an affine map onto reference frame 346. "Raw" shows six frames across the night as the sensor saw them; "Aligned" shows the same frames on the canvas with the measured map: the stars stand still, the frame edge drifts and turns.</span></p>
+      <figure>
+        <div class="tabs" role="tablist" id="regTabs"><button aria-selected="true" data-v="raw"><span lang="de">Roh</span><span lang="en">Raw</span></button><button aria-selected="false" data-v="al"><span lang="de">Ausgerichtet</span><span lang="en">Aligned</span></button><button aria-selected="false" data-v="stack"><span lang="de">Überlagert</span><span lang="en">Stacked</span></button></div>
+        <div class="fig__body"><div class="reg" id="reg"><div class="hud" id="regHud"></div><div class="ring" id="regRing"></div></div>
+          <div class="stackview" id="stackview" hidden><div class="hud" id="stackHud"></div></div></div>
+        <div class="ctl" id="regCtl"><button class="btn btn--secondary" id="regPlay" style="min-height:32px">▶</button>
+          <input type="range" id="regSlider" min="0" max="5" value="0"><output id="regOut"></output><span class="grow"></span></div>
+        <figcaption id="regCap"></figcaption>
+      </figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Verfahren</span><span lang="en">Engine</span></dt><dd>triangles</dd><dt><span lang="de">Modell</span><span lang="en">Model</span></dt><dd>affine</dd><dt><span lang="de">Referenz</span><span lang="en">Reference</span></dt><dd>346</dd><dt><span lang="de">Anker</span><span lang="en">Anchors</span></dt><dd>18</dd><dt>Dither</dt><dd>641/645</dd><dt><span lang="de">Leinwand</span><span lang="en">Canvas</span></dt><dd>3924×2314</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>3:10</dd></dl>
+      <div class="art">artifacts/global_registration.json<br>artifacts/registration_sampling.json</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-geo">
+    <p class="kicker">P5–P7 · NORMALIZED_CACHE · SAMPLING_GEOMETRY · COMMON_OVERLAP</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Leinwand und Abdeckung</span><span lang="en">Canvas and coverage</span></h2>
+      <p><span lang="de">Weil das Feld wandert und sich dreht, ist die Leinwand größer als der Sensor (3924×2314 statt 3840×2160). Für jeden Punkt wird die effektive Zahl der Proben bestimmt, die dort ankommen, mit ihren Gewichten (n_eff); die Mitte ist voll belegt, zu den Rändern hin weniger. Nur wo alle Kanäle genug Proben haben, wird ausgewertet.</span><span lang="en">Because the field drifts and turns, the canvas is larger than the sensor (3924×2314 instead of 3840×2160). For every point the effective number of samples arriving there is determined, with their weights (n_eff); the centre is fully covered, the edges less. Only where every channel has enough samples is it analysed.</span></p>
+      <figure><div class="fig__body"><img src="img/support.jpg" alt="effective support"></div>
+        <figcaption><b>outputs/effective_support.fits</b> · <span lang="de">n_eff pro Pixel, dunkelblau (150) bis grün (379), schwarz = keine Probe. n_eff (10. Perzentil): G 434, R/B 218.</span><span lang="en">n_eff per pixel, dark blue (150) to green (379), black = no sample. n_eff (10th percentile): G 434, R/B 218.</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">abgedeckt</span><span lang="en">covered</span></dt><dd>100 %</dd><dt><span lang="de">Löcher</span><span lang="en">holes</span></dt><dd>0</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>4:03</dd></dl>
+      <div class="art">artifacts/sampling_geometry.json<br>outputs/effective_support.fits<br>outputs/common_overlap_mask.fits</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-qual">
+    <p class="kicker">P8–P9 · SOURCE_QUALITY_MAPS · GLOBAL_QUALITY</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Qualität: welches Bild, welches Pixel zählt wie viel</span><span lang="en">Quality: which frame, which pixel counts how much</span></h2>
+      <p><span lang="de">Für jedes Bild entsteht eine Qualitätskarte (Schärfe, Rauschen, Störungen pro Pixel); GLOBAL_QUALITY fasst sie zu Bildgewichten zusammen. Ein Windstoß oder ein Flugzeug senkt das Gewicht genau dort, wo es stört.</span><span lang="en">For every frame a quality map is made (sharpness, noise, disturbances per pixel); GLOBAL_QUALITY combines them into frame weights. A gust of wind or a plane lowers the weight exactly where it disturbs.</span></p>
+      <figure class="chart"><div class="fig__body" style="background:transparent"><svg id="qualChart" viewBox="0 0 800 260"></svg></div>
+        <figcaption><b>FWHM <span lang="de">und Gewicht pro Bild</span><span lang="en">and weight per frame</span></b> · <span lang="de">Gewicht logarithmisch (10.–90. Perzentil 0.19 bis 12.9). Wo die FWHM steigt, fällt das Gewicht: Rangkorrelation −0.77.</span><span lang="en">weight on a log scale (10th–90th percentile 0.19 to 12.9). Where FWHM rises, the weight falls: rank correlation −0.77.</span></figcaption></figure>
+      <figure><div class="tabs" role="tablist" id="qTabs"><button aria-selected="true" data-v="sharp"><span lang="de">schärfstes Bild</span><span lang="en">sharpest frame</span></button><button aria-selected="false" data-v="soft"><span lang="de">unschärfstes Bild</span><span lang="en">softest frame</span></button></div>
+        <div class="fig__body"><img id="qImg" src="img/qmap-sharp.jpg" alt="source quality map"></div>
+        <figcaption id="qCap"></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt>FWHM med.</dt><dd>9.76 px</dd><dt><span lang="de">Sterne med.</span><span lang="en">stars med.</span></dt><dd>391</dd><dt><span lang="de">Gewichtung</span><span lang="en">Weighting</span></dt><dd>adaptive</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>7:31</dd></dl>
+      <div class="art">artifacts/global_metrics.json<br>artifacts/source_quality_plan.json<br>cache/source_quality_maps/</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-driz">
+    <p class="kicker">P10 · FORWARD_DRIZZLE <span class="badge badge--anim">ANIMATION</span></p>
+    <div class="phase"><div>
+      <h2><span lang="de">Der Kern: jede Probe vorwärts auf das Ausgaberaster</span><span lang="en">The core: every sample forward onto the output grid</span></h2>
+      <p><span lang="de">Jedes Pixel jedes Bildes wird mit seiner Abbildung auf das Ausgaberaster gelegt, als kleines Quadrat (Größe <code>pixfrac</code>), mit seinem Qualitätsgewicht, in seinen eigenen Farbkanal. Weil die Bilder um Bruchteile eines Pixels versetzt sind, füllen sie gemeinsam das Raster. Die Animation zeigt es für den roten Kanal (jedes vierte Sensorpixel) an 24 echten Bildern des M31-Laufs, mit ihren gemessenen Abbildungen, um einen Stern: nach dem ersten Bild sind Lücken im Raster, die folgenden Bilder füllen sie, weil jedes anders versetzt ist.</span><span lang="en">Every pixel of every frame is laid onto the output grid with its map, as a small square (size <code>pixfrac</code>), with its quality weight, into its own colour channel. Because the frames are offset by fractions of a pixel, together they fill the grid. The animation shows it for the red channel (every fourth sensor pixel) on 24 real frames of the M31 run, with their measured maps, around one star: after the first frame the grid has holes, the following frames fill them because each is offset differently.</span></p>
+      <figure><div class="fig__body"><canvas id="driz" width="880" height="380"></canvas></div>
+        <div class="ctl"><button class="btn btn--secondary" id="drizPlay" style="min-height:32px">▶</button>
+          <label>pixfrac <input type="range" id="drizPf" min="0.3" max="1" step="0.05" value="1"></label><output id="drizOut">1.00</output><span class="grow"></span><span class="note" id="drizN"></span></div>
+        <figcaption><b><span lang="de">Links: der Sensor eines Bildes, rote Probe für rote Probe. Rechts: das Ausgaberaster</span><span lang="en">Left: one frame's sensor, red sample by red sample. Right: the output grid</span></b> · <span lang="de">Farbe = Summe der überdeckten Flächen; dunkel = noch keine Probe. Ohne Qualitätsgewichte und mit achsenparallelen Quadraten (die Drehung ist hier unter 1°). Kleineres pixfrac: schärfer, aber mehr Lücken.</span><span lang="en">colour = sum of covered areas; dark = no sample yet. Without quality weights and with axis-parallel squares (the rotation is below 1° here). Smaller pixfrac: sharper, but more holes.</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt>kernel</dt><dd>square</dd><dt>pixfrac</dt><dd>1.0</dd><dt>output_scale</dt><dd>1</dd><dt>Backend</dt><dd>CUDA</dd><dt>n_eff G p10</dt><dd>434</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>9:49</dd></dl>
+      <div class="art">artifacts/forward_drizzle.json<br>outputs/forward_drizzle_raw_*.fit<br>outputs/forward_drizzle_uniform_*.fit</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-mb">
+    <p class="kicker">P11 · MULTIBAND</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Drei Kandidaten, einer wird gewählt</span><span lang="en">Three candidates, one is chosen</span></h2>
+      <p><span lang="de">Der Drizzle liefert den Stapel; MULTIBAND zerlegt die Rekonstruktion in Frequenzbänder (hier drei) und setzt sie wieder zusammen, wobei Abdeckung und n_eff pro Region bestimmen, wie die Bänder gewichtet werden. Großräumige Unterschiede im Hintergrund lassen sich so robuster behandeln als Pixel für Pixel. Danach misst ein Prüftor an denselben Sternen beide Kandidaten: Multiband wird nur genommen, wenn die mittlere FWHM um mindestens 5 % besser ist.</span><span lang="en">The drizzle yields the stack; MULTIBAND splits the reconstruction into frequency bands (three here) and recombines them, with coverage and n_eff deciding per region how the bands are weighted. Large-scale background differences are handled more robustly this way than pixel by pixel. Then a gate measures both candidates on the same stars: multiband is taken only if the median FWHM improves by at least 5 %.</span></p>
+      <p><span lang="de"><b>Im M31-Lauf hat das Tor raw gewählt:</b> mittlere FWHM 3.714 px (raw) gegen 3.716 px (multiband), Hintergrund-RMS beide 0.502. Darum sehen die Ausschnitte fast gleich aus, und darum steht es hier: das Tor nimmt nichts, was nicht messbar besser ist.</span><span lang="en"><b>In the M31 run the gate chose raw:</b> median FWHM 3.714 px (raw) against 3.716 px (multiband), background RMS 0.502 for both. That is why the crops look almost the same, and why it is shown here: the gate takes nothing that is not measurably better.</span></p>
+      <figure><div class="tabs" role="tablist" id="mbTabs"><button aria-selected="true" data-v="raw">raw</button><button aria-selected="false" data-v="uniform">uniform</button><button aria-selected="false" data-v="multiband">multiband</button></div>
+        <div class="fig__body"><img id="mbImg" src="img/drizzle-raw.jpg" alt="drizzle candidate" style="width:100%;image-rendering:pixelated"></div>
+        <figcaption><b><span lang="de">Ausschnitt 480 × 300 Pixel, Grün, 1:1, gleiche Streckung</span><span lang="en">Crop 480 × 300 pixels, green, 1:1, same stretch</span></b></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Bänder</span><span lang="en">Levels</span></dt><dd>3</dd><dt><span lang="de">gewählt</span><span lang="en">chosen</span></dt><dd>drizzle_raw</dd><dt>FWHM raw</dt><dd>3.714 px</dd><dt>FWHM mb</dt><dd>3.716 px</dd><dt><span lang="de">Sterne</span><span lang="en">stars</span></dt><dd>249</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:56</dd></dl>
+      <div class="art">artifacts/forward_drizzle.json (selected_candidate, selection_reason)<br>artifacts/reconstruction_multiband.fits</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-astro">
+    <p class="kicker">P12 · ASTROMETRY</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Wo am Himmel ist das?</span><span lang="en">Where on the sky is this?</span></h2>
+      <p><span lang="de">Plate-Solving mit ASTAP (lokaler Katalog als Rückfall) gibt dem Bild Koordinaten: Mittelpunkt, Maßstab, Drehung. Das braucht die Farbkalibrierung, um die Sterne im Gaia-Katalog zu finden.</span><span lang="en">Plate solving with ASTAP (local catalogue as fallback) gives the picture coordinates: centre, scale, rotation. Colour calibration needs it to find the stars in the Gaia catalogue.</span></p>
+      <div class="tiles"><div class="tile"><b>00h 42m 37s</b><span>RA</span></div><div class="tile"><b>+41° 09′ 43″</b><span>Dec</span></div><div class="tile"><b>2.98″/px</b><span lang="de">Maßstab</span><span lang="en">scale</span></div><div class="tile"><b>3.25° × 1.92°</b><span lang="de">Feld</span><span lang="en">field</span></div></div>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Drehung</span><span lang="en">Rotation</span></dt><dd>1.3°</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:27</dd></dl><div class="art">artifacts/stacked_rgb.wcs</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-bge">
+    <p class="kicker">P13 · BGE</p>
+    <div class="phase"><div>
+      <h2><span lang="de">Hintergrundverlauf: erst messen, dann entscheiden</span><span lang="en">Background gradient: measure first, then decide</span></h2>
+      <p><span lang="de">BGE modelliert Lichtverschmutzung und Mondlicht als glatten Verlauf und zieht ihn ab. Mit <code>method: auto</code> prüft tile_compile zuerst, ob es überhaupt einen Verlauf gibt: Es teilt den Grünkanal in Blöcke zu 64 px und nimmt den Median jedes Blocks. Die hellsten 30 % der Blöcke (Nebel, helle Sterne) lässt es weg und legt durch den Rest eine Ebene. Die Spanne dieser Ebene über die Bildecken, geteilt durch den Himmelsmedian, ist die Verlaufsstärke. Erst ab 5 % zieht BGE etwas ab; darunter würde ein Modell mehr verderben als retten.</span><span lang="en">BGE models light pollution and moonlight as a smooth gradient and subtracts it. With <code>method: auto</code> tile_compile first checks whether there is a gradient at all: it divides the green channel into 64 px blocks and takes the median of each. It leaves out the brightest 30 % of the blocks (nebula, bright stars) and fits a plane through the rest. The span of that plane over the image corners, divided by the sky median, is the gradient strength. Only from 5 % does BGE subtract anything; below that, a model would spoil more than it saves.</span></p>
+      <figure><div class="fig__body" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><img src="img/bge-blocks.png" alt="block medians" style="image-rendering:pixelated;width:100%"><img src="img/bge-plane.png" alt="fitted plane" style="width:100%"></div>
+        <figcaption><b>M42, 70 × 52 <span lang="de">Blöcke</span><span lang="en">blocks</span></b> · <span lang="de">links die Blockmediane (dunkel = Himmel unter dem Median, hell = darüber; grün = die hellsten 30 %, die nicht in die Ebene eingehen). Rechts die angepasste Ebene, stark überhöht: Sie fällt von 24,25 auf 23,64 ab, das sind 2,6 % des Himmels. Unter der Schwelle von 5 %, also bleibt das Bild unverändert.</span><span lang="en">left the block medians (dark = sky below the median, light = above; green = the brightest 30 %, which do not enter the plane). Right the fitted plane, strongly exaggerated: it falls from 24.25 to 23.64, which is 2.6 % of the sky. Below the 5 % threshold, so the picture stays as it is.</span></figcaption></figure>
+      <p><span lang="de">Die Blöcke zeigen auch, was eine Ebene nicht misst: Der Himmel ist um die Bildmitte heller und fällt ringsum nach außen ab. Eine Ebene erfasst nur eine Schräge; ein solches Ringmuster zählt sie nicht als Verlauf.</span><span lang="en">The blocks also show what a plane does not measure: the sky is brighter around the centre and falls off outwards all round. A plane captures only a tilt; it does not count such a ring pattern as a gradient.</span></p>
+      <h3><span lang="de">Erzwungen: was BGE hier abziehen würde</span><span lang="en">Forced: what BGE would subtract here</span></h3>
+      <p><span lang="de">Um den ganzen Ablauf zu zeigen, wurde der Lauf ab BGE fortgesetzt, mit <code>bge.auto_detect.gradient_threshold: 0.02</code>. Dann lief AutoBGE, aber ein Schutzwächter verwarf das Ergebnis: Die Farbstreuung des Himmels (log R/G und log B/G) wäre um mehr als 8 % gestiegen (<code>background_chroma_worsened</code>). Erst mit <code>bge.autobge.apply_guards: false</code> wird das Modell abgezogen. Es nimmt zweierlei weg: einen fast gleichmäßigen Farbsockel in Rot und Blau und eine Kuppel, die zur Mitte um etwa 1,1 Einheiten ansteigt (Himmel 24,4). Der Lauf hat keine Flats; eine solche Kuppel passt zu Vignettierung. Ziehen Sie den Regler: Der Himmel wird gleichmäßiger, aber auch der schwache äußere Schein des Nebels wird schwächer. Der Gipfel der Kuppel liegt dort, wo AutoBGE keine Proben nehmen kann, er ist also geschätzt. Genau deshalb gibt es Schwelle und Wächter.</span><span lang="en">To show the whole flow, the run was resumed from BGE with <code>bge.auto_detect.gradient_threshold: 0.02</code>. AutoBGE then ran, but a guard rejected the result: the colour scatter of the sky (log R/G and log B/G) would have risen by more than 8 % (<code>background_chroma_worsened</code>). Only with <code>bge.autobge.apply_guards: false</code> is the model subtracted. It removes two things: a nearly even colour pedestal in red and blue, and a dome that rises by about 1.1 units towards the centre (sky 24.4). The run has no flats; such a dome fits vignetting. Drag the slider: the sky gets more even, but the faint outer glow of the nebula gets weaker too. The top of the dome lies where AutoBGE cannot take samples, so it is estimated. That is exactly why the threshold and the guard exist.</span></p>
+      <figure><div class="fig__body"><div class="cmp" style="aspect-ratio:4532/3362"><img src="img/bge-lin-before.jpg" alt="before BGE"><img class="after" src="img/bge-lin-after.jpg" alt="after BGE"><div class="split"></div><span class="lab" style="left:10px"><span lang="de">vorher</span><span lang="en">before</span></span><span class="lab" style="right:10px"><span lang="de">nachher</span><span lang="en">after</span></span></div></div>
+        <figcaption><b>stacked_rgb_solve → stacked_rgb_bge_linear</b> · <span lang="de">Grünkanal, linear, ein enges Fenster um den Himmel (−2,5 bis +5 Einheiten), für beide gleich.</span><span lang="en">green channel, linear, one narrow window around the sky (−2.5 to +5 units), the same for both.</span></figcaption></figure>
+      <figure><div class="fig__body"><img src="img/bge-model.jpg" alt="subtracted model" style="width:100%"></div>
+        <figcaption><b><span lang="de">Das abgezogene Modell</span><span lang="en">The subtracted model</span></b> · <span lang="de">Grünkanal, Abweichung vom eigenen Median, −1,5 bis +1,5 Einheiten: Mitte +1,14, linker Rand +0,03, rechter Rand +0,09.</span><span lang="en">green channel, deviation from its own median, −1.5 to +1.5 units: centre +1.14, left edge +0.03, right edge +0.09.</span></figcaption></figure>
+    </div><aside class="facts"><h4>M42</h4><dl><dt><span lang="de">Stärke</span><span lang="en">Strength</span></dt><dd>0.0256</dd><dt><span lang="de">Schwelle</span><span lang="en">Threshold</span></dt><dd>0.05</dd><dt><span lang="de">Himmel</span><span lang="en">Sky</span></dt><dd>24.29</dd><dt>Status</dt><dd>skip</dd><dt><span lang="de">erzwungen</span><span lang="en">forced</span></dt><dd>0.02, guards off</dd></dl><div class="art">artifacts/bge.json<br>outputs/stacked_rgb_bge_linear.fits</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-pcc">
+    <p class="kicker">P14 · PCC <span class="badge badge--anim">ANIMATION</span></p>
+    <div class="phase"><div>
+      <h2><span lang="de">Farben an Gaia-Sternen eichen</span><span lang="en">Calibrating colours against Gaia stars</span></h2>
+      <p><span lang="de">Der Sensor ist in Grün am empfindlichsten; unkalibriert ist alles grün. PCC misst 671 Sterne im Bild, vergleicht ihre Farben mit dem Katalog und passt Verstärkungen für Rot und Blau an (Grün bleibt 1). Danach wird der Himmelshintergrund neutral gesetzt. Ziehen Sie den Regler.</span><span lang="en">The sensor is most sensitive in green; uncalibrated, everything is green. PCC measures 671 stars in the picture, compares their colours with the catalogue and fits gains for red and blue (green stays 1). Then the sky background is made neutral. Drag the slider.</span></p>
+      <figure><div class="fig__body"><div class="cmp" id="cmp"><img src="img/pcc-before.jpg" alt="before PCC"><img class="after" src="img/pcc-after.jpg" alt="after PCC"><div class="split"></div><span class="lab" style="left:10px"><span lang="de">vorher</span><span lang="en">before</span></span><span class="lab" style="right:10px"><span lang="de">nachher</span><span lang="en">after</span></span></div></div>
+        <figcaption><b>stacked_rgb_solve → stacked_rgb_pcc</b> · <span lang="de">lineare Daten, beide mit einer Asinh-Streckung nur zur Anzeige.</span><span lang="en">linear data, both shown with an asinh stretch for display only.</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt><span lang="de">Sterne</span><span lang="en">Stars</span></dt><dd>630 / 671</dd><dt>R</dt><dd>× 2.162</dd><dt>G</dt><dd>× 1.000</dd><dt>B</dt><dd>× 2.289</dd><dt>RMS</dt><dd>0.102</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:27</dd></dl><div class="art">outputs/stacked_rgb_pcc.fits<br>outputs/pcc_*.fit</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-hms">
+    <p class="kicker">P15 · HYPERMETRIC_STRETCH <span class="badge badge--anim">ANIMATION</span></p>
+    <div class="phase"><div>
+      <h2><span lang="de">Strecken: vom Messwert zum Bild</span><span lang="en">Stretching: from measurement to picture</span></h2>
+      <p><span lang="de">Lineare Daten sehen fast schwarz aus: die Galaxie hat einen Helligkeitsumfang von vielen Größenklassen. Der HyperMetric Stretch hebt schwache Bereiche an, ohne Sterne und Kern ausbrennen zu lassen, mit einem für den Sensor (Sony IMX415) eingestellten Profil. Er ist der einzige nichtlineare Schritt.</span><span lang="en">Linear data look almost black: the galaxy spans many magnitudes of brightness. The HyperMetric Stretch lifts faint areas without burning out stars and core, with a profile set for the sensor (Sony IMX415). It is the only non-linear step.</span></p>
+      <figure><div class="fig__body"><div class="cmp" id="cmpH" style="aspect-ratio:3924/2314"><img src="img/hms-linear.jpg" alt="linear"><img class="after" src="img/final-hms.jpg" alt="stretched"><div class="split"></div><span class="lab" style="left:10px">linear</span><span class="lab" style="right:10px">HMS</span></div></div>
+        <div class="chart" style="border-top:1px solid var(--line)"><svg id="histChart" viewBox="0 0 800 150"></svg></div>
+        <figcaption><b>stacked_rgb_pcc → stacked_rgb_hms</b> · <span lang="de">links die Messwerte linear (Weißpunkt = 1), rechts nach dem Stretch. Darunter die Helligkeitsverteilung: linear sitzt fast alles am linken Rand, nach dem Stretch liegt der Himmel bei 0.12.</span><span lang="en">left the measurements linear (white point = 1), right after the stretch. Below, the brightness distribution: linear, almost everything sits at the left edge; after the stretch the sky lies at 0.12.</span></figcaption></figure>
+    </div>
+    <aside class="facts"><h4>M31</h4><dl><dt>log_d</dt><dd>3.5</dd><dt>target_bg</dt><dd>0.12</dd><dt>profile</dt><dd>IMX415</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:02</dd></dl><div class="art">outputs/stacked_rgb_hms.fits</div></aside></div>
+  </section>
+
+  <section class="chapter" id="p-ann">
+    <p class="kicker"><span lang="de">Nach dem Stretch · Annotation</span><span lang="en">After the stretch · Annotation</span></p>
+    <h2><span lang="de">Das beschriftete Ergebnis</span><span lang="en">The annotated result</span></h2>
+    <p><span lang="de">Zum Schluss erzeugt tile_compile eine beschriftete Vorschau: Objekte aus OpenNGC, die hellsten und schwächsten Sterne, die gegen Gaia bestätigt wurden, und ein Datenfeld mit den Messwerten des Bildes. Keine eigene Phase, sondern ein Erzeugnis nach dem Stretch.</span><span lang="en">Finally tile_compile makes an annotated preview: objects from OpenNGC, the brightest and faintest stars confirmed against Gaia, and a panel with the picture's measurements. Not a phase of its own but a product after the stretch.</span></p>
+    <figure id="m31"><div class="fig__body"><img src="img/annotated.jpg" alt="annotated preview of M31"></div>
+      <figcaption><b>outputs/annotated_preview.jpg</b> · <span lang="de">3 625 Sterne bestätigt bis G 15.0 (Kataloggrenze), Positionsfehler 0.46 px RMS, FWHM 4.67 px = 13.9″.</span><span lang="en">3 625 stars confirmed down to G 15.0 (catalogue limit), position error 0.46 px RMS, FWHM 4.67 px = 13.9″.</span></figcaption></figure>
+  </section>
+
+  <section class="chapter" id="stats">
+    <p class="kicker"><span lang="de">Nach dem Lauf</span><span lang="en">After the run</span></p>
+    <h2><span lang="de">Statistik: jeder Lauf erklärt sich selbst</span><span lang="en">Statistics: every run explains itself</span></h2>
+    <p><span lang="de">Im Run Monitor erzeugt „Stats erzeugen“ aus den Artefakten des Laufs eine Statistik (<code>artifacts/stats.json</code>) und einen Bericht (<code>artifacts/report.html</code>), den „Report öffnen“ zeigt: oben Status, gewählter Kandidat, Coverage-Gate, Bildmaßstab und Speicherbedarf, darunter je Phase Diagramme mit Erklärtexten, was gut, neutral und auffällig ist: Hintergrund, Rauschen, Gradientenenergie und Gewicht jedes Bildes, Registrierung, Überlappung, Quellqualität, Drizzle und Multiband, Astrometrie und PCC, BGE, Nachbearbeitung. Der Bericht erzeugt nichts neu und startet keinen Lauf.</span><span lang="en">In the Run Monitor, “Generate stats” builds statistics (<code>artifacts/stats.json</code>) and a report (<code>artifacts/report.html</code>) from the run's artifacts, which “Open report” shows: at the top status, chosen candidate, coverage gate, image scale and memory, below them per phase charts with texts on what is good, neutral and suspicious: background, noise, gradient energy and weight of every frame, registration, overlap, source quality, drizzle and multiband, astrometry and PCC, BGE, post-processing. The report recomputes nothing and starts no run.</span></p>
+    <figure><div class="fig__body" style="background:var(--surface)"><img class="langimg" data-src="img/report-top-{lang}.png" src="img/report-top-de.png" alt="report overview" style="width:100%"></div>
+      <figcaption><b>artifacts/report.html</b> · <span lang="de">der Bericht des M42-Laufs: Kennzahlen, Sprungmarken zu jeder Phase, Laufübersicht, Phasen und Artefakte (lokale Pfade gekürzt).</span><span lang="en">the report of the M42 run: key figures, jump links to every phase, run overview, phases and artifacts (local paths shortened).</span></figcaption></figure>
+    <figure><div class="fig__body" style="background:var(--surface)"><img class="langimg" data-src="img/report-frames-{lang}.png" src="img/report-frames-de.png" alt="report frame metrics" style="width:100%"></div>
+      <figcaption><span lang="de">Hintergrund, Rauschen und Gradientenenergie jedes der 610 Bilder, daneben die Lesehilfe: was gut, neutral und auffällig ist.</span><span lang="en">Background, noise and gradient energy of each of the 610 frames, beside them the reading guide: what is good, neutral and suspicious.</span></figcaption></figure>
+  </section>
+
+  <section class="chapter" id="get">
+    <p class="kicker"><span lang="de">Selbst ausprobieren</span><span lang="en">Try it yourself</span></p>
+    <h2><span lang="de">Download, Doku, Methodik</span><span lang="en">Download, docs, methodology</span></h2>
+    <div class="grid3">
+      <div class="card"><h3><span lang="de">Programm</span><span lang="en">Program</span></h3><p><a href="https://github.com/jeamy/tile_compile/releases">GitHub Releases</a> <span lang="de">(Linux, macOS, Windows)</span><span lang="en">(Linux, macOS, Windows)</span></p></div>
+      <div class="card"><h3><span lang="de">Dokumentation</span><span lang="en">Documentation</span></h3><p><a href="https://jeamy.github.io/tile_compile/">jeamy.github.io/tile_compile</a></p></div>
+      <div class="card"><h3><span lang="de">Quelltext</span><span lang="en">Source</span></h3><p><a href="https://github.com/jeamy/tile_compile">github.com/jeamy/tile_compile</a> · GPL-3.0</p></div>
+      <div class="card"><h3><span lang="de">Beispiel-Config</span><span lang="en">Example config</span></h3><p><a href="https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/m42_dwarf2_full_frame.example.yaml"><code>m42_dwarf2_full_frame.example.yaml</code></a></p></div>
+    </div>
+    <h3><span lang="de">10 M42-Rohbilder zum Ausprobieren</span><span lang="en">10 raw M42 frames to try</span></h3>
+    <p><span lang="de">DWARF II, 10 s, Gain 60, GBRG, je 16,6 MB (zusammen 166 MB). Aus jedem Zehntel der Nacht vom 13. Februar 2026 das Bild mit dem höchsten Gewicht des Laufs.</span><span lang="en">DWARF II, 10 s, gain 60, GBRG, 16.6 MB each (166 MB in all). From each tenth of the night of 13 February 2026 the frame with the run's highest weight.</span></p>
+    <ul class="files"><li><a href="media/m42/M42_10s60_Astro_20260213-185136195.fits" download><code>M42_10s60_Astro_20260213-185136195.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-190242887.fits" download><code>M42_10s60_Astro_20260213-190242887.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-190957227.fits" download><code>M42_10s60_Astro_20260213-190957227.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-191932993.fits" download><code>M42_10s60_Astro_20260213-191932993.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-193120072.fits" download><code>M42_10s60_Astro_20260213-193120072.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-193703510.fits" download><code>M42_10s60_Astro_20260213-193703510.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-195433520.fits" download><code>M42_10s60_Astro_20260213-195433520.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-200208526.fits" download><code>M42_10s60_Astro_20260213-200208526.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-201717178.fits" download><code>M42_10s60_Astro_20260213-201717178.fits</code></a></li><li><a href="media/m42/M42_10s60_Astro_20260213-202441788.fits" download><code>M42_10s60_Astro_20260213-202441788.fits</code></a></li></ul>
+  </section>
+  <footer>tile_compile · GPL-3.0 · <span lang="de">Stand 19. Dezember 2026</span><span lang="en">As of 19 December 2026</span></footer>
+</main>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const M = window.MEDIA, $ = s => document.querySelector(s), html = document.documentElement;
+const L = () => html.dataset.lang;
+const langImgs = () => document.querySelectorAll('img.langimg').forEach(i => i.src = i.dataset.src.replace('{lang}', L()));
+// language and mode (kept in the address like the help site: ?lang=de|en)
+const q = new URLSearchParams(location.search);
+function setLang(l) { html.dataset.lang = l; html.lang = l; document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l)); renderSteps(); regDraw(); langImgs();
+  const qs = document.querySelector('#qTabs [aria-selected="true"]'); if (qs) qDraw(qs.dataset.v); if (window.drizDraw) drizDraw(); }
+function setMode(m) { html.dataset.mode = m; document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); drawCharts(); if (window.drizDraw) drizDraw(); }
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => { setLang(b.dataset.l); q.set('lang', b.dataset.l); history.replaceState(null, '', '?' + q + location.hash); });
+document.querySelectorAll('#mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+const tip = $('#tip'), showTip = (e, t) => { tip.textContent = t; tip.style.display = 'block'; tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY + 12 + 'px'; }, hideTip = () => tip.style.display = 'none';
+
+// timeline of the run
+const durs = [['SCAN_INPUT',240.8],['NORMALIZATION',66],['REGISTRATION',190],['NORMALIZED_CACHE',35],['SAMPLING_GEOMETRY',208.2],['SOURCE_QUALITY_MAPS',450.7],['FORWARD_DRIZZLE',588.6],['MULTIBAND',56.1],['ASTROMETRY',26.5],['PCC',26.5],['HYPERMETRIC_STRETCH',1.6]];
+const tot = durs.reduce((a, d) => a + d[1], 0), fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+durs.forEach(([n, s]) => { const e = document.createElement('span'); e.style.width = 100 * s / tot + '%'; if (s > 400) e.dataset.big = 1; e.onmousemove = ev => showTip(ev, `${n} · ${fmt(s)}`); e.onmouseleave = hideTip; $('#timeline').append(e); });
+
+// GUI steps
+const STEPS = [
+  { img: 'gui-input-scan', url: '#processing · input-scan', co: [[3,16],[3,59],[80,9]], de: ['Eingabeordner mit den Lights, Dateimuster, Ausgabeordner und Run-Name.', 'Mindestzahl der Bilder, Sortierung, Farbmodus (OSC oder MONO).', 'Ampeln: Scan, Config, Kalibrierung, BGE/PCC zeigen, was noch fehlt.'], en: ['Input folder with the lights, file pattern, output folder and run name.', 'Minimum number of frames, sort order, colour mode (OSC or MONO).', 'Lights: scan, config, calibration, BGE/PCC show what is still missing.'] },
+  { img: 'gui-parameter', url: '#processing · parameter', co: [[3,21],[3,40],[22,33]], de: ['Ansichten: die Parameter selbst, die Empfehlung des KI-Assistenten, die Jev-Empfehlungen.', 'Kategorien von Annotation bis Reconstruction, mit Suche.', 'Der Editor: jeder Schlüssel mit seinem Wert, so wie er in der Konfiguration steht.'], en: ['Views: the parameters themselves, the AI assistant\'s recommendation, the Jev recommendations.', 'Categories from Annotation to Reconstruction, with a search.', 'The editor: every key with its value, as it stands in the configuration.'] },
+  { img: 'gui-run-monitor', url: '#processing · run-monitor', co: [[3,21],[3,29],[3,60]], de: ['Run starten, stoppen, fortsetzen, Live-Dashboard.', 'Run-Info: ID, Verzeichnis, Bilder, Farbmodus.', 'Alle Phasen in ihrer Reihenfolge, jede mit Fortschrittsbalken.'], en: ['Start, stop, resume, live dashboard.', 'Run info: id, directory, frames, colour mode.', 'All phases in their order, each with a progress bar.'] },
+  { img: 'gui-run-history', url: '#history · run-history', co: [[5,26],[14,26],[83,15]], de: ['Alle Läufe des Ordners mit Verfahren und Status.', 'Der Status jedes Laufs; ein Klick öffnet ihn im Monitor.', 'Aktualisieren und Läufe vergleichen.'], en: ['All runs of the folder with method and status.', 'The status of every run; a click opens it in the monitor.', 'Refresh and compare runs.'] },
+];
+let step = 0;
+function renderSteps() {
+  const s = STEPS[step]; $('#shotimg').src = 'img/' + s.img + '-' + L() + '.png'; $('#shoturl').textContent = '127.0.0.1:8080/ui/' + s.url;
+  s.co.forEach(([x, y], i) => { const c = $('#co' + (i + 1)); c.style.left = x + '%'; c.style.top = y + '%'; });
+  $('#callouts').innerHTML = s[L()].map(t => `<li>${t}</li>`).join('');
+  document.querySelectorAll('#stepnav button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === step));
+}
+document.querySelectorAll('#stepnav button').forEach(b => b.onclick = () => { step = +b.dataset.i; renderSteps(); });
+document.querySelectorAll('.side a[data-step]').forEach(a => a.addEventListener('click', () => { step = +a.dataset.step; renderSteps(); }));
+
+// charts
+function lineChart(svg, series, opts) {
+  const W = 800, H = +svg.getAttribute('viewBox').split(' ')[3], p = { l: 44, r: 44, t: 12, b: 26 };
+  const css = getComputedStyle(html), line = css.getPropertyValue('--line');
+  let out = `<line x1="${p.l}" y1="${H - p.b}" x2="${W - p.r}" y2="${H - p.b}" stroke="${line}"/>`;
+  const n = series[0].v.length, x = i => p.l + (W - p.l - p.r) * i / (n - 1);
+  for (const s of series) {
+    const [lo, hi] = s.range, y = v => H - p.b - (H - p.t - p.b) * (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo);
+    out += `<polyline fill="none" stroke="${s.c}" stroke-width="1.3" points="${s.v.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
+    const ax = s.axis === 'r' ? W - p.r + 6 : 4, anchor = 'start';
+    out += `<text x="${ax}" y="${p.t + 8}" fill="${s.c}" style="fill:${s.c}">${s.label}</text><text x="${ax}" y="${p.t + 22}">${hi}</text><text x="${ax}" y="${H - p.b}">${lo}</text>`;
+  }
+  for (const f of [0, 129, 258, 387, 516, 644]) out += `<text x="${x(f)}" y="${H - 8}" text-anchor="middle">${f}</text>`;
+  out += `<rect id="hov" x="${p.l}" y="${p.t}" width="${W - p.l - p.r}" height="${H - p.t - p.b}" fill="transparent"/>`;
+  svg.innerHTML = out;
+  svg.querySelector('#hov').onmousemove = e => { const r = svg.getBoundingClientRect(), i = Math.round((e.clientX - r.left) / r.width * W - p.l) * (n - 1) / (W - p.l - p.r);
+    const k = Math.max(0, Math.min(n - 1, Math.round(i))); showTip(e, (L() === 'de' ? 'Bild ' : 'frame ') + k + ' · ' + series.map(s => s.label + ' ' + (+s.v[k]).toFixed(3)).join(' · ')); };
+  svg.querySelector('#hov').onmouseleave = hideTip;
+}
+function drawCharts() {
+  const N = M.normalization;
+  lineChart($('#normChart'), [{ v: N.B_r, c: 'var(--ch-r)', label: 'B_r', range: [4, 18] }, { v: N.B_g, c: 'var(--ch-g)', label: 'B_g', range: [4, 18] }, { v: N.B_b, c: 'var(--ch-b)', label: 'B_b', range: [4, 18] }]);
+  lineChart($('#qualChart'), [{ v: M.quality.fwhm, c: '#f5a524', label: 'FWHM', range: [8, 15] }, { v: M.quality.global_weight.map(Math.log10), c: 'var(--color-c)', label: 'log10 weight', range: [-1.2, 1.5], axis: 'r' }]);
+}
+drawCharts();
+
+// channel split: real CFA values, GBRG
+(function () {
+  const box = $('#cfa'), V = M.cfa_patch.values, rows = V.length, cols = V[0].length, S = 24, G = 1;
+  const flat = V.flat().sort((a, b) => a - b), lo = flat[Math.floor(flat.length * .05)], hi = flat[flat.length - 1];
+  const colorAt = (y, x) => (y % 2 === 0) ? (x % 2 === 0 ? 'g' : 'b') : (x % 2 === 0 ? 'r' : 'g');
+  const rgb = { r: [229, 72, 77], g: [70, 167, 88], b: [62, 123, 250] };
+  const W = box.clientWidth || 880, ox = (W - cols * (S + G)) / 2, oy = 30, cells = [];
+  const lab = (t, x, y) => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = t; d.style.left = x + 'px'; d.style.top = y + 'px'; box.append(d); return d; };
+  const mosaicLbl = lab('Bayer GBRG', ox, 8);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const c = colorAt(y, x), k = Math.pow(Math.max(0, (V[y][x] - lo) / (hi - lo)), 0.4), [r, g, b] = rgb[c], d = document.createElement('div');
+    d.style.background = `rgb(${r * (0.15 + 0.85 * k) | 0},${g * (0.15 + 0.85 * k) | 0},${b * (0.15 + 0.85 * k) | 0})`;
+    d.style.left = ox + x * (S + G) + 'px'; d.style.top = oy + y * (S + G) + 'px'; d.title = `${c.toUpperCase()} ${V[y][x]}`;
+    box.append(d); cells.push({ d, c, x, y });
+  }
+  const small = 12, pw = cols * (small + 1), gap = (W - 3 * pw) / 4, planeX = { r: gap, g: 2 * gap + pw, b: 3 * gap + 2 * pw }, pLbl = [];
+  let split = false;
+  $('#cfaBtn').onclick = () => {
+    split = !split; mosaicLbl.style.opacity = split ? 0 : 1; pLbl.forEach(l => l.remove()); pLbl.length = 0;
+    if (split) for (const [c, t] of [['r', 'R'], ['g', 'G'], ['b', 'B']]) pLbl.push(lab(t + (L() === 'de' ? ' · ohne Interpolation' : ' · no interpolation'), planeX[c], 60));
+    for (const { d, c, x, y } of cells) {
+      if (!split) { d.style.transform = ''; continue; }
+      const tx = planeX[c] + x * (small + 1) - parseFloat(d.style.left), ty = 90 + y * (small + 1) - parseFloat(d.style.top);
+      d.style.transform = `translate(${tx}px,${ty}px) scale(${small / S})`; d.style.transformOrigin = '0 0';
+    }
+    $('#cfaBtn').innerHTML = split ? '<span lang="de">Zusammensetzen</span><span lang="en">Recombine</span>' : '<span lang="de">Aufteilen</span><span lang="en">Split</span>';
+  };
+})();
+
+// registration: six real frames, raw and on the canvas with the measured map
+const REG = M.registration.frames, reg = $('#reg'), raws = [], als = [];
+REG.forEach((f, k) => { for (const [arr, cls, pre] of [[raws, 'raw', 'reg-raw-'], [als, 'al', 'reg-al-']]) { const i = new Image(); i.src = `img/${pre}${k}.jpg`; i.className = cls; reg.append(i); arr.push(i); } });
+const stackN = [1, 4, 16, 64], stackImgs = stackN.map(n => { const i = new Image(); i.src = `img/stack-${n}.jpg`; $('#stackview').append(i); return i; });
+let regView = 'raw', regK = 0, regTimer = null;
+// a bright star of the reference frame, in canvas pixels: shown where it lands in each view
+const STAR = [3608, 1036];
+function regDraw() {
+  const de = L() === 'de';
+  if (regView === 'stack') {
+    $('#reg').hidden = true; $('#stackview').hidden = false; $('#regSlider').max = 3;
+    stackImgs.forEach((im, i) => im.classList.toggle('on', i === Math.min(regK, 3)));
+    const n = stackN[Math.min(regK, 3)]; $('#regOut').textContent = (de ? n + ' Bild' + (n > 1 ? 'er' : '') : n + ' frame' + (n > 1 ? 's' : ''));
+    $('#stackHud').textContent = `n = ${n} · ${de ? 'Rauschen' : 'noise'} ∝ 1/√n = ${(1 / Math.sqrt(n)).toFixed(2)}`;
+    $('#regCap').innerHTML = de ? '<b>Mittel aus 1, 4, 16 und 64 ausgerichteten Bildern</b> · Ausschnitt um den Kern, gleiche Streckung. Das Rauschen fällt mit der Wurzel der Bildzahl. Ein einfaches Mittel ohne Ausreißerunterdrückung und ohne Sensormuster-Korrektur: die dunklen Würmer sind das wandernde Muster, das SCAN_INPUT und die Gewichtung im echten Lauf entfernen; das fertige Bild nutzt alle 645, gewichtet.' : '<b>Mean of 1, 4, 16 and 64 aligned frames</b> · crop around the core, same stretch. Noise falls with the square root of the number of frames. A plain mean without outlier rejection and without the sensor-pattern correction: the dark worms are the walking pattern that SCAN_INPUT and the weighting remove in the real run; the final picture uses all 645, weighted.';
+    return;
+  }
+  $('#reg').hidden = false; $('#stackview').hidden = true; $('#regSlider').max = 5;
+  const k = Math.min(regK, 5), f = REG[k], [a00, a01, tx, a10, a11, ty] = f.canvas_to_source;
+  raws.forEach((im, i) => im.classList.toggle('on', regView === 'raw' && i === k));
+  als.forEach((im, i) => im.classList.toggle('on', regView === 'al' && i === k));
+  const rot = Math.atan2(a10, a00) * 180 / Math.PI;
+  // where the star is: on the canvas it stays put; on the raw frame it is at canvas_to_source(star)
+  const ring = $('#regRing');
+  if (regView === 'al') { ring.style.left = 100 * STAR[0] / 3924 + '%'; ring.style.top = 100 * STAR[1] / 2314 + '%'; }
+  else { const sx = a00 * STAR[0] + a01 * STAR[1] + tx, sy = a10 * STAR[0] + a11 * STAR[1] + ty; ring.style.left = (12.5 + sx / 4) / 981 * 100 + '%'; ring.style.top = (2 + sy / 4) / 578 * 100 + '%'; }
+  $('#regOut').textContent = (de ? 'Bild ' : 'frame ') + f.frame + ' / 644';
+  $('#regHud').textContent = `${de ? 'Bild' : 'frame'} ${f.frame} · ${de ? 'Drehung' : 'rotation'} ${rot >= 0 ? '+' : ''}${rot.toFixed(2)}° · tx ${tx.toFixed(1)} ty ${ty.toFixed(1)} px`;
+  $('#regCap').innerHTML = regView === 'raw'
+    ? (de ? '<b>Roh:</b> sechs Bilder über die Nacht (Grünkanal, Dunkelbild abgezogen, ¼ Größe). Der Ring folgt einem Stern: er wandert und das Feld dreht sich.' : '<b>Raw:</b> six frames across the night (green channel, dark subtracted, ¼ size). The ring follows one star: it drifts and the field turns.')
+    : (de ? '<b>Ausgerichtet:</b> dieselben Bilder mit der gemessenen Abbildung <code>canvas_to_source</code> aus <code>registration_sampling.json</code> auf der Leinwand. Der Stern steht still; der Bildrand dreht sich.' : '<b>Aligned:</b> the same frames on the canvas with the measured map <code>canvas_to_source</code> from <code>registration_sampling.json</code>. The star stands still; the frame edge turns.');
+}
+$('#regSlider').oninput = e => { regK = +e.target.value; regDraw(); };
+$('#regPlay').onclick = () => { if (regTimer) { clearInterval(regTimer); regTimer = null; $('#regPlay').textContent = '▶'; return; }
+  $('#regPlay').textContent = '❚❚'; regTimer = setInterval(() => { regK = (regK + 1) % (+$('#regSlider').max + 1); $('#regSlider').value = regK; regDraw(); }, regView === 'stack' ? 1400 : 650); };
+document.querySelectorAll('#regTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#regTabs button').forEach(x => x.setAttribute('aria-selected', x === b)); regView = b.dataset.v; regK = 0; $('#regSlider').value = 0; if (regTimer) { $('#regPlay').click(); } regDraw(); });
+regDraw();
+
+// drizzle: the red samples (GBRG: odd rows, even columns) of 24 real frames, splatted with their real maps
+(function () {
+  const cv = $('#driz'), ctx = cv.getContext('2d'), D = M.drizzle, [CX, CY] = D.center, NX = 14, NY = 10, cell = 30, L0 = { x: 20, y: 40 }, R0 = { x: 460, y: 40 };
+  const acc = new Float32Array(NX * NY); let frame = 0, site = 0, timer = null;
+  const pf = () => +$('#drizPf').value;
+  // the R sites of frame k that land on the output window (output-grid units) and the source window to draw
+  function prep(k) { const [a00, a01, tx, a10, a11, ty] = D.frames[k], det = a00 * a11 - a01 * a10;
+    const sx0 = Math.floor(a00 * CX + a01 * CY + tx) - NX / 2, sy0 = Math.floor(a10 * CX + a11 * CY + ty) - NY / 2, out = [];
+    for (let sy = sy0 - 4; sy < sy0 + NY + 4; sy++) for (let sx = sx0 - 4; sx < sx0 + NX + 4; sx++) {
+      if (!(((sy % 2) + 2) % 2 === 1 && ((sx % 2) + 2) % 2 === 0)) continue;
+      const dx = sx - tx, dy = sy - ty, cx = (a11 * dx - a01 * dy) / det, cy = (-a10 * dx + a00 * dy) / det;
+      const u = cx - CX + NX / 2, v = cy - CY + NY / 2;
+      if (u > -1 && v > -1 && u < NX + 1 && v < NY + 1) out.push({ u, v, sx: sx - sx0, sy: sy - sy0 });
+    }
+    return { sx0, sy0, out };
+  }
+  let cur = prep(0);
+  function splat({ u, v }) { const h = pf() / 2;
+    for (let gy = Math.floor(v - h); gy <= Math.floor(v + h); gy++) for (let gx = Math.floor(u - h); gx <= Math.floor(u + h); gx++) {
+      if (gx < 0 || gy < 0 || gx >= NX || gy >= NY) continue;
+      const ox = Math.max(0, Math.min(u + h, gx + 1) - Math.max(u - h, gx)), oy = Math.max(0, Math.min(v + h, gy + 1) - Math.max(v - h, gy));
+      acc[gy * NX + gx] += ox * oy;
+    } }
+  function draw(last) {
+    const css = getComputedStyle(html), txt = css.getPropertyValue('--muted'), ln = css.getPropertyValue('--line-strong'), de = L() === 'de';
+    ctx.clearRect(0, 0, cv.width, cv.height); ctx.font = '12px ui-monospace, monospace'; ctx.fillStyle = txt;
+    ctx.fillText((de ? 'Bild ' : 'frame ') + (frame + 1) + '/24 · ' + (de ? 'Sensor, GBRG, rote Proben' : 'sensor, GBRG, red samples'), L0.x, 24);
+    ctx.fillText(de ? 'Ausgaberaster um einen Stern (Rot)' : 'output grid around a star (red)', R0.x, 24);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const y = cur.sy0 + j, x = cur.sx0 + i, py = ((y % 2) + 2) % 2, px = ((x % 2) + 2) % 2;
+      ctx.fillStyle = (py === 1 && px === 0) ? 'rgba(229,72,77,.85)' : (py === 0 && px === 1) ? 'rgba(62,123,250,.18)' : 'rgba(70,167,88,.18)'; ctx.fillRect(L0.x + i * cell + 1, L0.y + j * cell + 1, cell - 2, cell - 2); }
+    if (last && last.sx >= 0 && last.sy >= 0 && last.sx < NX && last.sy < NY) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(L0.x + last.sx * cell, L0.y + last.sy * cell, cell, cell); ctx.lineWidth = 1; }
+    let mx = 0, holes = 0; for (const a of acc) { mx = Math.max(mx, a); if (a < 1e-6) holes++; }
+    for (let gy = 0; gy < NY; gy++) for (let gx = 0; gx < NX; gx++) { const a = acc[gy * NX + gx];
+      ctx.fillStyle = a < 1e-6 ? 'rgba(0,0,0,.35)' : `rgba(229,72,77,${0.15 + 0.85 * a / mx})`; ctx.fillRect(R0.x + gx * cell, R0.y + gy * cell, cell - 1, cell - 1); }
+    ctx.strokeStyle = ln; ctx.strokeRect(R0.x - .5, R0.y - .5, NX * cell, NY * cell);
+    if (last) { const h = pf() / 2; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(R0.x + (last.u - h) * cell, R0.y + (last.v - h) * cell, 2 * h * cell, 2 * h * cell); ctx.lineWidth = 1; }
+    $('#drizN').textContent = (de ? 'Lücken im Raster: ' : 'holes in the grid: ') + Math.round(100 * holes / (NX * NY)) + ' %';
+  }
+  function tick() { let last;
+    for (let k = 0; k < 2; k++) {
+      if (site >= cur.out.length) { site = 0; frame++; if (frame >= D.frames.length) { clearInterval(timer); timer = null; $('#drizPlay').textContent = '↺'; frame = D.frames.length - 1; break; } cur = prep(frame); }
+      last = cur.out[site++]; splat(last);
+    }
+    draw(last); }
+  function reset() { acc.fill(0); frame = 0; site = 0; cur = prep(0); }
+  $('#drizPlay').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('#drizPlay').textContent = '▶'; return; }
+    if ($('#drizPlay').textContent === '↺') reset();
+    $('#drizPlay').textContent = '❚❚'; timer = setInterval(tick, 30); };
+  $('#drizPf').oninput = e => { $('#drizOut').textContent = (+e.target.value).toFixed(2); reset(); draw(); };
+  window.drizDraw = draw; draw();
+})();
+
+// multiband tabs
+document.querySelectorAll('#mbTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#mbTabs button').forEach(x => x.setAttribute('aria-selected', x === b)); $('#mbImg').src = `img/drizzle-${b.dataset.v}.jpg`; });
+
+// before/after sliders (PCC, stretch)
+for (const c of document.querySelectorAll('.cmp')) { const a = c.querySelector('.after'), s = c.querySelector('.split');
+  const set = e => { const r = c.getBoundingClientRect(), x = Math.max(0, Math.min(1, ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width)); a.style.clipPath = `inset(0 0 0 ${x * 100}%)`; s.style.left = x * 100 + '%'; };
+  c.addEventListener('mousemove', set); c.addEventListener('touchmove', set, { passive: true }); }
+// stretch histogram
+function drawHist() { const H = M.stretch_hist, svg = $('#histChart'), W = 800, h = 150, p = { l: 44, r: 20, t: 10, b: 24 }, n = H.linear.length, bw = (W - p.l - p.r) / n;
+  let o = '';
+  for (const [k, c] of [['linear', 'var(--color-c)'], ['hms', 'var(--color-a)']]) H[k].forEach((v, i) => { const y = Math.sqrt(v) * (h - p.t - p.b); o += `<rect x="${p.l + i * bw}" y="${h - p.b - y}" width="${bw - 1}" height="${y}" fill="${c}" opacity="${k === 'linear' ? .9 : .55}"/>`; });
+  for (const t of [0, .12, .5, 1]) o += `<text x="${p.l + t * (W - p.l - p.r)}" y="${h - 6}" text-anchor="middle">${t}</text>`;
+  o += `<text x="4" y="20" style="fill:var(--color-c)">linear</text><text x="4" y="34" style="fill:var(--color-a)">HMS</text>`;
+  svg.innerHTML = o; }
+drawHist();
+// quality maps of another run
+function qDraw(v) { const Q = M.quality_maps, f = Q[v], de = L() === 'de'; $('#qImg').src = `img/qmap-${v}.jpg`;
+  $('#qCap').innerHTML = de ? `<b>Quellqualitätskarte, Bild ${f.frame}</b> (FWHM ${f.fwhm} px, ${f.stars} Sterne) · aus dem M42-Lauf (${Q.frames} Bilder), weil der M31-Lauf keine Karten aufbewahrt hat. Hell = hohe Qualität; im scharfen Bild heben sich Sterne und der Orionnebel als Inseln guter Qualität ab, im unscharfen verschwimmen sie.`
+    : `<b>Source quality map, frame ${f.frame}</b> (FWHM ${f.fwhm} px, ${f.stars} stars) · from the M42 run (${Q.frames} frames), because the M31 run kept no maps. Bright = high quality; in the sharp frame the stars and the Orion Nebula stand out as islands of good quality, in the soft one they blur.`; }
+document.querySelectorAll('#qTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#qTabs button').forEach(x => x.setAttribute('aria-selected', x === b)); qDraw(b.dataset.v); });
+qDraw('sharp');
+
+// side navigation follows the scroll
+const links = [...document.querySelectorAll('.side a[href^="#"]')];
+addEventListener('scroll', () => { let cur = links[0]; for (const a of links) { const t = document.querySelector(a.getAttribute('href')); if (t && t.getBoundingClientRect().top < 120) cur = a; } links.forEach(a => a.classList.toggle('is-here', a === cur)); }, { passive: true });
+
+setLang(q.get('lang') === 'en' ? 'en' : 'de');
+renderSteps();
+</script>
+</body>
+</html>

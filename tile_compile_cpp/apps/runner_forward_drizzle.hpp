@@ -13,6 +13,10 @@ bool run_forward_drizzle_stages(const std::string &run_id, const config::Config 
 // in stacking.static_defect_map (used by both resume paths).
 void require_same_static_defect_map(const config::Config &orig,
                                     const config::Config &cur);
+// The config text that produced the run's predecessors, verified against the
+// sha256 in run provenance (or the run-start revision); empty when unverifiable.
+std::string verified_original_config_yaml(const fs::path &dir,
+                                         const core::json &provenance);
 }
 int resume_forward_drizzle_command(const std::string &run_dir,
                                   const std::string &from_phase);

@@ -155,28 +155,38 @@ reconstruction::GlobalQualityConfig quality_config(const config::Config &cfg) {
 // The YAML that produced the persisted predecessors: the recorded run-start
 // config revision when present (it survives config.yaml edits made for a
 // resume), else config.yaml itself iff its sha256 still matches run
-// provenance. Empty when neither can be verified.
+// provenance, else any other recorded revision whose sha256 matches run
+// provenance (a run started outside the GUI has no run-start revision; the
+// GUI saves its config as "resume_previous_config" before writing the
+// resume config to config.yaml). Empty when none can be verified.
 std::string original_run_config_yaml(const fs::path &dir,
                                      const json &provenance) {
   const auto idx_path = dir/"artifacts/config_revisions/index.json";
+  const std::string expected_sha =
+      provenance.at("config").at("sha256").get<std::string>();
   std::error_code ec;
+  std::vector<fs::path> revisions;
   if (fs::is_regular_file(idx_path,ec)) {
     try {
       const auto idx = json::parse(core::read_text(idx_path));
       for (const auto &e : idx) {
-        if (e.value("source",std::string())=="run_start" &&
-            e.contains("file_name")) {
-          const auto rev =
-              idx_path.parent_path()/e["file_name"].get<std::string>();
+        if (!e.contains("file_name")) continue;
+        const auto rev =
+            idx_path.parent_path()/fs::path(e["file_name"].get<std::string>()).filename();
+        if (e.value("source",std::string())=="run_start") {
           if (fs::is_regular_file(rev,ec)) return core::read_text(rev);
+        } else {
+          revisions.push_back(rev);
         }
       }
     } catch (...) {
     }
   }
-  if (provenance.at("config").at("sha256")==
-      core::sha256_file(dir/"config.yaml"))
+  if (expected_sha==core::sha256_file(dir/"config.yaml"))
     return core::read_text(dir/"config.yaml");
+  for (const auto &rev : revisions)
+    if (fs::is_regular_file(rev,ec) && core::sha256_file(rev)==expected_sha)
+      return core::read_text(rev);
   return {};
 }
 
@@ -1648,3 +1658,10 @@ int resume_forward_drizzle_command(const std::string &path,const std::string &ph
                                              nullptr,emitter,log,phase_upper) ? 0:1;
   } catch (const std::exception &e) { std::cerr<<e.what()<<std::endl; return 1; }
 }
+
+namespace tile_compile::runner {
+std::string verified_original_config_yaml(const fs::path &dir,
+                                         const core::json &provenance) {
+  return original_run_config_yaml(dir, provenance);
+}
+} // namespace tile_compile::runner
