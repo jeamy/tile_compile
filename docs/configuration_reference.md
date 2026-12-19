@@ -93,7 +93,7 @@ Steuerung der Ausgabeverzeichnisse und welche Zwischenergebnisse geschrieben wer
 | **Typ** | string |
 | **Default** | `"registered"` |
 
-**Zweck:** Unterverzeichnis im Run-Ordner für registrierte Frames (relativ zu `runs/<run_id>/outputs/`).
+**Zweck:** Zielordner der registrierten Einzelframes, die `output.write_registered_frames` schreibt. Ein relativer Name liegt unter `runs/<run_id>/` (nicht unter `outputs/`), ein absoluter Pfad wird direkt benutzt. Ein leerer Wert schreibt direkt in den Run-Ordner. Ohne `write_registered_frames: true` hat der Wert keine Wirkung.
 
 ---
 
@@ -102,14 +102,14 @@ Steuerung der Ausgabeverzeichnisse und welche Zwischenergebnisse geschrieben wer
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | boolean |
-| **Default** | `true` |
+| **Default** | `false` |
 
 **Zweck:** Registrierte Frames als FITS auf Disk schreiben.
 
-- **`true`**: Jeder registrierte Frame wird als `reg_XXXXX.fit` gespeichert — **hoher Speicherbedarf!**
-- **`false`**: Registrierte Frames werden nur im Speicher gehalten
+- **`true`**: Während der REGISTRATION wird jeder Frame normalisiert geladen, mit seiner Warp-Matrix auf die Referenz transformiert (OSC als CFA-Mosaik über die Bayer-Teilebenen) und als `frame_NNNN.fits` (z. B. `frame_0000.fits`) unter `runs/<run_id>/<output.registered_dir>` gespeichert — **hoher Speicherbedarf!**
+- **`false`**: Es werden keine registrierten Einzelframes geschrieben.
 
-**Hinweis:** In `tile_compile.yaml` steht `true`, der C++ Default ist `false`. Nur für Debugging empfohlen.
+**Hinweis:** Die Pipeline braucht diese Dateien nicht; der Stack entsteht unabhängig davon per Forward-Drizzle. Nur zur Kontrolle oder Fehlersuche empfohlen.
 
 ---
 
@@ -122,10 +122,10 @@ Bilddaten-Eigenschaften. Teilweise automatisch aus dem FITS-Header ermittelt, te
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | 1 |
-| **Default** | `0` (automatisch erkannt) |
+| **Minimum** | 0 |
+| **Default** | `0` (nur Header) |
 
-**Zweck:** Bildbreite in Pixeln. Wird normalerweise automatisch aus dem FITS-Header (NAXIS1) gelesen. Kann in der Config vorbelegt werden, um vor dem Run eine Erwartung zu setzen.
+**Zweck:** Ersatzwert für die Bildbreite in Pixeln. SCAN_INPUT liest die Breite aus dem FITS-Header (NAXIS1); der Header hat immer Vorrang. Nur wenn er keinen gültigen Wert liefert, wird dieser Wert verwendet (mit Warnung). Alle Frames müssen gleich groß sein, sonst bricht SCAN_INPUT ab. Normalerweise auf 0 lassen.
 
 ---
 
@@ -134,10 +134,10 @@ Bilddaten-Eigenschaften. Teilweise automatisch aus dem FITS-Header ermittelt, te
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | 1 |
-| **Default** | `0` (automatisch erkannt) |
+| **Minimum** | 0 |
+| **Default** | `0` (nur Header) |
 
-**Zweck:** Bildhöhe in Pixeln. Wird aus FITS-Header (NAXIS2) gelesen.
+**Zweck:** Ersatzwert für die Bildhöhe in Pixeln, verwendet nur, wenn der FITS-Header (NAXIS2) keinen gültigen Wert liefert (mit Warnung); sonst gilt der Header.
 
 ---
 
@@ -149,15 +149,15 @@ Bilddaten-Eigenschaften. Teilweise automatisch aus dem FITS-Header ermittelt, te
 | **Werte** | `OSC`, `MONO`, `RGB` |
 | **Default** | `"OSC"` |
 
-**Zweck:** Erwarteter Farbmodus der Kamera.
+**Zweck:** Ersatzwert für den Farbmodus, wenn der FITS-Header keinen Farbhinweis trägt (`BAYERPAT`, `COLORTYP`, eine dritte Bildachse).
 
 | Modus | Beschreibung |
 |-------|-------------|
 | **`OSC`** | One-Shot-Color — Farbkamera mit Bayer-Matrix (CFA). Pipeline arbeitet CFA-aware |
 | **`MONO`** | Monochrome Kamera ohne Farbfilter. Einzelkanal-Verarbeitung |
-| **`RGB`** | RGB-Daten (3 Kanäle). Derzeit nicht aktiv im C++ Runner |
+| **`RGB`** | Bereits debayerte RGB-Frames. Besteht die Konfigurationsprüfung, wird aber von SCAN_INPUT mit `UNSUPPORTED_INPUT` abgelehnt |
 
-**Verhalten:** Wird aus FITS-Header (`BAYERPAT` vorhanden → OSC, sonst MONO) automatisch erkannt. Bei Abweichung zur Config wird gewarnt, der **erkannte** Modus hat Vorrang.
+**Verhalten:** SCAN_INPUT erkennt den Farbmodus aus dem Header des ersten Frames; weicht er von diesem Wert ab, wird gewarnt und der **erkannte** Modus gilt. Nur ohne jeden Farbhinweis wird dieser Wert verwendet: `OSC` braucht dann ein konkretes `data.bayer_pattern` (bei `auto` bricht der Run ab). MONO-Daten ohne Hinweis brauchen daher `MONO`. Die Pipeline verarbeitet nur rohe OSC- (CFA) und MONO-Frames.
 
 ---
 
@@ -165,11 +165,11 @@ Bilddaten-Eigenschaften. Teilweise automatisch aus dem FITS-Header ermittelt, te
 
 | Eigenschaft | Wert |
 |-------------|------|
-| **Typ** | string (enum) |
-| **Werte** | `auto`, `RGGB`, `BGGR`, `GRBG`, `GBRG`, `NONE` |
+| **Typ** | string |
+| **Werte** | `auto`, `RGGB`, `BGGR`, `GRBG`, `GBRG` |
 | **Default** | `"auto"` |
 
-**Zweck:** Bayer-Pattern für OSC-Kameras. Bestimmt die Farbfilter-Anordnung auf dem Sensor. `NONE` für monochrome Daten, `auto` für automatische Erkennung aus dem FITS-Header.
+**Zweck:** Bayer-Pattern für OSC-Kameras. Bestimmt die Farbfilter-Anordnung auf dem Sensor; `auto` überlässt sie dem FITS-Header. Erlaubt: `auto`, `RGGB`, `BGGR`, `GRBG`, `GBRG` (Groß-/Kleinschreibung egal); leer und das alte `NONE` wirken wie `auto`, jeder andere Wert scheitert an der Config-Validierung. Für MONO-Daten wird der Wert ignoriert.
 
 | Pattern | Zeile 0 | Zeile 1 |
 |---------|---------|---------|
@@ -178,7 +178,7 @@ Bilddaten-Eigenschaften. Teilweise automatisch aus dem FITS-Header ermittelt, te
 | `GBRG` | G B | R G |
 | `GRBG` | G R | B G |
 
-**Laufzeitverhalten:** Für OSC-Daten liest der Runner zuerst die FITS-Header-Felder `BAYERPAT` und `COLORTYP`. Sind sie vorhanden, wird dieser Wert verwendet und der Config-Wert ignoriert. Enthält der Header keine Bayer-Metadaten, wird der konfigurierte Wert als Fallback genutzt. Bei `bayer_pattern: auto` ohne Header-Metadaten bricht der Run mit einem Fehler ab, statt ein kamera-spezifisches Muster zu erraten.
+**Laufzeitverhalten:** Für OSC-Daten liest der Runner zuerst die FITS-Header-Felder `BAYERPAT` und `COLORTYP`. Sind sie vorhanden, wird dieser Wert verwendet und der Config-Wert ignoriert. Enthält der Header keine Bayer-Metadaten, wird der konfigurierte Wert als Fallback genutzt (mit Warnung). Bei `bayer_pattern: auto` ohne Header-Metadaten bricht ein OSC-Run mit einem Fehler ab, statt ein kamera-spezifisches Muster zu erraten.
 
 ---
 
@@ -222,7 +222,9 @@ Linearitätsdiagnostik der Input-Frames. Die Prüfung sucht Hinweise auf nichtli
 | **Bereich** | 0.0 – 1.0 |
 | **Default** | `0.9` |
 
-**Zweck:** Mindest-Linearitäts-Score (0 = auffällig, 1 = unauffällig). Liegt die Stichprobe darunter, wird eine Warnung ausgegeben.
+**Zweck:** Schwelle für den Anteil der als linear beurteilten Frames der Stichprobe (`overall_linearity`).
+
+**Derzeit ohne Wirkung:** Der Runner schreibt den Wert nur zusammen mit `overall_linearity` in das SCAN_INPUT-Ereignis und vergleicht die beiden nicht. Eine Warnung entsteht, sobald ein einzelner Frame der Stichprobe auffällt, unabhängig von dieser Schwelle; kein Frame wird verworfen.
 
 ---
 
@@ -234,7 +236,7 @@ Linearitätsdiagnostik der Input-Frames. Die Prüfung sucht Hinweise auf nichtli
 | **Werte** | `strict`, `moderate`, `permissive` |
 | **Default** | `"strict"` |
 
-**Zweck:** Strictness-Level für die Diagnose-Schwellen.
+**Zweck:** Strictness-Level für die Diagnose-Schwellen (Schiefe und Kurtosis der Helligkeitsverteilung, erlaubter Clipping-Anteil 2 %, 5 % oder 10 %). Die Diagnose bleibt in jeder Stufe Warn-only: Der Level ändert nur, welche Frames gemeldet werden; der Run bricht deswegen nicht ab und verwirft keine Frames.
 
 **Verhalten:** Die harte Entscheidung ist konservativ und objektunabhängig: robuste Verteilungsform plus offensichtliches hartes Clipping/Kompression. Spektral-, Gradienten- und Varianzkennzahlen bleiben Diagnosewerte, weil lineare Frames je nach Objekt (leeres Feld, Sternhaufen, Nebel, Galaxienkern, CFA-Struktur) dort legitimerweise stark variieren.
 
@@ -259,9 +261,9 @@ Kalibrierungs-Einstellungen (Bias, Dark, Flat). Wird **vor** der Pipeline auf di
 
 **Zweck:** Aktiviert die jeweilige Kalibrierung.
 
-- **Bias**: Subtrahiert das Ausleserauschen (Offset)
-- **Dark**: Subtrahiert thermisches Rauschen (Dunkelstrom)
-- **Flat**: Korrigiert Vignettierung und Staubkörner
+- **Bias**: Subtrahiert den Bias-Master (Offset) von jedem Light
+- **Dark**: Subtrahiert den Dark-Master (Dunkelstrom) von jedem Light
+- **Flat**: Dividiert durch den auf Median 1 normierten Flat-Master; korrigiert Vignettierung und Staubkörner. Die Flats selbst werden vom Code nicht bias- oder dark-korrigiert.
 
 **Laufzeitverhalten:** Jede aktivierte Stufe benötigt mindestens eine
 konfigurierte Quelle:
@@ -277,7 +279,7 @@ konfigurierte Quelle:
 | **Typ** | boolean |
 | **Default** | `false` (alle drei) |
 
-**Zweck:** Wenn `true`, wird ein fertiges Master-Frame aus dem angegebenen Pfad geladen statt aus Einzelframes gemittelt.
+**Zweck:** Legt die Reihenfolge der Quellen fest, keine Ausschließlichkeit. Mit `true` wird zuerst das Master-Frame aus `*_master` versucht und bei Fehlschlag das Verzeichnis `*_dir`; mit `false` zuerst das Verzeichnis und dann das Master-Frame. Ist nur eine der beiden Quellen gesetzt, wird sie unabhängig vom Schalter verwendet. Ein Master wird wie ein Einzelframe gelesen und muss die Größe der Lights haben.
 
 ---
 
@@ -286,7 +288,7 @@ konfigurierte Quelle:
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | boolean |
-| **Default** | `true` |
+| **Default** | `false` |
 
 **Zweck:** Kennzeichnet ein Master-Dark als bereits bias-korrigiert. Wenn `false` und `use_bias: true`, zieht der Runner den Bias intern zuerst vom Dark ab, damit der Offset nicht doppelt vom Light subtrahiert wird.
 
@@ -299,7 +301,7 @@ konfigurierte Quelle:
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Automatische Dark-Auswahl basierend auf Belichtungszeit (und optional Temperatur).
+**Zweck:** Automatische Dark-Auswahl nach GAIN (absolute Toleranz ±0,25), Belichtungszeit (`dark_match_exposure_tolerance_percent`) und optional Temperatur (`dark_match_use_temp`). Referenz sind die Mediane aus den Headern der ersten bis zu 10 Lights. Fehlen den Lights Gain- oder Belichtungsangaben oder passt kein Dark, werden alle Darks des Ordners gemittelt (Warnung). Gilt nur für Darks aus `darks_dir`, nicht für ein geladenes `dark_master`; mit `false` werden immer alle Darks des Ordners verwendet.
 
 ---
 
@@ -322,7 +324,7 @@ konfigurierte Quelle:
 | **Typ** | boolean / number |
 | **Default** | `false` / `2.0` |
 
-**Zweck:** Wenn `dark_match_use_temp=true`, wird zusätzlich die Sensor-Temperatur für Dark-Matching berücksichtigt (±`temp_tolerance_c` °C).
+**Zweck:** Wenn `dark_match_use_temp=true`, wird bei `dark_auto_select` zusätzlich die Sensor-Temperatur für Dark-Matching berücksichtigt (±`dark_match_temp_tolerance_c` °C).
 
 ---
 
@@ -350,6 +352,8 @@ konfigurierte Quelle:
 
 **Pfadprüfung:** Konfigurierte (nicht leere) Pfade werden im Parameterfenster, beim Run-Start und vom Runner vor der ersten Phase geprüft. Relative Pfade gelten relativ zum Projektverzeichnis. Fehlt der Master und ist `use_<typ>=true`, wird das Verzeichnis desselben Typs verwendet, sofern es existiert (Warnung); sonst bricht der Run vor dem Scan ab. Bei `use_<typ>=false` gibt es nur eine Warnung.
 
+**Darks:** Existiert `darks_dir`, enthält aber keine passenden Dateien, wird wie bei Bias und Flat `dark_master` als Ersatz versucht; ohne Master bricht SCAN_INPUT mit „no calibration frames found in <Ordner>“ ab.
+
 ---
 
 ### `calibration.pattern`
@@ -359,7 +363,7 @@ konfigurierte Quelle:
 | **Typ** | string |
 | **Default** | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
 
-**Zweck:** Glob-Pattern für Kalibrierungsdateien.
+**Zweck:** Glob-Pattern für Kalibrierungsdateien. Mehrere Muster werden durch `;` oder `,` getrennt; die Suche ist nicht rekursiv.
 
 ---
 
@@ -389,7 +393,7 @@ Das Muster jedes korrigierten Abschnitts wird von jedem seiner kalibrierten Fram
 
 **Resume:** Ein Resume, dessen `calibration.sensor_pattern` vom ursprünglichen Lauf abweicht, wird abgelehnt (`SENSOR_PATTERN_REQUIRES_NEW_RUN`); das Muster steckt in den kalibrierten Frames. Nur `tile_compile_runner reconstruct` wendet es an, nicht der getrennte Befehl `preprocess`.
 
-**Zusammenspiel:** Mit Dark wird das Muster nach der Dark gemessen und entfernt damit auch deren eigenes Pixelrauschen. In maskierten Objekten bleibt das Sensormuster. Hotpixel bleiben überwiegend Sache der Dark und von `stacking.per_frame_cosmetic_correction`.
+**Zusammenspiel:** Mit Dark wird das Muster nach der Dark gemessen und entfernt damit auch deren eigenes Pixelrauschen. In maskierten Objekten bleibt das Sensormuster. Hotpixel bleiben überwiegend Sache der Dark und von `stacking.static_defect_map` (`stacking.per_frame_cosmetic_correction` wirkt nur im getrennten Befehl `preprocess`).
 
 **Wann es nicht hilft:** geführte Sitzungen ohne Drift oder mit nur wenigen Pixeln Dithering (der Bewegungstest lehnt ab), kurze Sitzungen (zu wenige Frames: das Rauschen der Schätzung übersteigt das Muster), Felder, die ein Objekt größer als die Drift ausfüllt.
 
@@ -423,10 +427,10 @@ Hintergrund-Normalisierung (Pflicht gemäß Methodik v3 §4).
 
 | Methode | Beschreibung | Empfehlung |
 |---------|-------------|------------|
-| **`background`** | Sigma-Clip-Background-Maske → Median der Background-Pixel → Division | **Empfohlen** |
-| **`median`** | Einfacher Median aller Pixel → Division | Fallback |
+| **`background`** | 3-Sigma-Clip-Maske → Median der Hintergrund-Pixel als Niveau `B` | **Empfohlen** |
+| **`median`** | Median aller Pixel des Kanals als Niveau `B` | Fallback |
 
-Die `background`-Methode verwendet eine Sigma-Clipping-Maske, um Sterne und Objekte auszuschließen und nur den echten Hintergrund zu schätzen.
+Beide Modi ziehen je Frame und Kanal ein einziges skalares Niveau `B` ab und teilen durch die photometrische Skala `P`, also `(I − B) / P`; eine Hintergrundfläche wird nicht modelliert. Die `background`-Methode schätzt `B` aus den Pixeln einer Sigma-Clipping-Maske und ist damit robust gegen Sterne und Objekte. Bei MONO-Daten nimmt auch `median` derzeit den Median der Maskenpixel; beide Modi sind dort gleich.
 
 ---
 
@@ -437,10 +441,10 @@ Die `background`-Methode verwendet eine Sigma-Clipping-Maske, um Sterne und Obje
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Kanalweise Normalisierung bei OSC-Daten.
+**Zweck:** Kanalweise Normalisierung bei OSC-Daten (MONO-Daten sind nicht betroffen, RGB-Eingang wird abgelehnt).
 
 - **`true`** (empfohlen): Jeder Bayer-Kanal (R, G, B) wird separat normalisiert. Kompensiert kanalabhängige Hintergrundunterschiede (z.B. Lichtverschmutzung)
-- **`false`**: Einheitliche Normalisierung über alle Pixel
+- **`false`**: Ein Niveau für alle Pixel
 
 ---
 
@@ -473,21 +477,25 @@ Geometrische Registrierung (Ausrichtung) aller Frames auf einen Referenz-Frame.
 | **Werte** | `triangle_star_matching`, `star_similarity`, `hybrid_phase_ecc`, `robust_phase_ecc` |
 | **Default** | `"triangle_star_matching"` |
 
-**Zweck:** Primäre Registrierungsmethode. Intern wird **immer eine 6-stufige Kaskade** durchlaufen. Der `engine`-Wert bestimmt die bevorzugte Methode.
+**Zweck:** Bestimmt die erste Stufe der Registrierungskaskade je Frame. Scheitert sie, folgen AKAZE-Features, Robust Phase+ECC und zuletzt die Identität; jeder Kandidat muss die NCC gegenüber der Identität verbessern.
 
-| Engine | Beschreibung | Stärke |
-|--------|-------------|--------|
-| **`triangle_star_matching`** | Dreiecks-Asterismus-Matching | **Rotationsinvariant**, ideal für Alt/Az, klarer Himmel |
-| **`star_similarity`** | Stern-Paar-Distanz-Matching | Schnell bei kleinen Versätzen |
-| **`hybrid_phase_ecc`** | Phase-Korrelation + ECC | Ohne Sternerkennung, für Nebel |
-| **`robust_phase_ecc`** | LoG-Gradient-Preprocessing + Pyramiden-Phase+ECC | **Empfohlen bei Wolken/Nebel**, entfernt Gradienten vor Korrelation |
+| Engine | Erste Stufe |
+|--------|-------------|
+| **`triangle_star_matching`** | Dreiecks-Asterismus-Matching, danach der Sternpaar-Fallback, wenn `enable_star_pair_fallback` aktiv ist. **Rotationsinvariant**, ideal für Alt/Az |
+| **`star_similarity`** | Derzeit identisch mit `triangle_star_matching` (derselbe Code) |
+| **`hybrid_phase_ecc`** | Führt derzeit nur den Dreiecks-Abgleich aus, ohne Sternpaar-Stufe; eine eigene Phase+ECC-Stufe läuft nicht |
+| **`robust_phase_ecc`** | Phasenkorrelation + ECC auf LoG-vorverarbeiteten Bildern (Pyramide), ohne Sterndetektion. **Für Wolken/Nebel**, entfernt Gradienten vor der Korrelation |
 
 **Kaskade:**
 
-- mit `registration.enable_star_pair_fallback=true`:
-  Triangle Stars → Star Pairs → Trail Endpoints → AKAZE Features → Robust Phase+ECC → Hybrid Phase+ECC → Identity-Fallback
-- mit `registration.enable_star_pair_fallback=false`:
-  Triangle Stars → Trail Endpoints → AKAZE Features → Robust Phase+ECC → Hybrid Phase+ECC → Identity-Fallback
+- `triangle_star_matching` / `star_similarity` mit `registration.enable_star_pair_fallback=true`:
+  Triangle Stars → Star Pairs → AKAZE Features → Robust Phase+ECC → Identität
+- `triangle_star_matching` / `star_similarity` mit `enable_star_pair_fallback=false`, sowie `hybrid_phase_ecc`:
+  Triangle Stars → AKAZE Features → Robust Phase+ECC → Identität
+- `robust_phase_ecc`:
+  Robust Phase+ECC → AKAZE Features → Robust Phase+ECC → Identität
+
+Ist die Identität schon nahezu perfekt (NCC ≥ 1 − NCC-Verbesserungsschwelle), wird sie direkt akzeptiert. Endet die Kaskade bei der Identität, gilt der Frame als nicht registriert und geht in die Rettungsstufen (Warp-Vorhersage über das Feldrotationsmodell, astrometrische Rettung). Bei `robust_phase_ecc` und `hybrid_phase_ecc` kann `auto_engine` auf `triangle_star_matching` mit `affine` umschalten.
 
 ### `registration.enable_star_pair_fallback`
 
@@ -496,17 +504,13 @@ Geometrische Registrierung (Ausrichtung) aller Frames auf einen Referenz-Frame.
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Aktiviert/deaktiviert den zusätzlichen Star-Pairs-Fallback zwischen Triangle Stars und Trail Endpoints.
+**Zweck:** Aktiviert/deaktiviert die Sternpaar-Stufe zwischen dem Dreiecks-Abgleich und AKAZE. Sie gleicht die Abstände von Sternpaaren über ein Histogramm mit der Bin-Breite `star_dist_bin_px` ab und läuft nur, wenn der Dreiecks-Abgleich keinen akzeptierten Warp liefert. Wirkt nur bei `engine` `triangle_star_matching` und `star_similarity`; bei `hybrid_phase_ecc` und `robust_phase_ecc` wird die Stufe nicht verwendet.
 
-Auf `false` setzen, um die Star-Pairs-Stufe für eine strengere Fallback-Policy zu deaktivieren.
+Auf `false` setzen, um die Sternpaar-Stufe für eine strengere Fallback-Politik zu deaktivieren: Auf den Dreiecks-Abgleich folgen dann direkt AKAZE, Robust Phase+ECC und die Identität.
 
-**Hinweis (Strict v3.3.9):** Fuer das strikte Profil `registration.enable_star_pair_fallback: false` setzen.
+**Hinweis (Strict v3.3.9):** Für das strikte Profil `registration.enable_star_pair_fallback: false` setzen.
 
-**Temporal-Smoothing (v3.2.3+, automatisch aktiv):** Bei fehlgeschlagener direkter Registrierung `i→ref` wird automatisch versucht:
-1. `i→(i-1)→ref` — Registrierung zum Vorgänger-Frame, dann Warp-Verkettung
-2. `i→(i+1)→ref` — Registrierung zum Nachfolger-Frame, dann Warp-Verkettung
-
-Alle verketteten Warps werden mit NCC gegen den Referenz-Frame validiert. Besonders wirksam bei kontinuierlicher Feldrotation (Alt/Az nahe Pol) und Wolken/Nebel. Logs: `[REG-TEMPORAL]`
+**Keine Warp-Verkettung:** Eine zeitliche Verkettung `i→(i-1)→ref` gibt es in der aktuellen Registrierung nicht (`temporal_chain_transforms_enabled=false` in der Diagnose); nicht registrierte Frames werden direkt gegen die Referenz gerettet (siehe `registration.max_blind_chain_depth`).
 
 ---
 
@@ -581,7 +585,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 **Zweck:** Anzahl der hellsten Sterne, die für Star-basiertes Matching verwendet werden.
 
-**Hinweis:** `tile_compile.yaml` und der C++ Default sind jetzt identisch. Höhere Werte erhöhen die Robustheit bei schwierigen Feldern, aber auch die Rechenzeit.
+**Hinweis:** Höhere Werte erhöhen die Robustheit bei schwierigen Feldern, aber auch die Rechenzeit.
 
 ---
 
@@ -609,7 +613,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 **Zweck:** Toleranz in Pixeln für die Zuordnung von Sternen als Inlier (nach Transformation).
 
-**Hinweis:** `tile_compile.yaml` und der C++ Default sind jetzt identisch. Bezieht sich auf die **halbe Auflösung** (2× Downsample in der Registrierung).
+**Hinweis:** Bezieht sich auf das Registrierungs-Proxy (bei OSC meist **halbe Auflösung**, 2× Downsample in der Registrierung).
 
 ---
 
@@ -621,9 +625,9 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Minimum** | >0 |
 | **Default** | `5.0` |
 
-**Zweck:** Bin-Breite in Pixeln für das Paar-Abstands-Histogramm in der `star_similarity`-Methode.
+**Zweck:** Bin-Breite in Pixeln (Registrierungs-Proxy) für das Paar-Abstands-Histogramm der Sternpaar-Stufe. Wirkt nur, wenn `enable_star_pair_fallback` aktiv ist und der Dreiecks-Abgleich gescheitert ist; eine eigene `star_similarity`-Methode gibt es nicht.
 
-**Hinweis:** `tile_compile.yaml` und der C++ Default sind jetzt identisch. Kleinere Werte sind genauer, größere Werte toleranter.
+**Hinweis:** Kleinere Werte sind genauer, größere Werte toleranter (hilfreich bei Verzerrung oder schwankender Skalierung).
 
 ---
 
@@ -634,10 +638,10 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Aktiviert die automatische Verwerfung implausibler globaler Registrierungs-Warps vor PREWARP/TILE-Phasen.
+**Zweck:** Aktiviert die automatische Prüfung implausibler globaler Registrierungs-Warps nach der globalen Registrierung.
 
-- **`true`**: Low-CC-, Shift-, Reflection-, Scale- und Orientierungs-Outlier werden auf Identity gesetzt. Die Orientierungsprüfung vergleicht jeden Frame mit den nächsten Anker-Frames (cc ≥ min(0,35; 0,8 × Median-cc)) davor und danach, jede Seite für sich; ein Frame bleibt, wenn er mit einer Seite innerhalb von 15° übereinstimmt. Sitzungsgrenzen und Meridian-Flips bleiben so erhalten, isolierte 90°/180°-Fehlmatches fallen weg
-- **`false`**: Keine zusätzliche Outlier-Verwerfung nach der Registrierung
+- **`true`**: Low-CC-, Shift-, Reflection-, Scale- und Orientierungs-Outlier gelten als nicht registriert. Sie erhalten danach einen über das Feldrotationsmodell vorhergesagten Warp (geprüft mit `model_prediction_max_residual_px`) oder werden astrometrisch gerettet; sonst fallen sie aus dem Stack. Die Orientierungsprüfung vergleicht jeden Frame mit den nächsten Anker-Frames (cc ≥ min(0,35; 0,8 × Median-cc)) davor und danach, jede Seite für sich; ein Frame bleibt, wenn er mit einer Seite innerhalb von 15° übereinstimmt. Sitzungsgrenzen und Meridian-Flips bleiben so erhalten, isolierte 90°/180°-Fehlmatches fallen weg
+- **`false`**: Keine zusätzliche Outlier-Prüfung nach der Registrierung (nur zur Diagnose). Die Skalengrenze des Sampling-Plans (siehe `reject_scale_min`/`reject_scale_max`) gilt trotzdem
 
 **Logging:** Jeder verworfene Frame wird als `warning` in `logs/run_events.jsonl` protokolliert und zusätzlich in `phase_end(REGISTRATION)` unter `reg_rejected_frames` abgelegt.
 
@@ -652,6 +656,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Default** | `0.25` |
 
 **Zweck:** Absolute Untergrenze für den Korrelationswert (CC) in der Registrierungs-Outlier-Erkennung.
+
 ---
 
 ### `registration.reject_shift_px_min`
@@ -664,7 +669,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 **Zweck:** Feste Mindestgrenze (Pixel) für Shift-Outlier-Verwerfung.
 
-**Hinweis:** Effektiver Shift-Grenzwert ist `max(reject_shift_px_min, reject_shift_median_multiplier * median(shift_px))`.
+**Hinweis:** Effektiver Shift-Grenzwert ist `max(reject_shift_px_min, reject_shift_median_multiplier * median(shift_px))`, getrennt für normale Frames und eine 180°-Familie (Meridian-Flip). Frames mit größerem Shift gelten als nicht registriert (nur mit `reject_outliers`). Bei Sitzungen mit großer Drift sollte der Wert über dem größten echten Shift liegen.
 
 ---
 
@@ -703,8 +708,8 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 **Zweck:** Zulässiger Bereich für den geschätzten Similarity-Scale bei globaler Registrierung.
 
-- Scale außerhalb `[reject_scale_min, reject_scale_max]` wird als Outlier verworfen.
-- Zusätzlich werden Reflection-Warps (`det < 0`) immer verworfen.
+- Mit `reject_outliers` gelten Frames mit Scale außerhalb `[reject_scale_min, reject_scale_max]` und Reflection-Warps (`det < 0`) als nicht registriert.
+- Unabhängig von `reject_outliers` verwirft der Sampling-Plan jeden Warp, dessen Determinante außerhalb `[reject_scale_min², reject_scale_max²]` liegt.
 
 ----
 
@@ -717,7 +722,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Maximum** | 100 |
 | **Default** | `0` |
 
-**Kompatibilitaet:** Historischer Parameter der deaktivierten Blind-Chain-Rescue. Er wird weiterhin geparst und serialisiert, damit bestehende Konfigurationen gueltig bleiben, beeinflusst die aktuelle Strategie `independent_global_consensus_v2` aber nicht. `0` wird weiterhin als `clamp(N/10, 12, 50)` aufgeloest, falls ein altes Artefakt oder Werkzeug den Legacy-Wert auswertet.
+**Ohne Wirkung:** Historischer Parameter der deaktivierten Blind-Chain-Rescue. Er wird weiterhin geparst, validiert und serialisiert, damit bestehende Konfigurationen gültig bleiben, ändert die Registrierung mit der aktuellen Strategie `independent_global_consensus_v2` aber nicht (sie verkettet keine Frames). `0` wird weiterhin als `clamp(N/10, 12, 50)` aufgelöst und im Artefakt protokolliert.
 
 **Fallback-Verhalten:** Ungeloeste Frames werden nicht ueber Kettentiefe gerettet. Sie werden unabhaengig per Seeded-ECC direkt gegen den Master-Referenzframe validiert und fallen danach auf Astrometrie bzw. das globale Transformationsmodell zurueck.
 
@@ -732,7 +737,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Maximum** | 0.5 |
 | **Default** | `0.08` |
 
-**Kompatibilitaet:** Historische CC-Schwelle fuer starke Blind-Chain-Anker. Der Wert bleibt schema- und parserkompatibel, wird von `independent_global_consensus_v2` jedoch nicht fuer die Warp-Auswahl verwendet.
+**Ohne Wirkung:** Historische CC-Schwelle für starke Blind-Chain-Anker. Der Wert wird weiterhin geparst, validiert und protokolliert, die Anker-Beförderung, die ihn las, ist in `independent_global_consensus_v2` aber abgeschaltet; er ändert die Registrierung nicht.
 
 ----
 
@@ -743,11 +748,12 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Aktiviert astrometrische Rescue für Frames, die alle anderen Algorithmen nicht registrieren können.
+**Zweck:** Letzte Rettungsstufe der Registrierung, nach der Warp-Vorhersage über das Feldrotationsmodell: Nicht registrierte Frames und Frames mit niedriger CC (auch modell-vorhergesagte) werden mit ASTAP gegen den nächsten Anker-Frame gelöst.
 
 **Voraussetzungen:**
 - ASTAP-Binary muss verfügbar sein (siehe `astrometry.astap_bin`)
 - Lokaler Sternenkatalog muss vorhanden sein (siehe `astrometry.astap_data_dir`)
+- `astrometry.enabled` wird **nicht** benötigt. Fehlen Binary oder Katalog, wird die Stufe ohne Fehler übersprungen.
 
 **Hinweis:** Bei sehr hellen Sternen (z.B. Capella) auf `false` setzen, da ASTAP Probleme mit überbelichteten Zentren hat.
 
@@ -758,9 +764,9 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | boolean |
-| **Default** | `true` |
+| **Default** | `false` |
 
-**Zweck:** Aktiviert lokale Hintergrundsubtraktion vor der Sternerkennung.
+**Zweck:** Aktiviert lokale Hintergrundsubtraktion vor der Sternerkennung der Registrierung (Mittelwert eines 31×31-Pixel-Fensters, negative Reste auf 0). Gilt für die Sternstufen und die affine/lokale Feinkorrektur; die Detektion wird langsamer.
 
 **Empfohlen bei:**
 - Starkem Mondlicht mit Gradienten
@@ -791,7 +797,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 **Zweck:** Aktiviert die standardmäßig gegatete, geglättete lokale Feinkorrektur pro Frame nach der globalen und, falls akzeptiert, nach der affinen Registrierung. Gegenseitige Nearest-Neighbor-Sternresiduen fitten ein regularisiertes inverses 4x4-Gaussian-Displacement-Feld. Ein deterministischer 25-%-Held-out-Sternsatz muss sich in Median, p90 und RMS verbessern; zusätzlich müssen der gesamte Matchsatz, räumliche Abdeckung, Maximalverschiebung, dicht geprüfte Jacobian-/Lokalskalengrenzen, NCC auf gemeinsamem Support und Überlappung bestehen.
 
-**Einheiten, Grenzen und Wechselwirkungen:** Residuen und die interne Maximalverschiebung verwenden Proxy-Pixel; beim Prewarp wird das Feld auf volle Auflösung skaliert. Interne konservative Grenzen umfassen mindestens 32 Matches, mindestens 24 Trainings- und 8 Held-out-Sterne, 15 % Convex-Hull-Abdeckung, maximal 1,5 Proxy-Pixel Verschiebung, Jacobian-Determinante 0,94–1,06 und lokale Singulärwerte 0,96–1,04. Das Modell läuft am Bildrand auf null aus und wird direkt mit der inversen globalen/affinen Map komponiert, sodass keine zweite Full-Resolution-Resampling-Stufe entsteht. Anwendbar ist es derzeit nur für MONO und OSC mit `registration.debayer_first` und bekanntem Bayer-Muster; CFA-Mosaik- und nicht unterstützte Farbpfade behalten den unveränderten globalen/affinen Warp. Jedes gescheiterte Gate, jeder nicht anwendbare Frame und jede Ausnahme verwenden denselben unveränderten-Warp-Fallback. Per-Frame-Nachweise stehen in `global_registration.json`. Für einen reinen global/affinen Kontrolllauf oder zur Diagnose kann die Stufe mit `false` deaktiviert werden.
+**Einheiten, Grenzen und Wechselwirkungen:** Residuen und die interne Maximalverschiebung verwenden Proxy-Pixel; beim Prewarp wird das Feld auf volle Auflösung skaliert. Interne konservative Grenzen umfassen mindestens 32 Matches, mindestens 24 Trainings- und 8 Held-out-Sterne, 15 % Convex-Hull-Abdeckung, maximal 1,5 Proxy-Pixel Verschiebung, Jacobian-Determinante 0,94–1,06 und lokale Singulärwerte 0,96–1,04. Das Modell läuft am Bildrand auf null aus und wird direkt mit der inversen globalen/affinen Map komponiert, sodass keine zweite Full-Resolution-Resampling-Stufe entsteht. Anwendbar ist es derzeit nur für MONO und für OSC mit `registration.debayer_first: true` und bekanntem Bayer-Muster; OSC mit `debayer_first: false` oder unbekanntem Muster behält den unveränderten globalen/affinen Warp. Jedes gescheiterte Gate, jeder nicht anwendbare Frame und jede Ausnahme verwenden denselben unveränderten-Warp-Fallback. Per-Frame-Nachweise stehen in `global_registration.json`. Für einen reinen global/affinen Kontrolllauf oder zur Diagnose kann die Stufe mit `false` deaktiviert werden.
 
 ---
 
@@ -822,7 +828,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Nur OSC. Bei `true` werden Frames vor dem Prewarp demosaiciert (R/G/B-Ebenen werden direkt rekonstruiert). Bei `false` erfolgt ein CFA-Prewarp; das Demosaicing des finalen CFA-Stacks geschieht nach der Rekonstruktion. Siehe §15.
+**Zweck:** Nur OSC. Früher wurden OSC-Frames damit vor dem Prewarp demosaiciert; dieser Pfad wurde mit dem CFA-Forward-Drizzle entfernt, die Rekonstruktion arbeitet immer auf den CFA-Rohdaten. Der Schalter entscheidet heute nur, ob die lokale Feinregistrierung (`registration.smooth_local_refinement_enabled`) bei OSC-Daten mit bekanntem Bayer-Muster laufen darf. Mit `false` behalten OSC-Frames den globalen/affinen Warp; bei MONO-Daten hat der Wert keine Wirkung. Siehe §15.
 
 ---
 
@@ -835,7 +841,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Kennzeichnet Dither-Session. Bei aktivem Flag werden in `global_registration.json` zusätzliche Dither-Diagnosen (detected_count/fraction) aus den gemessenen globalen Shifts geschrieben.
+**Zweck:** Kennzeichnet Dither-Session. Bei aktivem Flag werden in `global_registration.json` zusätzliche Dither-Diagnosen (detected_count/fraction) aus den gemessenen globalen Shifts geschrieben. Reine Diagnose ohne Einfluss auf das Ergebnis.
 
 ---
 
@@ -847,7 +853,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 | **Minimum** | 0 |
 | **Default** | `0.5` |
 
-**Zweck:** Mindest-Verschiebung in Pixeln, ab der ein Frame als "gedithert" gezählt wird.
+**Zweck:** Mindest-Verschiebung eines Frames gegenüber dem Referenz-Frame (Translation seines Warps) in Pixeln, ab der er in der Dither-Diagnose als "gedithert" gezählt wird.
 
 ---
 
@@ -855,7 +861,7 @@ Eine Umschaltung erscheint als Warnung `auto_engine: … overriding engine` im L
 
 Optionale, **chroma-selektive** Denoise-Erweiterung für OSC-Daten. Idee: Luminanz/Struktur möglichst erhalten, Farbrauschen primär in Cb/Cr (oder äquivalenten Opponent-Kanälen) reduzieren.
 
-> Hinweis: Wirkt nur im OSC-Pfad. Standardmäßig deaktiviert (`enabled: false`) -- die folgenden Beispiele zeigen es aktiviert. `apply_stage` waehlt genau eine Stelle: auf dem finalen linearen RGB-Stack vor BGE/PCC (`post_stack_linear`) oder nach der photometrischen Farbkalibrierung (`post_pcc`). `post_pcc` faengt Chroma-Rauschen ab, das durch die PCC-Matrix-Verstaerkung neu entsteht, und ist der Default unter den `apply_stage`-Werten.
+> Hinweis: Wirkt nur im OSC-Pfad. Standardmäßig deaktiviert (`enabled: false`) -- die folgenden Beispiele zeigen es aktiviert. `apply_stage` wählt genau eine Stelle: auf dem finalen linearen RGB-Stack vor BGE/PCC (`post_stack_linear`) oder nach der photometrischen Farbkalibrierung (`post_pcc`). `post_pcc` fängt Chroma-Rauschen ab, das durch die PCC-Matrix-Verstärkung neu entsteht, und ist der Default unter den `apply_stage`-Werten. Mit `post_pcc` läuft der Pass nur, wenn PCC läuft: Ist `pcc.enabled` aus oder fehlt ein WCS, endet die Downstream-Strecke vor dem Chroma-Pass, und das Bild bleibt ohne Chroma-Denoise. Die Schalter `enabled` gelten nur mit `mode: manual` (`auto` ignoriert sie, `off` überstimmt sie).
 
 ```yaml
 chroma_denoise:
@@ -979,9 +985,7 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 
 **Formel:** `Q_f = α·(-B̃_f) + β·(-σ̃_f) + γ·Ẽ_f`
 
-**Interpretation:** Höheres Gewicht → stärkere Bestrafung von hellem Hintergrund (Lichtverschmutzung, Dämmerung).
-
-**Hinweis:** In `tile_compile.yaml` steht `0.45`, der C++ Default ist `0.4`.
+**Interpretation:** Höheres Gewicht → stärkere Bestrafung von hellem Hintergrund (Lichtverschmutzung, Dämmerung). Die Metrik ist das Hintergrundniveau (Median der Hintergrundpixel, robust normiert).
 
 ---
 
@@ -997,8 +1001,6 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 
 **Interpretation:** Höheres Gewicht → stärkere Bestrafung von verrauschten Frames (schlechte Kühlung, hohe ISO).
 
-**Hinweis:** In `tile_compile.yaml` steht `0.35`.
-
 ---
 
 ### `global_metrics.weights.gradient`
@@ -1013,7 +1015,7 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 
 **Interpretation:** Höheres Gewicht → stärkere Bevorzugung von Frames mit hoher Gradientenenergie (Schärfe, Struktur).
 
-**Constraint:** **α + β + γ = 1.0** — wird von `cfg.validate()` geprüft.
+**Constraint:** Die Summe aller `global_metrics.weights.*` (auch `fwhm`, `roundness`, `star_count`, Default je `0`) muss **1.0** sein (Toleranz 0,001) — wird von `cfg.validate()` geprüft.
 
 ---
 
@@ -1042,7 +1044,7 @@ Gewichtung der globalen Frame-Qualitätsmetriken (Phase 4: GLOBAL_METRICS).
 
 **Zweck:** Optionale adaptive Gewichtung der drei Metriken Hintergrund, Rauschen und Gradientenenergie (Methodik §5.3.3).
 
-- **`true`**: Jede Metrik erhält einen Nutzen `max(corr(Metrik, Konsens der beiden anderen), 0)²`; die Gewichte folgen dem Nutzen, geclippt auf `[0.1, 0.7]` und renormalisiert. Bei gleichen, degenerierten oder uninformativen Nutzen bleiben die statischen Gewichte. Uninformativ heißt: der größte Nutzen liegt unter `9/n` (die stärkste Korrelation unter `3/√n`, drei Standardfehler einer Korrelation unabhängiger Reihen bei `n` Frames). Ohne diese Schwelle verschoben Korrelationen um 0.08 in einer homogenen Session (IC5070) 78 % des Gewichts auf eine Metrik.
+- **`true`**: Jede Metrik erhält einen Nutzen `max(corr(Metrik, Konsens der beiden anderen), 0)²`; die Gewichte folgen dem Nutzen, geclippt auf `[0.1, 0.7]` und auf die Summe der statischen Gewichte renormalisiert. FWHM, Rundheit und Sternanzahl werden nie angepasst. Bei gleichen, degenerierten oder uninformativen Nutzen bleiben die statischen Gewichte. Uninformativ heißt: der größte Nutzen liegt unter `9/n` (die stärkste Korrelation unter `3/√n`, drei Standardfehler einer Korrelation unabhängiger Reihen bei `n` Frames). Ohne diese Schwelle verschoben Korrelationen um 0.08 in einer homogenen Session (IC5070) 78 % des Gewichts auf eine Metrik.
 - **`false`**: Feste Gewichte aus `global_metrics.weights`
 
 ---
@@ -1109,7 +1111,7 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 | **Minimum** | 1 |
 | **Default** | `4` |
 
-**Zweck:** Fenstergröße in Pixeln auf der untersten Pyramidenstufe für lokale Metrikberechnung.
+**Zweck:** Radius `r` des lokalen Messfensters (`(2r+1) × (2r+1)` Pixel) für die Statistik der Qualitätskarten; er gilt auf jeder Pyramidenstufe für das dort verkleinerte Bild. Kleinere Fenster reagieren lokaler, sind aber verrauschter.
 
 ---
 
@@ -1172,10 +1174,10 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 | **Bereich** | >0 – 1 |
 | **Default** | `0.25` |
 
-**Zweck:** Maximaler tolerierter Artefakt-Anteil pro Auswertungsfenster. Fenster mit mehr Artefakten als `max_artifact_fraction` werden vollständig verworfen (kein Qualitäts-Beitrag).
+**Zweck:** Artefakt-Anteil pro Messfenster, bei dem die lokale Qualität 0 erreicht. Der Artefakt-Faktor der Qualitätskarte fällt linear mit dem Anteil auffälliger Pixel (über `artifact_sigma`) im Fenster und erreicht bei diesem Anteil 0.
 
-- **Erhöhen (z.B. 0.30–0.40):** Bei bekannten, tolerierbaren Artefakten (z.B. Satellitenspuren)
-- **Verringern:** Strengere Qualitätsgates
+- **Erhöhen (z.B. 0.30–0.40):** Toleranter gegenüber Satellitenspuren, Wolkenresten oder Registrierungsfehlern
+- **Verringern:** Stärkere Reaktion auf solche Artefakte
 
 ---
 
@@ -1183,7 +1185,7 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 
 | Schluessel | Typ | Default | Zweck |
 |------------|-----|---------|-------|
-| `reconstruction.common_overlap_required_fraction` | number | `1.0` | Mindestanteil nutzbarer Frames, in denen ein Pixel gueltig sein muss, um zu `COMMON_OVERLAP` zu gehoeren (migriert von `stacking.common_overlap_required_fraction`). |
+| `reconstruction.common_overlap_required_fraction` | number | `1.0` | Anteil der akzeptierten dichten Frame-Footprints (`ceil(Anteil × N)` Frames), die ein Pixel abdecken müssen, damit er zur Analysefläche `COMMON_OVERLAP` gehört; wirksamer Bereich `(0, 1]` (`0` besteht die Konfigurationsprüfung, bricht aber in der Coverage-Berechnung ab). Migriert von `stacking.common_overlap_required_fraction`. |
 | `reconstruction.delete_source_cache_after_run` | boolean | `false` | Loescht den Quell-/Normalisierungs-Cache nach erfolgreichem Lauf (Plattenplatz). |
 | `reconstruction.diagnostics.level` | enum | `summary` | Diagnoseumfang: `summary`, `full`. |
 | `reconstruction.drizzle.internal_scale` | integer | `2` | Interner Arbeits-Scale des Drizzle-Grids (`1` oder `2`). |
@@ -1192,22 +1194,22 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 | `reconstruction.drizzle.pixfrac` | number | `0.8` | Tropfen-Schrumpffaktor der Beitraege `(0, 1]`. |
 | `reconstruction.drizzle.robust_passes` | integer | `2` | Robuste Reprojektions-Durchlaeufe `[1, 6]` (migriert von `clip_iterations`). |
 | `reconstruction.drizzle.min_clip_contributors` | integer | `5` | Mindestbeitraege, ab denen Sigma/MAD-Clipping aktiv wird. |
-| `reconstruction.drizzle.full_frame_estimator` | boolean | `false` | Pilot + Vollframe-Schaetzer: die per Hash gewaehlten Reservoir-Frames (max. 64) legen die Clip-Grenzen fest, danach wird der gefaltete Kandidat jedes Frames gegen diese Grenzen geprueft und akkumuliert; alle Frames bestimmen den Wert. Laeuft auf CPU und CUDA, liest Qualitaetskarten aller Frames; braucht weite, symmetrische Clip-Grenzen (etwa `clip_sigma_low` = `clip_sigma_high` = 5) und `reconstruction.multiband.enabled`. Schema-Standard `false`; die mitgelieferte `tile_compile.yaml` setzt `true` (mit Clip 5/5 seit 14.12.2026; mit 4/4 hatten M42, IC434 und M31 9–13 % mehr Pixelrauschen im linearen Stack und 1,5–2,5 % weniger Sternfluss). |
+| `reconstruction.drizzle.full_frame_estimator` | boolean | `false` | Pilot + Vollframe-Schätzer: die per Hash gewählten Reservoir-Frames (max. 64) legen die Clip-Grenzen fest, danach wird der gefaltete Kandidat jedes Frames gegen diese Grenzen geprüft und akkumuliert; alle Frames bestimmen den Wert. Läuft auf CPU und CUDA, liest Qualitätskarten aller Frames; ohne CUDA ist FORWARD_DRIZZLE etwa 25-mal langsamer (der Lauf warnt); braucht weite, symmetrische Clip-Grenzen (etwa `clip_sigma_low` = `clip_sigma_high` = 5) und `reconstruction.multiband.enabled`. Schema-Standard `false`; die mitgelieferte `tile_compile.yaml` setzt `true` (mit Clip 5/5 seit 14.12.2026; mit 4/4 hatten M42, IC434 und M31 9–13 % mehr Pixelrauschen im linearen Stack und 1,5–2,5 % weniger Sternfluss). |
 | `reconstruction.drizzle.chunk_rows` | integer | `0` | `0` = budgetierte Streifen (<=256 Zeilen); `>0` wird gegen das Budget geprueft. |
-| `reconstruction.drizzle.chunk_halo_rows` | integer | `-1` | Kompatibilitaetsfeld; exakte Footprint-Enumeration braucht keinen Output-Halo. |
+| `reconstruction.drizzle.chunk_halo_rows` | integer | `-1` | Kompatibilitätsfeld ohne Wirkung auf das Ergebnis; exakte Footprint-Enumeration braucht keinen Output-Halo. Erlaubt sind `-1` (automatisch) oder Werte `>= 1`; `0` wird bei der Konfigurationsprüfung abgelehnt. |
 | `reconstruction.drizzle.memory_budget_mb` | integer | `0` | MeB; `0` erbt `runtime_limits.memory_budget`. |
 | `reconstruction.clipping.clip_sigma_low` / `clip_sigma_high` | number | `3.0` / `3.0` | MAD-Sigma-Schwellen der robusten Beitragskontrolle. |
 | `reconstruction.clipping.shared_frame_rejection` | boolean | `false` | Läuft sowohl CPU- als auch CUDA-beschleunigt. Gleicht die pro-Kanal unabhängigen Sigma-Clip-Entscheidungen zwischen R/G/B ab: verwirft ein Kandidaten-Frame auch in Kanälen, die es selbst behalten hätten, wenn genug andere Kanäle es unabhängig abgelehnt haben (siehe `shared_frame_rejection_consensus`). Adressiert CFA-bedingtes Chroma-Rauschen (anti-korrelierte Clip-Entscheidungen zwischen Kanälen, da R/G/B aus disjunkten Sensor-Pixeln stammen). Frames, die nur in einem Kanal als Kandidat auftreten, bleiben von der jeweiligen Kanal-Entscheidung unberührt. |
-| `reconstruction.clipping.shared_frame_rejection_consensus` | number | `0.5` | `(0, 1]`. Schwelle des Ablehnungs-Anteils über die Kanäle, die ein Frame als Kandidat sahen, ab dem `shared_frame_rejection` es in allen dieser Kanäle verwirft. `1.0` deaktiviert die Konsens-Revision effektiv (bit-identisch zu `shared_frame_rejection: false`). |
+| `reconstruction.clipping.shared_frame_rejection_consensus` | number | `0.5` | `(0, 1]`. Schwelle des Ablehnungs-Anteils über die Kanäle, die ein Frame als Kandidat sahen: Erst wenn der Anteil sie echt übersteigt, verwirft `shared_frame_rejection` es in allen dieser Kanäle (betrifft nur Kandidaten, die der Kanal selbst behalten hätte). `1.0` deaktiviert die Konsens-Revision effektiv (bit-identisch zu `shared_frame_rejection: false`). |
 | `reconstruction.clipping.bimodal_veto` | boolean | `false` | Läuft sowohl CPU- als auch CUDA-beschleunigt. Prüft nach Konvergenz des Median/MAD-Clip-Durchgangs die akzeptierte Menge auf eine kohärente zweite Population, die die gewöhnliche Grenze allein nicht von der Mehrheit getrennt hat (z. B. Frames mit einem kleinen, realen Registrierungs-/Nachführ-Offset an genau diesem Pixel) -- wahrscheinlicher bei weiten `clip_sigma_low`/`clip_sigma_high`, die bewusst gelockert sind, um echte Signalstreuung zu erhalten, und dadurch auch eine kohärente Minderheit leichter zulassen. Übersteigt die größte Lücke zwischen aufeinanderfolgenden akzeptierten Werten `bimodal_veto_gap_sigma` mal die MAD des Durchgangs und trennt dabei eine Minderheitsseite mit mindestens 2 Kandidaten und unter der Hälfte des akzeptierten Gewichts ab, wird diese Minderheit verworfen. Aktualisiert bei Auslösung zusätzlich die eingefrorenen Pilot-Grenzen des Voll-Frame-Schätzers, damit die verworfene Population nicht über spätere Nicht-Pilot-Frames wieder zugelassen wird. |
 | `reconstruction.clipping.bimodal_veto_gap_sigma` | number | `2.5` | `> 0`. Vielfaches der MAD des Clip-Durchgangs, das die größte Lücke zwischen akzeptierten Werten überschreiten muss, damit `bimodal_veto` die Trennung als kohärente zweite Population statt gewöhnlicher Streuung wertet. Kleinere Werte lösen leichter aus. |
-| `reconstruction.coverage_gate.min_frames` | integer | `2` | Mindestzahl nutzbarer Frames. |
-| `reconstruction.coverage_gate.min_supported_fraction` | number | `0.995` | Mindestanteil gestuetzter Output-Pixel `(0, 1]`. |
-| `reconstruction.coverage_gate.min_channel_n_eff_floor` | number | `3.0` | N_eff-Minimum fuer einen als belegt geltenden Kanal. |
-| `reconstruction.coverage_gate.min_channel_n_eff_fraction` | number | `0.15` | Mindestanteil der Kanaele ueber der N_eff-Schwelle. |
-| `reconstruction.coverage_gate.min_analysis_pixels` | integer | `1024` | Mindestzahl analysierbarer Pixel. |
-| `reconstruction.coverage_gate.max_internal_hole_area_px` | integer | `0` | Max. Flaeche interner Loecher im Footprint. |
-| `reconstruction.multiband.enabled` | boolean | `true` | Multiband-Fusion aktivieren. |
+| `reconstruction.coverage_gate.min_frames` | integer | `2` | Mindestzahl gültiger registrierter Frames insgesamt (nicht je Kanal). |
+| `reconstruction.coverage_gate.min_supported_fraction` | number | `0.995` | Mindestanteil der Analysefläche, den jeder Kanal mit genug Samples stützen muss `(0, 1]`. |
+| `reconstruction.coverage_gate.min_channel_n_eff_floor` | number | `3.0` | Absolute Untergrenze der effektiven Samplezahl (10. Perzentil) je Kanal; die angewandte Grenze ist das Maximum aus diesem Wert und `min_channel_n_eff_fraction × N`. |
+| `reconstruction.coverage_gate.min_channel_n_eff_fraction` | number | `0.15` | Relative Untergrenze der effektiven Samplezahl (10. Perzentil) je Kanal als Anteil der Zahl `N` gültiger Frames; angewandt wird das Maximum mit `min_channel_n_eff_floor`. |
+| `reconstruction.coverage_gate.min_analysis_pixels` | integer | `1024` | Mindestzahl analysierbarer Pixel der Analysefläche; darunter scheitert das Gate (`insufficient_analysis_support`). |
+| `reconstruction.coverage_gate.max_internal_hole_area_px` | integer | `0` | Max. zusammenhängende Fläche ohne Sample-Abdeckung innerhalb der Überlappung; `0` verlangt lückenlose Abdeckung. |
+| `reconstruction.multiband.enabled` | boolean | `true` | Multiband-Fusion. Der einzige Produktionspfad (Forward Drizzle v2) setzt sie voraus: Mit `false` bricht FORWARD_DRIZZLE mit `FORWARD_DRIZZLE_V2_REQUIRES_MULTIBAND` ab, und `drizzle.full_frame_estimator` wird schon bei der Konfigurationsprüfung abgelehnt. Eingeschaltet lassen. |
 | `reconstruction.multiband.levels` | integer | `3` | Bandebenen `[1, 4]`; `>=2` erfordert `quality.pyramid.scales >= 2`. |
 | `reconstruction.multiband.alpha_cap` | number | `1.0` | Obergrenze des Misch-Alphas `[0, 1]`. |
 | `reconstruction.multiband.fine_quality_exponent` / `medium_quality_exponent` | number | `4.0` / `2.0` | Qualitaets-Exponenten der Fein-/Mittelband-Gewichte. |
@@ -1223,9 +1225,10 @@ Steuerung der Laplacian-Pyramide für die lokalen Qualitätskarten (Source Quali
 | `reconstruction.multiband_validation.min_stars_p90_tail_elongation` | integer | `30` | `>= 0`; gematchte Sterne fuer p90-/Tail-/Elongations-Metriken. |
 | `reconstruction.multiband_validation.max_fwhm_ci_relative_width` | number | `0.1` | `> 0`; Veto, wenn das Bootstrap-95%-KI des FWHM-Verhaeltnisses breiter als diese relative Breite ist. |
 
-Fail-closed Gates: `FORWARD_DRIZZLE` und `MULTIBAND` brechen kontrolliert ab,
-wenn Coverage-/Konfidenz-Gates oder Validierungsschwellen nicht erreicht
-werden. Verwirft ein Multiband-Validation-Gate einen Kandidaten, behaelt der
+Fail-closed Gates: Scheitert eines der `coverage_gate.*`-Gates, bricht der Run
+vor FORWARD_DRIZZLE mit `FORWARD_STAGE_COVERAGE_GATE_FAILED` ab; `FORWARD_DRIZZLE`
+und `MULTIBAND` brechen auch kontrolliert ab, wenn Konfidenz-Gates nicht erreicht
+werden. Verwirft ein Multiband-Validation-Gate einen Kandidaten, behält der
 Run stattdessen die `drizzle_uniform`-Kontrolle.
 
 ---
@@ -1234,8 +1237,8 @@ Run stattdessen die `drizzle_uniform`-Kontrolle.
 
 Es gibt keinen eigenständigen `debayer`-Konfigurationsschlüssel.
 
-- `OSC` mit `registration.debayer_first: true` (Default): Frames werden vor dem Prewarp demosaiciert; die R/G/B-Ebenen werden direkt rekonstruiert.
-- `OSC` mit `debayer_first: false`: CFA-Prewarp; der finale CFA-Stack wird nach der Rekonstruktion demosaiciert.
+- `OSC`: Die CFA-Forward-Drizzle-Rekonstruktion arbeitet immer auf den CFA-Rohdaten und legt die Beiträge jedes Sensorpixels in seinen R-, G- oder B-Kanal; einen Demosaicing-Schritt vor dem Prewarp gibt es nicht mehr (der frühere Pfad mit `registration.debayer_first` wurde mit dem CFA-Forward-Drizzle entfernt).
+- `registration.debayer_first` entscheidet heute nur, ob die lokale Feinregistrierung (`registration.smooth_local_refinement_enabled`) bei OSC-Daten laufen darf (siehe §8).
 - `MONO`: kein Demosaicing.
 
 ---
@@ -1249,7 +1252,7 @@ Es gibt keinen eigenständigen `debayer`-Konfigurationsschlüssel.
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Aktiviert Plate Solving (WCS).
+**Zweck:** Aktiviert die Phase ASTROMETRY: Plate Solving des fertigen Bildes nach dem Stacken, schreibt ein WCS. PCC und die beschriftete Vorschau brauchen dieses WCS. Die astrometrische Rettung in der Registrierung hängt nicht davon ab (siehe `registration.use_astrometry`). Ohne konfigurierten Pfad und ohne gefundenes ASTAP endet ASTROMETRY als übersprungen (`astap_not_found`) und der Run läuft ohne WCS weiter.
 
 **Fallback-Verhalten:** Zuerst wird ASTAP verwendet. Liefert dessen Quad-Matching
 keine WCS, versucht der Runner lokal und ohne Netzwerkzugriff einen Near-Solve
@@ -1269,7 +1272,7 @@ erhalten.
 | **Typ** | string |
 | **Default** | `""` |
 
-**Zweck:** Pfad zur ASTAP-CLI. Leer bedeutet: Systempfad/Standardauflösung.
+**Zweck:** Pfad zur ASTAP-CLI. Leer bedeutet: `astap_cli`/`astap` wird im ASTAP-Datenverzeichnis, dann im `PATH` (unter Windows zusätzlich in den Installationsordnern) gesucht.
 
 **Pfadprüfung:** Konfigurierte (nicht leere) Pfade werden im Parameterfenster, beim Run-Start und vom Runner vor der ersten Phase geprüft. Existiert die Datei nicht, sucht der Runner wie bei leerem Wert (Datenverzeichnis, `PATH`). Wird dort ASTAP mit Sternkatalog gefunden, gibt es eine Warnung und dieser wird verwendet; sonst bricht ein Run mit `astrometry.enabled=true` ab.
 
@@ -1296,7 +1299,7 @@ erhalten.
 | **Bereich** | 1 – 360 |
 | **Default** | `180` |
 
-**Zweck:** Suchradius in Grad für das Solving (180 = blind solve).
+**Zweck:** Suchradius in Grad, den ASTAP (`-r`) um die Startposition absucht (180 = blind solve). Werte außerhalb 1–360 scheitern an der Config-Validierung.
 
 ---
 
@@ -1306,7 +1309,7 @@ erhalten.
 
 BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht, Airglow) **vor** der photometrischen Farbkalibrierung, um Farbverzerrungen durch spektral ungleichmäßige Gradienten zu vermeiden.
 
-**Implementationshinweis:** BGE nutzt Tile-Qualitätsdaten, die aus dem rekonstruierten Bild abgeleitet werden, für die Sample-Selektion/-Gewichtung:
+**Implementationshinweis:** Nur `bge.method: classic` nutzt Tile-Qualitätsdaten, die aus dem rekonstruierten Bild abgeleitet werden, für die Sample-Selektion/-Gewichtung (ohne diese Tile-Daten wird classic-BGE übersprungen):
 - `type` + `star_count`: Sternreiche STAR-Tiles werden konservativ ausgeschlossen bzw. abgewertet.
 - `fwhm`: skaliert die effektive Sternmasken-Dilatation pro Tile.
 - `quality_score`: geht als zusätzlicher Gewichtungsfaktor in die Tile-Sample-Relevanz ein.
@@ -1319,7 +1322,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Werte** | `none`, `classic`, `autobge`, `auto` |
 | **Default** | `none` |
 
-**Zweck:** Wählt die BGE-Engine. `none` deaktiviert BGE vollständig, `classic` nutzt die bestehende grid-/tile-basierte BGE-Implementierung, `autobge` wählt die zweistufige Poly+RBF-AutoBGE-Implementierung, `auto` misst den Hintergrundgradienten programmatisch und startet AutoBGE nur dann, wenn die Gradienten-Amplitude den Schwellwert `bge.auto_detect.gradient_threshold` überschreitet — mit automatisch abgeleitetem Exclusion-Mask für Extended Sources (Galaxien, Nebel). Dies ist der einzige Ein-/Ausschalter für BGE.
+**Zweck:** Wählt die BGE-Engine. `none` deaktiviert BGE vollständig, `classic` nutzt die bestehende grid-/tile-basierte BGE-Implementierung (`bge.grid.*`, `bge.fit.*`, optional `bge.autotune.*`; ohne Tile-Daten der Rekonstruktion wird BGE übersprungen), `autobge` wählt die zweistufige Poly+RBF-AutoBGE-Implementierung, `auto` misst den Hintergrundgradienten programmatisch und startet AutoBGE nur dann, wenn die Gradienten-Amplitude den Schwellwert `bge.auto_detect.gradient_threshold` überschreitet — mit automatisch abgeleitetem Exclusion-Mask für Extended Sources (Galaxien, Nebel). Dies ist der einzige Ein-/Ausschalter für BGE.
 
 > **Migrationshinweis:** `bge.enabled` (ein legacy boolean-Spiegel dieses Felds) wurde entfernt. Es konnte im Widerspruch zu `bge.method` stehen — z. B. lief BGE bei `enabled: false` neben einem veralteten `method: classic` trotzdem, weil `method` immer maßgeblich war, sobald vorhanden. Eine Config, die weiterhin `bge.enabled` setzt, schlägt jetzt beim Laden mit einem Validierungsfehler fehl, der auf `bge.method` verweist. Ersetze `enabled: true` durch `method: classic` (oder `autobge`) und `enabled: false` durch `method: none`.
 
@@ -1328,17 +1331,17 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | number |
-| **Minimum** | `0` |
+| **Bereich** | `0.01 – 0.5` |
 | **Default** | `0.05` |
 
-**Zweck:** Minimale relative Gradienten-Amplitude, die bei `bge.method: auto` AutoBGE auslöst. Die Amplitude ist `(max − min des linearen Ebenen-Fits) / sky_median` über dem G-Kanal. Werte darunter: BGE wird übersprungen. Empfohlen: `0.03–0.10`; kleiner = empfindlicher (mehr Felder bekommen BGE), größer = konservativer.
+**Zweck:** Minimale relative Gradienten-Amplitude, die bei `bge.method: auto` AutoBGE auslöst. Der G-Kanal wird in 64-px-Blöcke geteilt; durch die Block-Mediane der dunkleren 70 % wird eine Ebene gelegt, ihre Spanne über das Bild geteilt durch den Himmelsmedian ist die Gradienten-Amplitude. Werte darunter: BGE wird übersprungen. Empfohlen: `0.03–0.10`; kleiner = empfindlicher (mehr Felder bekommen BGE), größer = konservativer.
 
 ### `bge.auto_detect.extended_source_sigma`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | number |
-| **Minimum** | `0` |
+| **Bereich** | `1 – 6` |
 | **Default** | `3.0` |
 
 **Zweck:** Detektionsschwelle für Extended Sources (Galaxien-Discs, große Nebel) im Block-Median-Gitter. Blöcke, deren Median `sky_median + N × sky_sigma` überschreitet, werden vom AutoBGE-Sample-Set ausgeschlossen, damit der Poly/RBF-Fit nur echte Himmelspixel verwendet. Empfohlen: `2.5–4.0`.
@@ -1348,18 +1351,20 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | `0` |
+| **Bereich** | `0 – 200` |
 | **Default** | `50` |
 
-**Zweck:** Morphologische Dilation (Pixel) des erkannten Extended-Source-Exclusion-Masks. Größere Werte geben mehr Sicherheitsmarge um Galaxien-Halos und Nebelränder. Empfohlen: `30–80`.
+**Zweck:** Morphologische Dilation (Pixel in voller Auflösung) des erkannten Extended-Source-Exclusion-Masks. Größere Werte geben mehr Sicherheitsmarge um Galaxien-Halos und Nebelränder. Empfohlen: `30–80`.
 
 ### `bge.autobge.num_sample_points`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | `0` |
+| **Bereich** | `0 – 3000` |
 | **Default** | `0` |
+
+**Hinweis:** Die Bereichsprüfungen der `bge.autobge.*`-Werte laufen nur bei `bge.method: autobge` oder `auto`; mit `none`/`classic` werden Werte außerhalb des Bereichs ohne Meldung angenommen.
 
 **Zweck:** Anzahl der AutoBGE-Sample-Punkte. `0` = automatische Berechnung anhand der Bildgröße (ca. 1 Punkt pro 800 downsampled Pixel, begrenzt auf 200–3000). Höhere Werte = dichtere Abtastung, langsamere Verarbeitung. Empfohlen: `0` (auto) für die meisten Fälle, `800–1500` für große Bilder mit komplexen Gradienten.
 
@@ -1378,17 +1383,17 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
-| **Minimum** | `0` |
-| **Default** | `0.1` |
+| **Bereich** | `0 – 10` |
+| **Default** | `2.0` |
 
-**Zweck:** RBF-Glättungsfaktor für den zweiten Fit-Schritt (Residual). Höhere Werte = glatteres Hintergrundmodell, können lokale Gradienten unterfitting. Bereich `0.01–1.0`. Empfohlen: `0.1` für typische Bilder, `0.5` für glatte Gradienten.
+**Zweck:** Glättungsterm der RBF-Interpolation in der zweiten AutoBGE-Stufe, die die Residuen nach dem Polynom-Fit modelliert; er wird auf die Diagonale der Multiquadric-Matrix addiert. `0` interpoliert die Stichprobenwerte exakt, größere Werte geben ein glatteres Residuenmodell, das lokalen Gradienten weniger folgt.
 
 ### `bge.autobge.downsample_scale`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | `1` |
+| **Bereich** | `1 – 8` |
 | **Default** | `4` |
 
 **Zweck:** Downscaling-Faktor für das Arbeitsbild. `4` = 4x Downsample (16x weniger Pixel). Höhere Werte = schnellere Verarbeitung, geringere räumliche Auflösung des Hintergrundmodells. Bereich `1–8`. Empfohlen: `4` für Vollauflösung, `2` für kleine Bilder.
@@ -1398,10 +1403,10 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | `3` |
-| **Default** | `15` |
+| **Bereich** | ungerade, `3 – 101` |
+| **Default** | `35` |
 
-**Zweck:** Ungerade Patch-Größe für lokale Hintergrund-Schätzung. Jeder Sample-Punkt misst den Hintergrund in einem Patch dieser Größe. Größere Patches sind robuster, mitteln aber mehr Struktur. Bereich `3–31`. Empfohlen: `15`.
+**Zweck:** Ungerade Kantenlänge des quadratischen Patches, in dem jeder AutoBGE-Sample-Punkt den Hintergrund misst, in Pixeln des verkleinerten Arbeitsbilds (`downsample_scale`). Größere Patches sind robuster gegen Rauschen und Sterne, mitteln aber mehr Struktur.
 
 ### `bge.autobge.patch_estimator`
 
@@ -1409,9 +1414,9 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 |-------------|------|
 | **Typ** | string (enum) |
 | **Werte** | `median`, `sigma_clipped_median` |
-| **Default** | `"median"` |
+| **Default** | `"sigma_clipped_median"` |
 
-**Zweck:** Lokaler Hintergrund-Estimator für jeden Sample-Patch. `median` = schnell und robust für die meisten Bilder. `sigma_clipped_median` = iterativ, verwirft Ausreißer, besser bei vielen Sternen/Cosmic Rays.
+**Zweck:** Lokaler Hintergrund-Estimator für jeden Sample-Patch, beim Platzieren der Punkte wie beim Fit. `median` = Median der positiven Pixel. `sigma_clipped_median` = verwirft in einem einzigen Durchgang alle Pixel außerhalb Median ± 3 Sigma (aus der MAD) und nimmt den Median des Rests; robuster bei vielen Sternen/Cosmic Rays.
 
 ### `bge.autobge.stretch_mode`
 
@@ -1421,37 +1426,37 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Werte** | `none`, `linear`, `mtf` |
 | **Default** | `"linear"` |
 
-**Zweck:** Working-Space-Transform für AutoBGE-Sampling/Fitting. `linear` ist der konservative Default, weil die spätere HyperMetric-Stretch-Phase unabhängig am Ende arbeitet und BGE additiv im linearen Bild bleiben soll. `mtf` ist nur für AutoBGE-Parität/Experimente gedacht.
+**Zweck:** Working-Space-Transform nur für AutoBGE-Sampling/Fitting; das Modell wird danach in die Originalwerte zurückgerechnet. `none` arbeitet auf den Rohwerten. `linear` skaliert jeden Kanal linear zwischen 1. und 99. Perzentil und ist der konservative Default, weil die spätere HyperMetric-Stretch-Phase unabhängig am Ende arbeitet und BGE additiv im linearen Bild bleiben soll. `mtf` ist nur für AutoBGE-Parität/Experimente gedacht.
 
 ### `bge.autobge.stretch_target_median`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
-| **Bereich** | `(0, 1]` |
+| **Bereich** | `0.01 – 0.99` |
 | **Default** | `0.25` |
 
-**Zweck:** Zielmedian für den Working-Space-Stretch (nur bei `stretch_mode=mtf`). Kontrolliert die Helligkeit des gestreckten Bildes für Sampling. Niedrigere Werte sampling dunklere Regionen. Bereich `0.1–0.5`.
+**Zweck:** Zielmedian für den Working-Space-Stretch (nur bei `stretch_mode=mtf`; bei `linear` und `none` ohne Wirkung). Der Median jedes Kanals wird im Arbeitsbild auf diesen Wert gestreckt, bevor Sample-Punkte gesucht werden; höhere Werte heben schwache Bereiche stärker an.
 
 ### `bge.autobge.border_margin`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
-| **Minimum** | `0` |
+| **Bereich** | `0 – 250` |
 | **Default** | `10` |
 
-**Zweck:** Pixel-Rand, der vom Sampling ausgeschlossen wird. Randpixel enthalten oft Stacking-Artefakte oder Vignettierung. Erhöhen für Weitwinkel-Bilder mit starken Randeffekten. Bereich `0–100`. Empfohlen: `10–30`.
+**Zweck:** Randstreifen in Pixeln des verkleinerten Arbeitsbilds (`downsample_scale`), in dem keine AutoBGE-Sample-Punkte liegen. Randpixel enthalten oft Stacking-Artefakte oder Vignettierung. Erhöhen bei starken Randeffekten.
 
 ### `bge.autobge.bright_exclusion_fraction`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
-| **Bereich** | `(0, 1)` |
-| **Default** | `0.5` |
+| **Bereich** | `0.01 – 0.99` |
+| **Default** | `0.2` |
 
-**Zweck:** Anteil der hellsten Pixel, die vom Sampling ausgeschlossen werden. `0.5` = top 50% ausgeschlossen (konservativ bei nebelreichen Feldern). Niedrigere Werte (`0.2–0.3`) riskieren Strukturkontamination. Bereich `0.1–0.8`.
+**Zweck:** Anteil der hellsten gültigen Pixel des Arbeitsbilds, auf denen kein AutoBGE-Sample-Punkt liegen darf (`0.2` = die hellsten 20 %). Höhere Werte halten Nebel und Galaxien zuverlässiger aus dem Modell, lassen aber weniger Himmel zum Abtasten.
 
 ### `bge.autobge.gradient_descent_max_iters`
 
@@ -1461,7 +1466,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Minimum** | `1` |
 | **Default** | `100` |
 
-**Zweck:** Max. Iterationen für Sample-Point-Platzierung per Gradient Descent. Jede Iteration verschiebt Sample-Punkte zu dunkleren lokalen Regionen. Höhere Werte finden dunklere Hintergrund-Spots, erhöhen Laufzeit. Bereich `20–500`. Empfohlen: `100`.
+**Zweck:** Max. Schritte, in denen jeder Sample-Punkt zu seinem dunkelsten Nachbarpixel wandert, bis kein Nachbar dunkler ist; er entfernt sich höchstens knapp den halben Punktabstand von seinem Start. Höhere Werte finden dunklere Hintergrund-Spots, erhöhen Laufzeit. Bereich `1–500`. Empfohlen: `100`.
 
 ### `bge.autobge.random_seed`
 
@@ -1479,7 +1484,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Wenn `true`, wird das Residual-Bild zwischen Polynom- und RBF-Stufe normalisiert. Verhindert, dass RBF bereits erfasste Gradienten neu fittet. Empfohlen: `true`.
+**Zweck:** Wenn `true`, wird das Residual-Bild nach der Polynom-Stufe um die Differenz der Patch-Mediane an den Sample-Punkten (Arbeitsbild minus Residuum) verschoben. Das hält die Residuen positiv, damit die RBF-Stufe genug gültige Sample-Punkte findet (Werte ≤ 0 werden beim Sampling verworfen). Die Verschiebung ist konstant und ändert die Form des Modells nicht. Empfohlen: `true`.
 
 ### `bge.autobge.apply_guards`
 
@@ -1488,7 +1493,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Wenn `true`, nutzt AutoBGE die gemeinsamen BGE-Apply-Guards (Flatness/Slope-Prüfung), bevor RGB verändert wird. Verhindert Verschlechterung durch schlechte Fits. Empfohlen: `true`.
+**Zweck:** Wenn `true`, vergleicht AutoBGE je Kanal die Hintergrundstreuung und die grobe Ebenen-Steigung vor und nach der Korrektur sowie die Farbstreuung des Hintergrunds. Verschlechtert sich die Streuung oder die Farbstreuung, bleibt das Bild unverändert; eine schlechtere Steigung verwirft die Korrektur nur, wenn sie nicht zugleich die Hintergrundniveaus der Kanäle angleicht. Mit `false` wird jedes erfolgreich gefittete Modell ohne diese Prüfung angewandt. Empfohlen: `true`.
 
 ### `bge.autobge.mono_mode`
 
@@ -1498,7 +1503,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Werte** | `rgb_duplicate`, `disabled` |
 | **Default** | `"rgb_duplicate"` |
 
-**Zweck:** Behandlung von Mono-Bildern. `rgb_duplicate` kopiert den Kanal nach R/G/B vor BGE, erlaubt per-Channel-Korrektur. `disabled` verarbeitet nur den einzelnen Kanal. `rgb_duplicate` für OSC-Bilder, die als Mono debayered wurden.
+**Zweck:** Behandlung von Mono-Bildern; AutoBGE erkennt ein Mono-Bild daran, dass R, G und B pixelweise gleich sind. `rgb_duplicate` fittet das Modell einmal auf diesem Kanal und zieht es von R, G und B ab; das Bild bleibt mono. `disabled` überspringt AutoBGE für Mono-Bilder, das Bild bleibt unkorrigiert. Farbbilder sind nicht betroffen.
 
 ### `bge.autobge.user_sample_points`
 
@@ -1507,7 +1512,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Typ** | array |
 | **Default** | `[]` |
 
-**Zweck:** Manuelle AutoBGE-Stützpunkte in normierten Bildkoordinaten, je Punkt `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`. Die Punkte werden immer übernommen und umgehen die zufällige Auswahl, damit das Modell bestimmte Hintergrundstellen sicher berücksichtigt. Punkte außerhalb von `[0, 1]` oder innerhalb einer `bge.autobge.exclusion_polygons`-Fläche werden verworfen. Leer = nur automatische Stützpunkte.
+**Zweck:** Manuelle AutoBGE-Stützpunkte in normierten Bildkoordinaten, je Punkt `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`. Die Punkte werden in der zufälligen Auswahl immer behalten und zählen zu `num_sample_points`, damit das Modell bestimmte Hintergrundstellen sicher berücksichtigt. Koordinaten außerhalb von `[0, 1]` lehnt schon das Laden der Konfiguration ab; Punkte innerhalb der Sampling-Maske (Flächen ohne Daten, `exclusion_polygons`, helle Struktur nach `structure_thresh_percentile`, bei `auto` ausgedehnte Objekte) werden verworfen. Nur bei `autobge` und `auto` verwendet. Leer = nur automatische Stützpunkte.
 
 ### `bge.autobge.exclusion_polygons`
 
@@ -1516,7 +1521,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Typ** | array von Polygonen |
 | **Default** | `[]` |
 
-**Zweck:** Manuelle Ausschlussflächen für die AutoBGE-Stichprobe in normierten Bildkoordinaten. Jedes Polygon ist eine Liste von Punkten `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`; Polygone mit weniger als 3 Punkten werden ignoriert. Pixel innerhalb eines Polygons liefern keine Hintergrund-Stichproben (z. B. ausgedehnter Nebel, den die automatische Maske nicht erfasst). Das Modell selbst wird weiterhin auf das ganze Bild angewandt.
+**Zweck:** Manuelle Ausschlussflächen für die AutoBGE-Stichprobe in normierten Bildkoordinaten. Jedes Polygon ist eine Liste von mindestens 3 Punkten `[x, y]` oder `{x, y}` mit `x`, `y` in `[0, 1]`; ein Polygon mit weniger Punkten lehnt die Validierung ab (bei `bge.method: autobge`/`auto`). Nur bei `autobge` und `auto` verwendet. Pixel innerhalb eines Polygons liefern keine Hintergrund-Stichproben (z. B. ausgedehnter Nebel, den die automatische Maske nicht erfasst). Das Modell selbst wird weiterhin auf das ganze Bild angewandt.
 
 ### `bge.tile_weight_lambda_structure`
 
@@ -1526,7 +1531,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Bereich** | `> 0` |
 | **Default** | `1.0` |
 
-**Zweck:** Lambda in Tile-Reliabilitätsgewicht `w_t = exp(-lambda * structure_score_t) * (1 - masked_fraction_t)`. Höhere Werte gewichten strukturreiche Tiles aggressiver ab. Bereich `0.5–3.0`. Empfohlen: `1.0` für moderate Felder, `2.0+` für dichte Nebulosität.
+**Zweck:** Nur bei `bge.method: classic`. Lambda in Tile-Reliabilitätsgewicht `w_t = exp(-lambda * structure_score_t) * (1 - masked_fraction_t)`. Höhere Werte gewichten strukturreiche Tiles aggressiver ab. Empfohlen: `1.0` für moderate Felder, `2.0+` für dichte Nebulosität.
 
 ### `bge.sample_quantile`
 
@@ -1536,7 +1541,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Bereich** | `(0.0, 0.5]` |
 | **Default** | `0.20` |
 
-**Zweck:** Quantil für Tile-Hintergrund-Schätzung (v3.3 §6.3.2b). Niedrigere Werte (`0.10–0.15`) sind konservativer, resistent gegen Nebelkontamination. `0.50` = Median, geeignet für stark maskierte Felder. Bereich `(0, 0.5]`.
+**Zweck:** Nur bei `bge.method: classic` und `sample_estimator: quantile`. Quantil für Tile-Hintergrund-Schätzung (v3.3 §6.3.2b). Niedrigere Werte (`0.10–0.15`) sind konservativer, resistent gegen Nebelkontamination. `0.50` = Median, geeignet für stark maskierte Felder. Bereich `(0, 0.5]`.
 
 ### `bge.sample_estimator`
 
@@ -1546,7 +1551,7 @@ BGE entfernt großräumige Hintergrundgradienten (Lichtverschmutzung, Mondlicht,
 | **Werte** | `quantile`, `sigma_clipped_median`, `sextractor_mode`, `biweight` |
 | **Default** | `"quantile"` |
 
-**Zweck:** Schätzer für den Hintergrundwert eines Tiles.
+**Zweck:** Nur bei `bge.method: classic`. Schätzer für den Hintergrundwert eines Tiles.
 
 - **`quantile`**: Quantil `bge.sample_quantile` der Tile-Pixel (bisheriges Verhalten).
 - **`sigma_clipped_median`**: Median nach Sigma-Clipping.
@@ -1563,7 +1568,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | `>= 0` |
 | **Default** | `1.0` |
 
-**Zweck:** Untergrenze für Tile-Hintergrund-Stichproben. Stichproben mit kleinerem Wert (z. B. nahezu leere Ränder oder Artefakte) gehen weder in den globalen Ausreißer-Test noch in die Zell-Aggregation ein.
+**Zweck:** Nur bei `bge.method: classic`. Untergrenze für Tile-Hintergrund-Stichproben. Stichproben mit kleinerem Wert (z. B. nahezu leere Ränder oder Artefakte) gehen weder in den globalen Ausreißer-Test noch in die Zell-Aggregation ein.
 
 ### `bge.structure_thresh_percentile`
 
@@ -1573,16 +1578,17 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | `[0.0, 1.0]` |
 | **Default** | `0.65` |
 
-**Zweck:** Perzentil-Schwelle für High-Structure-Tiles (v3.3 §6.3.2a). `0.80` = moderat (schließt top 20% aus), `0.90` = streng (schließt top 10% aus). Niedrigere Werte erhalten mehr Samples, riskieren aber Strukturkontamination. Bereich `0.5–0.95`.
+**Zweck:** Perzentil-Schwelle für Struktur (v3.3 §6.3.2a), von beiden Engines genutzt. In classic-BGE werden je Tile die Pixel verworfen, deren lokaler Gradient über diesem Perzentil liegt (pixelweise, nicht ganze Tiles); Autotune testet Werte ab `0.80`. In AutoBGE (`autobge`, `auto`) erhalten Pixel, deren Helligkeit (Luma) über diesem Perzentil liegt, keine Sample-Punkte (`0.65` = die hellsten 35 %). Niedrigere Werte schließen mehr aus und schützen besser vor Nebel, lassen aber weniger Samples.
 
 ### `bge.min_tiles_per_cell`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `1` |
 | **Default** | `3` |
 
-**Zweck:** Mindestanzahl Tile-Samples pro Grid-Cell für valide Hintergrund-Schätzung (v3.3 §6.3.3d). Zellen mit weniger Tiles triggern `insufficient_cell_strategy`. Bereich `1–10`. Empfohlen: `3`.
+**Zweck:** Nur bei `bge.method: classic`. Mindestanzahl gültiger Tile-Samples pro Grid-Cell für valide Hintergrund-Schätzung (v3.3 §6.3.3d). Zellen mit weniger Tiles triggern `insufficient_cell_strategy`. Empfohlen: `3`.
 
 ### `bge.min_valid_sample_fraction_for_apply`
 
@@ -1592,7 +1598,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | `(0.0, 1.0]` |
 | **Default** | `0.30` |
 
-**Zweck:** Kanalweise Sicherheitsgrenze für BGE-Apply. Wenn `valid_tile_samples / total_tile_samples` unter diesem Wert liegt, wird BGE für den Kanal übersprungen.
+**Zweck:** Nur bei `bge.method: classic`. Kanalweise Sicherheitsgrenze für BGE-Apply. Wenn `valid_tile_samples / total_tile_samples` unter diesem Wert liegt, wird BGE für den Kanal übersprungen.
 
 ### `bge.min_valid_samples_for_apply`
 
@@ -1602,52 +1608,57 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Minimum** | `1` |
 | **Default** | `96` |
 
-**Zweck:** Absolute kanalweise Sicherheitsgrenze für BGE-Apply. Wenn weniger robuste valide Tile-Samples als dieser Wert vorhanden sind, wird BGE für den Kanal übersprungen.
+**Zweck:** Nur bei `bge.method: classic`. Absolute kanalweise Sicherheitsgrenze für BGE-Apply. Wenn weniger robuste valide Tile-Samples als dieser Wert vorhanden sind, wird BGE für den Kanal übersprungen.
 
 ### `bge.mask.star_dilate_px`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `0` |
 | **Default** | `4` |
 
-**Zweck:** Dilatation der Stern-Maske in Pixeln (v3.3 §6.3.2a). Erweitert die Ausschlusszone um Sterne, um Halo-Kontamination der Hintergrund-Samples zu verhindern. Bereich `0–20`. Empfohlen: `4–6` (normal), `8–12` (Weitwinkel/helle Sterne).
+**Zweck:** Nur bei `bge.method: classic`. Dilatation der Stern-Maske in Pixeln (v3.3 §6.3.2a). Erweitert die Ausschlusszone um Sterne, um Halo-Kontamination der Hintergrund-Samples zu verhindern; ist die FWHM des Tiles bekannt, kommt `round(0.25 × FWHM)` hinzu, höchstens 8 px. Empfohlen: `4–6` (normal), `8–12` (Weitwinkel/helle Sterne).
 
 ### `bge.mask.sat_dilate_px`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `0` |
 | **Default** | `4` |
 
-**Zweck:** Dilatation der Sättigungs-Maske in Pixeln (v3.3 §6.3.2a). Erweitert die Ausschlusszone um gesättigte Pixel/cores. Bereich `0–20`. Empfohlen: `4–6`, erhöhen bei Sensoren mit starkem Blooming.
+**Zweck:** Nur bei `bge.method: classic`. Dilatation der Sättigungs-Maske in Pixeln (v3.3 §6.3.2a). Erweitert die Ausschlusszone um gesättigte Pixel/cores. Empfohlen: `4–6`, erhöhen bei Sensoren mit starkem Blooming.
 
 ### `bge.grid.N_g`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `1` |
 | **Default** | `32` |
 
-**Zweck:** Ziel-Grid-Auflösung: `G = min(W,H) / N_g` (v3.3 §6.3.8). Höhere Werte erzeugen feinere Grids für bessere Gradientenerfassung, benötigen aber mehr Samples pro Zelle. Bereich `16–64`. Empfohlen: `32–36` für typische DSO-Aufnahmen, `48+` für Weitwinkel.
+**Zweck:** Nur bei `bge.method: classic`. Ziel-Grid-Auflösung (v3.3 §6.3.8): Zellgröße `G = max(2 × Tile-Größe, G_min_px, min(W,H) / N_g)`, gedeckelt auf `G_max_fraction × min(W,H)`, aber nie unter `max(2 × Tile-Größe, G_min_px)`. Höhere Werte erzeugen feinere Grids für bessere Gradientenerfassung, benötigen aber mehr Samples pro Zelle. Empfohlen: `32–36` für typische DSO-Aufnahmen, `48+` für Weitwinkel.
 
 ### `bge.grid.G_min_px`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `1` |
 | **Default** | `64` |
 
-**Zweck:** Minimaler Grid-Abstand in Pixeln (v3.3 §6.3.8). Verhindert zu kleine Zellen auf großen Bildern. Bereich `32–128`. Empfohlen: `56–64`.
+**Zweck:** Nur bei `bge.method: classic`. Minimaler Grid-Abstand in Pixeln (v3.3 §6.3.8); hat Vorrang vor der Obergrenze aus `G_max_fraction`. Verhindert zu kleine Zellen auf großen Bildern. Empfohlen: `56–64`.
 
 ### `bge.grid.G_max_fraction`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
+| **Bereich** | `(0, 1]` |
 | **Default** | `0.25` |
 
-**Zweck:** Maximaler Grid-Abstand als Bruchteil von `min(W,H)` (v3.3 §6.3.8). Verhindert zu große Zellen auf kleinen Bildern. Bereich `0.1–0.5`. Empfohlen: `0.25`.
+**Zweck:** Nur bei `bge.method: classic`. Maximaler Grid-Abstand als Bruchteil von `min(W,H)` (v3.3 §6.3.8). Verhindert zu große Zellen auf kleinen Bildern; liegt die Obergrenze unter `max(2 × Tile-Größe, G_min_px)`, gilt diese Untergrenze. Empfohlen: `0.25`.
 
 ### `bge.grid.insufficient_cell_strategy`
 
@@ -1657,11 +1668,13 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `discard`, `nearest`, `radius_expand` |
 | **Default** | `"discard"` |
 
-**Zweck:** Strategie für Grid-Cells mit zu wenigen Samples (v3.3 §6.3.3d).
+**Zweck:** Nur bei `bge.method: classic`. Strategie für Grid-Cells mit weniger als `min_tiles_per_cell` Samples (v3.3 §6.3.3d).
 
-- **`discard`**: Cell wird vom Fit ausgeschlossen (konservativ)
-- **`nearest`**: Nearest-Neighbor-Fill (experimentell)
-- **`radius_expand`**: Radius-Expansion, vergrößert Suchradius (empfohlen für Rand-Cells)
+- **`discard`**: Cell wird vom Fit ausgeschlossen (konservativ; das Modell interpoliert dort)
+- **`nearest`**: übernimmt Wert und Gewicht der nächsten gültigen Zelle
+- **`radius_expand`**: sammelt Samples aus Ringen wachsenden Radius um die Zelle, bis `min_tiles_per_cell` erreicht ist, und nimmt deren Median
+
+`nearest` und `radius_expand` füllen Lücken (z. B. am Bildrand), können aber Werte in Bereiche ohne eigene Daten tragen.
 
 ### `bge.fit.method`
 
@@ -1671,12 +1684,12 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `rbf`, `poly`, `spline`, `bicubic`, `modeled_mask_mesh` |
 | **Default** | `"rbf"` |
 
-**Zweck:** Surface-Fitting-Methode (v3.3 §6.3.7).
+**Zweck:** Nur bei `bge.method: classic`. Surface-Fitting-Methode (v3.3 §6.3.7).
 
-- **`rbf`**: Radial Basis Functions (empfohlen, flexibel)
+- **`rbf`**: Radial Basis Functions mit IRLS (empfohlen, flexibel)
 - **`poly`**: Robustes Polynom (Order 2-3, breite Gradienten, schneller)
-- **`spline`**: Thin-plate Spline
-- **`bicubic`**: Bicubic Spline
+- **`spline`**: Thin-plate-RBF mit λ ≥ 1e-4
+- **`bicubic`**: bikubische Interpolation der Zellwerte ohne Fit
 - **`modeled_mask_mesh`**: Segmentierungs- und maskengestützter Mesh-Sky-Fit mit heller Quellenmodellierung (empfohlen bei großflächigem Nebel/Vordergrund wie M31/M42)
 
 ### `bge.fit.robust_loss`
@@ -1687,34 +1700,37 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `huber`, `tukey` |
 | **Default** | `"huber"` |
 
-**Zweck:** Robust-Loss-Funktion für IRLS (v3.3 §6.3.7). `huber` = quadratisch für kleine Residuen, linear für große (moderate Outlier-Rejektion). `tukey` = verwirft große Residuen komplett (aggressiv). Empfohlen: `huber`.
+**Zweck:** Nur bei `bge.method: classic` (Fits `rbf`, `spline`, `poly`). Robust-Loss-Funktion für IRLS (v3.3 §6.3.7). `huber` gibt Residuen bis `huber_delta` volles Gewicht, größeren das Gewicht δ/|r| (moderate Outlier-Rejektion). `tukey` gewichtet mit (1 − (r/δ)²)² und gibt Residuen über `huber_delta` Gewicht 0 (aggressiv). Empfohlen: `huber`.
 
 ### `bge.fit.huber_delta`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
+| **Minimum** | `> 0` |
 | **Default** | `1.5` |
 
-**Zweck:** Huber-Loss-Parameter δ. Residuen < δ quadratisch, > δ linear. Kleinere δ = mehr Outlier-Rejektion. Bereich `0.5–3.0`. Empfohlen: `1.5`.
+**Zweck:** Nur bei `bge.method: classic`. Übergangspunkt δ der robusten IRLS-Gewichtung, für `huber` wie für `tukey` (dort als Abschneidegrenze). Das Residuum ist die Abweichung des Zellwerts vom Modell in Bildeinheiten (nicht in Sigma), die Wirkung hängt also von der Datenskala ab. Kleinere δ = mehr Outlier-Rejektion, größere nähern den Fit den kleinsten Quadraten an.
 
 ### `bge.fit.irls_max_iterations`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | integer |
+| **Minimum** | `1` |
 | **Default** | `10` |
 
-**Zweck:** Maximale IRLS-Iterationen. Höhere Werte = bessere Konvergenz, langsamere Laufzeit. Bereich `5–20`. Empfohlen: `10`.
+**Zweck:** Nur bei `bge.method: classic`. Maximale IRLS-Iterationen. Höhere Werte = bessere Konvergenz, langsamere Laufzeit. Empfohlen: `10`.
 
 ### `bge.fit.irls_tolerance`
 
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | float |
+| **Minimum** | `> 0` |
 | **Default** | `1e-4` |
 
-**Zweck:** IRLS-Konvergenz-Toleranz. Stop bei Parameteränderung < Toleranz. Bereich `1e-6–1e-3`. Empfohlen: `1e-4`.
+**Zweck:** Nur bei `bge.method: classic`. IRLS-Konvergenz-Toleranz: Stop, wenn sich die Koeffizienten um höchstens `irls_tolerance` mal ihre Größe ändern. Empfohlen: `1e-4`.
 
 ### `bge.fit.polynomial_order`
 
@@ -1724,7 +1740,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `2`, `3` |
 | **Default** | `2` |
 
-**Zweck:** Polynom-Ordnung (nur wenn `method=poly`). `2` = quadratisch (breite Gradienten, sicher). `3` = kubisch (komplexe asymmetrische Gradienten, höheres Overfitting-Risiko). Empfohlen: `2`.
+**Zweck:** Polynom-Ordnung (nur bei `bge.method: classic` mit `fit.method=poly` und für den Polynom-Kandidaten des Autotune bei `rbf`). `2` = quadratisch (breite Gradienten, sicher). `3` = kubisch (komplexe asymmetrische Gradienten, höheres Overfitting-Risiko). Empfohlen: `2`. Die Werte `2`, `3` stehen nur im Schema; `config.cpp` prüft den Wert nicht.
 
 ### `bge.fit.rbf_phi`
 
@@ -1734,7 +1750,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `multiquadric`, `thinplate`, `gaussian` |
 | **Default** | `"multiquadric"` |
 
-**Zweck:** RBF-Kernel-Typ (nur wenn `method=rbf`, v3.3 §6.3.7).
+**Zweck:** RBF-Kernel-Typ (nur bei `bge.method: classic` und `fit.method=rbf`; `spline` nutzt immer `thinplate`; v3.3 §6.3.7).
 
 - **`multiquadric`**: `φ(d;μ) = √(d² + μ²)` (empfohlen)
 - **`thinplate`**: `φ(d) = d² log(d)` (scale-invariant)
@@ -1747,7 +1763,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | float |
 | **Default** | `1.0` |
 
-**Zweck:** RBF-Shape-Parameter: `μ = rbf_mu_factor * G` (v3.3 §6.3.7). Kontrolliert die Breite der Basisfunktionen. Höhere Werte = glattere Oberflächen. Bereich `0.5–3.0`. Empfohlen: `1.0–1.5`.
+**Zweck:** RBF-Shape-Parameter: `μ = rbf_mu_factor * G` (v3.3 §6.3.7), nur für die Kernel `multiquadric` und `gaussian` (`thinplate` nutzt μ nicht). Kontrolliert die Breite der Basisfunktionen. Höhere Werte = glattere Oberflächen. Empfohlen: `1.0–1.5`.
 
 ### `bge.fit.rbf_lambda`
 
@@ -1756,7 +1772,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | float |
 | **Default** | `1e-6` |
 
-**Zweck:** RBF-Regularisierung λ (verhindert Overfitting, v3.3 §6.3.7). Höhere Werte = glatter, können unterfitting. Bereich `1e-6–0.1`. Empfohlen: `0.01–0.1`.
+**Zweck:** Startwert der RBF-Regularisierung λ (v3.3 §6.3.7), nur bei `fit.method` `rbf` oder `spline` (dort mindestens `1e-4`). λ, geteilt durch das Zellgewicht, wird auf die Diagonale der RBF-Matrix addiert. Der Fit probiert λ, 3λ, … bis 243λ (begrenzt auf 1e-8 bis 0,1) und wählt das größte λ, dessen Fehler an den Zellen unter max(0,15; 0,2 × Streuung der Zellwerte) bleibt, sonst das mit dem kleinsten Fehler.
 
 ### `bge.fit.rbf_epsilon`
 
@@ -1765,7 +1781,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | float |
 | **Default** | `1e-10` |
 
-**Zweck:** Numerische Stabilisierung für Thin-plate RBF bei d=0 (v3.3 §6.3.7). Verhindert Division durch Null. Bereich `1e-10–1.0`. Empfohlen: `1e-10` (thinplate), `1.0` (multiquadric).
+**Zweck:** Kleiner Versatz im Thin-plate-Kernel (v3.3 §6.3.7): gerechnet wird `(d+ε)²·log(d+ε)`, damit der Kernel bei d = 0 endlich bleibt (vermeidet log(0)). Nur beim Kernel `thinplate` (also auch bei `fit.method: spline`); `multiquadric` und `gaussian` nutzen ihn nicht. Der Default passt praktisch immer.
 
 ### `bge.autotune.enabled`
 
@@ -1774,7 +1790,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Aktiviert deterministisches konservatives Auto-Tuning von BGE (v3.3.6 §6.3.7). Wenn `true`, führt BGE eine Cross-Validation-Suche über Estimator, Quantile, Struktur-Schwellen und Fit-Methoden durch. Erhöht Laufzeit, verbessert Qualität bei schwierigen Feldern.
+**Zweck:** Aktiviert deterministisches konservatives Auto-Tuning von BGE (v3.3.6 §6.3.7), nur bei `bge.method: classic` und nicht mit `fit.method: modeled_mask_mesh`. Wenn `true`, führt BGE je Kanal eine Cross-Validation-Suche über Estimator, Quantile, Struktur-Schwellen, `rbf_mu_factor` und (bei `rbf`) `poly` durch. Erhöht Laufzeit, verbessert Qualität bei schwierigen Feldern.
 
 ### `bge.autotune.strategy`
 
@@ -1794,7 +1810,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Minimum** | 1 |
 | **Default** | `24` |
 
-**Zweck:** Harte Obergrenze getesteter Parameter-Kandidaten pro Kanal. Jede Eval fittet ein volles Hintergrundmodell. Bereich `8–64`. Empfohlen: `24` (conservative), `32` (extended).
+**Zweck:** Harte Obergrenze getesteter Parameter-Kandidaten pro Kanal. Jede Eval fittet ein volles Hintergrundmodell. Empfohlen: `24` (conservative), `32` (extended).
 
 ### `bge.autotune.holdout_fraction`
 
@@ -1804,7 +1820,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | `[0.05, 0.50]` |
 | **Default** | `0.25` |
 
-**Zweck:** Deterministischer Validierungsanteil fuer `E_cv` im Ziel `J`. Anteil der Sample-Punkte für Cross-Validation (nicht für Fit verwendet). Bereich `[0.05, 0.50]`. Empfohlen: `0.20–0.25`.
+**Zweck:** Deterministischer Validierungsanteil für `E_cv` im Ziel `J`: Anteil der gültigen Grid-Zellen (nicht Sample-Punkte), die für die Validierung zurückgehalten und nicht für den Fit verwendet werden. Bereich `[0.05, 0.50]`. Empfohlen: `0.20–0.25`.
 
 ### `bge.autotune.alpha_flatness`
 
@@ -1814,7 +1830,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Minimum** | 0 |
 | **Default** | `0.25` |
 
-**Zweck:** Gewichtung des Flatness-Terms `E_flat` in `J`. Höhere Werte priorisieren glattere Hintergründe. Bereich `0–1`. Empfohlen: `0.25–0.40` (schwache Gradienten), `0.40–0.80` (starke Gradienten).
+**Zweck:** Gewichtung des Flatness-Terms `E_flat` in `J`. Höhere Werte priorisieren glattere Hintergründe. Empfohlen: `0.25–0.40` (schwache Gradienten), `0.40–0.80` (starke Gradienten).
 
 ### `bge.autotune.beta_roughness`
 
@@ -1824,16 +1840,15 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Minimum** | 0 |
 | **Default** | `0.10` |
 
-**Zweck:** Gewichtung des Roughness-Terms `E_rough` in `J`. Höhere Werte bestrafen bucklige Modelle stärker. Bereich `0–0.5`. Empfohlen: `0.08–0.15`.
+**Zweck:** Gewichtung des Roughness-Terms `E_rough` in `J`. Höhere Werte bestrafen bucklige Modelle stärker. Empfohlen: `0.08–0.15`.
 
 ---
 
 ## 18. PCC
 
-**Implementationshinweis (v3.3.6):** Wenn Tile-Metriken und Tile-Grid verfügbar und konsistent sind, nutzt PCC diese automatisch zur robusten Sterngewichtung:
-- `quality_score`: exponentielle Gewichtung pro Stern (Tile-basiert).
-- `gradient_energy/noise`: Struktur-Penalty und Reject für stark strukturierte Tiles.
-- `star_count`: leichte Abwertung sehr sternreicher Tiles.
+**Implementationshinweis:** PCC liest keine Tile-Metriken; die frühere tile-basierte Sterngewichtung (v3.3.6) gibt es in der Single-Method-Pipeline nicht mehr. Tile-Daten der Rekonstruktion nutzt nur `bge.method: classic`.
+
+**Ablauf:** PCC läuft nach ASTROMETRY und BGE und braucht ein WCS. Ist `pcc.enabled` aus oder fehlt ein WCS, endet die Downstream-Strecke vor PCC: HYPERMETRIC_STRETCH und ein `chroma_denoise` mit `apply_stage: post_pcc` laufen dann ebenfalls nicht.
 
 ### `pcc.enabled`
 
@@ -1842,7 +1857,9 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Aktiviert photometrische Farbkalibrierung (PCC). Katalogsternfarben werden abgeglichen, um die RGB-Farbbalance des gestackten Bildes zu kalibrieren.
+**Zweck:** Aktiviert photometrische Farbkalibrierung (PCC). Die Aperturphotometrie der Sterne im gestackten Bild wird mit Katalogfarben (Gaia/APASS) verglichen; daraus folgen Kanalverstärkungen für R und B relativ zu G. PCC braucht ein gültiges WCS (`astrometry.enabled`); ohne WCS endet die Phase mit einem Fehler.
+
+**Achtung, Defaults:** Mit den C++-Defaults (`hypermetric_stretch.enabled: true`, `pcc.enabled: false`, `astrometry.enabled: false`) bricht ein OSC-Lauf nach MULTIBAND mit `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC` ab: Für OSC-Daten verlangt HMS, dass `astrometry.enabled` und `pcc.enabled` an sind. Entweder beide einschalten oder `hypermetric_stretch.enabled: false` setzen.
 
 ---
 
@@ -1854,7 +1871,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Werte** | `auto`, `siril`, `vizier_gaia`, `vizier_apass` |
 | **Default** | `"auto"` |
 
-**Zweck:** Katalog-/Provider-Auswahl für PCC. `auto` wählt automatisch den besten verfügbaren Katalog.
+**Zweck:** Katalog-/Provider-Auswahl für PCC. `auto` versucht zuerst den lokalen Siril-Gaia-Katalog (`siril_catalog_dir`, sonst Sirils Standardpfad), dann VizieR Gaia DR3 online und zuletzt VizieR APASS DR9. `siril` nutzt nur den lokalen Katalog; `vizier_gaia` und `vizier_apass` fragen nur diesen Online-Dienst ab. Der Wert wird nicht validiert: ein unbekannter Wert wirkt wie `auto`.
 
 ---
 
@@ -1866,7 +1883,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | 1 – 22 |
 | **Default** | `14.0` |
 
-**Zweck:** Grenzmagnitude für PCC-Katalogstern-Matching. Höhere Werte schließen schwächere Sterne ein. ACHTUNG: Bei kleinen Sensoren oder dichten Sternfeldern kann mag_limit > 15 Sterne unterhalb der Nachweisgrenze einschließen. Bereich 1–22. Empfohlen: 14.
+**Zweck:** Grenzmagnitude für PCC-Katalogstern-Matching. Höhere Werte schließen schwächere Sterne ein. ACHTUNG: Bei kleinen Sensoren oder dichten Sternfeldern kann mag_limit > 15 Sterne unterhalb der Nachweisgrenze einschließen. Bereich 1–22 (nur im Schema; `config.cpp` prüft ihn nicht). Empfohlen: 14.
 
 ---
 
@@ -1878,7 +1895,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Bereich** | 0 – 15 |
 | **Default** | `6.0` |
 
-**Zweck:** Helligkeitsgrenze für PCC-Katalogsterne. Sterne heller als dieser Wert werden ausgeschlossen (gesättigte Sterne geben unzuverlässige Photometrie). Bereich 0–15. Empfohlen: 6.
+**Zweck:** Helligkeitsgrenze für PCC-Katalogsterne. Sterne heller als dieser Wert werden ausgeschlossen (gesättigte Sterne geben unzuverlässige Photometrie). Bereich 0–15 (nur im Schema; `config.cpp` prüft ihn nicht). Empfohlen: 6.
 
 ---
 
@@ -1971,7 +1988,11 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | `pcc.annulus_outer_fwhm_mult` | number | `5.0` | >0 |
 | `pcc.min_aperture_px` | number | `4.0` | >0 |
 
-**Zweck:** Konservative Parameter fuer FWHM-adaptive PCC-Radien (v3.3.6 §6.4.2).
+**Zweck:** Parameter für FWHM-adaptive PCC-Radien (v3.3.6 §6.4.2), nur bei `radii_mode: auto_fwhm`:
+
+- Aperturradius = max(`min_aperture_px`, `aperture_fwhm_mult` · FWHM)
+- innerer Annulusradius = max(Aperturradius + 1, `annulus_inner_fwhm_mult` · FWHM)
+- äußerer Annulusradius = max(innerer Radius + 2, `annulus_outer_fwhm_mult` · FWHM)
 
 ---
 
@@ -1982,7 +2003,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | string |
 | **Default** | `""` |
 
-**Zweck:** Lokaler Siril-Katalogpfad; leer = Standardpfad.
+**Zweck:** Lokaler Siril-Gaia-Katalogpfad für `pcc.source` `siril` und `auto`; leer = Standardpfad. Die beschriftete Vorschau (Abschnitt 21) liest ihre Sterne ebenfalls von dort.
 
 **Pfadprüfung:** Konfigurierte (nicht leere) Pfade werden im Parameterfenster, beim Run-Start und vom Runner vor der ersten Phase geprüft. Enthält der Pfad keinen Siril-Gaia-Katalog, wird der Standardpfad verwendet, falls dort einer liegt (Warnung). Sonst: `pcc.source: auto` fragt VizieR online ab (Warnung, Internet nötig); `pcc.source: siril` bricht den Run ab.
 
@@ -1993,7 +2014,9 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Aktiviert adaptive Daempfung der PCC-Matrixanwendung in Schatten/Highlights.
+**Zweck:** Schaltet eine Dämpfung in tiefen Schatten und hellen Highlights für eine volle 3×3-Farbmatrix ein (Apply-Modus `attenuated` statt `linear`).
+
+**Derzeit ohne Wirkung:** Der aktuelle PCC-Fit bestimmt nur diagonale Verstärkungen für R und B; diese werden immer im Modus `affine_diagonal` um den Kanalhintergrund angewandt, ohne diese Dämpfung. Die Korrekturstärke steuern `chroma_strength` und `k_max`.
 
 ### `pcc.background_neutralization_mode`
 
@@ -2044,7 +2067,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | number |
 | **Default** | `1.0` |
 
-**Zweck:** Globaler Staerkefaktor fuer Chroma-Korrektur bei PCC-Apply.
+**Zweck:** Skaliert die gefitteten Kanalverstärkungen in Richtung 1: angewandte Verstärkung = `1 + chroma_strength · (gain − 1)`. Werte unter 1 lassen einen Teil des ursprünglichen Farbstichs stehen. Die Hintergrundneutralisierung (`background_neutralization_mode`) ist davon unabhängig.
 
 ### `pcc.k_max`
 
@@ -2053,7 +2076,7 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 | **Typ** | number |
 | **Default** | `3.2` |
 
-**Zweck:** Obergrenze fuer Korrekturstaerke im linearen PCC-Apply (verringert Farbstiche in hellen Strukturen).
+**Zweck:** Obergrenze der PCC-Verstärkungen für R und B relativ zum Grünkanal; verhindert extreme Überkorrektur, z. B. bei wenigen oder schlecht gemessenen Sternen. Eine gedeckelte Verstärkung lässt einen Teil des Farbstichs stehen. Werte unter 1 wirken wie 1. Unabhängig davon verwirft `max_condition_number` Fits, deren Verstärkungen zu stark voneinander abweichen.
 
 ---
 
@@ -2066,9 +2089,11 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | Eigenschaft | Wert |
 |-------------|------|
 | **Typ** | boolean |
-| **Default** | `false` |
+| **Default** | `true` |
 
-**Zweck:** Aktiviert die HMS-Phase nach PCC. Der Default ist aktiv; bei `false` wird die Phase übersprungen.
+**Zweck:** Aktiviert die HMS-Phase nach PCC: Sie streckt das lineare PCC-Ergebnis und schreibt es nach `output_rgb`. Bei `false` wird die Phase übersprungen und die Ausgabe bleibt linear. HMS läuft nur nach erfolgreicher PCC.
+
+**Achtung:** Für OSC-Daten verlangt HMS `astrometry.enabled` und `pcc.enabled`, sonst bricht der Lauf nach MULTIBAND mit `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC` ab. Da `pcc.enabled` und `astrometry.enabled` per Default aus sind, scheitert ein OSC-Lauf mit reinen C++-Defaults daran (siehe `pcc.enabled`).
 
 ### `hypermetric_stretch.require_successful_pcc`
 
@@ -2077,7 +2102,9 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Erzwingt, dass HMS nur nach erfolgreicher PCC ausgeführt wird. Beim Resume historischer Runs kann HMS mit vorhandenen PCC-Artefakten direkt über `--from-phase HYPERMETRIC_STRETCH` gestartet werden.
+**Zweck:** Soll HMS von unkalibrierten Farben fernhalten.
+
+**Derzeit ohne Wirkung:** Der Schalter wird nur gelesen und gespeichert. Unabhängig davon endet die Downstream-Strecke vor HMS, wenn PCC aus ist oder scheitert, und der Preprocessing-Pfad überspringt HMS ohne erfolgreiche PCC; `false` ändert daran nichts. Beim Resume historischer Runs kann HMS mit vorhandenen PCC-Artefakten (`outputs/stacked_rgb_pcc.fits`) direkt über `--from-phase HYPERMETRIC_STRETCH` gestartet werden.
 
 ### `hypermetric_stretch.mode`
 
@@ -2087,7 +2114,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | **Werte** | `ready_to_use`, `scientific` |
 | **Default** | `ready_to_use` |
 
-**Zweck:** `ready_to_use` entspricht dem VeraLux-GUI-Standardmodus mit automatischem Output-Scaling, Zielhintergrund und Soft-Clip. `scientific` lässt dieses finale Ready-to-Use-Scaling weg und erlaubt `linear_expansion`.
+**Zweck:** `ready_to_use` entspricht dem VeraLux-GUI-Standardmodus mit automatischem Output-Scaling, Zielhintergrund und Soft-Clip; nur hier wirken `highlight_ceiling_percentile` und `local_contrast`, und `color_grip`/`shadow_convergence` werden aus `fixed_color_strategy` abgeleitet. `scientific` ist nicht linear: Es wendet denselben hyperbolischen Stretch an, lässt aber das finale Ready-to-Use-Scaling (Output-Scaling, lokaler Kontrast, Soft-Clip) weg, nutzt `color_grip` und `shadow_convergence` direkt und erlaubt `linear_expansion`.
 
 ### `hypermetric_stretch.sensor_profile`, `hypermetric_stretch.fallback_profile`
 
@@ -2096,7 +2123,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | `hypermetric_stretch.sensor_profile` | string | `rec709` |
 | `hypermetric_stretch.fallback_profile` | string | `rec709` |
 
-**Zweck:** Luminanzgewichte für VeraLux. Der Default ist explizit `rec709`; konkrete VeraLux-Profilnamen können direkt gesetzt werden. `auto` bleibt aus Kompatibilitätsgründen akzeptiert und verwendet aktuell `fallback_profile`, wird aber nicht als Default empfohlen. Die Profile sind in `tile_compile_cpp/src/image/hypermetric_stretch.cpp` in `profiles()` definiert. Die Eingabe wird tolerant normalisiert (Groß-/Kleinschreibung, Leerzeichen und Satzzeichen sind nicht relevant), empfohlen sind aber die exakten Namen:
+**Zweck:** Luminanzgewichte, mit denen VeraLux aus R, G und B die Luminanz für Anker, log D und Stretch bildet. Der Default ist explizit `rec709`; konkrete VeraLux-Profilnamen können direkt gesetzt werden. `auto` bleibt aus Kompatibilitätsgründen akzeptiert (steht aber nicht im Schema-Enum) und verwendet `fallback_profile`; nur dann wird `fallback_profile` ausgewertet. Ein unbekannter Name in `sensor_profile` fällt still auf `rec709` zurück, nicht auf `fallback_profile`; ein unbekannter Name in `fallback_profile` ebenso. Die Phase meldet das gewählte Profil in `profile` und `profile_source`. Die Profile sind in `tile_compile_cpp/src/image/hypermetric_stretch.cpp` in `profiles()` definiert. Die Eingabe wird tolerant normalisiert (Groß-/Kleinschreibung, Leerzeichen und Satzzeichen sind nicht relevant), empfohlen sind aber die exakten Namen:
 
 | YAML-Wert | R | G | B |
 |-----------|---|---|---|
@@ -2137,7 +2164,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | **Typ** | boolean |
 | **Default** | `true` |
 
-**Zweck:** Nutzt den adaptiven VeraLux-Anchor aus dem Luminanzhistogramm. Bei `false` wird der statistische 0.5%-Floor-Anker verwendet.
+**Zweck:** Nutzt den adaptiven VeraLux-Anchor aus dem Luminanzhistogramm. Bei `false` wird der statistische Anker aus dem 0,5-%-Perzentil der Kanäle verwendet.
 
 ### `hypermetric_stretch.params_from_pre_denoise`
 
@@ -2160,7 +2187,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 |-------------|------|
 | **Typ** | number |
 | **Bereich** | 0.05 – 0.50 |
-| **Default** | `0.20` |
+| **Default** | `0.15` |
 
 **Zweck:** Zielhintergrund für Auto-LogD und Ready-to-Use Output-Scaling.
 
@@ -2171,7 +2198,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | `hypermetric_stretch.protect_b` | number | `6.0` | >= 0.1 |
 | `hypermetric_stretch.convergence_power` | number | `3.5` | 1.0 – 10.0 |
 
-**Zweck:** VeraLux-Hyperbelparameter und Farbkonvergenzstärke.
+**Zweck:** VeraLux streckt die Luminanz mit `(asinh(D·x + b) − asinh(b)) / (asinh(D + b) − asinh(b))`, `D = 10^logD`. `protect_b` ist das `b` dieser Kurve („Protect b“): Es verschiebt den Stretch weg von den Schatten und schont Sterne und helle Bereiche; mit `log_d_mode: auto` wird log D für `protect_b` und `target_bg` gelöst. `convergence_power` steuert die Farbkonvergenz zu Weiß: Nach dem Stretch werden die Farbverhältnisse jedes Pixels mit dem Gewicht `k = L^convergence_power` (L = gestreckte Luminanz) nach Weiß gemischt; größere Werte erhalten Farben weiter in die hellen Bereiche hinein.
 
 ### `hypermetric_stretch.log_d_mode`, `hypermetric_stretch.fixed_log_d`
 
@@ -2189,7 +2216,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | `hypermetric_stretch.color_strategy` | string | `fixed` | `auto`, `fixed` |
 | `hypermetric_stretch.fixed_color_strategy` | number | `0.0` | -1 – 1 |
 
-**Zweck:** Steuert die VeraLux-GUI-Farbstrategie. Der Default `fixed: 0` entspricht dem Python-Slider-Default ohne zusätzliche StarPressure-Automatik.
+**Zweck:** Steuert die VeraLux-GUI-Farbstrategie. Im Code verhalten sich `auto` und `fixed` gleich: beide nehmen `fixed_color_strategy` (`auto` hat derzeit keine eigene Wirkung). Die Strategie wirkt nur in `mode: ready_to_use`; dort ersetzt der Wert `s = fixed_color_strategy` `color_grip` und `shadow_convergence`: `s > 0` ergibt `color_grip = 1 − 0,6·s` (mehr kanalweiser Stretch, weniger Farberhalt überall), `s < 0` ergibt `shadow_convergence = 3·|s|` bei `color_grip = 1` (kanalweiser Stretch vor allem in den Schatten). Der Default `0` entspricht dem Python-Slider-Default und erhält die Farbverhältnisse vollständig. In `scientific` ohne Wirkung.
 
 ### `hypermetric_stretch.color_grip`, `hypermetric_stretch.shadow_convergence`, `hypermetric_stretch.linear_expansion`
 
@@ -2199,7 +2226,11 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | `hypermetric_stretch.shadow_convergence` | number | `0.0` | >= 0 |
 | `hypermetric_stretch.linear_expansion` | number | `0.0` | 0 – 1 |
 
-**Zweck:** Direkte VeraLux-Parameter. `linear_expansion` wirkt nur in `mode: scientific`; in `ready_to_use` wird es wie in der Python-Vorlage ignoriert.
+**Zweck:** Direkte VeraLux-Parameter, alle drei nur in `mode: scientific` wirksam (in `ready_to_use` werden `color_grip` und `shadow_convergence` aus `fixed_color_strategy` abgeleitet, `linear_expansion` wird wie in der Python-Vorlage ignoriert).
+
+- `color_grip` mischt das farberhaltende Ergebnis (Gewicht `color_grip`) mit dem kanalweisen Stretch (Gewicht `1 − color_grip`).
+- `shadow_convergence` multipliziert `color_grip` je Pixel mit `L^shadow_convergence`: dunkle Pixel gehen zum kanalweisen Stretch, helle behalten ihre Farbverhältnisse; höhere Werte dehnen den Effekt bis in die Mitteltöne aus. `0` schaltet ihn ab.
+- `linear_expansion` dehnt die Luminanz nach dem Stretch linear, sodass das 0,001-Perzentil auf 0 und das 99,999-Perzentil auf 1 fällt, und mischt sie mit diesem Anteil ein.
 
 ### `hypermetric_stretch.highlight_ceiling_percentile`
 
@@ -2229,7 +2260,7 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 | `hypermetric_stretch.write_channels` | boolean | `false` |
 | `hypermetric_stretch.output_rgb` | string | `stacked_rgb_hms.fits` |
 
-**Zweck:** Ausgabesteuerung für HMS. `write_channels: true` schreibt zusätzlich `hms_R.fit`, `hms_G.fit`, `hms_B.fit`.
+**Zweck:** Ausgabesteuerung für HMS. `output_rgb` ist der Dateiname der gestreckten RGB-Ausgabe (kein Farbraum): ein relativer Name liegt unter `outputs/` des Run-Ordners, ein absoluter Pfad wird direkt benutzt; leer ist nicht erlaubt. `write_channels: true` schreibt zusätzlich `hms_R.fit`, `hms_G.fit`, `hms_B.fit` nach `outputs/`.
 
 ---
 
@@ -2238,7 +2269,9 @@ VeraLux HyperMetric Stretch (HMS) ist eine optionale finale RGB-Stretch-Phase na
 Der klassische Stacking-Schritt ist in der Forward-Drizzle-Pipeline ein
 Pass-Through: das rekonstruierte Bild stammt aus FORWARD_DRIZZLE/MULTIBAND;
 es werden keine Stack-Methoden, Sigma-Clips oder Cluster-Gewichtungen mehr
-ausgefuehrt. Uebrig ist nur die optionale Per-Frame-Kosmetik vor dem Warp.
+ausgeführt. Im Hauptlauf wirkt aus diesem Block nur die statische Defektkarte
+(`stacking.static_defect_map.*`); die Per-Frame-Kosmetik wird dort gelesen und
+validiert, aber nicht angewandt.
 
 ### `stacking.per_frame_cosmetic_correction`
 
@@ -2247,9 +2280,9 @@ ausgefuehrt. Uebrig ist nur die optionale Per-Frame-Kosmetik vor dem Warp.
 | **Typ** | boolean |
 | **Default** | `false` |
 
-**Zweck:** Hotpixel-Korrektur **pro Frame vor dem Warp**.
+**Zweck:** Hotpixel-Korrektur **pro Frame vor dem Warp**: Ersetzt in jedem Frame nach der Normalisierung und vor PREWARP Einzelpixel, die mehr als `per_frame_cosmetic_correction_sigma` robuste Sigma über dem Median liegen (OSC je Bayer-Position), durch ihre Umgebung.
 
-Diese Option zielt auf **fixe Sensordefekte** (RGB-Einzelpixel), die in jedem Frame an der gleichen Position auftreten und deshalb durch die robuste Beitragskontrolle in FORWARD_DRIZZLE nicht zuverlässig entfernt werden.
+**Nur im Preprocessing:** Diesen Schritt hat nur die getrennte Preprocessing-Pipeline (`tile_compile_runner preprocess`, Abschnitt 23). Der Forward-Drizzle-Hauptlauf (`tile_compile_runner reconstruct`) liest den Wert, wendet ihn aber nicht an. Für fixe Hot- und Cold-Pixel im Hauptlauf `stacking.static_defect_map` verwenden.
 
 ---
 
@@ -2261,7 +2294,7 @@ Diese Option zielt auf **fixe Sensordefekte** (RGB-Einzelpixel), die in jedem Fr
 | **Minimum** | >0 |
 | **Default** | `5.0` |
 
-**Zweck:** Schwellwert (MAD-Sigma) für `stacking.per_frame_cosmetic_correction`.
+**Zweck:** Schwellwert (MAD-Sigma) für `stacking.per_frame_cosmetic_correction`; wirkt nur, wenn diese an ist, und nur in `tile_compile_runner preprocess`. Niedrigere Werte korrigieren mehr Pixel und können schwache Sterne treffen.
 
 **Empfehlung:** `5.0` (OSC/Seestar/DWARF: typischerweise passend).
 
@@ -2308,8 +2341,8 @@ Normalisierungs-Cache ein. Ein Resume mit geaenderter Karte wird abgelehnt
 Pilotframes, RGB-Eingang oder ein Frame ueber `runtime_limits.memory_budget`
 fuehren zu einem `skipped_*`-Status ohne Korrektur.
 
-**Empfehlung:** Bei sichtbaren fixen Einzelpixeln einschalten; die
-Per-Frame-Kosmetik kann dann aus bleiben.
+**Empfehlung:** Bei sichtbaren fixen Einzelpixeln einschalten; im Hauptlauf
+ist sie der einzige Schritt dafür (die Per-Frame-Kosmetik wirkt dort nicht).
 
 ---
 
@@ -2393,9 +2426,9 @@ Laufzeit-Beschränkungen.
 | **Minimum** | 1 |
 | **Default** | `4` |
 
-**Zweck:** Maximale Anzahl paralleler Worker für Tile-lastige Phasen.
+**Zweck:** Maximale Anzahl paralleler Worker-Threads für die parallelen Schritte (u. a. Registrierung, photometrische Skala, Forward Drizzle auf der CPU).
 
-**Hinweis:** Wird zusätzlich durch CPU-Kernanzahl und (bei OSC) durch `runtime_limits.memory_budget` begrenzt.
+**Hinweis:** Der Wert ist eine Obergrenze: Je Schritt nutzt der Runner höchstens so viele Worker, wie CPU-Kerne und Aufgaben vorhanden sind, und drosselt I/O-lastige Schritte abhängig von der Framegröße. `runtime_limits.memory_budget` begrenzt die Zahl der Worker nicht.
 
 ---
 
@@ -2408,7 +2441,7 @@ Laufzeit-Beschränkungen.
 | **Einheit** | MiB |
 | **Default** | `512` |
 
-**Zweck:** Speicherbudget für den OSC-Memory-Cap in der Rekonstruktion. Reduziert bei Bedarf die effektive Anzahl paralleler Worker, um RAM-Spitzen zu begrenzen.
+**Zweck:** Speicherbudget in MiB für speicherintensive Schritte: Startwert des Speicherplans der Forward-Drizzle-Rekonstruktion (Default für `reconstruction.drizzle.memory_budget_mb`, wenn dieser 0 ist) und Grenze der Puffer von `calibration.sensor_pattern` und `stacking.static_defect_map`. Die Zahl der Worker begrenzt es nicht. Der getrennte Preprocessing-Runner (Abschnitt 23) bemisst damit die Größe seiner Frame-Stapel.
 
 **Autogrow:** Der konfigurierte Wert ist ein Startpunkt, keine harte Obergrenze. Wenn das geplante Arbeits-Set (z. B. zurückgehaltene Registrierungs-Proxys, Quellbilder, Streifen-Scratch) nicht hineinpasst, erhöht der Memory-Planner das effektive Budget in Schritten von 1 GiB, solange freier Hauptspeicher verfügbar ist (gedeckelt auf ~80 % des aktuell verfügbaren RAM). Jede Erhöhung wird als Warnung ins Run-Log geschrieben. Passt das Arbeits-Set auch nach Erreichen des Headroom-Caps nicht, bricht der Run weiterhin fail-closed mit `DRIZZLE_MEMORY_BUDGET` ab.
 
@@ -2420,7 +2453,7 @@ Laufzeit-Beschränkungen.
 | **Minimum** | >0 |
 | **Default** | `6.0` |
 
-**Zweck:** Maximale Laufzeit in Stunden bevor die Pipeline abgebrochen wird (Hard Limit).
+**Zweck:** Maximale Laufzeit in Stunden bevor die Pipeline abgebrochen wird (Hard Limit). Es gibt keine `0` für „kein Limit“: Die Validierung verlangt einen Wert > 0, eine Obergrenze gibt es nicht.
 
 **Laufzeitverhalten:** Wird im Hauptlauf und im Resume-Pfad nach größeren
 Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
@@ -2436,14 +2469,14 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 | **Default** | `auto` |
 | **Gültige Werte** | `auto`, `cpu`, `opencv_cuda`, `opencv_opencl`, `opencl`, `cuda` |
 
-**Zweck:** GPU-Beschleunigung für PREWARP-, TILE_RECONSTRUCTION- und STACKING-Phasen.
+**Zweck:** GPU-Beschleunigung. Es gibt zwei beschleunigte Phasen: PREWARP (über OpenCV) und FORWARD_DRIZZLE (über den eigenen CUDA-Kernel); alle anderen Phasen laufen immer auf der CPU.
 
 **Optionen:**
-- `auto` (Standard): Erkennt automatisch verfügbare GPU-Backends zur Laufzeit. Priorität: CUDA → OpenCL → CPU. Fällt sauber auf CPU zurück, wenn Hardware nicht verfügbar.
-- `opencv_cuda`: Erzwingt NVIDIA CUDA-Backend (benötigt CUDA-fähigen OpenCV-Build und NVIDIA-GPU).
-- `opencv_opencl` / `opencl`: Erzwingt OpenCL-Backend (benötigt OpenCL-fähigen OpenCV-Build; funktioniert mit AMD Radeon, Intel iGPU, NVIDIA-GPUs).
+- `auto` (Standard): Je Phase werden `cuda`, `opencv_cuda`, `opencv_opencl` und `cpu` in dieser Reihenfolge probiert; genommen wird das erste Backend, das die Phase unterstützt und die Maschine bietet.
+- `opencv_cuda`: NVIDIA CUDA über OpenCV, nur für PREWARP (benötigt CUDA-fähigen OpenCV-Build und NVIDIA-GPU).
+- `opencv_opencl` / `opencl` (gleiche Wahl): OpenCL über OpenCV, nur für PREWARP (benötigt OpenCL-fähigen OpenCV-Build; funktioniert mit AMD Radeon, Intel iGPU, NVIDIA-GPUs).
 - `cpu`: Deaktiviert GPU-Beschleunigung vollständig.
-- `cuda`: Experimentelles natives CUDA-Backend (noch nicht implementiert).
+- `cuda`: Eigener CUDA-Kernel, nur für FORWARD_DRIZZLE (benötigt einen Build mit CUDA).
 
 **Hardware-Kompatibilität:**
 - **NVIDIA-GPUs:** Sowohl `opencv_cuda` (empfohlen für beste Performance) als auch `opencv_opencl` funktionieren.
@@ -2454,7 +2487,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 - CUDA-Backend: OpenCV mit `WITH_CUDA=ON` und Modulen `opencv2/core/cuda.hpp`, `opencv2/cudawarping.hpp`, `opencv2/cudaarithm.hpp`.
 - OpenCL-Backend: OpenCV mit `WITH_OPENCL=ON` und Modul `opencv2/core/ocl.hpp`.
 
-**Hinweis:** Falls das angeforderte Backend nicht verfügbar ist (fehlende OpenCV-Module oder Hardware), fällt die Pipeline mit Warnung auf CPU zurück.
+**Hinweis:** Ein fest gewähltes Backend, das fehlt (fehlende OpenCV-Module, Build oder Hardware) oder von der Phase nicht unterstützt wird, fällt für diese Phase auf die CPU zurück (Grund im Log).
 
 ---
 
@@ -2604,7 +2637,7 @@ pcc:
 
 # HyperMetric Stretch
 hypermetric_stretch:
-  enabled: false
+  enabled: false                 # Default true; für OSC nur mit astrometry + pcc
   require_successful_pcc: true
   mode: ready_to_use
   sensor_profile: rec709
@@ -2623,7 +2656,7 @@ hypermetric_stretch:
   write_channels: false
   output_rgb: stacked_rgb_hms.fits
 
-# Stacking (nur Per-Frame-Kosmetik; STACKING ist Pass-Through)
+# Stacking (Per-Frame-Kosmetik wirkt nur in `preprocess`; STACKING ist Pass-Through)
 stacking:
   per_frame_cosmetic_correction: false
   per_frame_cosmetic_correction_sigma: 5.0
@@ -2647,22 +2680,24 @@ Die Datei `tile_compile.yaml` im Repository enthält eine **Beispiel-/Szenario-K
 | Key | `tile_compile.yaml` | C++ Default | Bemerkung |
 |-----|---------------------|-------------|-----------|
 | `global_metrics.adaptive_weights` | `true` | `false` | Adaptive Gewichtung aktiv |
-| `global_metrics.weight_exponent_scale` | `1.8` | `1.0` | Staerkere Trennschaerfe |
-| `global_metrics.weights.*` | `0.25/0.25/0.2/0.2/0.1/0` | `0.4/0.3/0.3/0/0/0` | Fuenf-Metrik-Mix inkl. FWHM/Roundness |
+| `global_metrics.weight_exponent_scale` | `1.2` | `1.0` | Stärkere Trennschärfe |
+| `global_metrics.weights.*` (background/fwhm/gradient/noise/roundness/star_count) | `0.25/0.25/0.2/0.2/0.1/0` | `0.4/0/0.3/0.3/0/0` | Fünf-Metrik-Mix inkl. FWHM/Roundness |
 | `registration.star_topk` | `80` | `150` | Weniger Sterne im Matching |
 | `reconstruction.diagnostics.level` | `full` | `summary` | Volle Diagnostik |
-| `reconstruction.drizzle.robust_passes` | `4` | `2` | Zwei zusaetzliche Passes |
-| `reconstruction.clipping.clip_sigma_low` / `clip_sigma_high` | `2.0` / `4.0` | `3.0` / `3.0` | Asymmetrisches Produktions-Tuning |
+| `reconstruction.drizzle.robust_passes` | `4` | `2` | Zwei zusätzliche Passes |
+| `reconstruction.drizzle.full_frame_estimator` | `true` | `false` | Alle Frames bestimmen den Wert |
+| `reconstruction.clipping.clip_sigma_low` / `clip_sigma_high` | `5` / `5` | `3.0` / `3.0` | Weite, symmetrische Grenzen für den Vollframe-Schätzer |
 | `reconstruction.quality.pyramid.score_scale` | `0.6` | `1.8` | Flachere Score-Sigmoid |
-| `reconstruction.delete_source_cache_after_run` | `true` | `false` | Cache-Bereinigung |
 | `runtime_limits.parallel_workers` | `8` | `4` | Mehr Worker |
-| `runtime_limits.memory_budget` | `4096` | `512` | Groesseres MeB-Budget |
+| `runtime_limits.memory_budget` | `16384` | `512` | Größeres Speicherbudget |
+
+Die Tabelle ist eine Auswahl: Die Datei weicht in vielen weiteren Werten von den C++-Defaults ab, u. a. bei der Dark-Auswahl (`dark_auto_select: false`, Toleranzen 10 % / 5 °C), `dithering`, `registration.transform_model: affine`, `chroma_denoise`, `bge` (`method: auto`, Autotune), `pcc` (an, `source: siril`), `astrometry.enabled: true` und `hypermetric_stretch` (Sensorprofil, festes log D). Sie setzt auch `stacking.per_frame_cosmetic_correction: true`, das im Hauptlauf ohne Wirkung ist (§20).
 
 ### Schema-Validierung
 
 Die Schema-Dateien (`tile_compile.schema.json`, `tile_compile.schema.yaml`) definieren die erlaubten Typen und Wertebereiche. Die C++ Implementierung in `Config::validate()` prüft zusätzlich:
 
-- **Gewichts-Normierung:** α + β + γ = 1.0 (global_metrics.weights)
+- **Gewichts-Normierung:** Summe aller `global_metrics.weights.*` = 1.0
 - **Clamp-Ordnung:** clamp[0] < clamp[1]
 - **Normalisierung Pflicht:** `normalization.enabled` muss `true` sein
 
@@ -2724,9 +2759,8 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | `calibration.dark_match_temp_tolerance_c` | number | `3.0` |
 | `calibration.bias_master`, `dark_master`, `flat_master`, `darkflat_master` | string | `""` |
 | `calibration.pattern` | string | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
-| `calibration.sensor_pattern.enabled` | boolean | `false` |
-| `calibration.sensor_pattern.segments`, `min_frames_per_segment` | integer | `3`, `60` |
-| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `5` |
+
+Diese Defaults stammen aus dem Preprocessing-Vertrag (`web_backend_cpp/src/services/preprocessing_service.cpp`, `tile_compile_cpp/include/tile_compile/preprocessing/contract.hpp`) und weichen bei den Dark-Toleranzen bewusst vom Hauptlauf ab: Raw Stack nutzt `8.0` % / `3.0` °C, `tile_compile.yaml` bzw. `configuration.hpp` `5.0` % / `2.0` °C (§5). `calibration.sensor_pattern.*` gehört nicht zum Preprocessing-Vertrag; nur `tile_compile_runner reconstruct` wendet es an (§5).
 
 ### Quality und Stacking
 
@@ -2742,6 +2776,8 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | `rejection.low`, `rejection.high` | number | `3.0` | > 0 |
 | `stacking.normalization` | string | `addscale` | `addscale`, `background`, `median`, `none` |
 | `stacking.weighting` | string | `quality` | `quality`, `uniform` |
+| `stacking.per_frame_cosmetic_correction` | boolean | `false` | Hotpixel-Korrektur je Frame vor PREWARP; wirkt nur hier, nicht im Hauptlauf (§20) |
+| `stacking.per_frame_cosmetic_correction_sigma` | number | `5.0` | > 0 |
 
 ### Postprocess und HMS
 
@@ -2807,21 +2843,21 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 
 ### A.1 Pipeline / Output / Data
 
-- `output.registered_dir`: Ziel-Unterordner für registrierte Frame-Ausgaben.
-- `output.write_registered_frames`: schreibt pro Frame registrierte FITS; erhöht IO- und Speicherbedarf stark.
-- `data.image_width`, `data.image_height`: optionale Erwartungswerte; normalerweise FITS-headerbasiert erkannt.
-- `data.color_mode`: erwarteter Aufnahmemodus; Laufzeit-Autodetektion kann mit Warnung übersteuern.
-- `data.bayer_pattern`: CFA-Layout für OSC-Verarbeitung und korrekte Farbrekonstruktion.
+- `output.registered_dir`: Ziel-Unterordner (unter `runs/<run_id>/`) für registrierte Frame-Ausgaben.
+- `output.write_registered_frames`: schreibt pro Frame registrierte FITS (`frame_NNNN.fits`, Default aus); erhöht IO- und Speicherbedarf stark.
+- `data.image_width`, `data.image_height`: Ersatzwerte, nur wenn der FITS-Header keine Größe liefert.
+- `data.color_mode`: Ersatz-Aufnahmemodus ohne Farbhinweis im Header; die Laufzeit-Erkennung hat Vorrang (Warnung bei Abweichung); `RGB` lehnt SCAN_INPUT ab.
+- `data.bayer_pattern`: CFA-Layout für OSC-Verarbeitung, nur wenn der Header keines nennt; unbekannte Werte wirken wie `auto`.
 
 ### A.2 Linearity / Calibration
 
 - `linearity.enabled`: aktiviert Linearitätsdiagnostik in Scan/Frühvalidierung.
 - `linearity.max_frames`: Stichprobengröße der Linearitätsprüfung (Speed vs. Sicherheit).
-- `linearity.min_overall_linearity`: Schwellwert für die Linearity-Diagnosewarnung.
+- `linearity.min_overall_linearity`: derzeit ohne Wirkung (wird nur ins SCAN_INPUT-Ereignis geschrieben, nicht verglichen).
 - `linearity.strictness`: Schwellenpreset für robuste Verteilungs- und Clippingdiagnostik.
 - `calibration.use_bias`, `use_dark`, `use_flat`: schaltet jeweilige Master-Kalibrierstufe ein.
-- `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: nutzt explizite Masterdateien statt Directory-Stacking.
-- `calibration.dark_auto_select`: automatische Dark-Master-Auswahl nach Belichtungszeit (optional Temperatur).
+- `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: Reihenfolge der Quellen (Master zuerst, sonst Verzeichnis zuerst; die jeweils andere ist Ersatz).
+- `calibration.dark_auto_select`: automatische Dark-Auswahl nach Gain, Belichtungszeit (optional Temperatur); ohne Treffer alle Darks.
 - `calibration.dark_match_exposure_tolerance_percent`: erlaubte Belichtungsabweichung beim Dark-Matching.
 - `calibration.dark_match_use_temp`: aktiviert temperaturbasiertes Dark-Matching.
 - `calibration.dark_match_temp_tolerance_c`: erlaubte Temperaturabweichung bei aktivem Temp-Matching.
@@ -2833,24 +2869,25 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 ### A.3 Normalization / Registration / Dithering
 
 - `normalization.enabled`: methodikgetrieben verpflichtend (normalerweise aktiv lassen).
-- `normalization.mode`: Hintergrund- vs. Median-zentrierte Normalisierungsstrategie.
-- `normalization.per_channel`: kanalweise (OSC/RGB) Normalisierung zur Balance-Erhaltung.
-- `registration.engine`: bevorzugte Startmethode; Laufzeit nutzt trotzdem Fallback-Kaskade.
-- `registration.enable_star_pair_fallback`: aktiviert/deaktiviert den zusätzlichen (nicht-normativen) Star-Pairs-Fallback.
+- `normalization.mode`: Schätzung des abgezogenen Niveaus (maskierter Hintergrund-Median vs. Median aller Pixel).
+- `normalization.per_channel`: kanalweise (OSC) Normalisierung zur Balance-Erhaltung.
+- `registration.engine`: erste Stufe der Kaskade; danach AKAZE, Robust Phase+ECC, Identität.
+- `registration.enable_star_pair_fallback`: aktiviert/deaktiviert die zusätzliche (nicht-normative) Sternpaar-Stufe nach dem Dreiecks-Abgleich.
 - `registration.allow_rotation`: erlaubt Rotationsanteile in globalen Warps (Pflicht für Alt/Az).
 - `registration.star_topk`: Anzahl starker Sterne für sternbasierte Engines.
 - `registration.star_min_inliers`: minimale akzeptierte Inlier-Korrespondenzen.
 - `registration.star_inlier_tol_px`: geometrische Inlier-Toleranz.
-- `registration.star_dist_bin_px`: Distanzhistogramm-Quantisierung für Star-Similarity.
+- `registration.star_dist_bin_px`: Distanzhistogramm-Quantisierung der Sternpaar-Stufe.
 - `registration.reject_outliers`: robustes Verwerfen unplausibler Warps nach Matching.
 - `registration.reject_cc_min_abs`: absolute NCC-Untergrenze in Outlier-Logik.
 - `registration.reject_shift_px_min`: absolute Shift-Untergrenze für Shift-Outlier.
 - `registration.model_prediction_max_residual_px`: Grenze für den Median-Sternfehler modell-vorhergesagter Warps; darüber oder unmessbar fällt der Frame weg.
 - `registration.reject_shift_median_multiplier`: relativer Shift-Schwellwert zur Median-Shift.
 - `registration.reject_scale_min`, `reject_scale_max`: erlaubtes Similarity-Scale-Band.
-- `registration.debayer_first`: OSC — Demosaicing vor Prewarp statt CFA-Prewarp.
+- `registration.max_blind_chain_depth`, `blind_chain_strong_anchor_cc`: ohne Wirkung (nur noch geparst und protokolliert).
+- `registration.debayer_first`: OSC — erlaubt die lokale Feinregistrierung; kein Demosaicing-Schritt mehr.
 - `dithering.enabled`: aktiviert Dither-Diagnostik im Registration-Artefakt.
-- `dithering.min_shift_px`: Mindest-Frame-Shift, um als Dither zu zählen.
+- `dithering.min_shift_px`: Mindest-Shift gegenüber dem Referenz-Frame, um als Dither zu zählen.
 
 ### A.4 Chroma Denoise
 
@@ -2863,7 +2900,7 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 - `chroma_denoise.preserve_luminance`: Luminanz, die der Pass unverändert lässt (`color_space` | `hms_profile`). `color_space` erhält das Y von `color_space` (0,25/0,5/0,25 in `ycbcr_linear`, je 1/3 in `opponent_linear`), das bisherige Verhalten. HMS streckt aber die Luminanz von `hypermetric_stretch.sensor_profile` (IMX415: 0,2703/0,5405/0,1892), sodass ein Teil des Farbrauschens, das der Pass verschiebt, in der gestreckten Luminanz landet. `hms_profile` stellt diese Luminanz nach dem Pass mit einem gemeinsamen Offset je Pixel wieder her (`(L_w(vorher) − L_w(nachher)) / Σw`); keine Kanaldifferenz ändert sich, die Farbe bleibt genau so entrauscht. Gewichte aus derselben Tabelle wie HMS (`auto` → `fallback_profile`). Im JSON: `luminance_preserved`, `luminance_weights`. Standard: `hms_profile` (seit 2026-11-23; `color_space` war das Verhalten davor).
 - `chroma_denoise.excess_from_pre_denoise`: misst den Chroma-Rauschüberschuss (`mode: auto`, `adaptation`) am Bild, wie es ohne die vorigen Denoise-Pässe wäre. `luma_denoise` senkt nur das Luma-Rauschen; am entrauschten Bild gemessen erscheint der Überschuss deshalb als zusätzliches Farbrauschen (M42: 0,97 → 2,40). Bei `apply_stage: post_stack_linear` misst der Pass an seiner Eingabe vor `luma_denoise`, bei `post_pcc` am aus dem Post-Stack-Delta zurückgerechneten Vor-Denoise-Zustand (siehe `hypermetric_stretch.params_from_pre_denoise`). Fehlt dieser Zustand, wird das Bild gemessen. Im JSON: `excess_source` (`image` | `pre_denoise`). Standard: `true` (seit 2026-11-23).
 - `chroma_denoise.color_space`: Chroma/Luma-Transform (`ycbcr_linear` oder `opponent_linear`).
-- `chroma_denoise.apply_stage`: waehlt genau eine unterstuetzte Stelle: nach dem finalen linearen Stack oder nach PCC.
+- `chroma_denoise.apply_stage`: wählt genau eine unterstützte Stelle: nach dem finalen linearen Stack oder nach PCC (`post_pcc` läuft nicht, wenn PCC aus ist oder kein WCS vorliegt).
 - `chroma_denoise.protect_luma`: aktiviert die luminanzbasierten Schutzmasken; die lineare Luminanz bleibt immer unverändert.
 - `chroma_denoise.luma_guard_strength`: Stärke der Luma-Schutzmaske.
 - `chroma_denoise.star_protection.enabled`: Sternmasken-Schutz für Kerne/Halos.
@@ -2893,10 +2930,11 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 
 ### A.4b Luma Denoise
 
-Eigenständige Luminanz-Rauschunterdrückung zwischen Post-Stack und Multiband
-(Standard: deaktiviert). Adressiert Rauschen, das bereits im rekonstruierten
-Luminanzsignal steckt, bevor es in die Multiband-Fusion läuft — anders als
-`chroma_denoise`, das nur die Farbkomponenten glättet.
+Eigenständige Luminanz-Rauschunterdrückung auf dem linearen RGB-Stack nach der
+Rekonstruktion (nach MULTIBAND), vor `chroma_denoise` (`post_stack_linear`), BGE
+und PCC (Standard: deaktiviert). Adressiert Rauschen, das bereits im
+rekonstruierten Luminanzsignal steckt — anders als `chroma_denoise`, das nur die
+Farbkomponenten glättet.
 
 - `luma_denoise.enabled`: aktiviert die Luma-Wavelet-Denoise-Stufe. Standard: `false` (opt-in).
 - `luma_denoise.luma_guard_strength`: Stärke des Luma-Schutzes gegen Detailverlust ([0,1]).
@@ -2911,6 +2949,7 @@ Luminanzsignal steckt, bevor es in die Multiband-Fusion läuft — anders als
 - `luma_denoise.wavelet.levels`: Anzahl Wavelet-Zerlegungsebenen.
 - `luma_denoise.wavelet.threshold_scale`: Wavelet-Schwellen-Multiplikator.
 - `luma_denoise.wavelet.soft_k`: Exponent der Shrinkage-Form; 1 entspricht klassischem Soft-Thresholding.
+- `luma_denoise.wavelet.boost`: verstärkt (statt nur zu entrauschen) Detailkoeffizienten jeder Wavelet-Ebene, die deutlich über dem Rauschboden liegen. Die Verstärkung `boost · max(0, 1 − 2τ/|d|)` (τ = `threshold_scale` · Rauschsigma der Ebene, mit lokaler Rauschskala) kommt zur Entrauschungsverstärkung hinzu: 0 bei `|d| = 2τ` und darunter, gegen `boost` für sehr große Koeffizienten; Koeffizienten nahe τ werden nie verstärkt. Sinnvoll eher auf groben Ebenen; auf feinen Ebenen bei schwachem Pixel-SNR niedrig oder aus lassen (schwache Nebelstruktur bei etwa 1,5 Rauschsigma pro Pixel lässt sich fein nicht verstärken, ohne das Rauschen um denselben Faktor zu heben). `>= 0`. Standard: `0` (reines Entrauschen). Seit 2026-12-19 im Schema und in der Parameterliste der Weboberfläche.
 - `luma_denoise.wavelet.local_noise`: Schwelle je Bildregion nach dem dortigen Rauschen statt einer bildweiten Sigma je Wavelet-Ebene (`true`/`false`). Das lokale Rauschen wird je 64-px-Block aus der feinsten Detailebene der Himmelspixel (gültig und höchstens 3 robuste Sigma über dem Median) robust (MAD) geschätzt; ein heller Nebelkern zählt nicht mit, weil seine Struktur und sein Photonenrauschen als Rauschen gelesen würden (an einem echten M42-Stack wurden so die Trapez-Sterne geglättet), überwiegend helle Blöcke erhalten den Median. Die Schätzung wird auf die bildweite Sigma bezogen, auf `[0.25, 4]` begrenzt und zwischen den Blöcken bilinear interpoliert; Blöcke mit weniger als einem Viertel gültiger Pixel erhalten den Median der gemessenen Blöcke. Dieselbe Skala normiert den Gradienten von `structure_protection`, der sonst die verrauschtere Region pauschal schützt. Gedacht für Stacks mit ungleicher Abdeckung (Ränder, Mosaiknähte, starkes Dithering/Rotation). Gemessen am Wahrheitstest (`tests/test_denoise_ground_truth.cpp`, eine Bildhälfte mit doppeltem Rauschen): Restfehler auf Himmel in der verrauschten Hälfte 0,39 statt 0,62 des lokalen Sigma; ein gleichmäßig abgedecktes Bild erreicht 0,36 und bleibt praktisch unverändert. Der Preis: Die ruhigere Hälfte wird nicht mehr mit der von der verrauschten Hälfte angehobenen bildweiten Schwelle geglättet; ihr Restfehler auf Himmel steigt von 0,29 auf 0,36 ihres Sigma, den Wert eines gleichmäßigen Bildes. An echten Stacks mit ungleicher Abdeckung (Mosaik ic434a, gedrehtes M42) sinkt das Hochpass-Rauschen des Himmels im verrauschtesten Zehntel der Blöcke auf 0,22 statt 0,44 bzw. 0,39 der Eingabe, das ruhigste Drittel behält 0,22 statt 0,19; ein gleichmäßig abgedeckter M31-Stack ändert sich kaum. `bilateral` nutzt weiter die bildweite Sigma, `star_protection` ebenso, außer mit `local_background_px` > 0 (dann misst der Sternschnitt sein eigenes lokales Rauschen). Lässt sich nichts messen, gilt die bildweite Schwelle. Standard: `false` (bestehende Konfigurationen liefern dasselbe Ergebnis). Am fertigen IC434-Bild (ic434a, Clip 5/5, luma + chroma an) kostete die Option dagegen: Himmelsrauschen 0,0015 → 0,0017, Nebel-SNR 11,6 → 9,9, weil die ruhigeren Regionen, die den größten Teil des Himmels ausmachen, schwächer geglättet werden; deshalb ist sie seit 14.12.2026 wieder aus (am 13.12. war sie kurz Standard).
 - `luma_denoise.wavelet.noise_source`: Herkunft der pixelweisen Rauschskala der Schwellen: `global` (keine), `image` (lokales Himmelsrauschen wie `local_noise`; `local_noise: true` wählt es unabhängig von diesem Wert) oder `effective_support` (aus der Deckungskarte des Stacks). `effective_support` liest `outputs/effective_support.fits`, die effektive Frame-Zahl `n_eff` je Ausgabepixel (Minimum über die Kanäle, beim MULTIBAND-Schritt geschrieben; ältere Runs leiten sie beim Resume aus dem v2-Store ab), bezieht sie auf das P90 von `n_eff` im gemeinsamen Überlapp (`u`, maskiert mit 8 px geglättet) und setzt `s = clamp(sqrt(0,85/u), 1, 4)`. Im voll gedeckten Kern (`u >= 0,85`) ist `s` genau 1; alle bildweiten Schwellen (`sigma_n`, Bilateral-`sigma_noise`, Struktur-Schwelle `p`, Sternschnitt) werden wie bei `global` bestimmt und erst danach am Rand mit `s` angewandt. Der Schärfe-Guard ist geteilt: Der Kern-Guard läuft unverändert auf dem `global`-Ergebnis, ein Rand-Guard prüft bis zu 60 Sterne in den unterdeckten Bereichen (Schnitt `10 sigma * s`) gegen die Eingabe und nimmt nur den Rand-Zuschlag zurück (`s_step = 1 + (s-1)·0,5^k`), zuletzt bis zum `global`-Ergebnis. Außerhalb von `guard_band_px` (in `artifacts/luma_denoise.json`) um `s > 1` ist das Ergebnis bitgleich zu `global`. Ohne Deckungskarte bleibt das Ergebnis das von `global` (`noise_source_used: global_fallback`). Am synthetischen Test (Rand mit dreifachem Rauschen) sinkt der Himmelsfehler am Rand von 0,0055 auf 0,0033; an den dünnsten Rändern (Deckung unter 0,2) der Stacks vom 16.12.2026 fiel das Himmelsrauschen auf 0,34–0,57 statt 0,69–0,90 der Eingabe (IC434) und auf 0,59–0,81 statt 0,78–0,93 (M42). Standard: `effective_support` (seit 17.12.2026, vorher `global`).
 - `luma_denoise.extended_source_protection.enabled`: Schutz für diffuse Nebel/große Galaxien vor Luma-Denoise, analog zu `chroma_denoise.extended_source_protection`. Default: `false`. Nötig, weil weder `star_protection` (nur Punktquellen) noch `structure_protection` (nur steile lokale Gradienten) breitflächige, kontrastarme aber reale Nebelstruktur erkennt.
@@ -2924,15 +2963,16 @@ Luminanzsignal steckt, bevor es in die Multiband-Fusion läuft — anders als
 - `luma_denoise.sharpness_guard.min_matched_stars`: Mindestanzahl vorher und nachher messbarer Sterne (`>= 1`). Darunter verwirft das Gate den Pass (`guard_reason: insufficient_stars`, Bild unverändert), weil sich ein Schärfeverlust nicht ausschließen lässt; für sternarme Felder das Gate ausschalten. Standard: `15`.
 - `luma_denoise.sharpness_guard.max_backoff_steps`: Anzahl der Blend-Halbierungsschritte vor Fail-Closed-Verwerfung (`[0, 10]`). Standard: `2`.
 
-Die Rekonstruktion ist additiv (`R_neu = R + (Y_denoised − Y)` usw.), nicht
-ratio-basiert — Letzteres verstärkt Rauschen in schwachen/teilgeschützten
+Die Rekonstruktion ist additiv (`R_neu = R + (Y_mix − Y)` usw., mit dem
+gemischten Luma `Y_mix = Y + blend_amount · (Y_denoised − Y)`, durch die
+Schutzmasken weiter gesenkt), nicht ratio-basiert — Letzteres verstärkt Rauschen in schwachen/teilgeschützten
 Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 
 ### A.5 Global Metrics / Reconstruction
 
 - `global_metrics.weights.background`, `noise`, `gradient`, `fwhm`, `roundness`, `star_count`: gewichtete Terme der globalen Frame-Qualität.
 - `global_metrics.clamp`: harte Grenzen vor exponentiellem Weight-Mapping.
-- `global_metrics.adaptive_weights`: Auto-Anpassung der Metrikgewichte aus Streuung.
+- `global_metrics.adaptive_weights`: Auto-Anpassung der Gewichte von Hintergrund, Rauschen und Gradient aus ihrer Korrelation mit dem Konsens der anderen beiden (Default aus).
 - `global_metrics.weight_exponent_scale`: Trennschärfe in `exp(k*Q)`.
 - `reconstruction.common_overlap_required_fraction`: Abdeckungs-Schwelle für `COMMON_OVERLAP`.
 - `reconstruction.delete_source_cache_after_run`: Cache-Lebenszyklus nach dem Lauf.
@@ -2946,19 +2986,19 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `reconstruction.clipping.clip_sigma_low`, `clip_sigma_high`: MAD-Rejection-Schwellen.
 - `reconstruction.clipping.shared_frame_rejection`, `shared_frame_rejection_consensus`: kanalübergreifender Konsens gegen anti-korreliertes CFA-Chroma-Rauschen (CPU und CUDA); siehe §14-Tabelle oben.
 - `reconstruction.clipping.bimodal_veto`, `bimodal_veto_gap_sigma`: verwirft eine kohärente Minderheitspopulation (z. B. eine von Registrierungsdrift betroffene Frame-Untermenge), die die gewöhnliche weite Clip-Grenze allein zulässt; siehe §14-Tabelle oben.
-- `reconstruction.coverage_gate.*`: Fail-closed Deckungs-/Qualitaets-Gates vor FORWARD_DRIZZLE.
-- `reconstruction.multiband.*`: Bandfusion-Steuerung (Ebenen, Alpha-Cap, Qualitaets-/N_eff-Schwellen).
+- `reconstruction.coverage_gate.*`: Fail-closed Deckungs-/Qualitäts-Gates vor FORWARD_DRIZZLE; ein gescheitertes Gate bricht den Run ab (`FORWARD_STAGE_COVERAGE_GATE_FAILED`).
+- `reconstruction.multiband.*`: Bandfusion-Steuerung (Ebenen, Alpha-Cap, Qualitäts-/N_eff-Schwellen); `multiband.enabled: false` bricht FORWARD_DRIZZLE ab.
 - `reconstruction.quality.pyramid.*`: Lokale Qualitaetskarten (siehe §14).
 
 ### A.6 Debayer / Astrometry / PCC / HMS / Stacking / Runtime
 
-- Debayer wird ueber `registration.debayer_first` gesteuert (siehe §15); es gibt keinen eigenen `debayer`-Block.
-- `astrometry.enabled`: aktiviert Plate-Solving-Phase.
+- Es gibt keinen eigenen `debayer`-Block und keinen Demosaicing-Schritt vor dem Prewarp; OSC wird als CFA rekonstruiert (siehe §15).
+- `astrometry.enabled`: aktiviert die Plate-Solving-Phase ASTROMETRY nach dem Stacken (nicht die Registrierungsrettung).
 - `astrometry.astap_bin`: Pfad zur ASTAP-Binary.
 - `astrometry.astap_data_dir`: Pfad zu ASTAP-Katalogdaten.
 - `astrometry.search_radius`: Blind-Solve vs. eingeschränkter Suchradius.
-- `pcc.enabled`: aktiviert photometrische Farbkalibrierung.
-- `pcc.source`: Katalog-/Provider-Auswahl.
+- `pcc.enabled`: aktiviert photometrische Farbkalibrierung (braucht WCS; für OSC mit HMS Pflicht).
+- `pcc.source`: Katalog-/Provider-Auswahl (`auto`: lokaler Siril-Gaia, VizieR Gaia DR3, VizieR APASS DR9).
 - `pcc.mag_limit`, `mag_bright_limit`: Magnitudengrenzen für Sternselektion.
 - `pcc.aperture_radius_px`, `annulus_inner_px`, `annulus_outer_px`: Photometrie-Aperturgeometrie.
 - `pcc.min_stars`: Mindestanzahl gültiger Sterne für stabilen PCC-Fit.
@@ -2967,23 +3007,27 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `pcc.max_condition_number`, `pcc.max_residual_rms`: Stabilitaetsgrenzen fuer Matrix/Fit.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive Radiussteuerung.
 - `pcc.siril_catalog_dir`: optionaler lokaler Siril-Katalogpfad.
-- `pcc.apply_attenuation`, `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
-- `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC.
-- `hypermetric_stretch.require_successful_pcc`: verlangt erfolgreiche PCC-Artefakte vor HMS.
-- `hypermetric_stretch.mode`: `ready_to_use` mit finalem Scaling/Soft-Clip oder `scientific` ohne Ready-to-Use-Polish.
-- `hypermetric_stretch.sensor_profile`, `fallback_profile`: Luminanzgewichte fuer VeraLux.
-- `hypermetric_stretch.adaptive_anchor`: adaptiver Histogramm-Anchor statt statistischem Floor.
+- `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
+- `pcc.apply_attenuation`: derzeit ohne Wirkung (der PCC-Fit liefert nur diagonale Verstärkungen, die ohne Dämpfung angewandt werden).
+- `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC (Default an; für OSC nur mit `astrometry.enabled` und `pcc.enabled`, sonst Abbruch).
+- `hypermetric_stretch.require_successful_pcc`: derzeit ohne Wirkung; HMS läuft ohnehin nur nach erfolgreicher PCC.
+- `hypermetric_stretch.mode`: `ready_to_use` mit finalem Scaling/Soft-Clip oder `scientific` (gleicher hyperbolischer Stretch, ohne Ready-to-Use-Polish).
+- `hypermetric_stretch.sensor_profile`, `fallback_profile`: Luminanzgewichte für VeraLux (`fallback_profile` nur bei `sensor_profile: auto`).
+- `hypermetric_stretch.adaptive_anchor`: adaptiver Histogramm-Anchor statt statistischem 0,5-%-Perzentil-Anker.
 - `hypermetric_stretch.target_bg`: Zielhintergrund fuer Auto-LogD und Ready-to-Use-Scaling.
 - `hypermetric_stretch.protect_b`, `convergence_power`: VeraLux-Stretch- und Farbkonvergenzparameter.
 - `hypermetric_stretch.log_d_mode`, `fixed_log_d`: automatische oder fixe Stretch-Stärke.
-- `hypermetric_stretch.color_strategy`, `fixed_color_strategy`, `color_grip`, `shadow_convergence`: Farbstrategie und Hybrid-Grip-Parameter.
+- `hypermetric_stretch.color_strategy`, `fixed_color_strategy`, `color_grip`, `shadow_convergence`: Farbstrategie und Hybrid-Grip-Parameter (`color_strategy: auto` wirkt wie `fixed`; `fixed_color_strategy` nur in `ready_to_use`, `color_grip`/`shadow_convergence` nur in `scientific`).
 - `hypermetric_stretch.linear_expansion`: nur in `mode: scientific` wirksame lineare Expansion.
 - `hypermetric_stretch.highlight_ceiling_percentile`: Perzentil-Ceiling (statt des tatsächlichen Max-Pixels) für den Highlight-Schutz in `ready_to_use`; niedriger als 100 tauscht begrenztes Clipping gegen mehr Kontrast, ohne den an `target_bg` gepinnten Hintergrund zu bewegen.
 - `hypermetric_stretch.write_channels`, `output_rgb`: HMS-Ausgabeoptionen.
 - `annotation.enabled`, `annotation.output`, `annotation.max_width`, `annotation.bright_stars`, `annotation.faint_stars`, `annotation.object_catalog_dir`: beschriftete JPEG-Vorschau nach HMS (Objekte, hellste und schwächste verifizierte Sterne, Panel mit Bilddaten); braucht ein WCS, lässt den Lauf nie scheitern (Abschnitt 21).
+- `stacking.per_frame_cosmetic_correction`, `per_frame_cosmetic_correction_sigma`: Hotpixel-Korrektur je Frame, nur in `tile_compile_runner preprocess`.
+- `stacking.static_defect_map.*`: statische Defektkarte im CFA-Sensorraum (Hauptlauf).
 - `runtime_limits.parallel_workers`: Obergrenze für Worker-Threads.
-- `runtime_limits.memory_budget`: Speicherbudget, das effektive Parallelität begrenzen kann.
-- `runtime_limits.hard_abort_hours`: absolute Runtime-Sicherheitsgrenze.
+- `runtime_limits.memory_budget`: Startwert des Speicherbudgets der Rekonstruktion (wächst bei Bedarf in 1-GiB-Schritten); begrenzt nicht die Zahl der Worker.
+- `runtime_limits.hard_abort_hours`: absolute Runtime-Sicherheitsgrenze (> 0).
+- `runtime_limits.acceleration_backend`: GPU-Backend; `opencv_*`/`opencl` nur PREWARP, `cuda` nur FORWARD_DRIZZLE.
 
 ## Forward-Drizzle v2: Streaming und Speicherbudget
 
@@ -2998,7 +3042,7 @@ gesamte unveröffentlichte Phase auf `cpu_v2` neu.
 |---|---|---|
 | `reconstruction.drizzle.memory_budget_mb` | MiB, Ganzzahl >=0, Default 0 | 0 übernimmt `runtime_limits.memory_budget`; direkte Bibliotheksaufrufe verwenden 512 MiB. Berücksichtigt zurückgehaltene Ergebnisse/Masken, Quellbild samt temporärer Ladekopie, Arbeitsstreifen und Reserve. Verfügbarer Host-/cgroup-Speicher kann das Budget zusätzlich begrenzen. Ist das Budget zu klein, wächst es automatisch in 1-GiB-Schritten (mit Warnung im Log) bis zum Headroom-Cap; siehe `runtime_limits.memory_budget`. |
 | `reconstruction.drizzle.chunk_rows` | interne Zielzeilen, Ganzzahl >=0, Default 0 | Auto wählt höchstens 256 Zeilen innerhalb des Budgets. Ein expliziter zu großer Wert wird abgelehnt; passt nicht einmal eine Zeile, erfolgt ein kontrollierter Fehler vor der großen Allokation. |
-| `reconstruction.drizzle.chunk_halo_rows` | Zeilen, Ganzzahl >=-1, Default -1 | Kompatibilitätsfeld. Die exakte Quellfootprint-Aufzählung erfasst auch über Streifengrenzen ragende Droplets; im CPU-Uniform-/Coverage-Pfad werden keine Ausgabe-Halozeilen benötigt. |
+| `reconstruction.drizzle.chunk_halo_rows` | Zeilen, Ganzzahl `-1` oder `>= 1`, Default -1 | Kompatibilitätsfeld; `0` wird abgelehnt. Die exakte Quellfootprint-Aufzählung erfasst auch über Streifengrenzen ragende Droplets; im CPU-Uniform-/Coverage-Pfad werden keine Ausgabe-Halozeilen benötigt. |
 | `reconstruction.common_overlap_required_fraction` | Anteil, (0,1], Default 1 | Anteil akzeptierter dichter Frame-Footprints für die unabhängige Analysefläche. Keine Schnittmenge aller dünnen R/G/B-Droplets. |
 
 Coverage und Uniform benutzen denselben Polygonkernel. `n_eff=(sum B)^2/sum(B^2)`

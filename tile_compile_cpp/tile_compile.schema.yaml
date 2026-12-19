@@ -7,7 +7,7 @@ properties:
     properties:
       registered_dir:
         type: string
-        description: Output directory for registered frames. If empty, defaults to <run_dir>/registered.
+        description: 'Folder for the registered frames written with output.write_registered_frames=true, relative to the run folder runs/<run_id>/ (an absolute path is used as is). Default: registered.'
         default: registered
       write_registered_frames:
         type: boolean
@@ -19,12 +19,12 @@ properties:
       image_width:
         type: integer
         minimum: 0
-        description: Optional expected image width in pixels. 0 = auto-detect from first frame. Used for pre-allocation and validation.
+        description: 'Fallback image width in pixels, used only when the FITS header has no valid NAXIS1; the header always wins. 0 = header only. Default: 0.'
         default: 0
       image_height:
         type: integer
         minimum: 0
-        description: Optional expected image height in pixels. 0 = auto-detect from first frame. Used for pre-allocation and validation.
+        description: 'Fallback image height in pixels, used only when the FITS header has no valid NAXIS2; the header always wins. 0 = header only. Default: 0.'
         default: 0
       color_mode:
         type: string
@@ -32,18 +32,18 @@ properties:
         - OSC
         - MONO
         - RGB
-        description: Expected camera color mode. OSC = One-Shot Color (Bayer CFA). MONO = monochrome sensor. RGB = pre-debayered RGB frames.
+        description: 'Colour mode used only when the FITS header carries no colour hint (BAYERPAT, COLORTYP, a third image axis); otherwise the detected mode applies. The pipeline processes raw OSC (CFA) and MONO frames; RGB passes validation but is rejected in SCAN_INPUT. Default: OSC.'
         default: OSC
       bayer_pattern:
         type: string
-        description: Bayer matrix pattern for OSC CFA data (e.g. RGGB, BGGR, GBRG, GRBG). NONE for monochrome data. Auto-detected from FITS header if available.
+        description: 'Bayer pattern of OSC data, used only when the FITS header (BAYERPAT/COLORTYP) has no Bayer information. auto (the legacy NONE acts the same) leaves it to the header, and an OSC run without header information then aborts instead of guessing; any other value must be RGGB, BGGR, GRBG or GBRG, otherwise config validation fails. Default: auto.'
         default: auto
   linearity:
     type: object
     properties:
       enabled:
         type: boolean
-        description: When true, runs input-frame linearity diagnostics for evidence of non-linear preprocessing. Flagged frames are logged and kept by the current runner in warn-only mode.
+        description: 'Runs a warn-only linearity diagnostic on a sample of lights in SCAN_INPUT (signs of stretch, curves, clipping or compression); flagged frames are reported and kept. Default: true.'
         default: true
       max_frames:
         type: integer
@@ -54,7 +54,7 @@ properties:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Minimum overall linearity diagnostic score for the sampled frame set. Below this threshold, a warning is issued. Range 0–1. Default: 0.9.'
+        description: 'Threshold for the share of sampled frames judged linear; it is only recorded in the SCAN_INPUT event and not evaluated (a warning is issued as soon as any sampled frame is flagged). Range 0-1. Default: 0.9.'
         default: 0.9
       strictness:
         type: string
@@ -62,47 +62,47 @@ properties:
         - strict
         - moderate
         - permissive
-        description: 'Linearity diagnostic strictness. Selects threshold presets for robust distribution and hard clipping/compression checks; spectral, gradient and variance metrics are diagnostic-only for object-dependent RAW/OSC frame structure. Default: strict.'
+        description: 'Selects the thresholds of the warn-only linearity check (skewness and kurtosis of the brightness distribution, allowed clipping share 2 %, 5 % or 10 %); spectral, gradient and variance metrics are diagnostic only. It never aborts the run or drops frames. Default: strict.'
         default: strict
   calibration:
     type: object
     properties:
       use_bias:
         type: boolean
-        description: Enable bias/dark-frame calibration. When true, a master bias is created from bias_dir or loaded from bias_master.
+        description: 'Subtracts a master bias from every light, averaged from calibration.bias_dir or loaded from calibration.bias_master (bias_use_master sets the order). Default: false.'
         default: false
       use_dark:
         type: boolean
-        description: Enable dark-frame calibration. When true, a master dark is created from darks_dir or loaded from dark_master.
+        description: 'Subtracts a master dark from every light, averaged from calibration.darks_dir (with dark_auto_select only matching darks) or loaded from calibration.dark_master. With use_bias and dark_already_bias_corrected=false the bias is first subtracted from the dark. Default: false.'
         default: false
       use_flat:
         type: boolean
-        description: Enable flat-field calibration. When true, a master flat is created from flats_dir or loaded from flat_master.
+        description: 'Divides every light by a master flat normalized to median 1, averaged from calibration.flats_dir or loaded from calibration.flat_master. The flats themselves are not bias- or dark-corrected. Default: false.'
         default: false
       bias_use_master:
         type: boolean
-        description: When true, load a pre-built master bias from bias_master path instead of stacking individual bias frames from bias_dir.
+        description: 'When true, calibration.bias_master is tried first and calibration.bias_dir is the fallback; when false, the order is reversed. If only one of them is set, it is used regardless. Default: false.'
         default: false
       dark_use_master:
         type: boolean
-        description: When true, load a pre-built master dark from dark_master path instead of stacking individual dark frames from darks_dir.
+        description: 'When true, calibration.dark_master is tried first and calibration.darks_dir is the fallback; when false, the order is reversed. If only one of them is set, it is used regardless. Default: false.'
         default: false
       dark_already_bias_corrected:
         type: boolean
-        description: 'True nur fuer Master-Darks, deren Bias-Pedestal bereits entfernt wurde. Verhindert doppelte Bias-Korrektur. Default: false.'
+        description: 'Set true only when the master dark already has the bias pedestal removed. When false and use_bias=true, the bias is subtracted from the dark first so the offset is not removed twice. Default: false.'
         default: false
       flat_use_master:
         type: boolean
-        description: When true, load a pre-built master flat from flat_master path instead of stacking individual flat frames from flats_dir.
+        description: 'When true, calibration.flat_master is tried first and calibration.flats_dir is the fallback; when false, the order is reversed. If only one of them is set, it is used regardless. Default: false.'
         default: false
       dark_auto_select:
         type: boolean
-        description: 'Automatically select matching darks by exposure time (and optionally temperature). When false, all darks are used regardless of exposure. Default: true.'
+        description: 'Uses only darks from calibration.darks_dir whose gain (within 0.25), exposure time and optionally temperature match the medians of the first up to 10 lights; if none matches, all darks are used with a warning. Default: true.'
         default: true
       dark_match_exposure_tolerance_percent:
         type: number
         minimum: 0
-        description: 'Maximum exposure time deviation for dark matching, in percent. Darks outside ±tolerance% of frame exposure are excluded. Default: 8.'
+        description: 'Maximum deviation of a dark''s exposure time from the lights'' median exposure, in percent; only with dark_auto_select=true. Default: 5.0.'
         default: 5.0
       dark_match_use_temp:
         type: boolean
@@ -111,35 +111,35 @@ properties:
       dark_match_temp_tolerance_c:
         type: number
         minimum: 0
-        description: 'Temperature tolerance for dark matching in °C. Only used when dark_match_use_temp=true. Default: 3.'
+        description: 'Allowed deviation of a dark''s sensor temperature from the lights'' median temperature in °C; only with dark_match_use_temp=true. Default: 2.0.'
         default: 2.0
       bias_dir:
         type: string
-        description: 'Directory path for individual bias frames (used when bias_use_master=false). Default: .'
+        description: Folder with single bias frames (files matching calibration.pattern, not recursive) that are averaged into the master bias; relative paths start at the project directory. Tried before or after bias_master depending on bias_use_master. Empty by default (no folder).
         default: ''
       darks_dir:
         type: string
-        description: 'Directory path for individual dark frames (used when dark_use_master=false). Default: .'
+        description: Folder with single dark frames (files matching calibration.pattern, not recursive) that are averaged into the master dark; relative paths start at the project directory. Tried before or after dark_master depending on dark_use_master. Empty by default (no folder).
         default: ''
       flats_dir:
         type: string
-        description: 'Directory path for individual flat frames (used when flat_use_master=false). Default: .'
+        description: Folder with single flat frames (files matching calibration.pattern, not recursive) that are averaged into the master flat; relative paths start at the project directory. Tried before or after flat_master depending on flat_use_master. Empty by default (no folder).
         default: ''
       bias_master:
         type: string
-        description: 'Path to pre-built master bias file (used when bias_use_master=true). Default: .'
+        description: Path to a prebuilt master bias FITS file with the size of the lights; tried first with bias_use_master=true, otherwise after bias_dir. Empty by default (none).
         default: ''
       dark_master:
         type: string
-        description: 'Path to pre-built master dark file (used when dark_use_master=true). Default: .'
+        description: Path to a prebuilt master dark FITS file with the size of the lights; tried first with dark_use_master=true, otherwise after darks_dir. Empty by default (none).
         default: ''
       flat_master:
         type: string
-        description: 'Path to pre-built master flat file (used when flat_use_master=true). Default: .'
+        description: Path to a prebuilt master flat FITS file with the size of the lights, divided by its median; tried first with flat_use_master=true, otherwise after flats_dir. Empty by default (none).
         default: ''
       pattern:
         type: string
-        description: 'Glob pattern for calibration frame file matching. Default: *.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz'
+        description: 'File name patterns for the calibration folders, several separated by ; or , (only the folder itself is searched). Default: *.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz.'
         default: '*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz'
       sensor_pattern:
         type: object
@@ -192,32 +192,29 @@ properties:
     properties:
       enabled:
         type: boolean
-        description: 'When true, normalizes frames before stacking to correct for varying sky background levels. Recommended: true.'
+        description: 'Frame normalization is mandatory (required by the methodology); false fails config validation. Default: true.'
         default: true
       mode:
         type: string
         enum:
         - background
         - median
-        description: 'Frame normalization mode before stacking. ''background'' subtracts a per-frame background estimate and normalizes to a reference level — DANGER for extended emission nebulae (M42,
-          Orion, large HII regions): it will subtract real nebula signal as if it were background, destroying dynamic range and flattening the object. Use ''median'' for any target where the object fills
-          a significant fraction of the frame (>10%). ''background'' is only safe for point sources, galaxy fields, or targets much smaller than the frame.'
+        description: 'How the single background level B per frame and channel is estimated; normalization computes (I - B)/P with the photometric scale P and models no background surface. background = median of the pixels kept by a 3-sigma clipping mask (robust against stars and objects); median = median of all pixels of the channel for OSC (for MONO both modes currently give the masked median). Default: background.'
         default: background
       per_channel:
         type: boolean
-        description: 'When true, normalization is applied per-channel (R, G, B independently). Recommended for OSC data. Default: true.'
+        description: 'Normalizes the Bayer channels (R, G, B) of OSC data independently, which compensates channel-dependent background such as light pollution; false uses one level for all pixels. No effect on MONO data. Default: true.'
         default: true
       photometric_scale:
         type: string
         enum:
         - ensemble_star_flux
         - exposure_ratio
-        description: 'Photometric scale P per frame and channel (Methodik v3.3.9 §5.2 step 3). ensemble_star_flux measures it after registration from the aperture fluxes of a fixed star set on top of the exposure ratio, so frames with another gain, filter or transparency end up on one scale. exposure_ratio uses only t_f/t_ref (valid when every frame has the same optical throughput). Default: ensemble_star_flux.'
+        description: 'Photometric scale P per frame and channel. ensemble_star_flux measures it after registration from the aperture fluxes of a fixed star set (median flux ratio to the reference), so frames with another gain, filter or transparency end up on one scale; exposure_ratio uses only t_f/t_ref. Default: ensemble_star_flux.'
         default: ensemble_star_flux
   registration:
     type: object
-    description: 'Registration with Temporal-Smoothing (v3.2.3+): Automatically uses neighbor frames (i-1, i+1) for failed registrations. Adaptive star detection: Falls back to 2.5σ threshold when <topk/2
-      stars detected.'
+    description: 'Global registration of every frame onto the reference frame: a per-frame cascade (primary engine, optional star-pair fallback, AKAZE, robust phase+ECC, identity), outlier checks, optional affine and smooth local refinement, and rescue of unregistered frames by the field-rotation model and astrometry.'
     properties:
       engine:
         type: string
@@ -226,58 +223,57 @@ properties:
         - star_similarity
         - hybrid_phase_ecc
         - robust_phase_ecc
-        description: Primary registration engine. robust_phase_ecc recommended for nebula/clouds (LoG gradient preprocessing). triangle_star_matching for clear skies (faster, rotation-invariant).
+        description: 'First stage of the per-frame registration cascade; if it fails, AKAZE features, robust phase+ECC and finally identity follow. triangle_star_matching and star_similarity currently behave the same (triangles, then the star-pair fallback); hybrid_phase_ecc runs triangle matching only; robust_phase_ecc registers by phase correlation and ECC on LoG-preprocessed images (nebulae, clouds). Default: triangle_star_matching.'
         default: triangle_star_matching
       transform_model:
         type: string
         enum:
         - similarity
         - affine
-        description: Global transform family for star/feature registration. similarity keeps rotation plus uniform scale, affine additionally allows shear.
+        description: 'Transform family the star and feature stages estimate with RANSAC: similarity (translation, rotation, uniform scale) or affine (also shear and separate axis scales). The ECC stages are not affected; auto_engine forces affine when it switches. Default: similarity.'
         default: similarity
       enable_star_pair_fallback:
         type: boolean
-        description: Enable additional star-pair fallback between primary triangle and normative fallback cascade. strict profile disables this.
+        description: 'After failed triangle matching, tries matching by star-pair distances (histogram bin star_dist_bin_px) before AKAZE and robust phase+ECC. Applies with engine triangle_star_matching and star_similarity. Default: true.'
         default: true
       allow_rotation:
         type: boolean
-        description: 'When true, the registration engine allows rotation in the transform model. Recommended: true for Alt/Az mounts, false for equatorial mounts with good tracking.'
+        description: 'Allows rotation in global registration; with false the star and feature stages keep only the translation and ECC is translation-only. Needed for Alt/Az field rotation; auto_engine probes only with true. Default: true.'
         default: true
       star_topk:
         type: integer
         minimum: 3
-        description: 'Number of top brightest stars detected per frame for triangle matching. Higher values provide more matching candidates but increase computation. Range 50–500. Recommended: 200.'
+        description: 'Number of brightest stars detected per frame for triangle and star-pair matching; if fewer than max(4, star_topk/2) are found at 3.5 sigma, a second pass at 2.5 sigma runs. Higher values help dense or difficult fields but cost time. Minimum 3. Default: 150.'
         default: 150
       star_min_inliers:
         type: integer
         minimum: 2
-        description: 'Minimum number of star-pair inliers required to accept a registration transform. Higher values are more robust but may reject valid transforms for sparse star fields. Range 3–20. Recommended:
-          5.'
+        description: 'Minimum number of inlier star matches a star stage (triangles, star pairs) needs to accept a warp; higher values resist false matches but may pass sparse fields on to the next cascade stage. Minimum 2. Default: 4.'
         default: 4
       star_inlier_tol_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Inlier tolerance in pixels for RANSAC star-pair matching. Star pairs deviating more than this distance are rejected. Range 0.5–5.0. Recommended: 2.0.'
+        description: 'Tolerance in registration-proxy pixels (half resolution) within which a transformed star counts as an inlier; smaller is stricter, larger tolerates distortion and seeing but admits false matches more easily. Default: 4.0.'
         default: 4.0
       star_dist_bin_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Distance bin size in pixels for star-pair histogram matching. Controls the granularity of distance-based matching. Range 1–20. Recommended: 5.'
+        description: 'Bin size in proxy pixels of the pair-distance histogram of the star-pair fallback; it only matters with enable_star_pair_fallback after triangle matching failed. Default: 5.0.'
         default: 5.0
       reject_outliers:
         type: boolean
-        description: 'When true, applies outlier rejection to registration results based on correlation coefficient and shift magnitude. Recommended: true.'
+        description: 'Checks every global warp for reflection, scale outside [reject_scale_min, reject_scale_max], CC below reject_cc_min_abs, an isolated orientation jump and a shift above the shift limit. Rejected frames count as unregistered and then get a warp predicted by the field-rotation model or are rescued by astrometry. Default: true.'
         default: true
       reject_cc_min_abs:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Absolute minimum correlation coefficient for accepting a registration. Below this, the registration is rejected. Range 0–1. Recommended: 0.3.'
+        description: 'Absolute lower bound of the correlation coefficient of a registered frame; with reject_outliers, frames below it count as unregistered unless confirmed by astrometry. It also drives auto_engine and the astrometric rescue threshold. Range 0-1. Default: 0.25.'
         default: 0.25
       reject_shift_px_min:
         type: number
         minimum: 0
-        description: 'Minimum shift in pixels for outlier rejection. Shifts below this are always accepted regardless of other criteria. Range 0–100. Recommended: 0.'
+        description: 'Lower bound of the shift limit of the outlier check (only with reject_outliers): the limit is max(reject_shift_px_min, reject_shift_median_multiplier × median shift), and frames above it count as unregistered. Default: 100.0.'
         default: 100.0
       model_prediction_max_residual_px:
         type: number
@@ -287,57 +283,52 @@ properties:
       reject_shift_median_multiplier:
         type: number
         exclusiveMinimum: 0
-        description: 'Multiplier on median shift for outlier rejection. Shifts exceeding multiplier × median_shift are rejected. Range 2–10. Recommended: 5.'
+        description: 'Multiplier on the median shift in the outlier check (only with reject_outliers): limit = max(reject_shift_px_min, multiplier × median shift). Larger values allow more drift. Default: 5.0.'
         default: 5.0
       reject_scale_min:
         type: number
         exclusiveMinimum: 0
-        description: 'Minimum scale factor for accepting a registration transform. Below this, the transform is rejected as degenerate. Range 0.5–0.99. Recommended: 0.8.'
+        description: 'Lower bound of the allowed warp scale (square root of the determinant). With reject_outliers, frames outside [reject_scale_min, reject_scale_max] and reflections count as unregistered; the sampling plan always drops warps with a determinant outside [min², max²]. Default: 0.92.'
         default: 0.92
       reject_scale_max:
         type: number
         exclusiveMinimum: 0
-        description: 'Maximum scale factor for accepting a registration transform. Above this, the transform is rejected as degenerate. Range 1.01–2.0. Recommended: 1.2.'
+        description: 'Upper bound of the allowed warp scale (square root of the determinant); must be >= reject_scale_min. With reject_outliers, frames outside [reject_scale_min, reject_scale_max] count as unregistered; the sampling plan always drops warps with a determinant outside [min², max²]. Default: 1.08.'
         default: 1.08
       auto_engine:
         type: boolean
-        description: 'Wenn true, werden vor der Registrierung einige Probe-Frames analysiert. Bei erkannter starker Feldrotation (Alt/Az-Montierung) wird die Engine automatisch auf triangle_star_matching+affine
-          umgestellt. Default: true.'
+        description: 'With engine robust_phase_ecc or hybrid_phase_ecc, allow_rotation=true and at least 3 frames, probes up to four frames before registration and switches to triangle_star_matching with affine on strong field rotation (auto_engine_rotation_threshold_deg) or weak ECC quality (success below 50 % or median CC below reject_cc_min_abs). No effect with the other engines. Default: true.'
         default: true
       auto_engine_rotation_threshold_deg:
         type: number
         exclusiveMinimum: 0
-        description: 'Rotationsschwelle in Grad/Frame, ab der auto_engine den Override ausloest. Default: 0.05 (entspricht ~0.6 Grad/min bei 5s-Belichtungen — deutlich ueber EQ-Residualrotation <0.01 Grad/Frame,
-          sicher unter jedem Alt/Az-Wert).'
+        description: 'Median rotation per frame in degrees at or above which auto_engine switches the engine; 0.05 is about 0.6°/min with 5 s exposures, above the residual rotation of an equatorial mount (< 0.01°/frame) and below Alt/Az values. Default: 0.05.'
         default: 0.05
       max_blind_chain_depth:
         type: integer
         minimum: 0
         maximum: 100
-        description: 'Maximum chain depth for blind sequential registration when direct registration fails. 0 = no chain. Higher values allow longer sequences of frame-to-frame registration. Range 0–50.
-          Recommended: 10.'
+        description: 'Compatibility parameter of the disabled blind-chain rescue: parsed, validated and logged (0 = auto, clamp(N/10, 12, 50)) but without effect on registration. Range 0-100. Default: 0.'
         default: 0
       blind_chain_strong_anchor_cc:
         type: number
         minimum: 0.01
         maximum: 0.5
-        description: 'Correlation coefficient threshold for strong anchor in blind chain registration. Anchors with cc above this are considered reliable. Range 0.01–0.5. Recommended: 0.3.'
+        description: 'Compatibility parameter of the disabled blind-chain rescue: parsed, validated and logged but without effect on registration. Range 0.01-0.5. Default: 0.08.'
         default: 0.08
       use_astrometry:
         type: boolean
-        description: 'When true, uses ASTAP plate solving for WCS-based registration. Requires astrometry.enabled=true and ASTAP installed. Default: false.'
+        description: 'Enables astrometric rescue (ASTAP plate solving against the nearest anchor frame) for unregistered or weakly registered frames, model-predicted ones included. It does not need astrometry.enabled, but needs the ASTAP binary and catalog; without them the stage is skipped silently. Default: true.'
         default: true
       enable_local_background_subtraction:
         type: boolean
-        description: 'When true, applies local background subtraction before star detection to improve detection in gradient-rich fields. Default: true.'
+        description: 'Subtracts a local background (31×31 mean, negative residuals set to 0) before star detection in registration; helps with moonlight, strong gradients or bright nebulosity, but detection is slower. Default: false.'
         default: false
       star_shift_radius_px:
         type: number
         minimum: 10
         maximum: 2000
-        description: 'Search radius for the shift-consistency filter in triangle_star_matching (px in proxy image). Must cover the maximum expected inter-frame shift. Equatorial mount (EQ tracker): 60.
-          Alt/Az (e.g. DWARF II, unguided): 200–400. WARNING: if set too small, frames with shifts exceeding this radius will silently fail registration (no error, just a bad warp with cc≈0). This causes
-          chain_depth=0 for those frames. Never reduce below the measured maximum per-frame shift. If in doubt, leave at default 200.'
+        description: 'Search radius in proxy pixels of the shift-consistency filter in triangle_star_matching; it must cover the largest expected shift from the reference (equatorial about 60, Alt/Az 200-400). Too small a radius makes frames with larger shifts fail registration silently. Default: 200.0.'
         default: 200.0
       affine_refinement_enabled:
         type: boolean
@@ -345,31 +336,30 @@ properties:
         default: true
       smooth_local_refinement_enabled:
         type: boolean
-        description: 'Enable gated smooth local per-frame refinement after the global/optional affine warp. Fits a regularized 4x4 Gaussian inverse displacement field from mutual star matches and applies it only when spatial coverage, held-out median/p90/RMS, maximum displacement, Jacobian/local-scale, NCC, and overlap gates pass. Supported for MONO and OSC debayer-first RGB prewarp; otherwise the global/affine warp is preserved. Default: true.'
+        description: 'Enables gated smooth local per-frame refinement after the global/affine warp: a regularized 4x4 Gaussian displacement field from mutual star matches, applied only when held-out residuals improve and coverage, displacement, Jacobian, NCC and overlap gates pass. Applies to MONO and to OSC with registration.debayer_first=true and a known Bayer pattern; otherwise the global/affine warp stays. Default: true.'
         default: true
       debayer_first:
         type: boolean
         default: true
-        description: OSC-only mode. When true and a Bayer pattern is known, each calibrated frame is demosaiced before prewarp; source-quality maps are computed from luma and the final R/G/B planes are reconstructed directly from the prewarped RGB planes. This avoids reconstructing and later debayering a warped CFA mosaic.
+        description: 'OSC only: with a known Bayer pattern, allows smooth local refinement (smooth_local_refinement_enabled) on OSC frames; false keeps their global/affine warp. The CFA forward-drizzle reconstruction always works on the raw CFA data; no effect on MONO. Default: true.'
   dithering:
     type: object
     properties:
       enabled:
         type: boolean
-        description: 'Mark session as dithered. Enables dither diagnostics (detected_count/fraction) in global_registration.json. Dithering helps suppress walking noise and hot pixel artifacts. Default:
-          true.'
+        description: 'Marks the session as dithered for diagnostics only: global_registration.json then counts the frames whose shift from the reference is at least dithering.min_shift_px. It changes no processing. Default: false.'
         default: false
       min_shift_px:
         type: number
         minimum: 0
         default: 0.5
-        description: 'Minimum inter-frame shift in pixels for a frame to count as dithered in the global_registration.json diagnostic. Default: 0.5.'
+        description: 'Minimum shift of a frame from the reference frame (translation of its global warp) in pixels for it to count as dithered in the global_registration.json diagnostic. Default: 0.5.'
   chroma_denoise:
     type: object
     properties:
       enabled:
         type: boolean
-        description: 'Enable chroma (color) noise denoise. Removes color noise blotches while preserving luma detail. Default: false.'
+        description: 'Enables chroma (colour) noise reduction, which removes colour blotches and leaves luminance unchanged. Counts only with mode=manual: mode=off always disables the stage and mode=auto ignores this switch. Default: false.'
         default: false
       mode:
         type: string
@@ -387,7 +377,7 @@ properties:
       auto_full_excess:
         type: number
         exclusiveMinimum: 0
-        description: 'Chroma noise excess in mode=auto at or above which the full configured blend.amount applies; linear in between (must be > auto_min_excess). Provisional default, not yet calibrated on a set of runs. Default: 1.0.'
+        description: 'Chroma noise excess in mode=auto at or above which the full configured blend.amount applies; linear in between. Must be greater than auto_min_excess (checked by config validation). Provisional default, not yet calibrated on a set of runs. Default: 1.0.'
         default: 1.0
       color_space:
         type: string
@@ -401,22 +391,22 @@ properties:
         enum:
         - post_stack_linear
         - post_pcc
-        description: 'Single pipeline stage for chroma denoise. post_stack_linear = before BGE/PCC. post_pcc = after photometric color calibration and catches noise re-amplified by PCC gains. Default: post_pcc.'
+        description: 'Single pipeline stage for chroma denoise. post_stack_linear = on the linear post-stack image before BGE/PCC (after luma_denoise); post_pcc = after photometric colour calibration, which also catches noise amplified by the PCC gains, but runs only when PCC runs (PCC off or no WCS: no chroma denoise). Default: post_pcc.'
         default: post_pcc
       protect_luma:
         type: boolean
-        description: 'Enable the luma-derived star, structure and extended-source protection masks that reduce chroma denoise strength and exclude foreground from large-scale-bias estimation. Chroma denoise always preserves the chosen linear luma exactly. Default: true.'
+        description: 'Enables the luma-derived star, structure and extended-source protection masks, which lower the chroma denoise strength through luma_guard_strength and exclude foreground from the large_scale_bias estimate; with false none of these masks has an effect. Chroma denoise always preserves the chosen linear luma exactly. Default: true.'
         default: true
       luma_guard_strength:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Strength of the protection-mask guard. 0 = masks do not reduce denoise, 1 = fully masked pixels keep original chroma. Range 0–1. Recommended: 0.75.'
+        description: 'How strongly the protection masks lower chroma denoise: the per-pixel share is blend.amount × (1 - luma_guard_strength × mask). 0 = masks reduce nothing, 1 = fully masked pixels keep their original chroma; luminance is never changed. Only with protect_luma=true. Default: 0.75.'
         default: 0.75
       adaptation_reference_excess:
         type: number
         exclusiveMinimum: 0
-        description: 'Chroma noise excess at which the wavelet/bilateral strength and the blend stay as configured: adaptation = clamp(excess / this, 0.8, 1.4). The excess is the measured chroma/luma noise ratio over the ratio independent channel noise would give (1 = independent channel noise), so it does not depend on scale, colour space or PCC gains. Replaces adaptation_reference_ratio (migrated on load). Recommended: 1.0.'
+        description: 'Chroma noise excess at which the wavelet threshold, bilateral range and blend stay as configured: adaptation = clamp(excess / this, 0.8, 1.4). The excess is the measured chroma/luma noise ratio over the ratio independent channel noise would give (1 = independent channel noise), so it does not depend on scale, colour space or PCC gains. Replaces adaptation_reference_ratio (migrated on load). Default: 1.0.'
         default: 1.0
       preserve_luminance:
         type: string
@@ -432,73 +422,73 @@ properties:
         properties:
           enabled:
             type: boolean
-            description: 'Enable star protection mask for chroma denoise. Prevents color noise removal from degrading star colors. Default: true.'
+            description: 'Enables the star protection mask for chroma denoise, so colour noise removal does not degrade star colours and halos. Only with protect_luma=true. Default: true.'
             default: true
           threshold_sigma:
             type: number
             exclusiveMinimum: 0
-            description: 'Sigma threshold for star detection in protection mask. Lower values detect more stars. Range 1–5. Recommended: 2.5.'
+            description: 'Star mask threshold: pixels whose luma lies more than this many robust sigma above the image-wide sky median are protected. Lower values catch more and fainter stars. Default: 2.2.'
             default: 2.2
           dilate_px:
             type: integer
             minimum: 0
             maximum: 100
-            description: 'Dilation radius for star protection mask in pixels. Expands protection zone around stars. Range 0–10. Recommended: 2.'
+            description: 'Dilation radius in pixels of the star protection mask, to cover halos; the mask edge is feathered with about a third of it. Range 0-100. Default: 2.'
             default: 2
       structure_protection:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Enable structure protection for chroma denoise. Prevents denoise from blurring nebula edges and galaxy arms. Default: true.'
+            description: 'Enables structure protection for chroma denoise, so denoise does not blur nebula edges and galaxy arms. Only with protect_luma=true. Default: true.'
             default: true
           gradient_percentile:
             type: number
             minimum: 0
             maximum: 100
-            description: 'Gradient percentile threshold for structure protection. Regions with gradient above this percentile are protected. Range 50–99. Recommended: 87.'
+            description: 'Percentile of the gradient magnitude (from luma and both chroma planes) above which pixels are protected; the threshold never falls below median + 3 robust sigma. Lower values protect more structure. Range 0-100. Default: 85.0.'
             default: 85.0
       chroma_wavelet:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Enable wavelet-based chroma denoise. Decomposes chroma into wavelet levels and thresholds noise. Default: true.'
+            description: 'Enables wavelet-based chroma denoise: chroma is decomposed into wavelet levels and the noise is soft-thresholded. Default: true.'
             default: true
           levels:
             type: integer
             minimum: 1
             maximum: 8
-            description: 'Number of wavelet decomposition levels. More levels capture larger-scale noise. Range 1–5. Recommended: 3.'
+            description: 'Number of wavelet decomposition levels (Gaussian scales 0.75 × 2^level px); more levels reach larger-scale colour noise. The coarsest remainder stays untouched (see large_scale_bias). Range 1-8. Default: 3.'
             default: 3
           threshold_scale:
             type: number
             exclusiveMinimum: 0
-            description: 'Scale factor for wavelet noise threshold. Higher values remove more color noise. Range 0.5–5.0. Recommended: 1.8.'
+            description: 'Threshold per level = threshold_scale × the robust noise sigma of that level on unprotected pixels, further multiplied by the adaptation (0.8-1.4, see adaptation_reference_excess). Higher values remove more colour noise and more faint colour structure. Default: 1.25.'
             default: 1.25
           soft_k:
             type: number
             exclusiveMinimum: 0
-            description: 'Shrinkage-shape exponent. 1 is standard soft thresholding; higher values approach a sharper hard-threshold transition. Range > 0. Recommended: 1.0.'
+            description: 'Exponent of the shrinkage shape, gain = max(0, 1 - (tau/|d|)^soft_k). 1 is standard soft thresholding; higher values approach a hard threshold. Default: 1.0.'
             default: 1.0
       chroma_bilateral:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Enable bilateral filter for chroma denoise. Edge-preserving smoothing of color channels. Default: true.'
+            description: 'Enables the edge-preserving bilateral filter on the chroma planes after the wavelet stage. Default: true.'
             default: true
           sigma_spatial:
             type: number
             exclusiveMinimum: 0
             maximum: 64
-            description: 'Spatial sigma for bilateral filter. Controls the spatial extent of smoothing. Range 0.5–5.0. Recommended: 1.5.'
+            description: 'Spatial sigma in pixels of the chroma bilateral filter; larger values smooth coarser colour noise but cost time and can pull colour across edges. Range (0, 64]. Default: 1.2.'
             default: 1.2
           sigma_range:
             type: number
             exclusiveMinimum: 0
             maximum: 20
-            description: 'Range-sigma multiplier relative to the measured unprotected background chroma sigma. This makes the bilateral filter scale-invariant for normalized and ADU-valued data. Recommended: 2.0.'
+            description: 'Range sigma as a multiple of the robust chroma sigma of the unprotected background, so the filter behaves the same on normalized and ADU data; further scaled by sqrt(adaptation). Larger values also smooth stronger colour differences. Range (0, 20]. Default: 2.0.'
             default: 2.0
       chroma_guided:
         type: object
@@ -527,33 +517,33 @@ properties:
             type: string
             enum:
             - chroma_only
-            description: 'Blend mode for chroma denoise output. chroma_only = blend only chroma channels, preserve luma. Default: chroma_only.'
+            description: 'Blend mode between original and denoised image; only chroma_only (blend the chroma channels, keep luma) is supported. Default: chroma_only.'
             default: chroma_only
           amount:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Blend amount between original and denoised chroma. 0 = no denoise, 1 = full denoise. Range 0–1. Recommended: 0.95.'
+            description: 'Blend fraction between original and denoised chroma, 0 = no denoise, 1 = full denoise. The effective share is amount × adaptation × the auto-mode scale (at most 1), lowered in protected areas through luma_guard_strength. Range 0-1. Default: 0.85.'
             default: 0.85
       extended_source_protection:
         type: object
-        description: Protects extended smooth-emission regions (galaxy disks, large nebulae) from chroma denoising. Detection uses a heavily-blurred luma image; pixels above sky_median + luma_sigma * sky_sigma are protected.
+        description: 'Protects extended smooth emission (galaxy disks, large nebulae, diffuse halos) from chroma denoising: pixels whose heavily smoothed luma exceeds sky_median + luma_sigma × sky_sigma keep their original chroma, and the mask also excludes them from the large_scale_bias estimate. Only with protect_luma=true.'
         properties:
           enabled:
             type: boolean
-            description: 'Enable extended-source protection. Set true when the field contains a galaxy disk or large nebula. Default: false.'
+            description: 'Enables extended-source protection; set true when the field contains a galaxy disk or large nebula so chroma denoising does not erase its real colour. Default: false.'
             default: false
           luma_sigma:
             type: number
             minimum: 1.0
             maximum: 5.0
-            description: 'Detection threshold in sky-sigma units. Range 1.0–5.0. Recommended: 2.5.'
+            description: 'Detection threshold above the sky background in sky-sigma units: pixels whose smoothed luma exceeds sky_median + luma_sigma × sky_sigma are protected. Lower values protect more area, higher values only the brightest cores. Range 1-5. Default: 2.5.'
             default: 2.5
           dilate_px:
             type: integer
             minimum: 0
             maximum: 100
-            description: 'Dilation radius (px) applied after detection to cover halos. Range 0–100. Recommended: 30.'
+            description: 'Dilation radius in pixels of the detected extended-source mask, to cover halos and faint edges; the mask edge is feathered with about a third of it. Range 0-100. Default: 30.'
             default: 30
       large_scale_bias:
         type: object
@@ -566,80 +556,79 @@ properties:
           block_size:
             type: integer
             minimum: 4
-            description: 'Grid cell size (px) for the block-median bias estimate. Smaller values track finer spatial variation but are noisier. Range 8–128. Recommended: 32.'
+            description: 'Edge length in pixels of the blocks for the block-median bias estimate; smaller blocks track finer variation but are noisier. A block counts only with at least 16 background pixels, at least half of it unprotected. Minimum 4. Default: 32.'
             default: 32
           blur_sigma:
             type: number
             minimum: 0
-            description: 'Gaussian smoothing sigma (px) applied to the block grid to build a continuous bias surface. Range 0–64. Recommended: 24.'
+            description: 'Gaussian sigma in pixels that smooths the interpolated block grid into a continuous bias surface; 0 uses the bilinearly interpolated grid unsmoothed. Default: 24.0.'
             default: 24.0
           strength:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Fraction of the estimated large-scale bias removed. 0 = no removal, 1 = full removal. Range 0–1. Recommended: 1.0.'
+            description: 'Fraction of the estimated large-scale chroma deviation that is removed, 0 = none, 1 = full; further mixed with blend.amount and faded out in protected areas. Range 0-1. Default: 1.0.'
             default: 1.0
   luma_denoise:
     type: object
-    description: 'Luminance noise reduction on the post-stack linear RGB, applied before BGE/PCC/HMS. Off by default (opt-in): the CFA-forward-drizzle pipeline has no luma denoise stage of its own -- the single-method cutover retired the old Classic pipeline''s per-tile soft-threshold + Wiener denoise (tile_denoise) and it was never reimplemented; chroma_denoise only ever touches chroma. A multi-level wavelet soft-threshold denoise on the derived luma, reconstructed by adding the same smooth per-pixel brightness delta to R, G and B, which preserves every channel DIFFERENCE (chroma) exactly while only brightness moves -- avoiding the noise amplification a per-channel RATIO reconstruction causes in faint or partially-protected regions.'
+    description: 'Luminance noise reduction on the post-stack linear RGB, applied before BGE/PCC/HMS. Off by default (opt-in): the CFA-forward-drizzle pipeline has no luma denoise stage of its own, and chroma_denoise only touches chroma. A multi-level wavelet soft-threshold denoise on the derived luma, reconstructed by adding the same smooth per-pixel brightness delta to R, G and B, which preserves every channel difference (chroma) exactly while only brightness moves.'
     properties:
       enabled:
         type: boolean
-        description: 'Enable luma denoise. Default: false.'
+        description: 'Enables the standalone luminance denoise on the post-stack linear image before BGE/PCC. Default: false.'
         default: false
       luma_guard_strength:
         type: number
         minimum: 0
         maximum: 1
-        description: 'How strongly star/structure-protected pixels are excluded from denoising: at 1.0 a fully-protected pixel keeps its raw value entirely. Range 0–1. Recommended: 0.85.'
+        description: 'How strongly the star, structure and extended-source protection masks lower the denoise: weight = 1 - luma_guard_strength × mask. 0 = masks reduce nothing, 1 = fully protected pixels keep their original luma. Range 0-1. Default: 0.85.'
         default: 0.85
       blend_amount:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Overall blend of denoised vs. original luma outside protected regions. Range 0–1. Recommended: 0.85; raise toward 1.0 for a stronger effect.'
+        description: 'Blend between original and wavelet-denoised luma, 0 = no denoise, 1 = full denoise. The blended luma change is added to R, G and B (additive, not ratio-based reconstruction). Range 0-1. Default: 0.85.'
         default: 0.85
       star_protection:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Protects bright stars (their peak and PSF wings) from being smoothed. Default: true.'
+            description: 'Enables the star protection mask so luma denoise does not soften star cores and halos. Default: true.'
             default: true
           threshold_sigma:
             type: number
-            minimum: 0
-            exclusiveMinimum: true
-            description: 'Detection threshold above the mean luma, in robust sigma. Lower = protects more. Range > 0. Recommended: 6.0.'
+            exclusiveMinimum: 0
+            description: 'Star detection threshold of the protection mask in robust noise sigma, above the image-wide sky median or, with local_background_px > 0, above a local background. Lower values protect more stars. Default: 6.0.'
             default: 6.0
           dilate_px:
             type: integer
             minimum: 0
             maximum: 100
-            description: 'Dilation radius (px) after star detection; must cover the full PSF including wings. Recommended: 8.'
+            description: 'Dilation radius in pixels of the star protection mask; it should cover the full PSF including wings. Range 0-100. Default: 8.'
             default: 8
           local_background_px:
             type: integer
             minimum: 0
             maximum: 256
-            description: 'Star cut against a local background instead of the image-wide sky median: radius r (px) of a morphological opening with a square of side 2r+1; the cut is threshold_sigma above it, measured against the local noise. Only sources narrower than about 2r count as stars, so a bright nebula or galaxy core is no longer protected wholesale and left undenoised. r should exceed the radius of the largest star core; 0 keeps the image-wide cut. Recommended for bright nebulae and galaxies: 12. Default: 0.'
+            description: 'Star cut against a local background instead of the image-wide sky median: radius r (px) of a morphological opening with a square of side 2r+1, the cut threshold_sigma above it against the local noise. Only sources narrower than about 2r count as stars, so bright nebula or galaxy cores are not protected wholesale; r should exceed the largest star core radius (about 12 suits bright nebulae). 0 keeps the image-wide cut. Range 0-256. Default: 0.'
             default: 0
       structure_protection:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Protects high-gradient pixels (nebula filaments, edges) via a gradient-magnitude percentile threshold. Default: true.'
+            description: 'Enables structure protection, so luma denoise does not blur fine, faint detail such as nebula filaments and edges. Default: true.'
             default: true
           gradient_percentile:
             type: number
             minimum: 0
             maximum: 100
-            description: 'Percentile of the gradient-magnitude distribution above which pixels are protected. Range 0–100. Recommended: 90.'
+            description: 'Percentile of the gradient-magnitude distribution above which pixels are protected from luma denoise; lower values protect more. Range 0-100. Default: 90.0.'
             default: 90.0
       extended_source_protection:
         type: object
-        description: Protects extended smooth-emission regions (diffuse nebulae, large galaxy disks) from luma denoising. Detection uses a heavily-blurred luma image; pixels above sky_median + luma_sigma * sky_sigma are protected. Neither star_protection (point sources only) nor structure_protection (steep local gradients only) covers broad, low-contrast real nebulosity whose point-to-point gradient can be comparable in scale to background noise itself.
+        description: 'Protects extended smooth emission (diffuse nebulae, large galaxy disks) from luma denoising: pixels whose heavily smoothed luma exceeds sky_median + luma_sigma × sky_sigma are protected. star_protection covers only point sources and structure_protection only steep local gradients, not broad, low-contrast nebulosity.'
         properties:
           enabled:
             type: boolean
@@ -649,39 +638,42 @@ properties:
             type: number
             minimum: 1.0
             maximum: 5.0
-            description: 'Detection threshold in sky-sigma units. Range 1.0–5.0. Recommended: 2.5.'
+            description: 'Detection threshold above the sky background in sky-sigma units: pixels whose smoothed luma exceeds sky_median + luma_sigma × sky_sigma are protected. Lower values protect more area. Range 1-5. Default: 2.5.'
             default: 2.5
           dilate_px:
             type: integer
             minimum: 0
             maximum: 100
-            description: 'Dilation radius (px) applied after detection to cover halos. Range 0–100. Recommended: 30.'
+            description: 'Dilation radius in pixels of the detected extended-source mask, to cover halos and faint edges; the mask edge is feathered with about a third of it. Range 0-100. Default: 30.'
             default: 30
       wavelet:
         type: object
         properties:
           enabled:
             type: boolean
-            description: 'Enable the multi-level wavelet soft-threshold denoise. Default: true.'
+            description: 'Enables the multi-level wavelet soft-threshold denoise of the luma. Default: true.'
             default: true
           levels:
             type: integer
             minimum: 1
             maximum: 8
-            description: 'Number of Gaussian-pyramid decomposition levels. More levels reach coarser noise structure. Recommended: 3.'
+            description: 'Number of wavelet (Gaussian-pyramid) decomposition levels; more levels reach coarser noise. The coarsest remainder stays untouched (see bilateral). Range 1-8. Default: 3.'
             default: 3
           threshold_scale:
             type: number
-            minimum: 0
-            exclusiveMinimum: true
-            description: 'Soft-threshold multiplier on each level''s measured detail-noise sigma. Higher = more aggressive suppression. Recommended: 1.5.'
+            exclusiveMinimum: 0
+            description: 'Soft-threshold multiplier on each level''s measured detail-noise sigma; higher values remove more luma noise. Default: 1.5.'
             default: 1.5
           soft_k:
             type: number
-            minimum: 0
-            exclusiveMinimum: true
-            description: 'Shrinkage-shape exponent. 1 is standard soft thresholding; higher values approach a sharper hard-threshold transition. Recommended: 1.0.'
+            exclusiveMinimum: 0
+            description: 'Exponent of the shrinkage shape, gain = max(0, 1 - (tau/|d|)^soft_k). 1 is standard soft thresholding; higher values approach a hard threshold. Default: 1.0.'
             default: 1.0
+          boost:
+            type: number
+            minimum: 0
+            description: 'Extra gain for wavelet detail coefficients clearly above the noise floor: gain += boost × max(0, 1 - 2·tau/|d|) (tau = threshold), so coefficients below twice the threshold are never boosted. 0 = pure denoise. Keep it low or off at fine levels on data with poor per-pixel SNR. Minimum 0. Default: 0.0.'
+            default: 0.0
           local_noise:
             type: boolean
             description: 'Threshold each region at its own noise level instead of one image-wide sigma per level. The local noise is estimated per 64 px block from the finest detail level and also normalises the structure_protection gradient. Use for stacks with uneven coverage (edges, mosaic seams, strong dither/rotation), where the noisier part is otherwise left under-denoised. No effect on an evenly covered image. The bilateral stage and star_protection keep their image-wide sigma. Default: false.'
@@ -693,7 +685,7 @@ properties:
             default: effective_support
       bilateral:
         type: object
-        description: 'Edge-preserving spatial smoothing applied after the wavelet stage. Off by default. The wavelet reconstruction always adds back its coarsest Gaussian-pyramid approximation level unmodified -- that band still carries real background noise no amount of wavelet levels/threshold_scale removes; this stage targets that residual directly instead of pushing wavelet levels past where structure_protection can reliably keep real, low-contrast nebula texture intact.'
+        description: Edge-preserving spatial smoothing of the luma after the wavelet stage. The wavelet reconstruction adds back its coarsest approximation level unmodified, and the background noise left there is not removed by any wavelet strength; this stage targets that residual directly.
         properties:
           enabled:
             type: boolean
@@ -703,13 +695,13 @@ properties:
             type: number
             exclusiveMinimum: 0
             maximum: 64
-            description: 'Spatial sigma for bilateral filter. Controls the spatial extent of smoothing. Range 0.5–5.0. Recommended: 1.5.'
+            description: 'Spatial sigma in pixels of the luma bilateral filter; larger values remove coarser background noise but cost time and can soften fine structure. Range (0, 64]. Default: 1.5.'
             default: 1.5
           sigma_range:
             type: number
             exclusiveMinimum: 0
             maximum: 20
-            description: 'Range-sigma multiplier relative to the measured unprotected background luma sigma. This makes the bilateral filter scale-invariant for normalized and ADU-valued data. Recommended: 2.0.'
+            description: 'Range sigma as a multiple of the robust luma sigma of the unprotected background after the wavelet stage, so the filter behaves the same on normalized and ADU data. Larger values smooth stronger brightness differences. Range (0, 20]. Default: 2.0.'
             default: 2.0
       sharpness_guard:
         type: object
@@ -723,7 +715,7 @@ properties:
             type: number
             minimum: 0
             maximum: 100
-            description: 'Maximum allowed median FWHM increase in percent on matched stars before backoff/rejection. Range 0–100. Default: 1.0.'
+            description: 'Maximum allowed median FWHM increase in percent on matched stars before backoff or rejection; it also sets the allowed star peak drop, max(3 %, 3 × this value). Range 0-100. Default: 1.0.'
             default: 1.0
           min_matched_stars:
             type: integer
@@ -734,28 +726,23 @@ properties:
             type: integer
             minimum: 0
             maximum: 10
-            description: 'Number of blend-halving retry steps before fail-closed rejection when FWHM increases beyond max_fwhm_increase_pct. Range 0–10. Default: 2.'
+            description: 'Number of blend-halving retries before the pass is rejected (image unchanged) when stars widen or lose peak; 0 rejects at the first failure. Range 0-10. Default: 2.'
             default: 2
   global_metrics:
     type: object
     properties:
       adaptive_weights:
         type: boolean
-        description: 'When true, auto-adjusts global metric weights by variance to optimize frame quality differentiation. Default: true.'
+        description: 'Adapts the weights of background, noise and gradient per run: each gets the utility max(corr(metric, consensus of the other two), 0)², the weights follow these utilities clipped to [0.1, 0.7] and renormalized; if the utilities are uninformative (largest below 9/n for n frames) the static weights stay. FWHM, roundness and star count are never adapted; false uses the fixed global_metrics.weights. Default: false.'
         default: false
       weight_exponent_scale:
         type: number
         exclusiveMinimum: 0
-        description: 'Exponent scale k for G_f = exp(k * Q_f). k=1.0 (default) is standard, k>1 increases differentiation between good/bad frames. E.g. k=1.5 gives typical ratio ~20:1, k=2.0 gives ~54:1.
-          CRITICAL SIDE EFFECT ON REGISTRATION: This value also controls the quality-based anchor frame selection for registration. Higher k concentrates weight on fewer high-quality frames, which changes
-          which frames are selected as registration anchors. Anchor frames clustered only in high-quality regions leave the rest of the sequence without nearby anchors, causing chain_depth=0 registration
-          failures. HARD RULES: (1) For frame_count > 300: maximum allowed value is 1.2. Do NOT recommend values above 1.2 regardless of quality spread. (2) For frame_count 100-300: maximum allowed is 1.5
-          only if FWHM p90/p10 ratio > 1.5 (>50% spread). (3) Only for frame_count < 100 with extreme quality spread may k=2.0 be considered. Example: 610 frames → max k=1.2 even if quality spread appears
-          high. Recommending k=2.0 for any dataset with >300 frames is WRONG and will cause registration failures.'
+        description: 'Exponent scale k of the global frame weight G_f = exp(k × Q_f), Q_f clamped by global_metrics.clamp; values > 1 separate good and poor frames more strongly, values < 1 soften it. The global weights also choose the registration reference frame. Default: 1.0.'
         default: 1.0
       noise_variance_weighting:
         type: string
-        enum: [capped, full, off]
+        enum: [capped, full, 'off']
         description: 'Multiplies each frame''s global quality weight by its inverse noise variance in normalized units, (median sigma / sigma_f)^2, measured on the photometrically scaled cache.
           capped (default) only lowers frames noisier than the median, such as frames through thin cloud that the photometric scale brought up; full also raises quieter frames; off keeps the plain
           quality index.'
@@ -767,37 +754,37 @@ properties:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for low background in the global frame weight. Lower background is preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.45.'
+            description: 'Weight of the background level (masked median, robustly normalized) in the global quality index; a lower background scores better, so a higher weight penalizes moonlight, twilight or light pollution more. All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.4.'
             default: 0.4
           noise:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for low noise in the global frame weight. Lower noise is preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.30.'
+            description: 'Weight of the noise in the global quality index; lower noise scores better. All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.3.'
             default: 0.3
           gradient:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for the gradient metric in the global frame weight. Lower gradient is preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.25.'
+            description: 'Weight of the gradient energy (median of the squared Sobel magnitude) in the global quality index; higher gradient energy, meaning more sharpness and structure, scores better. All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.3.'
             default: 0.3
           fwhm:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for star sharpness (FWHM) in the global frame weight. Lower FWHM is preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.'
+            description: 'Weight of star FWHM in the global quality index; smaller FWHM scores better. Acts only when star measurements exist (frames without a valid FWHM get the median). All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.0.'
             default: 0.0
           roundness:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for round stars in the global frame weight. Values near 1.0 are preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.'
+            description: 'Weight of star roundness in the global quality index; |1 - roundness| is scored, so round stars score better. Acts only when star measurements exist. All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.0.'
             default: 0.0
           star_count:
             type: number
             minimum: 0
             maximum: 1
-            description: 'Weight for the number of valid measured stars in the global frame weight. More stars are preferred. All weights.* must sum to 1.0. Range 0–1. Default: 0.'
+            description: 'Weight of the number of validly measured stars in the global quality index; more stars score better (helps against clouds or haze). All global_metrics.weights.* must sum to 1.0. Range 0-1. Default: 0.0.'
             default: 0.0
       clamp:
         type: array
@@ -810,18 +797,18 @@ properties:
         - 3.0
   reconstruction:
     type: object
-    description: Single-method CFA-forward-drizzle + multiband reconstruction contract (plan sections 6.1-6.3). Parsed and validated in M0; consumed from M2 onward.
+    description: 'Single-method CFA forward-drizzle plus multiband reconstruction: drizzle, clipping, coverage gate, source quality maps, multiband fusion and the validation that chooses between the uniform, raw and multiband candidates.'
     properties:
       delete_source_cache_after_run:
         type: boolean
         default: false
-        description: "Delete the normalized CFA source cache and source quality maps after a fully committed final image. Default false. Setting it true frees disk immediately but DISABLES resume-reconstruction for this run (a later resume would have to re-normalize every frame); the run report announces this as resume_reconstruction_disabled."
+        description: 'Deletes the normalized CFA source cache and source quality maps after a fully committed final image. Frees disk immediately but disables resume-reconstruction for this run (a later resume would have to re-normalize every frame); the run report announces this as resume_reconstruction_disabled. Default: false.'
       common_overlap_required_fraction:
         type: number
         exclusiveMinimum: 0
         maximum: 1
         default: 1.0
-        description: "Fraction of accepted dense frame footprints defining the analysis region, independent of sparse CFA support; (0,1], default 1."
+        description: 'Fraction of the accepted dense frame footprints (ceil(fraction × N) frames) that must cover a pixel for it to join the common analysis region the coverage gate evaluates, independent of sparse CFA support. 1.0 requires every accepted frame. Range (0, 1]. Default: 1.0.'
       diagnostics:
         type: object
         properties:
@@ -839,17 +826,17 @@ properties:
           pixfrac: {type: number, exclusiveMinimum: 0, maximum: 1, default: 0.8}
           robust_passes: {type: integer, minimum: 1, maximum: 6, default: 2}
           min_clip_contributors: {type: integer, minimum: 2, default: 5}
-          full_frame_estimator: {type: boolean, default: false, description: "Pilot + full-frame estimator: the hash-selected reservoir frames (at most 64) define per-pixel clip bounds, then every frame's folded candidate is tested against them and accumulated, so all frames determine the value instead of only the reservoir. Runs on CPU and CUDA; reads source quality maps for all frames. Needs wide symmetric clip bounds (about clip_sigma_low = clip_sigma_high = 4) and reconstruction.multiband.enabled. The schema default is false; the shipped tile_compile.yaml enables it."}
-          chunk_rows: {type: integer, minimum: 0, default: 0, description: "Target stripe rows; 0 selects at most 256 rows within the memory budget. Explicit values exceeding the budget fail closed."}
-          chunk_halo_rows: {type: integer, minimum: -1, default: -1, description: "Compatibility field (-1 auto, >=0 explicit). Exact source-footprint enumeration completes each target stripe without an output halo; the CPU Uniform/coverage path does not duplicate halo rows."}
-          memory_budget_mb: {type: integer, minimum: 0, default: 0, description: "Phase allocation budget in MiB, including retained masks/output, one source plus transient load copy and stripe scratch. 0 inherits runtime_limits.memory_budget (library default 512 MiB). Available host/cgroup headroom may reduce it. Fails before allocation if one row does not fit."}
+          full_frame_estimator: {type: boolean, default: false, description: 'Pilot plus full-frame estimator: the hash-selected reservoir frames (at most 64) define per-pixel clip bounds, then every frame''s folded candidate is tested against them and accumulated, so all frames determine the value instead of only the reservoir. Runs on CPU and CUDA and reads quality maps for all frames; without CUDA FORWARD_DRIZZLE is roughly 25 times slower. Needs wide symmetric clip bounds (for example clip_sigma_low = clip_sigma_high = 5) and reconstruction.multiband.enabled. Default: false.'}
+          chunk_rows: {type: integer, minimum: 0, default: 0, description: 'Target rows per processing stripe; 0 selects at most 256 rows within the memory budget. Explicit values exceeding the budget fail closed. Default: 0.'}
+          chunk_halo_rows: {type: integer, minimum: -1, default: -1, description: 'Compatibility field without effect on the result: exact source-footprint enumeration completes each target stripe without an output halo. Allowed values are -1 (auto) or >= 1; 0 is not allowed and fails config validation. Default: -1.'}
+          memory_budget_mb: {type: integer, minimum: 0, default: 0, description: 'Phase allocation budget in MiB, including retained masks/output, one source plus transient load copy and stripe scratch. 0 inherits runtime_limits.memory_budget; available host/cgroup headroom may reduce it, and the phase fails before allocation if one row does not fit. Default: 0.'}
       clipping:
         type: object
         properties:
           clip_sigma_low: {type: number, exclusiveMinimum: 0, default: 3.0}
           clip_sigma_high: {type: number, exclusiveMinimum: 0, default: 3.0}
-          shared_frame_rejection: {type: boolean, default: false, description: "Off by default. The CFA forward-drizzle kernel clips per (pixel, color channel) independently, since R/G/B come from different native Bayer sub-pixel positions; in faint regions this makes the surviving frame set an effectively independent coin-flip per channel, producing anti-correlated per-pixel color noise. When true, a frame is rejected for ALL channels at a pixel only if shared_frame_rejection_consensus or more of the channels that had a candidate from it flag it as an outlier (per-channel values/weights/geometry are untouched). Runs on both the CPU and CUDA backends."}
-          shared_frame_rejection_consensus: {type: number, exclusiveMinimum: 0, maximum: 1, default: 0.5, description: "Fraction of channels that must flag a frame as an outlier before shared_frame_rejection drops it for all of them. 0.5 = majority."}
+          shared_frame_rejection: {type: boolean, default: false, description: 'The CFA forward-drizzle kernel clips per (pixel, colour channel) independently, which in faint regions gives anti-correlated per-pixel colour noise. When true, a frame kept in some channels is rejected in every channel that had a candidate from it when the fraction of those channels that flagged it as an outlier is strictly greater than shared_frame_rejection_consensus; frames seen by only one channel are untouched. Runs on the CPU and CUDA backends. Default: false.'}
+          shared_frame_rejection_consensus: {type: number, exclusiveMinimum: 0, maximum: 1, default: 0.5, description: 'Fraction of the channels that saw a frame as a clip candidate which must reject it before shared_frame_rejection drops it in all of them; the fraction must strictly exceed this value, so 0.5 means a strict majority and 1.0 disables the revision. Only with shared_frame_rejection=true. Range (0, 1]. Default: 0.5.'}
           bimodal_veto: {type: boolean, default: false, description: "Off by default. After the asymmetric median/MAD clip pass converges, checks the accepted set for a coherent second population (e.g. a subset of frames with a small but real registration/tracking offset at this exact pixel) that the ordinary bound alone did not separate from the majority -- likelier with wide clip_sigma_low/high, which are deliberately loosened to preserve genuine signal variance. If the largest gap between consecutive accepted values exceeds bimodal_veto_gap_sigma times the pass's own MAD and splits off a minority side of at least 2 candidates holding less than half the accepted weight, that minority is dropped. Runs on both the CPU and CUDA backends."}
           bimodal_veto_gap_sigma: {type: number, exclusiveMinimum: 0, default: 2.5, description: "Multiple of the clip pass's MAD the largest accepted-value gap must exceed before bimodal_veto treats the split as a coherent second population rather than ordinary spread. Lower values fire more readily."}
       coverage_gate:
@@ -868,12 +855,12 @@ properties:
             type: object
             properties:
               scales: {type: integer, minimum: 1, maximum: 8, default: 4, description: "Number of Source Quality Map pyramid levels."}
-              base_window_px: {type: integer, minimum: 1, default: 4, description: "Base local window size in pixels for Source Quality Map statistics."}
+              base_window_px: {type: integer, minimum: 1, default: 4, description: 'Radius r in pixels of the local measurement window ((2r+1) × (2r+1) pixels) for the Source Quality Map statistics, applied on every pyramid scale. Smaller windows react more locally but are noisier. Default: 4.'}
               sharpness_weight: {type: number, minimum: 0, default: 0.6, description: "Weight of the local sharpness term in the Source Quality Map score; sharpness_weight+snr_weight must be > 0."}
               snr_weight: {type: number, minimum: 0, default: 0.4, description: "Weight of the local signal-to-noise term in the Source Quality Map score."}
               score_scale: {type: number, exclusiveMinimum: 0, default: 1.8, description: "Scaling factor applied to the combined Source Quality Map score."}
               artifact_sigma: {type: number, exclusiveMinimum: 0, default: 3.0, description: "Sigma threshold above which a Source Quality Map region counts as artifact."}
-              max_artifact_fraction: {type: number, exclusiveMinimum: 0, maximum: 1, default: 0.25, description: "Maximum tolerated artifact fraction in the Source Quality Map."}
+              max_artifact_fraction: {type: number, exclusiveMinimum: 0, maximum: 1, default: 0.25, description: 'Fraction of suspicious pixels (above artifact_sigma) in the local measurement window at which the artifact factor, falling linearly with that fraction, reaches 0 and sets the local quality to 0. Range (0, 1]. Default: 0.25.'}
       multiband:
         type: object
         properties:
@@ -939,38 +926,38 @@ properties:
     properties:
       enabled:
         type: boolean
-        description: 'Enable ASTAP plate solving for WCS-based registration and annotation. Requires ASTAP binary and star catalog data installed. Default: true.'
+        description: 'Plate-solves the final image with ASTAP after stacking (ASTROMETRY phase) and writes a WCS, which PCC and the annotated preview need; without a usable ASTAP the phase is skipped and the run continues without WCS. Registration''s astrometric rescue is switched by registration.use_astrometry instead. Default: false.'
         default: false
       astap_bin:
         type: string
-        description: 'Path to ASTAP executable binary. Empty = use system default path. Default: .'
+        description: Path to the ASTAP CLI. If empty, astap_cli/astap is searched in the ASTAP data folder, then in PATH (on Windows also the usual install folders); if none is found, ASTROMETRY is skipped. A configured path that does not exist is reported by the path check. Empty by default (search).
         default: ''
       astap_data_dir:
         type: string
-        description: 'Path to ASTAP star catalog data directory. Empty = use default path. Default: /media/data/Astro/astap.'
+        description: ASTAP data folder with the star catalog (.290/.291/.1476 files). If empty, the per-user tile_compile data folder is used (~/.local/share/tile_compile/astap, on Windows %LOCALAPPDATA%\tile_compile\astap). Empty by default.
         default: ''
       search_radius:
         type: integer
         minimum: 1
         maximum: 360
-        description: 'Search radius in degrees for ASTAP plate solving. 180 = blind solve (no initial guess). Smaller radii = faster solving when approximate WCS is known. Range 1–360. Default: 183.'
+        description: 'Search radius in degrees that ASTAP (-r) searches around the start position, for the final image and for the astrometric rescue in registration; 180 = blind solve. Smaller values solve faster when the FITS header gives an approximate position. Range 1-360. Default: 180.'
         default: 180
   pcc:
     type: object
     properties:
       enabled:
         type: boolean
-        description: 'Enable Photometric Color Calibration (PCC). Matches catalog star colors to calibrate the RGB color balance of the stacked image. Default: true.'
+        description: 'Enables photometric colour calibration after astrometry and BGE: star aperture photometry compared with catalog colours (Gaia/APASS) gives R and B gains relative to G. Needs a WCS from astrometry; for OSC data hypermetric_stretch.enabled=true requires PCC on, otherwise the run aborts. Default: false.'
         default: false
       apply_attenuation:
         type: boolean
-        description: 'When true, applies attenuation to the PCC correction to prevent over-correction. Default: true.'
+        description: 'Attenuation of a full 3x3 PCC colour matrix in deep shadows and bright highlights. The PCC fit currently always yields diagonal gains, which are applied without attenuation, so the switch has no effect. Default: false.'
         default: false
       chroma_strength:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Strength of chroma (color) correction applied by PCC. 0 = no correction, 1 = full correction. Range 0–1. Recommended: 0.85.'
+        description: 'Scales the fitted channel gains towards unity: applied gain = 1 + chroma_strength × (gain - 1); 0 = no correction, 1 = full correction. Background neutralization is independent of it. Range 0-1. Default: 1.0.'
         default: 1.0
       background_neutralization_mode:
         type: string
@@ -1008,8 +995,7 @@ properties:
         - siril
         - vizier_gaia
         - vizier_apass
-        description: 'Catalog source for PCC star matching. auto = auto-select based on availability. siril = use Siril catalog. vizier_gaia = use Gaia catalog via Vizier. vizier_apass = use APASS catalog
-          via Vizier. Default: auto.'
+        description: 'Catalog source for the PCC star colours. auto tries the local Siril Gaia catalog, then VizieR Gaia DR3 online, then VizieR APASS DR9; siril uses only the local catalog; vizier_gaia and vizier_apass query only that online service. Default: auto.'
         default: auto
       mag_limit:
         type: number
@@ -1023,49 +1009,49 @@ properties:
         type: number
         minimum: 0
         maximum: 15
-        description: 'Bright magnitude limit for PCC catalog star matching. Stars brighter than this are excluded (saturated stars give unreliable photometry). Range 0–15. Default: 0.'
+        description: 'Bright magnitude limit for PCC catalog star matching; stars brighter than this are excluded (saturated stars give unreliable photometry). Default: 6.0.'
         default: 6.0
       aperture_radius_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Fixed aperture radius in pixels for PCC photometry. Used when radii_mode=fixed. Range 2–30. Recommended: 6.'
+        description: 'Fixed aperture radius in pixels for PCC photometry, used when radii_mode=fixed. Default: 8.0.'
         default: 8.0
       annulus_inner_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Inner radius of the sky annulus in pixels for PCC photometry. Used when radii_mode=fixed. Range 5–50. Recommended: 12.'
+        description: 'Inner radius in pixels of the sky annulus for PCC photometry, used when radii_mode=fixed. Default: 12.0.'
         default: 12.0
       annulus_outer_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Outer radius of the sky annulus in pixels for PCC photometry. Used when radii_mode=fixed. Range 10–80. Recommended: 20.'
+        description: 'Outer radius in pixels of the sky annulus for PCC photometry, used when radii_mode=fixed. Default: 18.0.'
         default: 18.0
       min_stars:
         type: integer
         minimum: 3
-        description: 'Minimum number of matched catalog stars required for PCC to proceed. Below this, PCC is skipped. Range 3–50. Recommended: 10.'
+        description: 'Minimum number of matched catalog stars required for PCC to proceed; below this PCC is skipped. Minimum 3. Default: 10.'
         default: 10
       sigma_clip:
         type: number
         exclusiveMinimum: 0
-        description: 'Sigma clipping threshold for PCC outlier rejection. Stars with residuals > sigma_clip × std are rejected. Range 1–5. Recommended: 2.5.'
+        description: 'Sigma clipping threshold for PCC outlier rejection: stars with residuals > sigma_clip × std are rejected. Default: 2.5.'
         default: 2.5
       background_model:
         type: string
         enum:
         - median
         - plane
-        description: 'Background model for PCC sky estimation. median = robust median background. plane = fitted 2D plane (better for gradients). Default: median.'
+        description: 'Local sky-annulus background model for star photometry: median = robust median, plane = fitted 2D plane (better under gradients; falls back to median if the plane fit fails). Default: plane.'
         default: plane
       max_condition_number:
         type: number
         minimum: 1
-        description: 'Maximum condition number for the PCC linear system. Above this, the system is considered ill-conditioned and PCC is skipped. Range 1–1000. Recommended: 100.'
+        description: 'Upper bound of the condition number of the diagonal PCC gains (ratio of the largest to the smallest channel gain); above it the fit counts as unstable and PCC ends with fit_failed. Data with a strong colour cast may need more. Minimum 1. Default: 3.0.'
         default: 3.0
       max_residual_rms:
         type: number
         exclusiveMinimum: 0
-        description: 'Maximum residual RMS for PCC acceptance. If the fit residual exceeds this, PCC is skipped. Range 0.001–0.5. Recommended: 0.05.'
+        description: 'Upper bound of the robust RMS of the colour residuals of the stars used (after sigma_clip); above it the fit is rejected and PCC ends with fit_failed. Default: 0.35.'
         default: 0.35
       radii_mode:
         type: string
@@ -1077,49 +1063,49 @@ properties:
       aperture_fwhm_mult:
         type: number
         exclusiveMinimum: 0
-        description: 'Aperture radius as multiple of FWHM (when radii_mode=auto_fwhm). Range 0.5–5.0. Recommended: 1.0.'
+        description: 'With radii_mode=auto_fwhm the aperture radius is max(min_aperture_px, aperture_fwhm_mult × FWHM). Default: 1.8.'
         default: 1.8
       annulus_inner_fwhm_mult:
         type: number
         exclusiveMinimum: 0
-        description: 'Annulus inner radius as multiple of FWHM (when radii_mode=auto_fwhm). Range 1–10. Recommended: 2.0.'
+        description: 'With radii_mode=auto_fwhm the inner annulus radius is max(aperture radius + 1, annulus_inner_fwhm_mult × FWHM). Default: 3.0.'
         default: 3.0
       annulus_outer_fwhm_mult:
         type: number
         exclusiveMinimum: 0
-        description: 'Annulus outer radius as multiple of FWHM (when radii_mode=auto_fwhm). Range 2–15. Recommended: 3.0.'
+        description: 'With radii_mode=auto_fwhm the outer annulus radius is max(inner radius + 2, annulus_outer_fwhm_mult × FWHM). Default: 5.0.'
         default: 5.0
       min_aperture_px:
         type: number
         exclusiveMinimum: 0
-        description: 'Minimum aperture radius in pixels (when radii_mode=auto_fwhm). Prevents too-small apertures for undersampled images. Range 1–10. Recommended: 3.'
+        description: 'Lower bound in pixels of the aperture radius with radii_mode=auto_fwhm; prevents too-small apertures on undersampled images or with an underestimated FWHM. Default: 4.0.'
         default: 4.0
       k_max:
         type: number
         exclusiveMinimum: 0
-        description: 'Maximum extinction coefficient k for PCC. If the fitted k exceeds this, PCC is skipped. Range 0.01–2.0. Recommended: 0.5.'
+        description: 'Upper bound of the PCC gains of R and B relative to G (= 1); values below 1 act as 1. A capped gain leaves part of the colour cast. Default: 3.2.'
         default: 3.2
       siril_catalog_dir:
         type: string
-        description: 'Directory path for Siril catalog files used by PCC. Default: .'
+        description: Local directory of the Siril Gaia catalog for pcc.source siril and auto (the annotated preview reads its stars there too); if empty, Siril's default location is used. Empty by default.
         default: ''
   hypermetric_stretch:
     type: object
     properties:
       enabled:
         type: boolean
-        description: 'Enable HyperMetric Stretch for output image. When disabled, output remains linear. Default: true.'
+        description: 'Enables HyperMetric Stretch after PCC: the linear PCC result is stretched and written to output_rgb; with false the output stays linear. HMS runs only after a successful PCC, and for OSC data it requires astrometry.enabled and pcc.enabled, otherwise the run aborts. Default: true.'
         default: true
       require_successful_pcc:
         type: boolean
-        description: 'When true, HyperMetric Stretch is only applied if PCC succeeded. Prevents stretch on uncalibrated color. Default: false.'
+        description: 'Meant to run HMS only after a successful PCC. The switch is not evaluated: HMS always runs only after a successful PCC, also with false. Default: true.'
         default: true
       mode:
         type: string
         enum:
         - ready_to_use
         - scientific
-        description: 'Stretch mode. ready_to_use = produces a visually pleasing image for immediate viewing. scientific = conservative stretch preserving scientific data integrity. Default: ready_to_use.'
+        description: 'Stretch mode. ready_to_use = display-ready: the hyperbolic stretch plus output scaling to target_bg, local contrast and soft clip, with color_grip/shadow_convergence derived from fixed_color_strategy. scientific = the same hyperbolic stretch without that final scaling (it is not linear), using color_grip and shadow_convergence directly and allowing linear_expansion. Default: ready_to_use.'
         default: ready_to_use
       sensor_profile:
         type: string
@@ -1153,7 +1139,8 @@ properties:
           - 'ZWO Seestar S30'
           - 'Narrowband HOO'
           - 'Narrowband SHO'
-        description: 'Sensor profile name for the stretch algorithm (determines tone curve and color response). Select the camera sensor profile that matches your setup for correct luma weighting. Default: rec709.'
+          - auto
+        description: 'Sensor profile that sets the luminance weights (R, G, B) used for anchor, log D and stretch; names are matched tolerantly (case, spaces, punctuation). auto uses fallback_profile; an unknown name silently falls back to rec709. Default: rec709.'
         default: rec709
       fallback_profile:
         type: string
@@ -1187,11 +1174,11 @@ properties:
           - 'ZWO Seestar S30'
           - 'Narrowband HOO'
           - 'Narrowband SHO'
-        description: 'Fallback sensor profile when the primary is unavailable. Default: rec709.'
+        description: 'Profile that supplies the luminance weights when sensor_profile=auto. It is not used for an unknown sensor_profile name (that falls back to rec709). Default: rec709.'
         default: rec709
       adaptive_anchor:
         type: boolean
-        description: 'When true, the anchor point for the stretch is determined adaptively from the image histogram. When false, a fixed anchor is used. Default: true.'
+        description: 'When true, the black-point anchor is determined adaptively from the luminance histogram; when false, statistically from the 0.5 % percentile floor of the channels. Default: true.'
         default: true
       params_from_pre_denoise:
         type: boolean
@@ -1201,18 +1188,18 @@ properties:
         type: number
         minimum: 0.05
         maximum: 0.5
-        description: 'Target background level after stretch, as a fraction of the dynamic range. Lower values produce darker backgrounds. Range 0.05–0.50. Recommended: 0.15.'
+        description: 'Target background level after the stretch, as a fraction of the range, used by auto log D and the ready_to_use output scaling; higher values give a brighter background. Range 0.05-0.50. Default: 0.15.'
         default: 0.15
       protect_b:
         type: number
         minimum: 0.1
-        description: 'Protection factor for the B channel during stretch. Prevents blue from being over-stretched. Higher values = more protection. Range 0.1–5.0. Recommended: 1.0.'
+        description: 'Shape parameter b of the hyperbolic stretch (asinh(D·x + b) - asinh(b)) / (asinh(D + b) - asinh(b)), D = 10^logD; higher values shift the stretch away from the shadows and spare stars and bright regions. With log_d_mode=auto, log D is solved for protect_b and target_bg. Minimum 0.1. Default: 6.0.'
         default: 6.0
       convergence_power:
         type: number
         minimum: 1.0
         maximum: 10.0
-        description: 'Convergence power for the stretch algorithm. Higher values produce stronger contrast enhancement in dark regions. Range 1.0–10.0. Recommended: 3.5.'
+        description: 'After the stretch each pixel''s colour ratios are blended towards white with the weight k = L^convergence_power (L = stretched luminance); higher values preserve colour further into the bright regions, lower ones turn them white earlier. Range 1-10. Default: 3.5.'
         default: 3.5
       log_d_mode:
         type: string
@@ -1225,43 +1212,43 @@ properties:
         type: number
         minimum: 0
         maximum: 7
-        description: 'Fixed log-D value for the stretch (used when log_d_mode=fixed). Controls the dynamic range mapping. Range 0–7. Recommended: 2.0.'
+        description: 'Fixed logarithmic stretch strength log D used with log_d_mode=fixed; higher values brighten faint structure more. Range 0-7. Default: 2.0.'
         default: 2.0
       color_strategy:
         type: string
         enum:
         - auto
         - fixed
-        description: 'Color strategy for the stretch. auto = automatic color balance. fixed = use fixed_color_strategy value. Default: fixed.'
+        description: 'Colour strategy. auto and fixed currently behave the same: both use fixed_color_strategy (there is no automatic selection), and it acts only in mode=ready_to_use. Default: fixed.'
         default: fixed
       fixed_color_strategy:
         type: number
         minimum: -1
         maximum: 1
-        description: 'Fixed color strategy value [-1,1], used when color_strategy=fixed. 0 = neutral, positive = warmer, negative = cooler. Range -1–1. Recommended: 0.0.'
+        description: 'Colour strategy value s for mode=ready_to_use, where it replaces color_grip and shadow_convergence: 0 preserves the colour ratios fully, s > 0 sets color_grip = 1 - 0.6·s, s < 0 sets shadow_convergence = 3·|s| with color_grip = 1. No effect in scientific. Range -1 to 1. Default: 0.0.'
         default: 0.0
       color_grip:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Color grip parameter. Controls color saturation in the stretched image. 0 = no color, 1 = full color. Range 0–1. Recommended: 1.0.'
+        description: 'Blend between the colour-preserving luminance stretch (weight color_grip) and the separate stretch of each channel (1 - color_grip); 1 preserves the colour ratios fully. Only acts with mode=scientific (ready_to_use derives it from fixed_color_strategy). Range 0-1. Default: 1.0.'
         default: 1.0
       shadow_convergence:
         type: number
         minimum: 0
-        description: 'Shadow convergence parameter. Controls how aggressively dark regions are stretched. Higher values = more shadow detail. Range 0–2.0. Recommended: 0.5.'
+        description: 'Multiplies color_grip per pixel by L^shadow_convergence (L = stretched luminance), moving dark pixels towards the per-channel stretch; higher values extend the effect into the midtones, 0 switches it off. Only acts with mode=scientific. Default: 0.0.'
         default: 0.0
       linear_expansion:
         type: number
         minimum: 0
         maximum: 1
-        description: 'Linear expansion at the lower end of the stretch curve. Increases detail in very dark regions. Range 0–1. Recommended: 0.0.'
+        description: 'Fraction with which the stretched luminance is blended with its linear expansion to the full range (0.001 percentile to 0, 99.999 percentile to 1). Only acts with mode=scientific. Range 0-1. Default: 0.0.'
         default: 0.0
       highlight_ceiling_percentile:
         type: number
         minimum: 90
         maximum: 100
-        description: 'Percentile used as the "must not clip" highlight ceiling in ready_to_use output scaling, instead of the true brightest pixel. 100 = never clip (default): on a target with one very bright, compact highlight (e.g. a nebula core), this can cap the whole frame''s contrast far below what the rest of the image could use. Lower (e.g. 99.9) allows a small, bounded top fraction of pixels to clip in exchange for more contrast/"punch" in stars and highlight regions. Only affects the top ~1-2% of the tone range; does not move the mid-tone/background level, which stays pinned to target_bg regardless -- raise target_bg too if the dark/mid-tone body should also be brighter. Range 90–100. Recommended: 100 (off) unless residual highlights look flat.'
+        description: 'Percentile used as the must-not-clip highlight ceiling in ready_to_use output scaling instead of the true brightest pixel. 100 never clips, which with one very bright compact highlight (e.g. a nebula core) can cap the contrast of the whole frame; lower values (e.g. 99.9) let a small, bounded top fraction clip for more contrast. It does not move the background level, which stays at target_bg. Range 90-100. Default: 100.0.'
         default: 100.0
       color_cast_correction:
         type: object
@@ -1312,7 +1299,7 @@ properties:
           enabled:
             type: boolean
             default: false
-            description: 'Enable local contrast. Default: false.'
+            description: 'Enables local contrast on the stretched luminance, added only inside detected extended objects; acts only in mode=ready_to_use. Default: false.'
           radius_px:
             type: number
             exclusiveMinimum: 0
@@ -1345,7 +1332,7 @@ properties:
         default: false
       output_rgb:
         type: string
-        description: 'Output RGB color space designation (e.g. sRGB, AdobeRGB). Default: sRGB.'
+        description: 'File name of the stretched RGB output; a relative name is written to outputs/ of the run directory, an absolute path is used as is (must not be empty). Default: stacked_rgb_hms.fits.'
         default: stacked_rgb_hms.fits
   bge:
     type: object
@@ -1358,29 +1345,29 @@ properties:
         - autobge
         - auto
         default: none
-        description: 'BGE engine selector. none disables BGE; classic uses the existing grid/tile BGE; autobge uses the two-stage poly+RBF AutoBGE engine; auto measures the background gradient first and only runs AutoBGE when the gradient exceeds auto_detect.gradient_threshold, with an automatically derived extended-source exclusion mask. This field is authoritative when present.'
+        description: 'Selects the BGE engine. none skips BGE; classic fits a grid model from the reconstruction''s tile background values (bge.grid.*, bge.fit.*, optionally bge.autotune.*) and is skipped without those tile data; autobge fits a polynomial and then an RBF on sample points of a downsampled image (bge.autobge.*); auto measures the gradient first and runs AutoBGE only above bge.auto_detect.gradient_threshold, with an automatic extended-source exclusion mask. Default: none.'
       auto_detect:
         type: object
-        description: Parameters for method auto. Controls gradient-strength threshold and extended-source detection.
+        description: 'Parameters for method: auto. Controls gradient-strength threshold and extended-source detection used to decide whether to run AutoBGE and which regions to exclude from fitting.'
         properties:
           gradient_threshold:
             type: number
             minimum: 0.01
             maximum: 0.5
             default: 0.05
-            description: 'Minimum gradient amplitude (relative to sky median) to trigger AutoBGE. Range 0.01–0.5. Recommended: 0.05.'
+            description: Minimum gradient amplitude (relative to sky median) required to trigger AutoBGE. Gradient amplitude = (max − min of linear-plane fit across the image) / median_sky. Values below this threshold skip BGE entirely.
           extended_source_sigma:
             type: number
             minimum: 1.0
             maximum: 6.0
             default: 3.0
-            description: 'Sigma threshold for extended-source detection in the block-median grid. Range 1.0–6.0. Recommended: 3.0.'
+            description: Detection threshold for extended sources (galaxy disks, large nebulae) in the block-median grid. Blocks whose median exceeds sky_median + N×sky_sigma are excluded from the AutoBGE sample set so the background fit uses only real sky pixels.
           extended_source_dilate_px:
             type: integer
             minimum: 0
             maximum: 200
             default: 50
-            description: 'Dilation (px) applied to the extended-source exclusion mask. Range 0–200. Recommended: 50.'
+            description: Morphological dilation (in pixels) applied to the detected extended-source exclusion mask. Larger values provide a safety margin around galaxy halos and nebula edges.
       autobge:
         type: object
         properties:
@@ -1388,7 +1375,8 @@ properties:
             type: integer
             minimum: 0
             default: 0
-            description: Number of AutoBGE sample points. 0 lets the implementation derive a deterministic image-size-based count.
+            maximum: 3000
+            description: 'Number of AutoBGE sample points; 0 derives a deterministic count from the image size (about 1 point per 800 downsampled pixels, clamped to 200-3000). Range 0-3000. Default: 0.'
           poly_degree:
             type: integer
             minimum: 1
@@ -1400,27 +1388,28 @@ properties:
             type: number
             minimum: 0
             default: 2.0
-            description: 'RBF smoothing factor for the second-stage residual fit. Higher values produce a smoother background model but may underfit local gradients. Range 0.01–1.0. Recommended: 0.1 for
-              typical images, 0.5 for smooth gradients.'
+            maximum: 10
+            description: 'Smoothing term of the second-stage RBF residual fit (added to the diagonal of the multiquadric matrix); 0 interpolates the samples exactly, larger values give a smoother model that may underfit local gradients. Range 0-10. Default: 2.0.'
           downsample_scale:
             type: integer
             minimum: 1
             default: 4
+            maximum: 8
             description: 'Integer downscaling factor for the working image used in AutoBGE sampling and fitting. 4 = 4x downsample (16x fewer pixels). Higher values speed up computation but reduce spatial
               resolution of the background model. Range 1–8. Recommended: 4 for full-resolution images, 2 for small images.'
           patch_size:
             type: integer
             minimum: 3
             default: 35
-            description: Odd patch size used for local background sampling.
+            maximum: 101
+            description: 'Odd edge length of the square patch, in pixels of the downsampled working image, in which each AutoBGE sample point measures the background; larger patches are more robust against noise and stars. Odd values 3-101. Default: 35.'
           patch_estimator:
             type: string
             enum:
             - median
             - sigma_clipped_median
             default: sigma_clipped_median
-            description: Local background estimator for each sample patch. median is fast and robust for most images; sigma_clipped_median iteratively rejects outliers and is better for fields with many
-              stars or cosmic rays.
+            description: 'How each AutoBGE patch is reduced to one background value: median = median of the positive pixels; sigma_clipped_median = one pass rejecting pixels outside median ± 3 sigma (from the MAD), then the median of the rest, more robust with many stars or cosmic rays. Default: sigma_clipped_median.'
           stretch_mode:
             type: string
             enum:
@@ -1428,33 +1417,31 @@ properties:
             - linear
             - mtf
             default: linear
-            description: Working-space transform used only for AutoBGE sampling/fitting. Default linear preserves the additive background contract; mtf is an experimental AutoBGE-parity mode.
+            description: 'Working-space transform used only for AutoBGE sampling and fitting (the model is converted back afterwards): none = raw values, linear = per-channel linear scaling between the 1st and 99th percentile (keeps BGE additive), mtf = experimental non-linear stretch to stretch_target_median. Default: linear.'
           stretch_target_median:
             type: number
-            exclusiveMinimum: 0
-            maximum: 1
+            minimum: 0.01
+            maximum: 0.99
             default: 0.25
-            description: Target median for the working-space stretch (only used when stretch_mode=mtf). Controls the brightness of the stretched image used for sampling. Lower values sample darker background
-              regions. Range 0.1–0.5.
+            description: 'Target median of the mtf stretch of the AutoBGE working image; used only with stretch_mode=mtf. Range 0.01-0.99. Default: 0.25.'
           border_margin:
             type: integer
             minimum: 0
             default: 10
-            description: 'Pixel margin excluded from sampling at the image border. Border pixels often contain stacking artifacts or vignetting. Increase for wide-field images with strong edge effects.
-              Range 0–100. Recommended: 10–30.'
+            maximum: 250
+            description: 'Border strip, in pixels of the downsampled working image, in which no AutoBGE sample points are placed (border pixels often hold stacking artifacts or vignetting). Range 0-250. Default: 10.'
           bright_exclusion_fraction:
             type: number
-            exclusiveMinimum: 0
-            exclusiveMaximum: 1
             default: 0.2
-            description: Fraction of brightest pixels excluded from background sampling. 0.5 excludes the top 50% (conservative, good for nebula-rich fields). Lower values (0.2–0.3) include more pixels
-              but risk contaminating the background model with bright structures. Range 0.1–0.8.
+            minimum: 0.01
+            maximum: 0.99
+            description: 'Fraction of the brightest valid pixels of the working image on which no AutoBGE sample point may lie (0.2 = the brightest 20 %); higher values keep nebulae and galaxies out of the model but leave less sky. Range 0.01-0.99. Default: 0.2.'
           gradient_descent_max_iters:
             type: integer
             minimum: 1
             default: 100
-            description: 'Maximum iterations for the gradient-descent sample-point placement algorithm. Each iteration moves sample points toward dimmer local regions. Higher values find deeper background
-              spots but increase runtime. Range 20–500. Recommended: 100 for most images.'
+            maximum: 500
+            description: 'Maximum number of steps in which each AutoBGE sample point moves to its darkest neighbouring pixel (at most just under half the point spacing from its start); more steps find deeper background spots but cost runtime. Range 1-500. Default: 100.'
           random_seed:
             type: integer
             default: 42
@@ -1462,26 +1449,25 @@ properties:
           normalize_between_stages:
             type: boolean
             default: true
-            description: 'When true, normalizes the residual image between the polynomial first stage and the RBF second stage. Prevents the RBF from re-fitting large-scale gradients already captured by
-              the polynomial. Recommended: true.'
+            description: 'After the polynomial stage, shifts the residual image by a constant (the difference of the patch medians at the sample points, working image minus residual) so the RBF stage, which discards values <= 0, finds enough sample points; the shape of the model is not changed. Default: true.'
           apply_guards:
             type: boolean
             default: true
-            description: When true, AutoBGE uses the shared outer BGE apply guards before mutating RGB output.
+            description: 'When true, AutoBGE leaves the image unchanged if the correction worsens the per-channel background scatter or the background colour scatter; a worse plane slope rejects it only if the correction cannot also equalize the channel background levels. With false every fitted model is applied. Default: true.'
           mono_mode:
             type: string
             enum:
             - rgb_duplicate
             - disabled
             default: rgb_duplicate
-            description: Handling of mono (single-channel) images. rgb_duplicate copies the mono channel to R/G/B before BGE, allowing per-channel correction. disabled processes only the single channel.
-              Use rgb_duplicate for OSC images debayered to mono.
+            description: 'Handling of mono images (R, G and B identical pixel by pixel): rgb_duplicate fits one model on that channel and subtracts it from R, G and B; disabled skips AutoBGE for mono images. Colour images are not affected. Default: rgb_duplicate.'
           exclusion_polygons:
             type: array
             default: []
-            description: Manual AutoBGE exclusion polygons in normalized image coordinates. Each point may be [x, y] or {x, y}, with x/y in [0,1].
+            description: 'Manual AutoBGE exclusion polygons in normalized image coordinates: each polygon has at least 3 points [x, y] or {x, y} with x/y in [0,1], and pixels inside give no background samples (the model still applies to the whole image). Only used with bge.method autobge or auto. Default: [] (none).'
             items:
               type: array
+              minItems: 3
               items:
                 oneOf:
                 - type: array
@@ -1535,8 +1521,7 @@ properties:
         properties:
           enabled:
             type: boolean
-            description: When true, BGE runs a deterministic cross-validation search over sample estimators, quantiles, structure thresholds, and fit methods before applying the correction. Increases runtime
-              but improves quality for difficult fields.
+            description: 'Only with bge.method=classic and not with fit.method=modeled_mask_mesh: searches per channel, by cross-validation on held-back grid cells, for the best combination of sample estimator, quantile, structure threshold, RBF mu factor and fit method. Increases runtime. Default: false.'
             default: false
           strategy:
             type: string
@@ -1549,38 +1534,34 @@ properties:
           max_evals:
             type: integer
             minimum: 1
-            description: 'Hard cap on the number of parameter candidates tested per channel. Each eval fits a full background model on a holdout split. Range 8–64. Recommended: 24 for conservative, 32 for
-              extended.'
+            description: 'Upper limit of autotune candidates tested per channel; each candidate fits a full background model on the training cells, and the best one found so far is used. Minimum 1. Default: 24.'
             default: 24
           holdout_fraction:
             type: number
             minimum: 0.05
             maximum: 0.5
-            description: 'Fraction of sample points reserved for cross-validation (not used for fitting). The objective J is evaluated on this holdout. Range 0.05–0.50. Recommended: 0.20–0.25.'
+            description: 'Fraction of the valid grid cells held back for validation during autotune and not used for fitting; the objective J is evaluated on them. Default: 0.25.'
             default: 0.25
           alpha_flatness:
             type: number
             minimum: 0
-            description: 'Weight of the flatness term E_flat in the autotune objective J. Higher values prioritize smoother backgrounds over structure preservation. Range 0–1. Recommended: 0.25–0.40 for
-              weak gradients, 0.40–0.80 for strong gradients.'
+            description: 'Weight of the flatness term in the autotune objective J = validation error + alpha_flatness × flatness + beta_roughness × roughness; higher values favour a flatter corrected background. Default: 0.25.'
             default: 0.25
           beta_roughness:
             type: number
             minimum: 0
-            description: 'Weight of the roughness penalty E_rough in the autotune objective J. Higher values penalize bumpy/wavy background models more. Range 0–0.5. Recommended: 0.08–0.15.'
+            description: 'Weight of the roughness term in the autotune objective J; higher values penalize wavy background models more. Default: 0.1.'
             default: 0.1
       tile_weight_lambda_structure:
         type: number
         exclusiveMinimum: 0
-        description: 'Lambda in tile reliability weight w_t=exp(-lambda*structure_score_t)*(1-masked_fraction_t). Higher values down-weight structure-rich tiles more aggressively. Range 0.5–3.0. Recommended:
-          1.0 for moderate fields, 2.0+ for dense nebulosity.'
+        description: 'Classic BGE only: lambda in the tile weight w_t = exp(-lambda × structure_score_t) × (1 - masked_fraction_t) used when fitting the grid cells; higher values down-weight structure-rich tiles more. Default: 1.0.'
         default: 1.0
       sample_quantile:
         type: number
         exclusiveMinimum: 0
         maximum: 0.5
-        description: Tile background quantile used for robust background estimation. Lower values (0.10–0.15) are more conservative, resistant to nebula contamination. 0.50 = median, suitable for heavily
-          masked fields. Range (0, 0.5].
+        description: 'Classic BGE with sample_estimator=quantile: the quantile of the unmasked tile pixels used as the tile''s background value; lower values (0.10-0.15) resist nebula contamination better, 0.50 = median. Range (0, 0.5]. Default: 0.2.'
         default: 0.2
       sample_estimator:
         type: string
@@ -1589,36 +1570,34 @@ properties:
         - sigma_clipped_median
         - sextractor_mode
         - biweight
-        description: Tile background sample estimator. quantile uses bge.sample_quantile; sigma_clipped_median, sextractor_mode and biweight use robust tile-pixel estimators.
+        description: 'Classic BGE: estimator of a tile''s background value. quantile uses bge.sample_quantile; sigma_clipped_median, sextractor_mode (2.5 × median - 1.5 × mean after clipping, the median if they differ by more than 30 %) and biweight are robust location estimators. Default: quantile.'
         default: quantile
       min_sample_bg_value:
         type: number
         minimum: 0
-        description: Minimum tile background sample value accepted for BGE aggregation.
+        description: 'Classic BGE: tile background samples below this value (image units), e.g. from nearly empty borders, are discarded. Default: 1.0.'
         default: 1.0
       structure_thresh_percentile:
         type: number
         minimum: 0
         maximum: 1
-        description: Percentile threshold for rejecting high-structure tiles from BGE sampling. Tiles with structure energy above this percentile are excluded. 0.80 = moderate (excludes top 20%), 0.90 =
-          strict (excludes top 10%). Lower values preserve more samples but risk structure contamination. Range 0.5–0.95.
+        description: 'Percentile above which pixels are excluded from background sampling: in classic BGE per tile by local gradient, in AutoBGE (autobge, auto) by luma brightness. Lower values exclude more but leave fewer samples. Range 0-1. Default: 0.65.'
         default: 0.65
       min_tiles_per_cell:
         type: integer
         minimum: 1
-        description: 'Minimum number of valid tiles required per BGE grid cell. Cells with fewer valid tiles trigger the insufficient_cell_strategy. Range 1–10. Recommended: 3.'
+        description: 'Classic BGE: minimum number of valid tile samples per grid cell; cells with fewer fall under bge.grid.insufficient_cell_strategy. Minimum 1. Default: 3.'
         default: 3
       min_valid_sample_fraction_for_apply:
         type: number
         exclusiveMinimum: 0
         maximum: 1
-        description: 'Per-channel safety gate. If valid_tile_samples / total_tile_samples falls below this fraction, BGE is skipped for that channel. Prevents poor-quality correction from sparse sampling.
-          Range 0.1–0.5. Recommended: 0.25–0.30.'
+        description: 'Classic BGE per-channel safety gate: if valid_tile_samples / total_tile_samples falls below this fraction, no model is fitted and nothing is subtracted for that channel. Range (0, 1]. Default: 0.3.'
         default: 0.3
       min_valid_samples_for_apply:
         type: integer
         minimum: 1
-        description: 'Absolute per-channel safety gate. If fewer than this many valid robust tile samples are available, BGE is skipped for that channel. Range 24–200. Recommended: 96.'
+        description: 'Classic BGE absolute per-channel safety gate: with fewer valid robust tile samples, BGE is skipped for that channel (small images or large tiles may need a lower value). Minimum 1. Default: 96.'
         default: 96
       mask:
         type: object
@@ -1626,13 +1605,12 @@ properties:
           star_dilate_px:
             type: integer
             minimum: 0
-            description: 'Star-mask dilation radius in pixels. Expands the exclusion zone around detected stars to prevent star halos from contaminating background samples. Range 0–20. Recommended: 4–6
-              for typical seeing, 8–12 for wide-field with bright stars.'
+            description: 'Classic BGE: dilation radius in pixels of the star mask in each tile, so star halos do not bias the samples; when the tile FWHM is known, round(0.25 × FWHM), at most 8 px, is added. Default: 4.'
             default: 4
           sat_dilate_px:
             type: integer
             minimum: 0
-            description: 'Saturation-mask dilation radius in pixels. Expands the exclusion zone around saturated pixels/cores. Range 0–20. Recommended: 4–6, increase for sensors with strong blooming.'
+            description: 'Classic BGE: dilation radius in pixels of the mask around saturated pixels and star cores in each tile; increase it for sensors with strong blooming. Default: 4.'
             default: 4
       grid:
         type: object
@@ -1640,19 +1618,18 @@ properties:
           N_g:
             type: integer
             minimum: 1
-            description: 'Target BGE grid density. Grid cell size G = min(W,H) / N_g. Higher values create finer grids for better gradient capture but require more samples per cell. Range 16–64. Recommended:
-              32–36 for typical DSO images, 48+ for wide-field.'
+            description: 'Classic BGE grid density: cell size G = max(2 × tile size, G_min_px, min(W,H) / N_g), capped at G_max_fraction × min(W,H) but never below that floor. Higher values give a finer grid with fewer tiles per cell. Default: 32.'
             default: 32
           G_min_px:
             type: integer
             minimum: 1
-            description: 'Minimum grid cell size in pixels. Prevents cells from becoming too small on large images. Range 32–128. Recommended: 56–64.'
+            description: 'Classic BGE: lower bound in pixels of the grid cell size G = max(2 × tile size, G_min_px, min(W,H) / N_g); it takes precedence over the G_max_fraction cap. Default: 64.'
             default: 64
           G_max_fraction:
             type: number
             exclusiveMinimum: 0
             maximum: 1
-            description: 'Maximum grid cell size as a fraction of min(W,H). Prevents cells from becoming too large on small images. Range 0.1–0.5. Recommended: 0.25.'
+            description: 'Classic BGE: cap of the grid cell size as a fraction of min(W,H), so small images still have enough cells; if the floor max(2 × tile size, G_min_px) is larger, the floor applies. Default: 0.25.'
             default: 0.25
           insufficient_cell_strategy:
             type: string
@@ -1660,8 +1637,7 @@ properties:
             - discard
             - nearest
             - radius_expand
-            description: 'Strategy for grid cells with too few valid samples. discard excludes the cell from fitting (conservative). nearest fills from nearest valid cell. radius_expand enlarges the search
-              radius to find more samples. Recommended: radius_expand for border cells.'
+            description: 'Classic BGE: handling of grid cells with fewer than min_tiles_per_cell samples. discard leaves them out of the fit (conservative); nearest takes value and weight of the nearest valid cell; radius_expand collects samples from rings of growing radius until min_tiles_per_cell is reached. Default: discard.'
             default: discard
       fit:
         type: object
@@ -1674,38 +1650,36 @@ properties:
             - bicubic
             - rbf
             - modeled_mask_mesh
-            description: Surface fitting method for the background model. rbf = Radial Basis Functions (flexible, recommended for most gradients). poly = robust polynomial (good for broad smooth gradients,
-              faster). spline = thin-plate spline. bicubic = bicubic spline. modeled_mask_mesh = segmentation-based mesh fit for large nebulae.
+            description: 'Classic BGE surface model: rbf = radial basis functions fitted with IRLS (rbf_phi, rbf_mu_factor, rbf_lambda); poly = robust polynomial of polynomial_order; spline = thin-plate RBF with lambda >= 1e-4; bicubic = bicubic interpolation of the cell values without a fit; modeled_mask_mesh = models and removes bright sources, then fits a mesh (large nebulae; no autotune). Default: rbf.'
             default: rbf
           robust_loss:
             type: string
             enum:
             - huber
             - tukey
-            description: 'Robust loss function for IRLS fitting. huber = quadratic for small residuals, linear for large (moderate outlier rejection). tukey = completely rejects large residuals (aggressive
-              outlier rejection). Recommended: huber for most cases.'
+            description: 'Classic BGE robust IRLS weighting: huber gives residuals up to huber_delta full weight and larger ones delta/|r|; tukey weights by (1 - (r/delta)²)² and gives residuals above huber_delta weight 0. Default: huber.'
             default: huber
           huber_delta:
             type: number
             exclusiveMinimum: 0
-            description: 'Huber loss transition parameter δ. Residuals below δ are quadratic, above δ are linear. Smaller δ rejects more outliers. Range 0.5–3.0. Recommended: 1.5.'
+            description: 'Classic BGE: transition point delta of the robust IRLS weighting, for huber and as the cut-off for tukey. The residual is the cell value''s deviation from the model in image units, so its effect depends on the data scale. Default: 1.5.'
             default: 1.5
           irls_max_iterations:
             type: integer
             minimum: 1
-            description: 'Maximum IRLS (Iteratively Reweighted Least Squares) iterations. Higher values allow better convergence but increase runtime. Range 5–20. Recommended: 10.'
+            description: 'Classic BGE: maximum IRLS iterations of the robust fit; it stops earlier when the coefficients change by less than irls_tolerance. Minimum 1. Default: 10.'
             default: 10
           irls_tolerance:
             type: number
             exclusiveMinimum: 0
-            description: 'Convergence tolerance for IRLS. Iteration stops when the parameter change falls below this value. Range 1e-6–1e-3. Recommended: 1e-4.'
+            description: 'Classic BGE: IRLS convergence limit; the iteration stops when the change of the coefficients is at most irls_tolerance times their size. Default: 0.0001.'
             default: 0.0001
           polynomial_order:
             type: integer
             enum:
             - 2
             - 3
-            description: 'Polynomial order when method=poly. 2 = quadratic (broad gradients, safe default). 3 = cubic (complex asymmetric gradients, higher overfitting risk). Recommended: 2.'
+            description: 'Classic BGE: polynomial order for fit.method=poly (and the polynomial candidate of autotune): 2 = quadratic (broad gradients), 3 = cubic (complex gradients, higher overfitting risk); order 2 needs at least 6, order 3 at least 10 valid grid cells. Default: 2.'
             default: 2
           rbf_phi:
             type: string
@@ -1713,95 +1687,95 @@ properties:
             - thinplate
             - multiquadric
             - gaussian
-            description: RBF kernel type. multiquadric = φ(d)=√(d²+μ²) (recommended, balanced). thinplate = φ(d)=d²log(d) (scale-invariant). gaussian = φ(d)=exp(-d²/2μ²) (smooth, localized).
+            description: 'Classic BGE RBF kernel for fit.method=rbf (spline always uses thinplate): multiquadric √(d²+μ²), thinplate d²·log(d) (independent of μ), gaussian exp(-d²/2μ²), with μ = rbf_mu_factor × cell size. Default: multiquadric.'
             default: multiquadric
           rbf_mu_factor:
             type: number
             exclusiveMinimum: 0
-            description: 'RBF shape parameter μ = rbf_mu_factor × G (grid spacing). Controls the width of the basis functions. Higher values produce smoother surfaces. Range 0.5–3.0. Recommended: 1.0–1.5.'
+            description: 'Classic BGE: RBF shape parameter μ = rbf_mu_factor × cell size G, used only by the multiquadric and gaussian kernels; higher values give smoother surfaces. Default: 1.0.'
             default: 1.0
           rbf_lambda:
             type: number
             exclusiveMinimum: 0
-            description: 'RBF regularization parameter λ. Prevents overfitting by penalizing large coefficients. Higher values = smoother but may underfit. Range 1e-6–0.1. Recommended: 0.01–0.1.'
+            description: 'Classic BGE: start value of the RBF regularization lambda (spline: at least 1e-4). The fit tries lambda, 3·lambda, ... up to 243·lambda (limited to 1e-8 to 0.1) and keeps the largest one whose cell error stays below max(0.15, 0.2 × scatter of the cell values). Default: 1e-06.'
             default: 1.0e-06
           rbf_epsilon:
             type: number
             exclusiveMinimum: 0
-            description: 'Numerical stabilization epsilon for thin-plate RBF at d=0. Prevents division by zero. Range 1e-10–1.0. Recommended: 1e-10 for thinplate, 1.0 for multiquadric.'
+            description: 'Classic BGE: small offset in the thin-plate kernel, computed as (d+ε)²·log(d+ε), that keeps it finite at d = 0; only the thinplate kernel uses it (also fit.method=spline). Default: 1e-10.'
             default: 1.0e-10
   stacking:
     type: object
     properties:
       per_frame_cosmetic_correction:
         type: boolean
-        description: Hotpixel-Korrektur pro Frame VOR dem Stacken. Entfernt fixe Sensordefekte (immer gleiche Position), die Sigma-Clipping nicht erkennt. Empfohlen fuer OSC-Kameras mit fixen Hot Pixeln.
+        description: 'Per-frame hot-pixel correction before the warp: single pixels more than per_frame_cosmetic_correction_sigma robust sigmas above the median (OSC per Bayer position) are replaced. Only the separate preprocessing pipeline (tile_compile_runner preprocess) applies it; the forward-drizzle main run parses but does not apply it (use stacking.static_defect_map there). Default: false.'
         default: false
       per_frame_cosmetic_correction_sigma:
         type: number
         exclusiveMinimum: 0
-        description: 'Sigma-Schwelle fuer per_frame_cosmetic_correction. Niedrigerer Wert = aggressiver. Default: 5.0. Fuer Seestar/OSC empfohlen: 5.0.'
+        description: 'Threshold in robust (MAD) sigma for stacking.per_frame_cosmetic_correction; lower values correct more pixels and may hit faint stars. Only effective in the separate preprocessing pipeline. Default: 5.0.'
         default: 5.0
       static_defect_map:
         type: object
-        description: 'Cross-Frame Static-Defect-Map im Sensorraum (Plan docs/sensor_defect_map_und_support_gate_plan_2026-12-15_de.md, Teil 1). Artefakte: artifacts/static_defect_map.json und .bin.'
+        description: 'Cross-frame static defect map in sensor space: finds fixed hot and cold pixels from pilot frames and repairs them in every frame before normalization. Artifacts: artifacts/static_defect_map.json and .bin.'
         properties:
           enabled:
             type: boolean
-            description: 'Statische Defektkarte im Sensorraum ein/aus. Sucht ortsfeste Einzeldefekte (Hot-/Cold-Pixel) aus bis zu max_probe_frames ueber die Session verteilten Pilotframes und repariert sie in jedem Frame VOR Hintergrundschaetzung, normalized_frames-Cache und Registrierungs-Proxy (NORMALIZATION bzw. CFA_CHANNEL_PREP). Hot-Pixel werden nur dort gesucht, wo der Himmel ueber die Pilotframes mindestens min_drift_px gewandert ist (lokale Verschiebungskarte), damit stehende Sterne nie als Defekt gelten. Eine Aenderung erfordert einen neuen Lauf ab NORMALIZATION (Resume bricht mit STATIC_DEFECT_MAP_REQUIRES_NORMALIZATION ab). Default: false.'
+            description: 'Finds fixed single-pixel defects (hot and cold pixels) in sensor space from up to max_probe_frames pilot frames spread over the session and repairs them in every frame before background estimation, the normalized_frames cache and the registration proxy. Hot pixels are searched only where the sky moved at least min_drift_px, so standing stars are never taken for defects. A change needs a new run from NORMALIZATION. Default: false.'
             default: false
           sigma_threshold:
             type: number
             exclusiveMinimum: 0
-            description: 'Erkennungsschwelle auf z_score (zeitlicher Median der rauschnormierten Residuen, je Bayer-Paritaet empirisch normiert). Default: 3.8.'
+            description: 'Detection threshold on the z-score (temporal median over the pilot frames of the noise-normalized residual against same-parity neighbours, normalized empirically per Bayer parity); a pixel with |z| above it is a candidate. Default: 3.8.'
             default: 3.8
           min_presence_fraction:
             type: number
             exclusiveMinimum: 0
             maximum: 1
-            description: 'Anteil der Pilotframes, in denen das Einzelbild-Residuum dasselbe Vorzeichen wie der Median haben muss (gegen kosmische Treffer/Satelliten). Bereich (0,1]. Default: 0.6.'
+            description: 'Fraction of the pilot frames in which the single-frame residual must have the same sign as the median, against cosmic-ray hits and satellites. Range (0, 1]. Default: 0.6.'
             default: 0.6
           isolation_ratio_min:
             type: number
             minimum: 1
-            description: 'Isolationsverhaeltnis in der bewegten Zone (Drift >= 2*min_drift_px): z_score des Kandidaten gegenueber dem staerksten der acht direkten Nachbarn (abzueglich einer Rauschzugabe von 2). Default: 4.0.'
+            description: 'Isolation ratio in the moving zone (drift >= 2 × min_drift_px): a hot candidate''s z-score relative to the strongest of its eight neighbours (minus a noise allowance of 2) must reach it. Minimum 1. Default: 4.0.'
             default: 4.0
           isolation_ratio_slow_drift:
             type: number
             minimum: 1
-            description: 'Isolationsverhaeltnis im Uebergangsband (min_drift_px <= Drift < 2*min_drift_px), wo langsam wandernde Sterne den Median noch tragen. Muss >= isolation_ratio_min sein. Default: 8.0.'
+            description: 'Isolation ratio in the transition band (min_drift_px <= drift < 2 × min_drift_px), where slowly drifting stars still carry the median; must be >= isolation_ratio_min. Default: 8.0.'
             default: 8.0
           min_drift_px:
             type: number
             exclusiveMinimum: 0
-            description: 'Mindest-Verschiebung des Himmels (Sensorpixel, Maximum ueber die Pilotframes). Darunter (Ruhezone) keine Hot-Erkennung; Cold-Erkennung bleibt aktiv. Default: 2.0.'
+            description: 'Minimum sky shift in sensor pixels (maximum over the pilot frames); below it (rest zone) no hot pixels are searched, while cold-pixel detection stays active. Default: 2.0.'
             default: 2.0
           min_frames:
             type: integer
             minimum: 3
-            description: 'Mindestzahl Eingangsframes; darunter wird die Karte nicht gebaut (status skipped_insufficient_frames). Default: 8.'
+            description: 'Minimum number of pilot frames (the smaller of the session''s frames and max_probe_frames); with fewer the map is not built (status skipped_insufficient_frames). Default: 8.'
             default: 8
           max_probe_frames:
             type: integer
             minimum: 3
             maximum: 255
-            description: 'Hoechstzahl Pilotframes, gleichmaessig ueber die Session gewaehlt. Muss >= min_frames sein. Default: 32.'
+            description: 'Maximum number of pilot frames, chosen evenly across the session; must be >= min_frames. Default: 32.'
             default: 32
           max_defect_fraction:
             type: number
             exclusiveMinimum: 0
             maximum: 0.25
-            description: 'Obergrenze reparierter Defekte als Anteil aller Sensorpixel; darueber werden die staerksten repariert (status capped). Mehr als das Vierfache an Kandidaten verwirft den Pass (status vetoed_excessive_candidates). Default: 0.005.'
+            description: 'Upper limit of repaired defects as a fraction of all sensor pixels; with more candidates only the strongest are repaired (status capped), and more than four times this many candidates discard the map (status vetoed_excessive_candidates). Default: 0.005.'
             default: 0.005
           max_defect_density:
             type: number
             exclusiveMinimum: 0
             maximum: 1
-            description: 'Hoechster Kandidatenanteil eines 32x32-Blocks; darueber wird der Pass verworfen (deutet auf einen defekten Kalibrationsmaster). Default: 0.25.'
+            description: 'Highest candidate fraction of any 32x32 block; above it the whole map is discarded (it points to a damaged calibration master), status vetoed_excessive_candidates. Default: 0.25.'
             default: 0.25
           correct_cold:
             type: boolean
-            description: 'Cold-Pixel (negativer Exzess, kein dunkler Staubfleck) ebenfalls reparieren. Default: true.'
+            description: 'Also repairs cold pixels (negative excess); a candidate with at least three clearly dark neighbours in its 5x5 surroundings counts as a dust spot and is not listed. Default: true.'
             default: true
   annotation:
     type: object
@@ -1836,7 +1810,7 @@ properties:
         default: 8
       object_catalog_dir:
         type: string
-        description: 'Directory with Siril''s catalogue CSVs (messier, ngc, ic, sh2, stars). Empty: Siril''s installation. Without it the preview has no object or star names.'
+        description: Directory with Siril's catalogue CSVs (messier, ngc, ic, sh2, stars); if empty, the usual Siril locations are searched. Without them the preview has no object or star names. Empty by default.
         default: ''
   runtime_limits:
     type: object
@@ -1844,12 +1818,12 @@ properties:
       parallel_workers:
         type: integer
         minimum: 1
-        description: Anzahl paralleler Worker fuer Tile-Phasen; wird zusaetzlich durch CPU-Kerne und OSC-Speicherbudget begrenzt.
+        description: 'Upper bound on parallel worker threads for the parallel steps (among them registration, photometric scale and CPU forward drizzle); per step at most as many as CPU cores and tasks, and I/O-heavy steps are throttled by frame size. More workers need more RAM. Default: 4.'
         default: 4
       memory_budget:
         type: integer
         minimum: 1
-        description: Speicherbudget in MiB fuer OSC-Worker-Cap bei Tile-Rekonstruktion.
+        description: 'Memory budget in MiB for memory-heavy steps: the starting budget of the forward-drizzle memory plan (used when reconstruction.drizzle.memory_budget_mb is 0; raised in 1 GiB steps while free RAM remains, otherwise the run aborts with DRIZZLE_MEMORY_BUDGET) and the bound on the sensor pattern and static defect map buffers. Default: 512.'
         default: 512
       acceleration_backend:
         type: string
@@ -1861,11 +1835,9 @@ properties:
         - opencl
         - cuda
         default: auto
-        description: 'Beschleunigungs-Backend fuer PREWARP/TILE_RECONSTRUCTION/STACKING. ''auto'' (Standard) erkennt automatisch verfuegbare GPU-Backends (CUDA/OpenCL) zur Laufzeit. Prioritaet: CUDA ->
-          OpenCL -> CPU. ''opencv_cuda'' erzwingt NVIDIA CUDA, ''opencv_opencl''/''opencl'' erzwingt OpenCL (AMD/Intel/NVIDIA), ''cpu'' deaktiviert GPU. Faellt sauber auf CPU zurueck wenn Hardware nicht
-          verfuegbar.'
+        description: 'GPU backend: opencv_cuda and opencv_opencl (opencl is the same choice) accelerate PREWARP, cuda (own CUDA kernel, needs a CUDA build) accelerates FORWARD_DRIZZLE; all other phases run on the CPU. auto takes per phase the first of cuda, opencv_cuda, opencv_opencl, cpu that the phase supports and the machine provides; a missing or unsupported fixed backend falls back to the CPU, and cpu disables the GPU. Default: auto.'
       hard_abort_hours:
         type: number
         exclusiveMinimum: 0
-        description: 'Hard time limit in hours. The pipeline aborts after this duration regardless of progress. 0 = no limit. Range 0–72. Recommended: 0.'
+        description: 'Maximum run time in hours; when exceeded, the run aborts at the next major phase boundary with runtime_limit_exceeded. Must be > 0 (there is no 0 for no limit). Default: 6.0.'
         default: 6.0

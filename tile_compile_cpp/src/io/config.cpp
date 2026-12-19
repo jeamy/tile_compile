@@ -1,7 +1,11 @@
 #include "tile_compile/config/configuration.hpp"
 #include "tile_compile/config/legacy_config_migration.hpp"
+#include "tile_compile/generated/schema_json.hpp"
 #include "tile_compile/core/errors.hpp"
+#include "tile_compile/core/types.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
@@ -1385,6 +1389,7 @@ YAML::Node Config::to_yaml() const {
   node["luma_denoise"]["wavelet"]["threshold_scale"] =
       luma_denoise.wavelet.threshold_scale;
   node["luma_denoise"]["wavelet"]["soft_k"] = luma_denoise.wavelet.soft_k;
+  node["luma_denoise"]["wavelet"]["boost"] = luma_denoise.wavelet.boost;
   node["luma_denoise"]["wavelet"]["local_noise"] =
       luma_denoise.wavelet.local_noise;
   node["luma_denoise"]["wavelet"]["noise_source"] =
@@ -1823,9 +1828,10 @@ void ReconstructionConfig::validate() const {
   req(multiband_validation.max_fwhm_ci_relative_width > 0.0,
       "multiband_validation.max_fwhm_ci_relative_width must be > 0");
 
-  req(common_overlap_required_fraction >= 0.0f &&
+  // 0 passes no frame footprint at all (the coverage step refuses it).
+  req(common_overlap_required_fraction > 0.0f &&
           common_overlap_required_fraction <= 1.0f,
-      "common_overlap_required_fraction must be in [0, 1]");
+      "common_overlap_required_fraction must be in (0, 1]");
 }
 
 void StaticDefectMapConfig::validate(const std::string &p) const {
@@ -1880,6 +1886,23 @@ void Config::validate() const {
   if (data.color_mode != "OSC" && data.color_mode != "MONO" &&
       data.color_mode != "RGB") {
     throw ValidationError("data.color_mode must be OSC, MONO, or RGB");
+  }
+  {
+    // Empty, auto and the legacy NONE leave the pattern to the FITS header;
+    // anything else must name a pattern (a typo used to act like auto).
+    std::string bp = data.bayer_pattern;
+    bp.erase(0, bp.find_first_not_of(" \t"));
+    bp.erase(bp.find_last_not_of(" \t") + 1);
+    std::transform(bp.begin(), bp.end(), bp.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    if (!bp.empty() && bp != "AUTO" && bp != "NONE" &&
+        string_to_bayer_pattern(bp) == BayerPattern::UNKNOWN) {
+      throw ValidationError(
+          "data.bayer_pattern must be auto, RGGB, BGGR, GRBG or GBRG");
+    }
+  }
+  if (astrometry.search_radius < 1 || astrometry.search_radius > 360) {
+    throw ValidationError("astrometry.search_radius must be in [1, 360]");
   }
 
   if (linearity.max_frames < 1) {
@@ -2140,6 +2163,10 @@ void Config::validate() const {
   if (luma_denoise.wavelet.threshold_scale <= 0.0f) {
     throw ValidationError("luma_denoise.wavelet.threshold_scale must be > 0");
   }
+  if (!(luma_denoise.wavelet.boost >= 0.0f) ||
+      !std::isfinite(luma_denoise.wavelet.boost)) {
+    throw ValidationError("luma_denoise.wavelet.boost must be >= 0");
+  }
   if (luma_denoise.wavelet.soft_k <= 0.0f) {
     throw ValidationError("luma_denoise.wavelet.soft_k must be > 0");
   {
@@ -2343,6 +2370,9 @@ void Config::validate() const {
   if (bge.fit.robust_loss != "huber" && bge.fit.robust_loss != "tukey") {
     throw ValidationError("bge.fit.robust_loss must be 'huber' or 'tukey'");
   }
+  if (bge.fit.polynomial_order != 2 && bge.fit.polynomial_order != 3) {
+    throw ValidationError("bge.fit.polynomial_order must be 2 or 3");
+  }
   if (bge.fit.rbf_phi != "thinplate" && bge.fit.rbf_phi != "multiquadric" &&
       bge.fit.rbf_phi != "gaussian") {
     throw ValidationError(
@@ -2537,228 +2567,12 @@ void Config::validate() const {
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
 std::string get_schema_json() {
-  for (const fs::path &candidate : {
-           fs::path("tile_compile.schema.json"),
-           fs::path("tile_compile_cpp") / "tile_compile.schema.json",
-           fs::path("..") / "tile_compile.schema.json",
-           fs::path("..") / "tile_compile_cpp" / "tile_compile.schema.json",
-       }) {
-    std::error_code ec;
-    if (!fs::exists(candidate, ec) || ec) {
-      continue;
-    }
-    std::ifstream in(candidate);
-    if (!in) {
-      continue;
-    }
-    std::ostringstream buffer;
-    buffer << in.rdbuf();
-    const std::string text = buffer.str();
-    if (!text.empty()) {
-      return text;
-    }
-  }
-
-  return R"({
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "tile_compile v3 config",
-  "type": "object",
-  "properties": {
-    "output": { "type":"object",
-      "properties": { "registered_dir":{"type":"string"},
-                      "write_registered_frames":{"type":"boolean"} } },
-    "data": { "type":"object",
-      "properties": { "image_width":{"type":"integer","minimum":0},
-                      "image_height":{"type":"integer","minimum":0},
-                      "color_mode":{"type":"string","enum":["OSC","MONO","RGB"]},
-                      "bayer_pattern":{"type":"string"} } },
-    "linearity": { "type":"object",
-      "properties": { "enabled":{"type":"boolean"},
-                      "max_frames":{"type":"integer","minimum":1},
-                      "min_overall_linearity":{"type":"number","minimum":0,"maximum":1},
-                      "strictness":{"type":"string","enum":["strict","moderate","permissive"]} } },
-    "calibration": { "type":"object",
-      "properties": { "use_bias":{"type":"boolean"}, "use_dark":{"type":"boolean"}, "use_flat":{"type":"boolean"},
-                      "bias_use_master":{"type":"boolean"}, "dark_use_master":{"type":"boolean"}, "dark_already_bias_corrected":{"type":"boolean"}, "flat_use_master":{"type":"boolean"},
-                      "dark_auto_select":{"type":"boolean"},
-                      "dark_match_exposure_tolerance_percent":{"type":"number","minimum":0},
-                      "dark_match_use_temp":{"type":"boolean"},
-                      "dark_match_temp_tolerance_c":{"type":"number","minimum":0},
-                      "bias_dir":{"type":"string"}, "darks_dir":{"type":"string"}, "flats_dir":{"type":"string"},
-                      "bias_master":{"type":"string"}, "dark_master":{"type":"string"}, "flat_master":{"type":"string"},
-                      "pattern":{"type":"string"},
-                      "sensor_pattern":{"type":"object","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "segments":{"type":"integer","minimum":1,"maximum":64,"default":3},
-                        "min_frames_per_segment":{"type":"integer","minimum":8,"default":60},
-                        "smooth_px":{"type":"number","minimum":4,"maximum":512,"default":30},
-                        "object_sigma":{"type":"number","exclusiveMinimum":0,"default":5},
-                        "star_radius_px":{"type":"number","exclusiveMinimum":0,"default":3},
-                        "max_shift_density":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":0.5,"default":0.4},
-                        "min_gain":{"type":"number","minimum":1,"default":5}}} } },
-    "normalization": { "type":"object",
-      "properties": { "enabled":{"type":"boolean"},
-                      "mode":{"type":"string","enum":["background","median"]},
-                      "per_channel":{"type":"boolean"},
-                      "photometric_scale":{"type":"string","enum":["ensemble_star_flux","exposure_ratio"]} } },
-    "registration": { "type":"object",
-      "properties": { "engine":{"type":"string","enum":["triangle_star_matching","star_similarity","hybrid_phase_ecc","robust_phase_ecc"]},
-                      "transform_model":{"type":"string","enum":["similarity","affine"]},
-                      "enable_star_pair_fallback":{"type":"boolean"},
-                      "allow_rotation":{"type":"boolean"},
-                      "star_topk":{"type":"integer","minimum":3},
-                      "star_min_inliers":{"type":"integer","minimum":2},
-                      "star_inlier_tol_px":{"type":"number","exclusiveMinimum":0},
-                      "star_dist_bin_px":{"type":"number","exclusiveMinimum":0},
-                      "reject_outliers":{"type":"boolean"},
-                      "reject_cc_min_abs":{"type":"number","minimum":0,"maximum":1},
-                      "reject_shift_px_min":{"type":"number","minimum":0},
-                      "model_prediction_max_residual_px":{"type":"number","minimum":0},
-                      "reject_shift_median_multiplier":{"type":"number","exclusiveMinimum":0},
-                      "reject_scale_min":{"type":"number","exclusiveMinimum":0},
-                      "reject_scale_max":{"type":"number","exclusiveMinimum":0},
-                      "max_blind_chain_depth":{"type":"integer","minimum":0,"maximum":100},
-                      "blind_chain_strong_anchor_cc":{"type":"number","minimum":0.01,"maximum":0.5},
-                      "use_astrometry":{"type":"boolean"},
-                      "enable_local_background_subtraction":{"type":"boolean"},
-                      "star_shift_radius_px":{"type":"number","minimum":10,"maximum":2000},
-                      "debayer_first":{"type":"boolean","default":true} } },
-    "dithering": { "type":"object",
-      "properties": { "enabled":{"type":"boolean"},
-                      "min_shift_px":{"type":"number","minimum":0} } },
-    "chroma_denoise": { "type":"object",
-      "properties": { "enabled":{"type":"boolean"},
-                      "color_space":{"type":"string","enum":["ycbcr_linear","opponent_linear"]},
-                      "preserve_luminance":{"type":"string","enum":["color_space","hms_profile"]},
-                      "excess_from_pre_denoise":{"type":"boolean"},
-                      "apply_stage":{"type":"string","enum":["post_stack_linear","post_pcc"]},
-                      "protect_luma":{"type":"boolean"},
-                      "luma_guard_strength":{"type":"number","minimum":0,"maximum":1},
-                      "star_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "threshold_sigma":{"type":"number","exclusiveMinimum":0},
-                        "dilate_px":{"type":"integer","minimum":0,"maximum":100}}},
-                      "structure_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "gradient_percentile":{"type":"number","minimum":0,"maximum":100}}},
-                      "chroma_wavelet":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "levels":{"type":"integer","minimum":1,"maximum":8},
-                        "threshold_scale":{"type":"number","exclusiveMinimum":0},
-                        "soft_k":{"type":"number","exclusiveMinimum":0}}},
-                      "chroma_bilateral":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "sigma_spatial":{"type":"number","exclusiveMinimum":0,"maximum":64},
-                        "sigma_range":{"type":"number","exclusiveMinimum":0,"maximum":20}}},
-                      "blend":{"type":"object","properties":{
-                        "mode":{"type":"string","enum":["chroma_only"]},
-                        "amount":{"type":"number","minimum":0,"maximum":1}}},
-                      "extended_source_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "luma_sigma":{"type":"number","minimum":1.0,"maximum":5.0},
-                        "dilate_px":{"type":"integer","minimum":0,"maximum":100}}} } },
-    "luma_denoise": { "type":"object",
-      "description": "Luminance noise reduction on the post-stack linear RGB, before BGE/PCC/HMS. Off by default (opt-in): the CFA-forward-drizzle pipeline has no luma denoise stage of its own; chroma_denoise only ever touches chroma. A multi-level wavelet soft-threshold denoise on the derived luma, reconstructed by adding the same smooth per-pixel brightness delta to R, G and B, which preserves every channel DIFFERENCE (chroma) exactly while only brightness moves -- avoiding the noise amplification a per-channel RATIO reconstruction causes in faint or partially-protected regions.",
-      "properties": { "enabled":{"type":"boolean","default":false},
-                      "luma_guard_strength":{"type":"number","minimum":0,"maximum":1},
-                      "blend_amount":{"type":"number","minimum":0,"maximum":1},
-                      "star_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "threshold_sigma":{"type":"number","exclusiveMinimum":0},
-                        "dilate_px":{"type":"integer","minimum":0,"maximum":100},
-                        "local_background_px":{"type":"integer","minimum":0,"maximum":256,"default":0}}},
-                      "structure_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "gradient_percentile":{"type":"number","minimum":0,"maximum":100}}},
-                      "extended_source_protection":{"type":"object","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "luma_sigma":{"type":"number","minimum":1,"maximum":5},
-                        "dilate_px":{"type":"integer","minimum":0,"maximum":100}}},
-                      "wavelet":{"type":"object","properties":{
-                        "enabled":{"type":"boolean"},
-                        "levels":{"type":"integer","minimum":1,"maximum":8},
-                        "threshold_scale":{"type":"number","exclusiveMinimum":0},
-                        "soft_k":{"type":"number","exclusiveMinimum":0},
-                        "local_noise":{"type":"boolean","default":false},
-                        "noise_source":{"type":"string","enum":["global","image","effective_support"],"default":"effective_support"}}},
-                      "bilateral":{"type":"object","description":"Edge-preserving spatial smoothing applied after the wavelet stage. The wavelet reconstruction always adds back its coarsest approximation level unmodified, which still carries real background noise no amount of wavelet levels/threshold_scale removes; bilateral targets that residual directly. Off by default.","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "sigma_spatial":{"type":"number","exclusiveMinimum":0,"maximum":64},
-                        "sigma_range":{"type":"number","exclusiveMinimum":0,"maximum":20,"description":"Multiplier of the measured unprotected background luma sigma."}}} } },
-    "global_metrics": { "type":"object",
-      "properties": { "adaptive_weights":{"type":"boolean"},
-                      "weight_exponent_scale":{"type":"number","exclusiveMinimum":0,"description":"Exponent scale k for G_f = exp(k * Q_f). k=1.0 (default) is standard, k>1 increases differentiation between good/bad frames."},
-                      "noise_variance_weighting":{"type":"string","enum":["capped","full","off"],"default":"capped","description":"Multiplies each frame's global quality weight by its inverse noise variance in normalized units, (median sigma / sigma_f)^2, measured on the photometrically scaled cache. capped (default) only lowers frames noisier than the median, such as frames through thin cloud that the photometric scale brought up; full also raises quieter frames; off keeps the plain quality index."},
-                      "weights":{"type":"object","properties":{"background":{"type":"number","minimum":0,"maximum":1},"noise":{"type":"number","minimum":0,"maximum":1},"gradient":{"type":"number","minimum":0,"maximum":1},"fwhm":{"type":"number","minimum":0,"maximum":1},"roundness":{"type":"number","minimum":0,"maximum":1},"star_count":{"type":"number","minimum":0,"maximum":1}}},
-                      "clamp":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2} } },
-    "reconstruction": { "type":"object", "description":"Single-method CFA-forward-drizzle + multiband reconstruction contract (plan sections 6.1-6.3). Parsed and validated in M0; consumed from M2 onward.",
-      "properties": {
-        "delete_source_cache_after_run":{"type":"boolean","default":false,"description":"Delete the normalized CFA source cache and source quality maps after a fully committed final image. Default false. Setting it true frees disk immediately but DISABLES resume-reconstruction for this run (a later resume would have to re-normalize every frame); the run report announces this as resume_reconstruction_disabled."},
-        "common_overlap_required_fraction":{"type":"number","minimum":0,"maximum":1,"default":1.0,"description":"Fraction of accepted dense frame footprints defining the analysis region, independent of sparse CFA support; (0,1], default 1."},
-        "diagnostics":{"type":"object","properties":{"level":{"type":"string","enum":["summary","full"],"default":"summary"}}},
-        "drizzle":{"type":"object","properties":{"internal_scale":{"type":"integer","enum":[1,2],"default":2},"output_scale":{"type":"integer","enum":[1],"default":1},"kernel":{"type":"string","enum":["square"],"default":"square"},"pixfrac":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.8},"robust_passes":{"type":"integer","minimum":1,"maximum":6,"default":2},"min_clip_contributors":{"type":"integer","minimum":2,"default":5},"full_frame_estimator":{"type":"boolean","default":false},"chunk_rows":{"type":"integer","minimum":0,"default":0,"description":"Target stripe rows; 0 selects at most 256 rows within the memory budget. Explicit values exceeding the budget fail closed."},"chunk_halo_rows":{"type":"integer","minimum":-1,"default":-1,"description":"Compatibility field (-1 auto, >=0 explicit). Exact source-footprint enumeration completes each target stripe without an output halo; the CPU Uniform/coverage path does not duplicate halo rows."},"memory_budget_mb":{"type":"integer","minimum":0,"default":0,"description":"Phase allocation budget in MiB, including retained masks/output, one source plus transient load copy and stripe scratch. 0 inherits runtime_limits.memory_budget (library default 512 MiB). Available host/cgroup headroom may reduce it. Fails before allocation if one row does not fit."}}},
-        "clipping":{"type":"object","properties":{"clip_sigma_low":{"type":"number","exclusiveMinimum":0,"default":3.0},"clip_sigma_high":{"type":"number","exclusiveMinimum":0,"default":3.0},"shared_frame_rejection":{"type":"boolean","default":false,"description":"Off by default. The CFA forward-drizzle kernel clips per (pixel, color channel) independently, since R/G/B come from different native Bayer sub-pixel positions; in faint regions this makes the surviving frame set an effectively independent coin-flip per channel, producing anti-correlated per-pixel color noise. When true, a frame is rejected for ALL channels at a pixel only if shared_frame_rejection_consensus or more of the channels that had a candidate from it flag it as an outlier (per-channel values/weights/geometry are untouched). Runs on both the CPU and CUDA backends."},"shared_frame_rejection_consensus":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.5,"description":"Fraction of channels that must flag a frame as an outlier before shared_frame_rejection drops it for all of them. 0.5 = majority."},"bimodal_veto":{"type":"boolean","default":false,"description":"Off by default. After the asymmetric median/MAD clip pass converges, checks the accepted set for a coherent second population (e.g. a subset of frames with a small but real registration/tracking offset at this exact pixel) that the ordinary bound alone did not separate from the majority -- likelier with wide clip_sigma_low/high, which are deliberately loosened to preserve genuine signal variance. If the largest gap between consecutive accepted values exceeds bimodal_veto_gap_sigma times the pass's own MAD and splits off a minority side of at least 2 candidates holding less than half the accepted weight, that minority is dropped. Runs on both the CPU and CUDA backends."},"bimodal_veto_gap_sigma":{"type":"number","exclusiveMinimum":0,"default":2.5,"description":"Multiple of the clip pass's MAD the largest accepted-value gap must exceed before bimodal_veto treats the split as a coherent second population rather than ordinary spread. Lower values fire more readily."}}},
-        "coverage_gate":{"type":"object","properties":{"min_frames":{"type":"integer","minimum":2,"default":2},"min_supported_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.995},"min_channel_n_eff_floor":{"type":"number","minimum":1,"default":3.0},"min_channel_n_eff_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.15},"min_analysis_pixels":{"type":"integer","minimum":1,"default":1024},"max_internal_hole_area_px":{"type":"integer","minimum":0,"default":0}}},
-        "quality":{"type":"object","properties":{"pyramid":{"type":"object","properties":{"scales":{"type":"integer","minimum":1,"maximum":8,"default":4,"description":"Number of Source Quality Map pyramid levels."},"base_window_px":{"type":"integer","minimum":1,"default":4,"description":"Base local window size in pixels for Source Quality Map statistics."},"sharpness_weight":{"type":"number","minimum":0,"default":0.6,"description":"Weight of the local sharpness term in the Source Quality Map score; sharpness_weight+snr_weight must be > 0."},"snr_weight":{"type":"number","minimum":0,"default":0.4,"description":"Weight of the local signal-to-noise term in the Source Quality Map score."},"score_scale":{"type":"number","exclusiveMinimum":0,"default":1.8,"description":"Scaling factor applied to the combined Source Quality Map score."},"artifact_sigma":{"type":"number","exclusiveMinimum":0,"default":3.0,"description":"Sigma threshold above which a Source Quality Map region counts as artifact."},"max_artifact_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.25,"description":"Maximum tolerated artifact fraction in the Source Quality Map."}}}}},
-        "multiband":{"type":"object","properties":{"enabled":{"type":"boolean","default":true},"levels":{"type":"integer","minimum":1,"maximum":4,"default":3},"alpha_cap":{"type":"number","minimum":0,"maximum":1,"default":1.0},"fine_quality_exponent":{"type":"number","minimum":0,"default":4.0},"medium_quality_exponent":{"type":"number","minimum":0,"default":2.0},"min_quality_separation":{"type":"number","minimum":0,"maximum":1,"default":0.05},"full_quality_separation":{"type":"number","minimum":0,"maximum":1,"default":0.20},"min_effective_samples":{"type":"number","minimum":1,"default":8.0},"full_effective_samples":{"type":"number","minimum":1,"default":24.0}}} } },
-    "hypermetric_stretch": { "type":"object",
-      "properties": { "enabled":{"type":"boolean"},
-                      "require_successful_pcc":{"type":"boolean"},
-                      "mode":{"type":"string","enum":["ready_to_use","scientific"]},
-                      "sensor_profile":{"type":"string"},
-                      "fallback_profile":{"type":"string"},
-                      "adaptive_anchor":{"type":"boolean"},
-                      "params_from_pre_denoise":{"type":"boolean"},
-                      "target_bg":{"type":"number","minimum":0.05,"maximum":0.50},
-                      "protect_b":{"type":"number","minimum":0.1},
-                      "convergence_power":{"type":"number","minimum":1.0,"maximum":10.0},
-                      "log_d_mode":{"type":"string","enum":["auto","fixed"]},
-                      "fixed_log_d":{"type":"number","minimum":0,"maximum":7},
-                      "color_strategy":{"type":"string","enum":["auto","fixed"]},
-                      "fixed_color_strategy":{"type":"number","minimum":-1,"maximum":1},
-                      "color_grip":{"type":"number","minimum":0,"maximum":1},
-                      "shadow_convergence":{"type":"number","minimum":0},
-                      "linear_expansion":{"type":"number","minimum":0,"maximum":1},
-                      "highlight_ceiling_percentile":{"type":"number","minimum":90,"maximum":100},
-                      "local_contrast":{"type":"object","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "radius_px":{"type":"number","exclusiveMinimum":0,"maximum":256},
-                        "strength":{"type":"number","minimum":0,"maximum":3},
-                        "local_noise_shrink":{"type":"boolean","default":false},
-                        "detail_noise_k":{"type":"number","exclusiveMinimum":0,"maximum":10,"default":1.0},
-                        "protect_highlights":{"type":"boolean","default":true}}},
-                      "color_cast_correction":{"type":"object","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "max_amount":{"type":"number","exclusiveMinimum":0,"maximum":1},
-                        "target_ratio":{"type":"number","exclusiveMinimum":0.5,"maximum":1.5},
-                        "min_excess":{"type":"number","minimum":1,"maximum":2},
-                        "object_sigma":{"type":"number","exclusiveMinimum":0,"maximum":50},
-                        "brightness_bins":{"type":"integer","minimum":1,"maximum":32},
-                        "neutralize_sky":{"type":"boolean","default":false}}},
-                      "write_channels":{"type":"boolean"},
-                      "output_rgb":{"type":"string"} } },
-    "stacking": { "type":"object",
-      "properties": { "per_frame_cosmetic_correction":{"type":"boolean"},
-                      "per_frame_cosmetic_correction_sigma":{"type":"number","exclusiveMinimum":0},
-                      "static_defect_map":{"type":"object","properties":{
-                        "enabled":{"type":"boolean","default":false},
-                        "sigma_threshold":{"type":"number","exclusiveMinimum":0,"default":3.8},
-                        "min_presence_fraction":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.6},
-                        "isolation_ratio_min":{"type":"number","minimum":1,"default":4.0},
-                        "isolation_ratio_slow_drift":{"type":"number","minimum":1,"default":8.0},
-                        "min_drift_px":{"type":"number","exclusiveMinimum":0,"default":2.0},
-                        "min_frames":{"type":"integer","minimum":3,"default":8},
-                        "max_probe_frames":{"type":"integer","minimum":3,"maximum":255,"default":32},
-                        "max_defect_fraction":{"type":"number","exclusiveMinimum":0,"maximum":0.25,"default":0.005},
-                        "max_defect_density":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.25},
-                        "correct_cold":{"type":"boolean","default":true}}} } },
-    "runtime_limits": { "type":"object",
-      "properties": { "hard_abort_hours":{"type":"number","exclusiveMinimum":0},
-                      "parallel_workers":{"type":"integer","minimum":1},
-                      "memory_budget":{"type":"integer","minimum":1},
-                      "acceleration_backend":{"type":"string","enum":["auto","cpu","opencv_cuda","opencv_opencl","opencl","cuda"],"description":"Acceleration backend for PREWARP and FORWARD_DRIZZLE."} } }
-  }
-})";
+  // tile_compile.schema.json, embedded by CMake at build time, so the
+  // schema the CLI hands out can never lag behind the file (it did, when this
+  // was a hand-kept copy and a file looked up relative to the working dir).
+  return std::string(
+      reinterpret_cast<const char *>(generated::kSchemaJson),
+      generated::kSchemaJsonSize);
 }
 
 } // namespace tile_compile::config

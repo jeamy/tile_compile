@@ -86,3 +86,20 @@ test("no parameter text names a path of one machine", () => {
       if (key.startsWith("param.") && /\/(home|media)\/\w/.test(String(value))) local.push(`${lang}: ${key}`);
   assert.deepEqual(local, []);
 });
+
+test("a default named in a schema description is the schema default", () => {
+  const wrong = [];
+  for (const [path, node] of leaves) {
+    if (!("default" in node) || typeof node.description !== "string") continue;
+    for (const m of node.description.matchAll(/Default:\s*(.+?)(?:\.\s|\.?$)/g))
+      if (!statedMatches(m[1], node.default) && !statedMatches(m[1].split(", ")[0], node.default))
+        wrong.push(`${path} says "${m[1]}", default ${JSON.stringify(node.default)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("no schema description names a path of one machine", () => {
+  const local = [...leaves].filter(([, node]) => /\/(home|media)\/\w/.test(String(node.description || "")))
+    .map(([path]) => path);
+  assert.deepEqual(local, []);
+});

@@ -851,12 +851,9 @@ bool run_scan_input_calibration(
             "Calibration dark: no dark frames matched light GAIN and exposure, using all darks as fallback",
             log_file);
         selected_dark_inputs = all_darks;
-      } else if (selected_dark_inputs.empty()) {
-        out.artifact["steps"]["dark"]["selection"] = dark_selection;
-        error_out =
-            "Calibration dark rejected: no dark frames found in darks_dir";
-        return false;
       }
+      // No dark in darks_dir at all: resolve_calibration_master below decides,
+      // like for bias and flat (dark_master as fallback, otherwise an error).
       if (dark_selection.value("used_all_candidates", false) &&
           dark_selection.contains("fallback_reason")) {
         emitter.warning(
@@ -1300,9 +1297,11 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
                                      ? BayerPattern::UNKNOWN
                                      : string_to_bayer_pattern(
                                            cfg.data.bayer_pattern);
+  // Only an OSC config without any Bayer pattern counts as "unset". An explicit
+  // pattern (GBRG included: it was the default once) is the user's fallback,
+  // and `auto` is refused below rather than guessed.
   const bool cfg_looks_like_default_osc =
-      (cfg.data.color_mode == "OSC" &&
-       (cfg.data.bayer_pattern.empty() || cfg.data.bayer_pattern == "GBRG"));
+      (cfg.data.color_mode == "OSC" && cfg.data.bayer_pattern.empty());
 
   if (!header_has_color_hint && cfg_color_mode_valid) {
     // For hint-less FITS, avoid forcing OSC from implicit defaults.

@@ -481,8 +481,9 @@ struct ReconstructionClippingConfig {
   // VALUES are never compared against each other -- R and B sample
   // physically different sub-pixel positions, so there is no shared value
   // to test), but a frame is only actually dropped if
-  // shared_frame_rejection_consensus or more of the channels that had a
-  // candidate from it flagged it as an outlier. This targets exactly the
+  // more than shared_frame_rejection_consensus of the channels that had a
+  // candidate from it flagged it as an outlier (a strict comparison; at
+  // least two such channels). This targets exactly the
   // failure mode above (independent per-channel noise in the survivor
   // *set*) without touching per-channel weights, footprints, sample
   // counts, or geometry -- so point-source (star) sharpness is
@@ -499,8 +500,8 @@ struct ReconstructionClippingConfig {
   // shared_frame_rejection_consensus = 1.0, where the vote is a no-op).
   bool shared_frame_rejection = false;
   // Fraction (0,1] of the channels that had a candidate from a given frame
-  // at a given pixel that must flag it as an outlier before it is rejected
-  // for ALL of those channels. 0.5 = majority. Lower values reject more
+  // at a given pixel that must be exceeded by the share flagging it as an
+  // outlier before it is rejected for ALL of those channels. 0.5 = majority. Lower values reject more
   // aggressively (closer to "any channel objects" = union); higher values
   // reject more conservatively (closer to "every channel must agree").
   float shared_frame_rejection_consensus = 0.5f;

@@ -11,6 +11,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <sstream>
+#include <string>
 
 namespace tile_compile::reconstruction {
 namespace {
@@ -405,17 +407,20 @@ MultibandValidationResult select_reconstruction_candidate(
              static_cast<int>(seam_edge.size()), "seam not measurable");
 
   const int nstar = mb_cmp.candidate.star_count;
+  // The reasons name the configured limits, not the defaults.
+  const std::string tail_why = "fewer than " +
+      std::to_string(cfg.min_stars_p90_tail_elongation) + " matched stars";
   const bool tail_count_ok =
       nstar >= cfg.min_stars_p90_tail_elongation &&
       raw_cmp.candidate.star_count >= cfg.min_stars_p90_tail_elongation;
   fill_field(r.raw.tail, raw_cmp.candidate.tail11_abs_median, tail_count_ok,
-             raw_cmp.candidate.star_count, "fewer than 30 matched stars");
+             raw_cmp.candidate.star_count, tail_why.c_str());
   fill_field(r.multiband.tail, mb_cmp.candidate.tail11_abs_median, tail_count_ok,
-             nstar, "fewer than 30 matched stars");
+             nstar, tail_why.c_str());
   fill_field(r.raw.elongation, raw_cmp.candidate.elongation_median, tail_count_ok,
-             raw_cmp.candidate.star_count, "fewer than 30 matched stars");
+             raw_cmp.candidate.star_count, tail_why.c_str());
   fill_field(r.multiband.elongation, mb_cmp.candidate.elongation_median, tail_count_ok,
-             nstar, "fewer than 30 matched stars");
+             nstar, tail_why.c_str());
 
   // --- per-star FWHM (new in plan 15): compare raw vs multiband on the SAME
   //     effective-star subset so the populations match. ----------------------
@@ -455,7 +460,9 @@ MultibandValidationResult select_reconstruction_candidate(
   std::vector<double> fr_sorted = fwhm_r, fm_sorted = fwhm_m;
   std::sort(fr_sorted.begin(), fr_sorted.end());
   std::sort(fm_sorted.begin(), fm_sorted.end());
-  const char *p90_why = "fewer than 30 effective stars";
+  const std::string p90_why_s = "fewer than " +
+      std::to_string(cfg.min_stars_p90_tail_elongation) + " effective stars";
+  const char *p90_why = p90_why_s.c_str();
   fill_field(r.raw.p90_fwhm, percentile_sorted(fr_sorted, 0.90), p90_count_ok,
              fwhm_n, p90_why);
   fill_field(r.multiband.p90_fwhm, percentile_sorted(fm_sorted, 0.90),
@@ -498,6 +505,9 @@ MultibandValidationResult select_reconstruction_candidate(
   // --- 15.3.4 Multiband promotion (ALL must hold; N/A => no positive
   //     evidence => Raw stays) --------------------------------------------
   std::string mb_fail;
+  std::ostringstream fwhm_fail_os;
+  fwhm_fail_os << "median FWHM improvement below " << cfg.fwhm_ratio_max << "x raw";
+  const std::string fwhm_fail_msg = fwhm_fail_os.str();
   auto need = [&](bool applicable, bool pass, const char *na_msg,
                   const char *fail_msg) {
     if (!mb_fail.empty()) return;
@@ -511,7 +521,7 @@ MultibandValidationResult select_reconstruction_candidate(
        r.multiband.median_fwhm.value <=
            cfg.fwhm_ratio_max * r.raw.median_fwhm.value,
        "median FWHM not applicable (no positive multiband evidence)",
-       "median FWHM improvement below 0.95x raw");
+       fwhm_fail_msg.c_str());
   need(r.multiband.p90_fwhm.applicable,
        r.multiband.p90_fwhm.value <=
            cfg.p90_fwhm_ratio_max * r.raw.p90_fwhm.value,

@@ -815,7 +815,11 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     for (const [key, value] of Object.entries(op.params)) {
       const row = document.createElement("label");
       row.className = "live-image-viewer__operation-editor-row";
-      const title = document.createElement("span"); title.textContent = key;
+      const title = document.createElement("span");
+      title.textContent = t(`liveImage.param.${op.type}.${key}.label`, key);
+      const helpKey = `liveImage.param.${op.type}.${key}.help`;
+      const help = t(helpKey, "");  // t() answers a missing key with the key itself
+      if (help && help !== helpKey) row.title = help;
       const input = document.createElement(typeof value === "string" ? "select" : "input");
       const valueEl = document.createElement("output");
       if (typeof value === "number") {
