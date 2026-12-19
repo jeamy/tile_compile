@@ -721,7 +721,7 @@ It needs at least `min_frames_per_segment` frames (60) and real motion of the
 sky on the sensor; guided sessions with little dither are left unchanged
 (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`). On the
 M31 reference session (645 x 10 s, DWARF II) it lowered the streak amplitude
-of the final image by 40 % and its noise by 35 %; on a Canon session of 30
+of the final image by 40 % and its sky noise by 11 %; on a Canon session of 30
 frames the gain test left the frames unchanged.
 
 ---

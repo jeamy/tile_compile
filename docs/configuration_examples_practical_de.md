@@ -733,7 +733,7 @@ Es braucht mindestens `min_frames_per_segment` Frames (60) und echte Bewegung
 des Himmels auf dem Sensor; geführte Sitzungen mit wenig Dithering bleiben
 unverändert (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`).
 Auf der M31-Referenzsitzung (645 x 10 s, DWARF II) senkte es die
-Streifenamplitude des fertigen Bildes um 40 % und sein Rauschen um 35 %; auf
+Streifenamplitude des fertigen Bildes um 40 % und sein Himmelsrauschen um 11 %; auf
 einer Canon-Sitzung mit 30 Frames ließ der Gewinntest die Frames unverändert.
 
 ---
