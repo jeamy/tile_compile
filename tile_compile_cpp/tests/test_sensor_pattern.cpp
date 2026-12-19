@@ -89,6 +89,7 @@ config::SensorPatternConfig test_config() {
   c.segments = 1;
   c.min_frames_per_segment = 16;
   c.smooth_px = 16.0f;
+  c.min_gain = 2.0f;  // the synthetic sessions reach gain ~4.7
   return c;
 }
 
@@ -105,6 +106,7 @@ TEST_CASE("sensor_pattern: segments split the session and respect the minimum") 
   CHECK(s[2].second == 645);
   CHECK(image::sensor_pattern_segments(100, c).size() == 1);
   CHECK(image::sensor_pattern_segments(59, c).empty());
+  CHECK(config::SensorPatternConfig{}.min_gain == 5.0f);
 }
 
 TEST_CASE("sensor_pattern: shift density counts frames near one position") {

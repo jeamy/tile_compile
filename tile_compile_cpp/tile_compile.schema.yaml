@@ -185,8 +185,8 @@ properties:
           min_gain:
             type: number
             minimum: 1
-            description: 'A segment is corrected only when the measured pattern variance is at least min_gain times the noise variance of the median itself (1.2533 * temporal sigma / sqrt(frames), squared); otherwise the correction would add more fixed noise than it removes (status skipped_low_gain). Default: 2.'
-            default: 2
+            description: 'A segment is corrected only when the measured pattern variance is at least min_gain times the noise variance of the median itself (1.2533 * temporal sigma / sqrt(frames), squared); otherwise the correction would add more fixed noise than it removes (status skipped_low_gain). Set from four sessions: M31 (gain 23) and M42 (6-7) improved, IC434 (2.8-3, fine nebulosity and little drift) got 3-6 % more noise, Canon (1.4) stayed unchanged. Default: 5.'
+            default: 5
   normalization:
     type: object
     properties:

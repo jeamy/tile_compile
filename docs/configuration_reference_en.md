@@ -311,7 +311,7 @@ source:
 | `object_sigma` | number | `5` | > 0 |
 | `star_radius_px` | number (sensor px) | `3` | > 0 |
 | `max_shift_density` | number | `0.4` | (0, 0.5) |
-| `min_gain` | number | `2` | >= 1 |
+| `min_gain` | number | `5` | >= 1 |
 
 **Purpose:** Removes the pattern that is fixed on the sensor, measured from the session's own lights, before registration. When the sky drifts slowly and mostly in one direction across the sensor (no real dithering, e.g. alt-az smart telescopes), such a pattern is not averaged away by the stack but smeared along the drift into streaks (walking noise). A master dark from few frames, taken on another day and at another temperature, matches it only in part and adds its own pixel noise.
 
@@ -320,7 +320,7 @@ source:
 1. **Motion test:** the offset of every frame relative to the segment's first one (phase correlation of a downscaled, high-passed luminance proxy against a key frame that follows the session: when the response falls below 0.3, e.g. under field rotation, the previous frame becomes the key; a frame below 0.1 counts as not moved). If one position holds more than `max_shift_density` of the frames within `star_radius_px`, stars would stay in the median: status `skipped_insufficient_motion`, the segment stays uncorrected.
 2. **Temporal median** per pixel of the unregistered frames, each frame's level per CFA parity plane removed first (row bands within `runtime_limits.memory_budget`).
 3. **Small scales only:** per parity plane, the median minus a 3-sigma clipped box mean of `smooth_px`; larger scales (vignetting, gradients) stay for BGE. **Masked to 0:** extended objects that the drift did not move out of the median (the scale of `4*smooth_px` above that of `20*smooth_px` by more than `object_sigma` robust sigma, dilated) and star residues (positive structures that survive a 3x3 median, > 5 sigma; single hot pixels do not survive it).
-4. **Gain test:** the median of N frames carries noise `1.2533 * temporal_sigma / sqrt(N)`, which becomes a new fixed pattern. The segment is corrected only when the measured pattern variance is at least `min_gain` times that noise variance; otherwise status `skipped_low_gain`.
+4. **Gain test:** the median of N frames carries noise `1.2533 * temporal_sigma / sqrt(N)`, which becomes a new fixed pattern. The segment is corrected only when the measured pattern variance is at least `min_gain` times that noise variance; otherwise status `skipped_low_gain`. The default 5 comes from four sessions: M31 (DWARF II, gain 23) and M42 (6–7) improved; IC434 (2.8–3.0; fine nebulosity, about 100 px of drift) came out with 3–6 % more noise and 4–7 % lower star S/N; a Canon session of 30 frames (1.4) stayed unchanged.
 
 The pattern of every corrected segment is subtracted from each of its calibrated frames (header `SNSRPAT = T`) and written as `artifacts/sensor_pattern_seg<N>.fits`; `artifacts/sensor_pattern.json` (also in the SCAN_INPUT event, `calibration.steps.sensor_pattern`) lists every segment with status, shift density and spread, temporal sigma, pattern and estimator sigma, gain and masked fractions. Overall status: `ok` (at least one segment corrected), `none_applied`, `skipped_insufficient_frames`; RGB input: `skipped_color_mode`.
 
@@ -2294,7 +2294,7 @@ The process shares code and algorithms with Tile-Compile but does not appear in 
 | `calibration.pattern` | string | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
 | `calibration.sensor_pattern.enabled` | boolean | `false` |
 | `calibration.sensor_pattern.segments`, `min_frames_per_segment` | integer | `3`, `60` |
-| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `2` |
+| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `5` |
 
 ### Quality and Stacking
 

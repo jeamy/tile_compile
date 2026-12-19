@@ -46,7 +46,7 @@ struct SensorPatternConfig {
   float object_sigma = 5.0f;         // extended-object mask threshold
   float star_radius_px = 3.0f;       // sensor px; motion test radius
   float max_shift_density = 0.4f;    // max share of frames within star_radius_px of one position
-  float min_gain = 2.0f;             // pattern variance / estimator noise variance
+  float min_gain = 5.0f;             // pattern variance / estimator noise variance
   bool operator==(const SensorPatternConfig &) const = default;
   // Throws ValidationError naming `prefix` (e.g. "calibration.sensor_pattern.").
   void validate(const std::string &prefix) const;

@@ -374,7 +374,7 @@ konfigurierte Quelle:
 | `object_sigma` | number | `5` | > 0 |
 | `star_radius_px` | number (Sensorpixel) | `3` | > 0 |
 | `max_shift_density` | number | `0.4` | (0, 0.5) |
-| `min_gain` | number | `2` | >= 1 |
+| `min_gain` | number | `5` | >= 1 |
 
 **Zweck:** Entfernt vor der Registrierung das auf dem Sensor feste Muster, gemessen aus den Lights der Sitzung selbst. Wandert der Himmel langsam und überwiegend in eine Richtung über den Sensor (kein echtes Dithering, z. B. Alt-Az-Smart-Teleskope), mittelt der Stack ein solches Muster nicht weg, sondern verschmiert es entlang der Drift zu Streifen (Walking Noise). Eine Master-Dark aus wenigen Frames, an einem anderen Tag und bei anderer Temperatur aufgenommen, trifft es nur zum Teil und bringt ihr eigenes Pixelrauschen mit.
 
@@ -383,7 +383,7 @@ konfigurierte Quelle:
 1. **Bewegungstest:** die Verschiebung jedes Frames relativ zum ersten des Abschnitts (Phasenkorrelation eines verkleinerten, hochpassgefilterten Luminanz-Proxys gegen einen mitlaufenden Schlüssel-Frame: fällt die Antwort unter 0,3, etwa bei Feldrotation, wird der vorige Frame zum Schlüssel; ein Frame unter 0,1 gilt als nicht bewegt). Liegen mehr als `max_shift_density` der Frames innerhalb von `star_radius_px` um eine Position, blieben Sterne im Median: Status `skipped_insufficient_motion`, der Abschnitt bleibt unkorrigiert.
 2. **Zeitlicher Median** je Pixel der nicht registrierten Frames, vorher das Niveau jedes Frames je CFA-Paritätsebene abgezogen (Zeilenbänder innerhalb `runtime_limits.memory_budget`).
 3. **Nur kleine Skalen:** je Paritätsebene der Median minus ein 3-Sigma-geclippter Boxmittelwert von `smooth_px`; größere Skalen (Vignettierung, Gradienten) bleiben für BGE. **Auf 0 maskiert:** ausgedehnte Objekte, die die Drift nicht aus dem Median geschoben hat (die Skala `4*smooth_px` über der Skala `20*smooth_px` um mehr als `object_sigma` robuste Sigma, dilatiert), und Sternreste (positive Strukturen, die einen 3x3-Median überstehen, > 5 Sigma; einzelne Hotpixel überstehen ihn nicht).
-4. **Gewinntest:** Der Median aus N Frames trägt das Rauschen `1.2533 * temporal_sigma / sqrt(N)`, das selbst zum festen Muster wird. Korrigiert wird nur, wenn die gemessene Mustervarianz mindestens `min_gain`-mal diese Rauschvarianz ist; sonst Status `skipped_low_gain`.
+4. **Gewinntest:** Der Median aus N Frames trägt das Rauschen `1.2533 * temporal_sigma / sqrt(N)`, das selbst zum festen Muster wird. Korrigiert wird nur, wenn die gemessene Mustervarianz mindestens `min_gain`-mal diese Rauschvarianz ist; sonst Status `skipped_low_gain`. Der Default 5 stammt aus vier Sitzungen: M31 (DWARF II, Gewinn 23) und M42 (6–7) wurden besser; IC434 (2,8–3,0; feine Nebelstruktur, etwa 100 px Drift) kam mit 3–6 % mehr Rauschen und 4–7 % weniger Sterne-S/N heraus; eine Canon-Sitzung mit 30 Frames (1,4) blieb unverändert.
 
 Das Muster jedes korrigierten Abschnitts wird von jedem seiner kalibrierten Frames abgezogen (Header `SNSRPAT = T`) und als `artifacts/sensor_pattern_seg<N>.fits` geschrieben; `artifacts/sensor_pattern.json` (auch im SCAN_INPUT-Ereignis, `calibration.steps.sensor_pattern`) nennt je Abschnitt Status, Verschiebungsdichte und -streuung, zeitliches Sigma, Muster- und Schätzer-Sigma, Gewinn und maskierte Anteile. Gesamtstatus: `ok` (mindestens ein Abschnitt korrigiert), `none_applied`, `skipped_insufficient_frames`; RGB-Eingabe: `skipped_color_mode`.
 
@@ -2726,7 +2726,7 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | `calibration.pattern` | string | `*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz` |
 | `calibration.sensor_pattern.enabled` | boolean | `false` |
 | `calibration.sensor_pattern.segments`, `min_frames_per_segment` | integer | `3`, `60` |
-| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `2` |
+| `calibration.sensor_pattern.smooth_px`, `object_sigma`, `star_radius_px`, `max_shift_density`, `min_gain` | number | `30`, `5`, `3`, `0.4`, `5` |
 
 ### Quality und Stacking
 

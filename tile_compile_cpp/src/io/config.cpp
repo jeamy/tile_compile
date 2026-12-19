@@ -2595,7 +2595,7 @@ std::string get_schema_json() {
                         "object_sigma":{"type":"number","exclusiveMinimum":0,"default":5},
                         "star_radius_px":{"type":"number","exclusiveMinimum":0,"default":3},
                         "max_shift_density":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":0.5,"default":0.4},
-                        "min_gain":{"type":"number","minimum":1,"default":2}}} } },
+                        "min_gain":{"type":"number","minimum":1,"default":5}}} } },
     "normalization": { "type":"object",
       "properties": { "enabled":{"type":"boolean"},
                       "mode":{"type":"string","enum":["background","median"]},
