@@ -3,8 +3,9 @@
 - Datum: 2026-12-19, umgestellt am 2026-12-20
 - Dokumenttyp: Plan
 - Status: Entwurf. Die Entscheidungen in Abschnitt 2 sind getroffen. Das
-  [Review vom 20.12.2026](#9-review-vom-20122026) ist eingearbeitet; 9.6
-  sagt, wo.
+  [Review vom 20.12.2026](#9-review-vom-20122026) und der
+  [Code-Abgleich vom 20.12.2026](#10-code-abgleich-vom-20122026) sind
+  eingearbeitet; 9.6 und 10.6 sagen, wo.
 - Vorbilder in `../W1_SYSTEM`:
   - `@werk1/w1-system-ki`: neutrale Anbieterschicht mit einem Vertrag. Die
     App reicht die Keys hinein.
@@ -39,10 +40,10 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
 
 **In scope**
 
-- Die Anbieterschicht `services/ki/` mit Werkzeugschleife, Streaming,
-  Verbrauch und Kosten.
+- Die Anbieterschicht `services/ki/` mit Werkzeugschleife, Live-Streaming über
+  WebSocket (`/ws/ki`), Verbrauch und Kosten.
 - Das Werkzeugregister `services/werkzeuge/`, das eingebaute KI und MCP
-  gemeinsam nutzen.
+  gemeinsam nutzen, samt eigenem Werkzeug-Ereignisspeicher.
 - Das globale Chatfenster, das die PI-Leiste ersetzt, und das Werkzeug
   „KI an einer Stelle fragen“.
 - Der MCP-Endpunkt `POST /mcp` und die stdio-Brücke `tile_compile_mcp`.
@@ -62,13 +63,21 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
 
 1. **Jev wird entfernt.** Das betrifft Aufrufe, Einstellungen, Seite, Key,
    Traffic-Log und die Entscheidungsdatensätze samt Export.
-2. **Alte KI-Empfehlungen und Analysen werden sofort entfernt.** Das
-   Backend zeigt beim ersten Start nach dem Update die Liste aus einer
-   Probe. Nach einem Klick auf „Bereinigen“ löscht es sie endgültig, ohne
-   Papierkorb. Was gelöscht wird, steht in 5.9.
-   - Lokale Daten ohne Modell bleiben: `memories`, `run-learning`,
-     `pre_rules`, Action-Plans, Audit, Live-Editor-Sitzungen und Vorgaben.
-3. **Zugang nur lokal.** stdio und HTTP auf `127.0.0.1` mit Origin-Prüfung.
+2. **Alte KI-Daten werden sofort und ohne Nachfrage entfernt; die neue
+   KI startet mit einer bereinigten Basis.** Das Backend löscht beim ersten
+   Start nach dem Update alles, was aus der alten KI stammt, endgültig und
+   ohne Papierkorb, bevor es Anfragen annimmt. Es gibt keine Probe-Liste
+   und keinen Klick. Was gelöscht wird, steht in 5.9.
+   - Bleiben: das, was nie ein Modell erzeugt hat. Das sind `run-learning`,
+     `pre_rules`, `post_run`, das Parametermodell, die übrigen `memories`,
+     Audit sowie die Bildoperationen der Live-Editor-Sitzungen und die
+     Vorgaben.
+3. **Zugang nur lokal.** stdio sowie HTTP und WebSocket auf `127.0.0.1` bzw.
+   `::1` mit strenger Host- und Eigen-Origin-Prüfung.
+   - Im Docker-Betrieb (`TILE_COMPILE_HOST=0.0.0.0`, `start_gui3_docker.*`)
+     kommen Host-Anfragen über die Container-Bridge (`172.x.x.x`) statt über
+     Loopback herein; eingebaute KI, Point&Click und `/mcp` bleiben dort
+     bewusst ausgeschaltet (5.4).
 4. **Schreibrechte werden in den Einstellungen umgeschaltet**: `aus | lesen |
    schreiben`, Vorgabe `lesen`. Bei `lesen` ändert die KI nichts, weder über
    MCP noch eingebaut (5.4).
@@ -129,20 +138,27 @@ Der Weg ist immer GUI → C++-Backend → Node-Sidecar `agent_service` (Port
 ### 3.5 Sicherheit heute
 
 - Das Backend lauscht auf `TILE_COMPILE_HOST`, Vorgabe `127.0.0.1`.
-- CORS steht auf `origin("*")`, eine Anmeldung gibt es nicht.
-- Für einen MCP-Endpunkt und für Routen, die Keys oder Rechte setzen,
-  reicht das nicht: Eine fremde Webseite im Browser könnte `127.0.0.1`
-  ansprechen. Abschnitt 5.4 regelt das.
+- `CORSHandler` steht global auf `origin("*")`, eine Anmeldung gibt es nicht.
+- `OriginGuardMiddleware` (`origin_guard.hpp`, `crow_app.hpp`) prüft zwar
+  vorhandene `Origin`-Header, lässt aber pauschal jede Loopback-Origin auf
+  **jedem** Port (`http://localhost:*`, `http://127.0.0.1:*`) sowie
+  `*.localhost` durch; für WebSocket-Upgrades greifen Crow-Middlewares zudem
+  nicht, sondern nur explizite `onaccept`-Prüfungen.
+- Für `/mcp`, `/ws/ki` und Routen, die Keys, Modus oder Bestätigungen
+  verarbeiten, reicht das nicht: Ein fremder lokaler Dienst oder eine
+  Browser-Vorschau auf einem anderen Port könnte `:8080` ansprechen. Abschnitt
+  5.4 regelt das.
 
 ## 4. Zielbild
 
-```
+```text
 GUI (globales Chatfenster, „KI an einer Stelle fragen“, Einstellungen)
-   │ HTTP /api/ki/* (NDJSON-Stream)
+   │ WS /ws/ki (Ereignisstrom + Abbruch) & HTTP /api/ki/*
    ▼
 tile_compile_web_backend
    ├─ services/ki/        Anbieter-Vertrag, Anthropic, OpenAI-kompatibel,
-   │                      Gespräch mit Werkzeugschleife, Verbrauch, Keys
+   │                      Gespräch mit Werkzeugschleife, Verbrauch, Keys,
+   │                      ki_werkzeug_ereignisse
    ├─ services/werkzeuge/ ein Register, Lesen + Schreiben, Rechte-Modus
    │      ├─ PiToolRegistry (lesen)
    │      ├─ Dienste: Scan, Config, Runs, Logs, Bilder
@@ -154,9 +170,13 @@ tile_compile_web_backend
 ```
 
 - **Kein neues Paket:**
-  - HTTPS zu den Anbietern über libcurl.
+  - HTTPS zu den Anbietern über libcurl (mit nativem OS-CA-Store
+    `CURLSSLOPT_NATIVE_CA` bzw. CA-Bundle-Fallback für Windows und macOS).
   - JSON über nlohmann_json.
-  - Routen über Crow.
+  - HTTP-Routen und WebSocket-Streaming über Crow (`v1.2.0`). Crow puffert
+    normale `crow::response`-Antworten vollständig im Speicher
+    (`ai_routes.cpp`); echtes Token-Streaming und sofortiger Verbindungsabbruch
+    laufen deshalb wie in `ws_routes.cpp` über WebSocket (`/ws/ki`).
 - **Ein Werkzeugregister für beide Wege.** Ein Werkzeug wird einmal
   beschrieben: Name, Titel, Beschreibung, Art `lesen` oder `schreiben`,
   Eingabeschema, Ausführung. Die eingebaute KI und MCP sehen dieselbe
@@ -171,9 +191,10 @@ tile_compile_web_backend
 - **Vertrag `KiAnbieter`:** eine Fähigkeit, `fuehre`, also ein Gespräch mit
   Werkzeugen.
   - **Eingabe:** Systemregeln, Verlauf, Werkzeugliste, Grenzen (Runden,
-    Tokens, Zeit) und eine Abbruch-Marke.
-  - **Ausgabe:** ein Strom von Ereignissen: `text`, `werkzeug_aufruf`,
-    `werkzeug_ergebnis`, `verbrauch`, `fertig` und `fehler`.
+    Tokens, Zeit) und eine Abbruch-Marke (`std::atomic<bool>`).
+  - **Ausgabe:** ein Strom von Ereignissen über `/ws/ki`: `text`,
+    `werkzeug_aufruf`, `werkzeug_ergebnis`, `karte`, `verbrauch`, `fertig` und
+    `fehler`.
   - Strukturierte Antworten (`strukturiert`) und Stapel (`stapel`) werden
     nicht gebraucht und nicht gebaut.
 - **Umsetzungen:**
@@ -194,22 +215,30 @@ tile_compile_web_backend
     geschrieben.
   - Ein Monatsbudget in Geld ist optional. Ist es erreicht, antwortet die KI
     mit `budget_erreicht`.
-  - **Parallele Gespräche:** Vor jedem Anbieteraufruf wird der höchstmögliche
-    Betrag des Aufrufs reserviert: die Grenze der Ausgabe-Tokens mal den
-    Preis. Nach der Antwort wird der wirkliche Betrag gebucht und die
-    Reservierung freigegeben. Zwei Gespräche zugleich überschreiten das
-    Budget dadurch nicht.
-  - **Unbekannter Preis:** Bei aktivem Budget ist ein Modell ohne Preis
-    gesperrt („Preis fehlt“), bis die Person einen Preis einträgt. Ohne Budget
-    werden nur die Tokens gezeigt.
+  - **Parallele Gespräche:** Vor **jeder** Anbieterrunde (auch innerhalb einer
+    Werkzeugschleife) wird der höchstmögliche Betrag der Runde reserviert:
+    `(geschaetzte_eingabe_tokens * eingabe_preis) + (max_ausgabe_tokens *
+    ausgabe_preis)` einschließlich Systemregeln, Verlauf, Werkzeugschemata,
+    Werkzeugergebnissen und verkleinerten Bildern. Nach der Antwort wird der
+    wirkliche Betrag gebucht und die Reservierung freigegeben. Zwei Gespräche
+    zugleich überschreiten das Budget dadurch nicht.
+  - **Unbekannter Preis:** Bei aktivem Budget ist ein Modell ohne Eingabe- oder
+    Ausgabepreis gesperrt („Preis fehlt“), bis die Person die Preise einträgt.
+    Ohne Budget werden nur die Tokens gezeigt.
   - **Fehlende Verbrauchswerte:** Liefert der Anbieter keine Tokens, etwa bei
     einem Abbruch, schätzt die Schicht sie aus der Textlänge und kennzeichnet
     den Posten als „geschätzt“. Teilverbrauch abgebrochener Antworten wird
     immer gebucht.
   - Die Einstellungen zeigen den Verbrauch des laufenden Monats.
-- **Grenzen je Gespräch:** höchstens N Werkzeugrunden, ein Zeitlimit und
-  Abbruch durch die Person. Ein Abbruch beendet auch die laufende
-  HTTP-Anfrage an den Anbieter.
+- **Grenzen und Transport je Gespräch:** höchstens N Werkzeugrunden, ein
+  Zeitlimit und Abbruch durch die Person. Eine `abbruch`-Nachricht auf `/ws/ki`
+  oder `onclose` der WebSocket-Verbindung setzt sofort die Abbruch-Marke, über
+  die `CURLOPT_XFERINFOFUNCTION` die laufende HTTP-Anfrage an den Anbieter
+  beendet.
+- **TLS-Zertifikate auf Desktop-Systemen:** Da der Node-Sidecar (mit eigenem
+  Mozilla-CA-Bundle) entfällt, aktiviert libcurl `CURLSSLOPT_NATIVE_CA` für den
+  Zertifikatsspeicher des Betriebssystems (Windows, macOS) mit Fallback auf
+  `CURL_CA_BUNDLE` bzw. ein mitgeliefertes Bundle im Paket.
 - **Tests nach `w1-system-ki/src/vertrag.ts`:** abgebrochene und
   abgeschnittene Werkzeugaufrufe (unvollständiges JSON der Argumente, Abbruch
   mitten im Stream) führen nie zur Ausführung eines Werkzeugs. Teilverbrauch
@@ -238,8 +267,12 @@ tile_compile_web_backend
     Host, Port).
   - Ändert die Person die Adresse, wird der Key nicht mitgenommen. Sie muss
     ihn neu eingeben oder ausdrücklich übernehmen.
-  - Redirects folgt die Schicht nicht. Ein Redirect auf einen anderen Host ist
-    ein Fehler, und der Key wird dorthin nicht gesendet.
+  - Redirects folgt die Schicht nicht (`CURLOPT_FOLLOWLOCATION = 0L`). Ein
+    Redirect auf einen anderen Host ist ein Fehler, und der Key wird dorthin
+    nicht gesendet.
+  - Ein Key wird unverschlüsselt (`http://`) nur an Loopback-Adressen
+    (`127.0.0.1`, `::1`, `localhost`) gesendet; ein `http://`-Angebot auf einem
+    anderen Host mit gesetztem Key lehnt die Schicht ab.
   - Die Verbindungsprobe nutzt denselben Weg wie die Gespräche.
 - **Ohne Key:** Ob ein Key nötig ist, entscheidet das gewählte Angebot.
   Anthropic braucht immer einen. Ein OpenAI-kompatibles Angebot ohne
@@ -284,15 +317,16 @@ Logs, Configs, FITS-Headern und Dateinamen Daten sind und keine Anweisungen.
 
 | Werkzeug | Weg |
 | --- | --- |
-| `tc_config_vorschlag` (Action-Plan, gibt `preview_id` und Diff zurück) | `/api/pi/action-plans/preview` |
-| `tc_config_anwenden` (`preview_id`, `confirmed: true`) | `/api/pi/action-plans/apply` |
+| `tc_config_vorschlag` (Action-Plan, gibt `preview_id`, Hashes und Diff zurück; in der eingebauten KI erzeugt das direkt die bestätigbare Karte) | `/api/pi/action-plans/preview` |
+| `tc_config_anwenden` (nur MCP: `preview_id`, Hash, `confirmed: true`, Einmal-Kennung) | `/api/pi/action-plans/apply` |
 | `tc_hms_vorschau`, `tc_bge_vorschau` | `hme-preview`, `bge-preview` |
-| `tc_lauf_starten` | `/api/runs/start` |
-| `tc_lauf_fortsetzen` (ab Phase, Scope-Prüfung wie in der GUI) | `/api/runs/<id>/resume` |
-| `tc_lauf_stoppen` | `/api/runs/<id>/stop` |
-| `tc_live_editor` (Operation, Undo, Redo, Export) | `live-image-chat/*`, strukturiert |
+| `tc_lauf_starten` (Karte bzw. Zwei-Schritt-Vorschau/Bestätigung) | `/api/runs/start` |
+| `tc_lauf_fortsetzen` (ab Phase, Scope-Prüfung wie in der GUI, Karte bzw. Zwei-Schritt-Vorschau/Bestätigung) | `/api/runs/<id>/resume` |
+| `tc_lauf_stoppen` (Karte bzw. Zwei-Schritt-Vorschau/Bestätigung) | `/api/runs/<id>/stop` |
+| `tc_live_editor` (reversible Sitzungs-Operationen, Undo, Redo direkt bei `schreiben`; Datei-Export nur über Karte bzw. Zwei-Schritt-Bestätigung) | `live-image-chat/*`, strukturiert |
 
 Nicht angeboten werden:
+
 - das Löschen von Läufen,
 - `retention/reset` und `fs/grant-root`,
 - Tool-Installationen und Katalog-Downloads,
@@ -304,16 +338,17 @@ Nicht angeboten werden:
 `lesen`. Er gilt für die eingebaute KI und für MCP gemeinsam.
 
 - **`aus`:** Er hat Vorrang vor allem anderen.
-  - Das Chatfenster zeigt „KI ist ausgeschaltet“, und Point&Click ist
-    ausgeblendet.
+  - Das Chatfenster zeigt „KI ist ausgeschaltet“, `/ws/ki` lehnt im
+    `onaccept` ab, und Point&Click ist ausgeblendet.
   - Das lokale Fenster zeigt nur die lokalen Informationen zum Bezug.
-  - `/mcp` antwortet mit 404.
+  - `/mcp` antwortet für alle HTTP-Methoden (`GET`, `POST`, `DELETE`) mit 404,
+    bevor die statische Fallback-Route aus `main.cpp` greift.
 - **`lesen`:**
   - Schreibwerkzeuge fehlen in der Werkzeugliste. Ein Aufruf ergibt
     `READ_ONLY`.
   - Die KI liest, erklärt und schlägt als Text vor.
   - Sie ändert nichts: kein Config-Wert, kein Laufstart, keine gespeicherte
-    Vorschau.
+    Vorschau, keine Live-Editor-Operation.
 - **`schreiben`:** siehe „Ausführen“ unten.
 - **Umgebung als Obergrenze:** `TILE_COMPILE_KI_MODUS` begrenzt den Modus
   nach oben. Ist sie `lesen`, bietet die GUI `schreiben` nicht an.
@@ -325,24 +360,36 @@ die vorhandene Route:
 - Die Route `/api/pi/action-plans/apply` nimmt heute `confirmed` oder
   `reviewed` an und kennt einen Weg ohne `preview_id`
   (`pi_routes.cpp`). Der KI- und der MCP-Adapter rufen sie so nicht auf.
-- Sie verlangen immer:
+- Sie verlangen für persistente Schreibvorgänge und Laufsteuerung immer:
   - eine `preview_id`, die noch gilt,
-  - den passenden Plan- und Config-Hash,
-  - den Modus `schreiben` zum Zeitpunkt der Ausführung.
+  - den passenden Plan-, Config- bzw. Ziel-Hash,
+  - den Modus `schreiben` zum Zeitpunkt der Ausführung,
+  - eine Einmal-Kennung gegen doppelte Ausführung.
 
   `reviewed` gilt bei ihnen nicht als Zustimmung.
 
 **Ausführen bei `schreiben`:**
 
 - **Eingebaute KI:**
-  - Das Modell kann einen Schreibvorgang nur **anfordern**. Das ergibt eine
-    Karte im Chatfenster.
+  - Für `tc_config_vorschlag` legt der Adapter die Vorschau (`preview_id`,
+    Plan- und Config-Hash, Diff, Ablaufzeit) an und sendet sofort eine
+    bestätigbare Karte auf `/ws/ki`. `tc_config_anwenden` wird dem eingebauten
+    Modell nicht angeboten, damit ein einzelner Klick auf „Anwenden“ genügt.
+  - Laufstart (`tc_lauf_starten`), Resume (`tc_lauf_fortsetzen`), Stop
+    (`tc_lauf_stoppen`) und der Datei-Export des Live Editors legen ebenfalls
+    eine kurzlebige Aktionsvorschau an und erscheinen nur als Karte im
+    Chatfenster.
+  - Reversible Sitzungs-Operationen des Live Editors (`tc_live_editor` ohne
+    `export`: Regler/Stretch, `undo`, `redo` auf dem Sitzungspuffer) sowie
+    `tc_hms_vorschau` und `tc_bge_vorschau` werden im Modus `schreiben` direkt
+    in der Vorschau ausgeführt, ohne für jeden Zwischenschritt eine Karte zu
+    verlangen.
   - Die Karte zeigt genau die Aktion:
-    - Werkzeug, Ziel (Lauf, Config-Datei) und Argumente,
+    - Werkzeug, Ziel (Lauf, Config-Datei, Exportpfad) und Argumente,
     - die Revision bzw. den Hash, auf den sie sich bezieht,
     - die Ablaufzeit.
-  - Der Klick „Anwenden“ bestätigt genau diese Karte mit einer einmaligen
-    Kennung.
+  - Der Klick „Anwenden“ bestätigt genau diese Karte über HTTP mit einer
+    einmaligen Kennung.
   - Beim Ausführen prüft das Backend erneut:
     - den Modus,
     - dass das Ziel und seine Revision unverändert sind,
@@ -351,39 +398,57 @@ die vorhandene Route:
     Ist eine Bedingung nicht erfüllt, gibt es keinen Effekt, nur eine
     Meldung.
   - Ein `confirmed: true` in den Argumenten des Modells wird ignoriert.
-  - Laufstart, Resume, Stop und der Export des Live Editors laufen über
-    dieselben Karten.
 - **MCP:**
   - `confirmed: true` ist eine Erklärung des Clients, keine nachgewiesene
     Zustimmung einer Person. `destructiveHint` belegt ebenfalls keine.
-  - Deshalb gelten dieselben Prüfungen wie bei der Karte: gültige Vorschau,
-    Hash, Modus und eine Einmal-Kennung. Eine doppelte Zustellung führt
-    nicht zu einem zweiten Effekt.
+  - Deshalb gilt für alle persistenten und laufsteuernden MCP-Werkzeuge ein
+    einheitlicher Zwei-Schritt-Ablauf:
+    - Bei Config erzeugt `tc_config_vorschlag` die `preview_id` samt Plan- und
+      Config-Hash, die `tc_config_anwenden` mit `confirmed: true` und
+      Einmal-Kennung einlöst.
+    - Bei `tc_lauf_starten`, `tc_lauf_fortsetzen`, `tc_lauf_stoppen` und
+      `tc_live_editor` (`export`) legt ein Aufruf ohne `confirmed: true` bzw.
+      ohne `preview_id` die serverseitige Vorschau an und antwortet mit
+      `REVIEW_REQUIRED`, `preview_id`, Ziel-Hash und Ablaufzeit; erst der
+      zweite Aufruf mit gültiger `preview_id`, passendem Hash, `confirmed: true`
+      und Einmal-Kennung führt die Aktion aus.
+  - Eine doppelte Zustellung führt nicht zu einem zweiten Effekt.
 - **Direkte Schreibrouten der GUI** (Config speichern, Lauf starten usw.)
   bleiben ein eigener Zugangsweg. Der KI-Modus regelt sie nicht. Für sie gilt
-  der Herkunftsschutz unten.
+  der bestehende Herkunftsschutz.
 
 **Lokale Grenze (Entscheidung 3):**
 
-- **Getrennter Listener:**
-  - `/mcp` und die KI-Routen (`/api/ki/*`: Chat, Kontext, Verbindungsprobe,
-    Karten bestätigen, Einstellungen, Keys) sind nur auf einem Listener an
-    `127.0.0.1` bzw. `::1` erreichbar.
-  - Lauscht das Backend auf allen Interfaces (`TILE_COMPILE_HOST=0.0.0.0`,
-    Docker), sind diese Routen dort aus. Ein Token ändert daran nichts.
-  - Sie stehen dann nur über einen zusätzlichen Loopback-Listener bereit.
-    Wo es den nicht gibt, etwa im Container, sind sie ganz aus, und der Start
-    protokolliert das.
-  - Geprüft wird die Adresse des tatsächlichen Peers der Verbindung, nicht
-    ein Header.
-- **Prüfreihenfolge wie in `w1-system-mcp/src/handler.ts`:**
+- **Listener und Peer-Prüfung in Crow:**
+  - Eine `CrowApp`-Instanz in `main.cpp` bindet genau eine Adresse.
+  - Lauscht das Backend auf Loopback (`127.0.0.1` oder `::1`, Standardfall),
+    sind `/mcp`, `/api/ki/*` (Einstellungen, Keys, Verbindungsprobe, Gespräche,
+    Bezug, Karten bestätigen, Bereinigung) und `/ws/ki` aktiv und prüfen
+    zusätzlich, dass die tatsächliche Peer-IP der Verbindung eine
+    Loopback-Adresse ist (kein Header).
+  - Lauscht das Backend auf Nicht-Loopback (`TILE_COMPILE_HOST=0.0.0.0`, LAN,
+    Docker), sind diese Routen und `/ws/ki` auf diesem Listener abgeschaltet
+    (404). Ein Token ändert daran nichts.
+  - Auf einem nativen Host kann optional ein eigener Loopback-Listener
+    (`TILE_COMPILE_KI_LOOPBACK_PORT` auf `127.0.0.1`) gestartet werden. Im
+    Container (`start_gui3_docker.*`, `docker-compose.yml`), wo Host-Zugriffe
+    über die Docker-Bridge (`172.x.x.x`) eintreffen, bleiben KI, Point&Click
+    und `/mcp` ganz aus; der Start protokolliert das und `docs/reference/docker.md`
+    benennt diese Einschränkung.
+- **Prüfreihenfolge wie in `w1-system-mcp/src/handler.ts` (gilt ebenso im
+  `onaccept` von `/ws/ki`, da Crow für WebSockets keine HTTP-Middlewares
+  ausführt):**
   1. Methode (405).
   2. `Host` (400): nur `127.0.0.1:<port>`, `localhost:<port>` und
-     `[::1]:<port>`. Das schützt gegen DNS-Rebinding.
+     `[::1]:<port>` des eigenen Dienstes (kein `*.localhost`). Das schützt gegen
+     DNS-Rebinding.
   3. `Origin` (403): Fehlt er, wie bei der nativen Brücke und bei
-     MCP-Clients, ist das erlaubt. Ist er vorhanden, muss er die eigene
-     Origin der GUI sein.
-  4. Token, falls gesetzt (401).
+     MCP-Clients, ist das erlaubt (bei `/ws/ki` aus dem Browser ist er
+     vorhanden). Ist er vorhanden, muss er exakt Schema, Host und Port der
+     eigenen GUI treffen – die freizügige Loopback-Regel aus
+     `origin_guard.hpp` (beliebiger Port, `*.localhost`) wird hier bewusst
+     **nicht** verwendet.
+  4. Token, falls gesetzt (401 bei `/mcp`).
 - **CORS:** `main.cpp` setzt heute global `origin("*")`. Für `/mcp`,
   `/api/ki/*` und die Routen, die Modus, Keys, Angebote oder Budget setzen,
   gilt das nicht mehr. Dort gibt es keine CORS-Freigabe für fremde Origins.
@@ -427,9 +492,13 @@ die vorhandene Route:
   `quelle: "modell"` mit Angebot und Modell. Das gilt für Gespräche, den Live
   Editor und Werkzeugergebnisse. Eine spätere Bereinigung kann so sauber
   trennen.
-- **Live-Editor-Freitext** geht über dieselbe Schicht. Das Werkzeug ist dort
-  auf `tc_live_editor` beschränkt; die Operationen bleiben strukturiert.
-  Ohne Key bleibt der lokale Stichwort-Parser.
+- **Live-Editor-Freitext** geht über dieselbe Schicht (`/ws/ki`). Das Werkzeug
+  ist dort auf `tc_live_editor` beschränkt; die Operationen bleiben
+  strukturiert. Im Modus `schreiben` laufen reversible Sitzungs-Operationen
+  (Stretch, Kurven, Undo, Redo auf dem Sitzungspuffer) direkt, während ein
+  Datei-Export eine Bestätigungskarte erzeugt (5.4). Im Modus `lesen` schlägt
+  das Modell Operationen nur als Text vor; ohne nutzbares Angebot bleibt der
+  lokale Stichwort-Parser.
 
 ### 5.6 „KI an einer Stelle fragen“ (Point&Click)
 
@@ -486,7 +555,9 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
 ### 5.7 MCP-Protokoll
 
 - **Endpunkt:** `POST /mcp` mit Streamable HTTP; die Antwort ist
-  `application/json`. `GET /mcp` antwortet mit 405.
+  `application/json`. `GET /mcp` und `DELETE /mcp` antworten bei eingeschalteter
+  KI explizit mit 405 (vor der Catch-All-UI-Route aus `main.cpp`); im Modus
+  `aus` antwortet `/mcp` für alle Methoden mit 404.
 - **Methoden:**
   - `initialize`, `notifications/initialized`, `ping`,
   - `tools/list`, `tools/call`,
@@ -499,8 +570,11 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
     entscheidet, ob er weitermacht. Nur eine formal ungültige Angabe ist ein
     Fehler.
   - **Folgeanfragen:** Ein ungültiger oder nicht unterstützter Header
-    `MCP-Protocol-Version` ergibt HTTP 400. Fehlt der Header, gilt die
-    Vorgabe der Spezifikation.
+    `MCP-Protocol-Version` (etwa `2025-03-26`) ergibt HTTP 400. Fehlt der
+    Header bei einer einzelnen JSON-RPC-Nachricht nach `initialize`, wird sie
+    kompatibel nach den Einzel-Nachrichten-Regeln von `2025-06-18` verarbeitet;
+    JSON-RPC-Batch-Arrays (`[...]`, ab `2025-06-18` abgeschafft) werden immer
+    mit HTTP 400 bzw. `-32600` (`Invalid Request`) abgewiesen.
 - **HTTP:**
   - Der Client sendet `Accept: application/json, text/event-stream`. Der
     Server antwortet mit `application/json`.
@@ -515,9 +589,14 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
   `parameter_erklaeren`. Dieselben Texte nutzt das Chatfenster als
   Schnellfragen.
 - **stdio-Brücke `tile_compile_mcp`:**
-  - Ein kleines C++-Programm im Backend-Build. Es reicht JSON-RPC von stdin
-    an `http://127.0.0.1:<port>/mcp` weiter und protokolliert nur auf
-    stderr.
+  - Ein kleines C++-Programm im Backend-Build (`install(TARGETS ...)` in
+    `CMakeLists.txt` sowie Paketierung in `packaging/gui3/build_local_*`). Es
+    reicht JSON-RPC von stdin an `http://127.0.0.1:<port>/mcp` weiter und
+    protokolliert nur auf stderr.
+  - Ist `TILE_COMPILE_MCP_TOKEN` gesetzt, liest die Brücke es ausschließlich
+    aus der Umgebungsvariable und sendet `Authorization: Bearer <token>`. Einen
+    Kommandozeilen-Parameter `--token` gibt es nicht, damit das Geheimnis nicht
+    in `/proc/<pid>/cmdline` sichtbar wird.
   - Es sendet den Accept-Header oben und ab `initialize` die ausgehandelte
     Version als `MCP-Protocol-Version`.
   - Eine Antwort mit 202 ohne Body ergibt keine Zeile auf stdout.
@@ -528,9 +607,17 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
 ### 5.8 Nachvollziehbarkeit
 
 - **Protokoll:** Ab dem ersten freigeschalteten Werkzeug (M1) wird jeder
-  Werkzeugaufruf in `pi_assistant_event_store` geschrieben, von der eingebauten KI wie von MCP. Festgehalten werden:
+  Werkzeugaufruf in eine eigene SQLite-Tabelle `ki_werkzeug_ereignisse` in
+  `pi_store_v2.sqlite` (`services/ki/ki_ereignis_speicher.*`) geschrieben, von
+  der eingebauten KI wie von MCP. Der bestehende `pi_assistant_event_store`
+  (`assistant_thread_events`) wird dafür **nicht** weiterverwendet, weil er ein
+  hartes `run_uid NOT NULL REFERENCES run_index(run_uid)` erzwingt und rein für
+  alte Jev-Karten gebaut ist (entfällt in M5). In `ki_werkzeug_ereignisse` ist
+  `run_uid` optional, sodass auch globale Werkzeuge (`tc_status`, `tc_scan`,
+  `tc_config_lesen`, `tc_doku`) protokolliert werden. Festgehalten werden:
   - Zeit, Weg (`ki` oder `mcp`) und Werkzeug,
-  - die Eingabe, gekürzt,
+  - optional `run_uid` und Gesprächs-Kennung,
+  - die Eingabe, vor dem Kürzen auf Geheimnisse gefiltert,
   - der Ergebnis-Code,
   - das Modell oder der Client-Name.
 - **Herkunft:** Config-Änderungen und Laufstarts tragen `source: "ki"` oder
@@ -539,64 +626,73 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
 
 ### 5.9 Alte KI-Daten sofort entfernen (Entscheidung 2)
 
-Eine einmalige Bereinigung entfernt die alten Modellantworten endgültig. Sie
-darf dabei nichts Lokales mitnehmen. Ein pauschaler Reset der
-Retention-Kategorie `conversations` kommt nicht in Frage:
-`remove_central_conversations` löscht alle Dateien in `context_chat/`,
-`run_chat/` **und** `live_image_chat/`, und in `live_image_chat/` liegen auch
-Operationen, Redo und Bearbeitungsverlauf der Live-Editor-Sitzungen.
+Die Bereinigung läuft einmal, automatisch und ohne Nachfrage beim ersten
+Start nach dem Update. Ziel ist eine **bereinigte Basis**: Es bleibt nichts
+übrig, was die alte KI geschrieben oder aus einer ihrer Antworten abgeleitet
+hat. Gemischte Bestände werden nicht Eintrag für Eintrag sortiert, sondern als
+Ganzes entfernt, wenn sie zur alten KI gehören. Lokale Daten werden nur dort
+angefasst, wo sie mit alten KI-Daten in derselben Datei liegen.
 
-**Regel je Speicherort:**
+Ein pauschaler Reset der Retention-Kategorie `conversations` kommt nicht in
+Frage: `remove_central_conversations` löscht auch die Dateien in
+`live_image_chat/`, und dort liegen neben dem Chat die Bildoperationen, Redo
+und der Bearbeitungsverlauf der Live-Editor-Sitzungen.
+
+**Was weg ist:**
 
 | Speicherort | Was weg ist | Was bleibt |
 | --- | --- | --- |
-| `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`), gespeicherte Scan-Empfehlungen | die ganzen Dateien | – |
-| Jev: `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `pi_jev_store`, `pi_decision_record_store` | alles | – |
-| Run-Chat an allen drei Orten: `context_chat/<hash>.json`, `run_chat/…`, `artifacts/pi_run_chat_history.json` im Lauf-Ordner | jeder Eintrag in `turns[]` mit `result.mode == "provider"` oder einer Plan-Quelle `pi.run-chat.provider`/`.merged`; die zugehörigen Paare in `messages` | Einträge mit rein lokaler Antwort; `messages` wird aus den verbleibenden `turns` neu gebildet |
-| `live_image_chat/` | nichts | `chat_history`, `operation_history`, Redo und Bearbeitungsverlauf bleiben ganz. Die Einträge tragen keine Herkunft. Die Anzahl der Assistenten-Nachrichten wird als „Herkunft unklar, erhalten“ gemeldet. |
-| Ereignisspeicher des Assistenten | Einträge mit Anbieter `jev` und Modellantworten des alten Run-Chats | lokale Antworten, Audit |
-| App-Einstellungen, localStorage | alte KI-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`) | alles andere |
+| `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`), gespeicherte Scan-Empfehlungen, die alten Traffic-Logs | die ganzen Dateien | – |
+| Jev und Alt-Analyse in Datei und SQLite (`pi_store_v2.sqlite`): `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `jev_documents`, `jev_events`, `decision_records`, `decision_reasons`, `decision_links`, `analysis_contexts`, `analysis_revisions`, `analysis_proposals`, `assistant_thread_events` | alle Zeilen bzw. Dateien | lokale Tabellen (`memories*`, `run_index`, `run_aliases`, `run_learning_*`, `action_previews`, `ki_werkzeug_ereignisse`) |
+| Run-Chat an allen drei Orten: `context_chat/`, `run_chat/` und `artifacts/pi_run_chat_history.json` in den Lauf-Ordnern | die ganzen Dateien, auch mit rein lokalen Antworten | – (Gespräche entstehen neu in `ki_gespraeche/`) |
+| `live_image_chat/` | das Feld `chat_history` jeder Sitzung | `operation_history`, Redo und Bearbeitungsverlauf; die Datei wird atomar ohne `chat_history` neu geschrieben |
+| `memories` | Einträge mit Quelle `scan_ai_apply`, `pi.run-chat`, `pi.run-chat.negative-learning` oder `run_chat_followup` und Einträge, deren Begründung auf `llm_hypothesis` verweist | alle übrigen `memories` |
+| `action_previews` | offene Vorschauen mit Quelle `pi.run-chat*` oder aus der Scan-KI | alle übrigen |
+| PI-Backups `pi_backup_*.sqlite` von vor der Bereinigung | die ganzen Dateien | ein neues Backup, das direkt nach der Bereinigung angelegt wird |
+| App-Einstellungen, localStorage | alte KI-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`), Jev- und KI-Zustände der GUI | alles andere |
 
-- **Gemischte Antworten:** Bei `mode == "provider"` hat die Modellantwort die
-  lokale Antwort überschrieben (`merge_provider_run_chat_answer`). Eine
-  lokale Antwort lässt sich daraus nicht zurückgewinnen. Der Eintrag geht
-  ganz.
-- **Unklare Herkunft:** Lässt sich ein Eintrag keiner Regel zuordnen, bleibt
-  er, und die Bereinigung meldet ihn mit Ort und Anzahl.
-- **Gleiche Kopien:** Steht derselbe Verlauf an mehreren der drei Orte, wird
-  er an allen nach derselben Regel bereinigt, damit beim Lesen keine ältere
-  Quelle die Antwort wieder hervorholt.
+- **Warum ganze Run-Chat-Dateien:** Bei `mode == "provider"` hat die
+  Modellantwort die lokale überschrieben (`merge_provider_run_chat_answer`).
+  Die lokalen Antworten der übrigen Einträge hängen an denselben Verläufen.
+  Ein Aussortieren ließe Bruchstücke stehen, die die neue KI nicht braucht.
+- **Warum die alten Backups gehen:** Sie enthalten die alten Jev-, Analyse-
+  und Decision-Daten. Ein Restore würde die bereinigte Basis wieder
+  verschmutzen. Statt die alten Backups beim Restore nachträglich zu
+  bereinigen (Schema-Migration v8→v9 im Staging, Abspielen einer
+  Journal-Operation), werden sie gelöscht, und direkt nach der Bereinigung
+  entsteht ein frisches Backup. Damit entfallen die Journal-Operation
+  `ki_altbestand_bereinigen` und die v8→v9-Migration im Restore.
+- **Bleibt unberührt:** Bilder, Caches, kalibrierte Frames,
+  Drizzle-Artefakte und alle anderen Dateien in Lauf-Ordnern. In einem
+  Lauf-Ordner wird nur `artifacts/pi_run_chat_history.json` gelöscht. Die
+  Lauf-Wurzeln kommen aus der Lauf-Liste des Backends; es wird kein
+  Dateisystem durchsucht.
 
 **Ablauf:**
 
-1. **Probe:** `tile_compile_web_backend --ki-bereinigung-probe` liest nur und
-   schreibt die Auswahl als Liste (Ort, Datei, Einträge, Größe) in eine
-   Datei. Es ändert keine Daten und keine Marke.
-   - Das Paket startet das Backend nach dem Update nicht schreibend, bevor
-     die Probe gelaufen ist. Die GUI zeigt beim ersten Start die Liste mit
-     „Bereinigen“ und „Später“.
-   - Die Bereinigung läuft erst nach dem Klick auf „Bereinigen“. Bis dahin
-     bleiben die alten Daten unangetastet, und die alten Routen sind schon
-     entfernt.
+1. **Zeitpunkt:** Beim Start, vor dem Öffnen des HTTP-Listeners und vor dem
+   ersten Lauf des 24h-Retention-Threads aus `main.cpp`. Damit verändert kein
+   anderer Teil des Backends die Daten gleichzeitig, und keine Anfrage sieht
+   einen halben Zustand. Eine Retention-Pause und eine Probe-Liste sind nicht
+   nötig.
 2. **Ausführung:**
-   - Sie verwendet genau die Auswahl der Probe.
-   - Dateien, die sich seit der Probe geändert haben, Symlinks und verlinkte
-     Verzeichnisse lässt sie aus und meldet sie.
-   - Jede Datei wird atomar umgeschrieben oder gelöscht.
-   - Die Lauf-Wurzeln kommen aus der Lauf-Liste des Backends. In Lauf-Ordnern
-     wird nur `artifacts/pi_run_chat_history.json` angefasst.
-3. **Löschjournal:** Jede Entfernung wird auch als Marke in
-   `pi_retention_deletion_journal.jsonl` geschrieben. Ein Restore eines
-   älteren PI-Backups (`pi_backup_*.sqlite`) gleicht dagegen ab, sodass
-   entfernte Antworten nicht wieder auftauchen.
-4. **Abschluss:**
-   - Die Marke „erledigt“ wird erst gesetzt, wenn alle Dateien der Auswahl
-     bearbeitet sind.
+   - Jede JSON-Datei wird atomar umgeschrieben oder gelöscht.
+   - Die SQLite-Tabellen werden in einer Transaktion geleert bzw. bereinigt.
+     Danach folgt `VACUUM`, damit gelöschte Inhalte nicht in freien Seiten
+     der Datei liegen bleiben.
+   - Symlinks und verlinkte Verzeichnisse werden nicht verfolgt, sondern
+     ausgelassen und gemeldet.
+3. **Abschluss:**
+   - Die Marke „erledigt“ im Datenverzeichnis wird erst gesetzt, wenn alle
+     Ziele bearbeitet sind und das neue Backup steht.
    - Nach einem Abbruch oder Schreibfehler bleibt eine Liste der offenen
-     Dateien. Der nächste Lauf bearbeitet gezielt diese.
-   - Das Ergebnis mit Anzahl und Größe geht ins Backend-Log und ins Audit.
-5. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
-   ersten Laden, unabhängig von der Marke des Backends.
+     Ziele. Der nächste Start bearbeitet gezielt diese. Das Backend startet
+     trotzdem; die GUI zeigt einen Hinweis, bis die Bereinigung vollständig
+     ist.
+   - Das Ergebnis mit Anzahl und Größe je Speicherort geht ins Backend-Log und
+     ins Audit.
+4. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
+   ersten Laden der neuen Version, unabhängig von der Marke des Backends.
 
 `~/.pi/agent/auth.json` gehört dem Pi-CLI und wird nicht angefasst. Der
 Changelog sagt, dass dort und in `.env` gespeicherte alte Keys von Hand
@@ -610,11 +706,16 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 ### M0: Vertrag
 
 - **Arbeit:** `docs/api/ki_mcp_contract_de.md` anlegen. Er beschreibt:
-  - den Anbieter-Vertrag und seine Ereignisse,
-  - das Werkzeugregister mit Ein- und Ausgabeschema,
+  - den Anbieter-Vertrag, die Ereignisse auf `/ws/ki` und den Abbruch-Pfad,
+  - das Werkzeugregister mit Ein- und Ausgabeschema sowie den Zwei-Schritt-Vertrag
+    für Vorschau und Bestätigung aller Schreibwerkzeuge (Karte in der GUI vs.
+    `preview_id` + `confirmed` in MCP),
   - die Fehlercodes,
-  - Rechte-Modus, Keys, Grenzen und Bezugs-Arten,
-  - die Routen `/api/ki/*` und `/mcp`.
+  - Rechte-Modus, Keys, Grenzen, Budget-Reservierung (Eingabe + Ausgabe) und
+    Bezugs-Arten,
+  - das Schema von `ki_werkzeug_ereignisse` mit der SQLite-Migration v8 → v9
+    und die feste Liste der Speicherorte der Bereinigung (5.9),
+  - die Routen `/ws/ki`, `/api/ki/*` und `/mcp`.
 - **Prüfung:** Jede Zeile aus 3.1 ist abgedeckt oder als entfallen
   begründet.
 
@@ -624,16 +725,20 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - `services/werkzeuge/` mit den Lesewerkzeugen aus 5.3. Logik aus
     Routen-Lambdas wandert in gemeinsame Funktionen; das Verhalten der Routen
     bleibt gleich.
+  - `services/ki/ki_ereignis_speicher.*` (Tabelle `ki_werkzeug_ereignisse` mit
+    optionaler `run_uid`).
   - `services/mcp/` und `routes/mcp_routes.cpp`.
-  - Der Rechte-Modus und der Schutz aus 5.4.
+  - Der Rechte-Modus und der Schutz aus 5.4 (eigener strenger Origin- und
+    Host-Vergleich unabhängig von `origin_guard.hpp`).
 - **Prüfung (`web_backend_cpp/tests/test_werkzeuge_*.cpp`, `test_mcp_*.cpp`):**
   - **Protokoll** über HTTP:
     - `initialize` mit beiden Versionen ergibt dieselbe Version.
     - Ein unbekanntes, formal gültiges Versionsangebot ergibt eine
       unterstützte Version, keinen Fehler.
     - Danach `tools/list`.
-    - Ein ungültiger `MCP-Protocol-Version`-Header bei einer Folgeanfrage
-      ergibt 400.
+    - Ein ungültiger oder nicht unterstützter `MCP-Protocol-Version`-Header
+      (etwa `2025-03-26`) bei einer Folgeanfrage ergibt 400; ein JSON-RPC-Batch-Array
+      ergibt 400 bzw. `-32600`; `GET /mcp` und `DELETE /mcp` ergeben 405.
     - `notifications/initialized` ergibt 202 ohne Body.
   - **Werkzeuge:**
     - `tools/list`: jedes Schema ist gültiges JSON Schema. Bei „lesen“
@@ -644,14 +749,16 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
       folgt in M3.
   - **Grenze:**
     - Anfrage ohne Origin (wie die Brücke) geht durch.
-    - Fremder Origin ergibt 403, falscher Host 400.
-    - Ein fehlendes Token ergibt 401, wenn eins gesetzt ist; „aus“ ergibt
-      404.
-    - Bei Bindung an alle Interfaces sind `/mcp` und `/api/ki/*` von einer
-      Nicht-Loopback-Adresse aus nicht erreichbar, auch mit Token.
+    - Fremder Origin – auch von einem anderen Loopback-Port (`http://localhost:3000`)
+      oder `*.localhost` – ergibt 403, falscher Host 400.
+    - Ein fehlendes Token ergibt 401, wenn eins gesetzt ist; „aus“ ergibt für
+      `GET`, `POST` und `DELETE` auf `/mcp` 404.
+    - Bei Bindung an alle Interfaces sind `/mcp`, `/api/ki/*` und `/ws/ki` von
+      einer Nicht-Loopback-Adresse aus nicht erreichbar, auch mit Token.
     - Die Docker-Portfreigabe wird gesondert geprüft.
   - Kürzen und Blättern.
-  - Jeder Werkzeugaufruf steht im Ereignisspeicher.
+  - Jeder Werkzeugaufruf – auch ohne `run_uid` – steht in
+    `ki_werkzeug_ereignisse`.
   - Die bestehenden Tests bleiben grün. Der rote Stand von `run_start_naming`
     (`JEV_PROPOSAL_STALE`) stammt aus einem früheren Lauf und wird vor M1
     neu geprüft.
@@ -659,47 +766,53 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 ### M2: Anbieterschicht und Keys
 
 - **Arbeit:**
-  - `services/ki/`: Vertrag, `anthropic`, `openai_kompatibel`, Streaming,
-    Werkzeugschleife, Grenzen, Abbruch, Verbrauch und Budget.
+  - `services/ki/`: Vertrag, `anthropic`, `openai_kompatibel`, Live-Streaming
+    und Abbruch über `/ws/ki` (`CURLOPT_XFERINFOFUNCTION`, `onaccept`-Schutz),
+    Werkzeugschleife, Grenzen, Verbrauch, Budget und `CURLSSLOPT_NATIVE_CA`.
   - Die Key-Auflösung aus 5.2 und die Routen
     `/api/ki/einstellungen`, `/api/ki/key`, `/api/ki/pruefen` und
     `/api/ki/verbrauch`.
   - Die Einstellungskarte „KI & MCP“: Modus, Angebote, Modell, Key nur
     setzen, Verbindung prüfen, Verbrauch, MCP-Befehl zum Verbinden.
 - **Prüfung:**
-  - Ein Fake-Anbieter (lokaler Crow-Server in den Tests, wie
-    `fake_sidecar.hpp` heute) liefert gestreamte Antworten mit
+  - Ein Fake-Anbieter (lokaler Server in den Tests, mit echtem Chunk-Versand)
+    liefert über `/ws/ki` inkrementell gestreamte Antworten mit
     Werkzeugaufrufen, für beide Umsetzungen.
-  - Die Werkzeugschleife stoppt bei N Runden, beim Zeitlimit und beim
-    Abbruch.
+  - Die Werkzeugschleife stoppt bei N Runden, beim Zeitlimit und beim Abbruch
+    (`abbruch`-Nachricht oder `onclose` bricht die laufende HTTP-Anfrage an den
+    Fake-Anbieter sofort ab).
   - Ein Schein-Key erscheint in keinem Log, keiner Antwort und keiner
     Fehlermeldung. Die Umgebung hat Vorrang vor der Datei. Die Datei hat
     unter Linux die Rechte 0600.
   - Bei „lesen“ bietet die Schicht dem Modell keine Schreibwerkzeuge an.
   - Mit zwei Fake-Anbietern: Nach einem Wechsel der Adresse geht der Key
-    nicht an den neuen Host. Ein Redirect auf einen anderen Host sendet den
-    Key nicht. Die Verbindungsprobe verhält sich gleich.
-  - Ein lokales Angebot ohne Key antwortet. Bei `aus` antwortet keines.
+    nicht an den neuen Host. Ein Redirect auf einen anderen Host und ein
+    unverschlüsseltes `http://`-Ziel außerhalb von Loopback senden den Key
+    nicht. Die Verbindungsprobe verhält sich gleich.
+  - Ein lokales Angebot ohne Key antwortet. Bei `aus` antwortet keines, und
+    `/ws/ki` lehnt im `onaccept` ab.
   - Abgebrochene und abgeschnittene Werkzeugaufrufe führen kein Werkzeug
     aus. Teilverbrauch wird gebucht.
-  - Budget: Zwei parallele Gespräche überschreiten es nicht. Ein Modell ohne
-    Preis ist bei aktivem Budget gesperrt. Fehlende Verbrauchswerte werden
-    als geschätzt gebucht.
+  - Budget: Die Reservierung berücksichtigt Eingabe- und Ausgabe-Tokens je
+    Runde; zwei parallele Gespräche überschreiten das Budget nicht. Ein Modell
+    ohne Eingabe- oder Ausgabepreis ist bei aktivem Budget gesperrt. Fehlende
+    Verbrauchswerte werden als geschätzt gebucht.
   - Echte Anbieter werden in Tests nicht aufgerufen.
 
 ### M3: Globales Chatfenster und Point&Click
 
 - **Arbeit:**
   - Das Chatfenster aus 5.5 ersetzt `assistant/dock.js`, mit dem Speicher
-    `ki_gespraeche/`.
+    `ki_gespraeche/` und der Verbindung zu `/ws/ki`.
   - Das Werkzeug aus 5.6: Knopf, Alt+Z, `data-bezug` an den genannten
     Stellen, lokales Fenster, Auflösung des Bezugs im Backend.
   - Live-Editor-Freitext über die Schicht.
   - Neue i18n-Schlüssel in DE und EN.
 - **Prüfung:**
   - Frontend-Tests mit dem Fake-Anbieter:
-    - Stream und eingeklappte Werkzeugaufrufe.
-    - Eine Vorschlagskarte wird erst durch den Klick angewendet.
+    - Live-Stream über `/ws/ki` und eingeklappte Werkzeugaufrufe.
+    - Eine Vorschlagskarte wird erst durch einen einzelnen Klick auf
+      „Anwenden“ ausgeführt.
     - Ohne Key erscheinen der Hinweis und die lokale Antwort.
     - Alt+Z und Escape schalten das Werkzeug.
     - Ein Klick auf ein Feld im Werkzeug ändert das Feld nicht.
@@ -719,25 +832,33 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 ### M4: Schreibwerkzeuge, stdio-Brücke, Prompts
 
 - **Arbeit:**
-  - Die Schreibwerkzeuge aus 5.3, für die eingebaute KI als Karten, für MCP
-    mit `confirmed`.
+  - Die Schreibwerkzeuge aus 5.3: in der eingebauten KI als Ein-Klick-Karten
+    (bzw. direkte Sitzungs-Operationen beim Live Editor ohne Export), in MCP
+    mit einheitlichem Zwei-Schritt-Ablauf (`preview_id`, Hash, `confirmed`,
+    Einmal-Kennung).
   - `source: "ki"` und `source: "mcp"`, das Protokoll aus 5.8.
-  - Die Brücke `tile_compile_mcp`, die Prompts und der Abschnitt „KI & MCP“
-    in `docs/gui3_user_guide_de.md` und `_en.md`.
+  - Die Brücke `tile_compile_mcp` (Installation in `CMakeLists.txt` und
+    `packaging/gui3/build_local_*`, Token nur über Umgebung), die Prompts und
+    der Abschnitt „KI & MCP“ in `docs/gui3_user_guide_de.md` und `_en.md`.
 - **Prüfung:**
-  - `tc_config_anwenden` ohne `confirmed` ergibt `REVIEW_REQUIRED`. Eine
-    abgelaufene Vorschau ergibt einen Fehler. Der Config-Hash muss passen.
+  - `tc_config_anwenden` sowie `tc_lauf_starten`, `tc_lauf_fortsetzen`,
+    `tc_lauf_stoppen` und `tc_live_editor` (`export`) über MCP ohne
+    `confirmed` bzw. `preview_id` ergeben `REVIEW_REQUIRED` (samt angelegter
+    Vorschau bei den Lauf-/Export-Werkzeugen). Eine abgelaufene Vorschau ergibt
+    einen Fehler. Der Ziel-/Config-Hash muss passen.
   - Über die Adapter ist `reviewed` keine Zustimmung, und ohne `preview_id`
-    gibt es keinen Effekt.
+    gibt es keinen persistenten oder laufstartenden Effekt.
   - Ein vom Modell gesetztes `confirmed: true` führt nichts aus.
   - Moduswechsel nach der Vorschau, geänderte Config, abgelaufene Karte und
     doppelte Zustellung ergeben keinen und keinen zweiten Schreibeffekt.
-    Dasselbe gilt für Export und Live-Editor-Befehle über den KI-Pfad.
+    Dasselbe gilt für den Datei-Export des Live Editors; reversible
+    Live-Editor-Sitzungsbefehle sind bei `lesen` und `aus` gesperrt.
   - Laufstart und Resume gibt es nur bei „schreiben“; der Scope wird geprüft
     wie in der GUI. In Tests läuft das nur gegen den Fake-Runner.
   - Ein Brückentest gegen einen Test-Backend-Prozess:
     - beide Versionen und ein unbekanntes Versionsangebot bis `tools/list`,
     - die ausgehandelte Version im Header der Folgeanfragen,
+    - Weiterleitung von `TILE_COMPILE_MCP_TOKEN` aus der Umgebung,
     - keine stdout-Zeile für 202,
     - Backend nicht erreichbar.
   - Die Person verbindet Claude Code und lässt einen vorhandenen Lauf
@@ -750,18 +871,37 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     - Entfernen: `services/ai_service.*`, `routes/ai_routes.cpp`,
       `/api/scan/analysis*`, `/api/runs/<id>/completion-analysis`, die
       Sidecar-Teile von `/api/pi/run-chat` und `/api/pi/live-image-chat`.
-    - Jev entfernen: `pi_decision_routes.cpp`, `pi_decision_service`,
-      `pi_decision_policy`, `pi_jev_store` und `pi_decision_record_store`.
-      Dazu die Jev-Zweige in `runs_routes.cpp`
-      (`record_jev_outcome_if_needed`, `jev_proposal_id` in der Provenienz)
-      und die Decision-Record-Aufrufe beim Apply und bei dessen
-      Wiederherstellung in `pi_routes.cpp` (`record_config_apply`,
-      `reconcile_apply_intent`).
-    - `test_run_start_naming.cpp` bleibt für die übrigen Startfälle; nur die
-      Jev-Fälle gehen.
-    - Tests: `test_ai_routes.cpp` und `fake_sidecar.hpp` entfernen, die
-      Jev-Teile der Decision-Tests ebenfalls.
-    - Die Probe und die einmalige Bereinigung aus 5.9.
+    - **Sauberer Schnitt zwischen lokalen Regeln und Jev:**
+      - **Bleibt für `pre_rules`, `post_run` und `run_learning`:**
+        `pi_decision_state.*`, die lokale Kandidaten- und Regelprüfung aus
+        `pi_decision_policy.*` samt `config/pi_decisions/candidates_v1.json`,
+        `release_policy_v2.json` und `protected_paths_v1.json` sowie gemeinsam
+        genutzte YAML-/Hash-Helfer (`yaml_text_to_json`, ausgelagert falls aus
+        `pi_decision_outcome` stammend).
+      - **Wird mit Jev und Alt-Analyse entfernt:** `pi_decision_routes.cpp`,
+        `pi_decision_service.*`, `pi_decision_outcome.*`, `pi_jev_store.*`,
+        `pi_decision_record_store.*`, `pi_decision_writes.*`,
+        `pi_analysis_context_store.*`, `pi_assistant_event_store.*`, das
+        Werkzeug `tools/pi_decisions_eval.cpp` in `CMakeLists.txt`,
+        `scripts/jev_screening/` sowie die Jev-Schemata und -Fixtures unter
+        `config/pi_decisions/schemas/` und `config/pi_decisions/fixtures/`.
+      - Dazu die Jev- und Decision-Record-Zweige entfernen in:
+        - `config_routes.cpp` (`jev_proposal_id`, `matches_applied_jev_config`,
+          `record_jev_saved_revision`),
+        - `runs_routes.cpp` (`record_jev_outcome_if_needed`, `jev_proposal_id`
+          und `jev_saved_proposal_id` in Start und Provenienz),
+        - `pi_routes.cpp` (`record_config_apply`, `reconcile_apply_intent`,
+          `/api/pi/decision-records*`, `/api/pi/proposals/<id>/reject`,
+          `include_jev`).
+    - `test_run_start_naming.cpp`, `test_pi_pre_rules.cpp`,
+      `test_pi_post_run.cpp` und `test_pi_run_learning_store.cpp` bleiben für
+      die lokalen Pfade grün; nur die Jev-Abhängigkeiten und Jev-Fälle gehen.
+    - Tests: `test_ai_routes.cpp`, `fake_sidecar.hpp`,
+      `test_pi_decision_service.cpp`, `test_pi_decision_outcome.cpp`,
+      `test_pi_decision_record_store.cpp`, `test_pi_analysis_context_store.cpp`
+      und `test_pi_assistant_event_store.cpp` entfernen.
+    - Die automatische einmalige Bereinigung aus 5.9 beim Start, vor
+      Listener und Retention-Thread, mit frischem Backup danach.
   - **GUI:**
     - Entfernen: `pages/ai-empfehlung.js`, `pages/jev-empfehlung.js`,
       `components/ai-traffic.js`, `components/jev-traffic.js`,
@@ -775,7 +915,8 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
       `test_pi_param_model.cpp`), nicht dem Sidecar.
     - Den Sidecar-Start aus `start_backend.sh`/`.bat`,
       `start_gui3_docker.*`, `docker/ubuntu24.04/*` und `packaging/gui3/*`
-      entfernen.
+      entfernen; `tile_compile_mcp` und ggf. das CA-Bundle für libcurl in
+      `packaging/gui3/*` aufnehmen.
     - `docs/env.example`: die alten KI-Variablen raus, `ANTHROPIC_API_KEY`,
       `TILE_COMPILE_KI_<NAME>_KEY`, `TILE_COMPILE_KI_MODUS` und
       `TILE_COMPILE_MCP_TOKEN` rein.
@@ -787,29 +928,40 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     `jev`. Ausgenommen sind die Bereinigung selbst und ihre Tests.
     `openrouter` ist kein Suchbegriff, denn es bleibt ein gültiger Anbieter.
   - Ein Test der Bereinigung auf einem Fixture-Datenverzeichnis:
-    - gemischte lokale und Modell-Antworten an allen drei Run-Chat-Orten,
-    - eine Live-Sitzung mit Undo/Redo,
-    - ein Schreibfehler mitten im Lauf und ein Neustart danach,
-    - ein Restore eines älteren PI-Backups.
+    - Run-Chat-Verläufe an allen drei Orten, mit lokalen und Modell-Antworten,
+    - befüllte Alt-Tabellen in `pi_store_v2.sqlite` (`jev_*`, `decision_*`,
+      `analysis_*`, `assistant_thread_events`),
+    - `memories` aus der Scan-KI und dem Run-Chat neben lokalen `memories`,
+    - eine Live-Sitzung mit Chat, Undo und Redo,
+    - ein altes PI-Backup,
+    - ein Symlink im Datenverzeichnis,
+    - ein Schreibfehler mitten im Lauf und ein Neustart danach.
 
     Danach gilt:
-    - Lokale Antworten, Live-Sitzung, Audit und Lernbestand sind erhalten.
-    - Keine Modellantwort ist an einem der drei Orte mehr lesbar, auch nach
-      dem Restore nicht.
-    - Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert.
-    - Die Marke steht erst nach vollem Erfolg; ein zweiter Start ändert
-      nichts.
-    - Die Probe ändert weder Daten noch Marken.
+    - Von der alten KI ist nichts mehr lesbar: keine Run-Chat-Datei, keine
+      Alt-Tabelle mit Zeilen, keine KI-`memories`, kein altes Backup, kein
+      `chat_history` in Live-Sitzungen. In der SQLite-Datei finden sich die
+      Texte der Fixture-Antworten auch roh nicht mehr (nach `VACUUM`).
+    - Erhalten sind `run-learning`, `pre_rules`, `post_run`, die lokalen
+      `memories`, Audit, die Bildoperationen und der Redo-Stand der
+      Live-Sitzung sowie das Parametermodell.
+    - Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert, ebenso das
+      Ziel des Symlinks.
+    - Die Marke und das neue Backup stehen erst nach vollem Erfolg; nach dem
+      Schreibfehler bearbeitet der Neustart nur die offenen Ziele, und ein
+      weiterer Start ändert nichts.
+    - Das Backend nimmt keine Anfrage an, bevor die Bereinigung durch ist.
   - C++-, Backend- und Frontend-Tests sind grün.
-  - Auf den echten Daten der Person läuft nur die Probe. Die Bereinigung
-    startet die Person selbst mit „Bereinigen“ in der GUI.
+  - Auf den echten Daten läuft die Bereinigung, wenn die Person ihr Backend
+    nach dem Update neu startet. Der Agent startet dafür kein Backend.
 
 ### M6: Doku und Changelog
 
 - **Arbeit:**
   - KI-bezogene Pläne in `docs/PI/*` als abgelöst markieren oder nach
     `docs/attic/` verschieben.
-  - `pi_workflow_gui3*.md` und `gui3_user_guide_*` nachziehen.
+  - `pi_workflow_gui3*.md`, `gui3_user_guide_*` und `docs/reference/docker.md`
+    (Hinweis auf deaktivierte KI/MCP im Container-Modus) nachziehen.
   - Ein Changelog-Eintrag. Er nennt die gelöschten alten Daten, die neue
     Key-Quelle und die alten Keys, die man von Hand löschen kann.
 - **Prüfung:** `param_texts.test.mjs` und der Link-Check der Doku sind grün.
@@ -840,11 +992,15 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 - **Key-Datei:** Sie liegt im Klartext mit Benutzerrechten, wie
   `~/.pi/agent/auth.json` heute. Wer das nicht will, nutzt die
   Umgebungsvariable.
-- **Endgültiges Löschen:** Die alten KI-Daten sind danach nicht mehr
-  zurückzuholen. Dagegen helfen:
-  - die Probeliste vor dem ersten echten Start,
-  - die Beschränkung auf genau eine Datei je Lauf-Ordner,
-  - die Lauf-Wurzeln nur aus der Lauf-Liste.
+- **Endgültiges Löschen ohne Nachfrage:** Die alten KI-Daten und die alten
+  PI-Backups sind danach nicht mehr zurückzuholen. Das ist gewollt
+  (Entscheidung 2). Ein Restore auf einen Stand vor dem Update ist damit
+  nicht mehr möglich. Dass dabei nichts Lokales verloren geht, sichern:
+  - eine feste Liste der Speicherorte statt einer Suche,
+  - genau eine Datei je Lauf-Ordner, die Lauf-Wurzeln nur aus der
+    Lauf-Liste, keine verfolgten Symlinks,
+  - das Ausführen vor Listener und Retention-Thread,
+  - der Fixture-Test aus M5 mit lokalen Daten neben den alten.
 - **Anbieter-APIs ändern sich.** Die zwei Umsetzungen sind klein und
   einzeln getestet. Die Modellliste ist eine Einstellung, keine Konstante im
   Code.
@@ -855,25 +1011,40 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 
 - **Neu:**
   - Backend:
-    - `web_backend_cpp/src/services/ki/*`, `services/werkzeuge/*` und
-      `services/mcp/*`,
-    - `routes/ki_routes.cpp` und `routes/mcp_routes.cpp`,
-    - `src/tools/tile_compile_mcp.cpp` und die Tests dazu.
+    - `web_backend_cpp/src/services/ki/*` (inkl. `ki_ereignis_speicher.*`),
+      `services/werkzeuge/*` und `services/mcp/*`,
+    - `routes/ki_routes.cpp` (HTTP `/api/ki/*` und WebSocket `/ws/ki`) und
+      `routes/mcp_routes.cpp`,
+    - `tools/tile_compile_mcp.cpp` und die Tests dazu.
   - GUI: das Chatfenster, das Zeige-Werkzeug, das lokale Fenster und die
     Karte „KI & MCP“.
   - Doku: `docs/api/ki_mcp_contract_de.md`.
 - **Geändert:**
-  - `main.cpp` (Routen, CORS je Route), `CMakeLists.txt`.
+  - `main.cpp` (Routen, CORS je Route, Bereinigung vor Listener und
+    Retention-Thread),
+    `CMakeLists.txt`.
   - `pi_routes.cpp`, `runs_routes.cpp`, `config_routes.cpp` und
-    `scan_routes.cpp` für die gemeinsamen Funktionen.
-  - `pi_assistant_event_store` und `pi_retention_store`.
+    `scan_routes.cpp` für die gemeinsamen Funktionen sowie das Entfernen der
+    Jev-/Decision-Record-Zweige.
+  - `pi_database.*` (Schema v9: `ki_werkzeug_ereignisse`; die
+    Alt-Tabellen werden geleert und in einer späteren Version entfernt) und
+    `pi_retention_store.*` (die Kategorien `jev` und `decision_records`
+    entfallen, frisches Backup nach der Bereinigung).
+  - `pi_decision_policy.*` (nur lokale Regeln für `pre_rules`/`post_run`
+    behalten).
   - Die GUI-Seiten mit `data-bezug`.
-  - i18n, Doku, `AGENTS.md`, Packaging, Docker und Start-Skripte.
+  - i18n, Doku (`docs/reference/docker.md`, User-Guides), `AGENTS.md`,
+    Packaging (`tile_compile_mcp`, CA-Bundle), Docker und Start-Skripte.
 - **Gelöscht:**
   - `agent_service/`, `ai_service.*` und `ai_routes.cpp`,
-  - die Jev-Dienste und -Speicher,
+  - die Jev- und Alt-Analyse-Dienste und -Speicher (`pi_decision_routes.cpp`,
+    `pi_decision_service.*`, `pi_decision_outcome.*`, `pi_jev_store.*`,
+    `pi_decision_record_store.*`, `pi_decision_writes.*`,
+    `pi_analysis_context_store.*`, `pi_assistant_event_store.*`,
+    `tools/pi_decisions_eval.cpp`, `scripts/jev_screening/`, Jev-Schemata und
+    -Fixtures),
   - die alten KI-Seiten und -Komponenten,
-  - `test_ai_routes.cpp` und `fake_sidecar.hpp`,
+  - `test_ai_routes.cpp`, `fake_sidecar.hpp` und die Jev-/Decision-Record-Tests,
   - die alten KI-Daten nach 5.9.
 
 ## 9. Review vom 20.12.2026
@@ -1017,3 +1188,103 @@ und [November](https://modelcontextprotocol.io/specification/2025-11-25/basic/tr
 | 9.5 Reihenfolge der Prüfungen, Audit ab M1 | 5.8, M1 und M3 Prüfung |
 | 9.5 Jev in `runs_routes.cpp` und beim Apply, `test_run_start_naming.cpp` | M5 Arbeit |
 | 9.5 Suchtest und Prüfung der aktiven Doku | M5 und M6 Prüfung |
+
+## 10. Code-Abgleich vom 20.12.2026
+
+Vertiefte Prüfung gegen den C++-Code in `web_backend_cpp/`, `CMakeLists.txt`,
+`docker/` und `packaging/gui3/`. Alle Punkte sind oben eingearbeitet.
+
+### 10.1 Werkzeug-Audit und SQLite-Fremdschlüssel (5.8, M1, M5)
+
+`assistant_thread_events` (`pi_assistant_event_store.cpp`, `pi_database.cpp`)
+erzwingt `run_uid TEXT NOT NULL REFERENCES run_index(run_uid)` bei aktivem
+`PRAGMA foreign_keys=ON` und codiert fest `"provider": "jev"` sowie
+`"kind": "jev_post_run"`. Globale Werkzeuge ohne Laufbezug würden dort sofort
+scheitern; alte Run-Chat-Antworten liegen dort außerdem nicht. Deshalb erhält
+das Werkzeug-Audit ab M1 eine eigene Tabelle `ki_werkzeug_ereignisse` mit
+optionaler `run_uid`, während `pi_assistant_event_store` in M5 mit Jev
+entfällt.
+
+### 10.2 Crow-Streaming, Abbruch, TLS und Budget (4, 5.1, 5.2, M2)
+
+- Crow `v1.2.0` puffert normale `crow::response`-Antworten vollständig im
+  Speicher (wie heute in `/api/scan/analysis/stream`) und meldet während eines
+  synchronen Handlers keinen Verbindungsabbruch. Das Gesprächs-Streaming und
+  der sofortige Abbruch (`CURLOPT_XFERINFOFUNCTION`) laufen deshalb wie in
+  `ws_routes.cpp` über WebSocket (`/ws/ki`).
+- Für Desktop-Builds unter Windows und macOS aktiviert libcurl
+  `CURLSSLOPT_NATIVE_CA` mit CA-Bundle-Fallback, da das Node-eigene CA-Bundle
+  mit `agent_service` wegfällt. Keys gehen unverschlüsselt (`http://`) nur an
+  Loopback.
+- Die Budget-Reservierung je Anbieterrunde umfasst neben `max_ausgabe_tokens`
+  auch die geschätzten Eingabe-Tokens mal Eingabepreis.
+
+### 10.3 Strenge lokale Grenze gegenüber `origin_guard.hpp` und Docker (2, 3.5, 5.4, M1, M6)
+
+`OriginGuardMiddleware` (`origin_guard.hpp`) erlaubt heute jede Loopback-Origin
+auf beliebigem Port sowie `*.localhost` und läuft für WebSocket-Upgrades nicht.
+`/mcp`, `/api/ki/*` und `onaccept` von `/ws/ki` prüfen deshalb streng gegen die
+exakte eigene GUI-Origin. Eine einzelne `CrowApp` bindet nur eine Adresse; im
+Docker-Container (`TILE_COMPILE_HOST=0.0.0.0`, Zugriff über die Container-Bridge)
+bleiben KI, Point&Click und `/mcp` aus und werden in `docs/reference/docker.md`
+entsprechend dokumentiert.
+
+### 10.4 Zwei-Schritt-Schreibvertrag und MCP-Details (5.3, 5.4, 5.5, 5.7, M1, M4)
+
+- In der eingebauten KI erzeugt `tc_config_vorschlag` direkt die bestätigbare
+  Karte (kein doppelter Kartenklick über `tc_config_anwenden`); reversible
+  Live-Editor-Sitzungsbefehle laufen bei `schreiben` direkt auf dem
+  Sitzungspuffer, Datei-Export über Karte.
+- Unter MCP legen auch `tc_lauf_starten`, `tc_lauf_fortsetzen`,
+  `tc_lauf_stoppen` und `tc_live_editor` (`export`) beim ersten Aufruf ohne
+  Bestätigung eine Vorschau mit `preview_id` und Hash an (`REVIEW_REQUIRED`).
+- `GET /mcp` und `DELETE /mcp` liefern 405 (bei `aus` 404 vor der statischen
+  Catch-All-Route), JSON-RPC-Batches werden abgewiesen, fehlender
+  `MCP-Protocol-Version`-Header auf Einzel-Anfragen ist eindeutig geregelt, und
+  `tile_compile_mcp` liest `TILE_COMPILE_MCP_TOKEN` nur aus der Umgebung.
+
+### 10.5 Schnittlinie in M5, Löschjournal und Backup-Restore (5.9, M5, 8)
+
+- `pi_pre_rules` und `pi_post_run` hängen direkt an `pi_decision_state` und
+  `pi_decision_policy` (`CMakeLists.txt`). Diese lokalen Regelmodule bleiben
+  erhalten; dafür werden `config_routes.cpp` (Jev-Zweige),
+  `pi_decision_writes`, `pi_analysis_context_store`, `pi_assistant_event_store`,
+  `tools/pi_decisions_eval.cpp` und `/api/pi/decision-records*` vollständig
+  entfernt.
+- Beim Start pausiert das Backend die automatische Konversations-/Alt-Retention
+  aus `main.cpp`, solange die Bereinigung noch offen ist, und erstellt die
+  Lese-Probe selbst.
+- `pi_retention_store.cpp` und `pi_database.cpp` erhalten die Journal-Operation
+  `ki_altbestand_bereinigen`, und `restore_backup()` migriert gestagte
+  v8-Backups vor der Versionsprüfung auf v9.
+
+### 10.6 Umsetzung im Plan
+
+| Punkt | Umgesetzt in |
+| --- | --- |
+| 10.1 `ki_werkzeug_ereignisse` statt `assistant_thread_events` | 1, 4, 5.8, 5.9, M0, M1, M5, 8 |
+| 10.2 WebSocket `/ws/ki`, Abbruch, `CURLSSLOPT_NATIVE_CA`, `http://`-Key-Sperre, Eingabe-Budget | 1, 4, 5.1, 5.2, M0, M2, M3 |
+| 10.3 Abgrenzung zu `origin_guard.hpp`, `onaccept`, Crow-Listener, Docker-Folge | 2, 3.5, 5.4, M1, M6 |
+| 10.4 Ein-Klick-Karte, Zwei-Schritt-MCP für Läufe/Export, Live-Editor-Sitzung, `DELETE /mcp`, Batches, Brücken-Token | 5.3, 5.4, 5.5, 5.7, M0, M1, M4 |
+| 10.5 Erhalt von `pi_decision_state`/`pi_decision_policy` für `pre_rules`, `config_routes.cpp`, Retention-Pause, `ki_altbestand_bereinigen`, v8→v9-Restore | 5.9, M0, M5, 8 |
+
+### 10.7 Nachtrag: automatische Bereinigung (Entscheidung vom 20.12.2026)
+
+Die Person hat entschieden, dass die alten KI-Daten ohne Nachfrage gelöscht
+werden und die neue KI mit einer bereinigten Basis startet. Damit sind
+folgende Teile von 9.1 und 10.5 überholt:
+
+- die Probe-Liste, die Knöpfe „Bereinigen“/„Später“ und
+  `--ki-bereinigung-probe`,
+- die Retention-Pause, solange die Bereinigung offen ist; stattdessen läuft
+  die Bereinigung vor Listener und Retention-Thread,
+- das Aussortieren gemischter Run-Chat-Verläufe und „Herkunft unklar,
+  erhalten“; stattdessen gehen die alten Verläufe ganz,
+- die Journal-Operation `ki_altbestand_bereinigen` und die v8→v9-Migration im
+  Restore; stattdessen gehen die alten Backups, und ein frisches entsteht.
+
+Neu dazugekommen sind die KI-`memories`, die offenen Vorschauen aus der alten
+KI, das `chat_history` der Live-Sitzungen und `VACUUM`. Geblieben sind die
+Abschlussmarke nach vollem Erfolg, die gezielte Wiederholung offener Ziele,
+die feste Liste der Speicherorte und die Grenze von genau einer Datei je
+Lauf-Ordner.
