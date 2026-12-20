@@ -71,9 +71,10 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
    Anfragen nimmt es erst danach an. Was gelöscht wird, steht in 5.9.
    - Das betrifft alle PI-Memory-Daten und alle Jev-Daten, auch die lokal
      entstandenen: Lern-Archiv, `memories`, Bewertungen, Lauf-Kennungen,
-     Vorschauen, Chats, Live-Editor-Sitzungen und Backups.
+     Vorschauen, Chats, Live-Editor-Sitzungen, die gespeicherten Vorgaben
+     des Live Editors und Backups.
    - Bleiben: die Lauf-Ordner mit Bildern, Caches und Artefakten, die
-     Configs, die gespeicherten Vorgaben des Live Editors, das
+     Configs, das
      Parametermodell in `pi_models/` und die Regeldateien in
      `config/pi_decisions/`.
 3. **Zugang nur lokal.** stdio sowie HTTP und WebSocket auf `127.0.0.1` bzw.
@@ -703,7 +704,7 @@ gelöscht und leer neu angelegt.
   `ai_scan_config.json`, die Jev-Dateien oder eine der zwei Dateien in einem
   Lauf-Ordner.
 - **Nur zusammen mit einer alten Datenbank** werden `live_image_chat/`,
-  `pi_backups/` und die übrigen Dateien des PI-Speicherordners gelöscht. Die
+  `presets/`, `pi_backups/` und die übrigen Dateien des PI-Speicherordners gelöscht. Die
   neue Version legt diese Ordner wieder an und nutzt sie weiter; ohne alte
   Datenbank bleiben sie deshalb stehen.
 
@@ -715,17 +716,14 @@ wiederholbar und holt nach, was ein früherer Start nicht löschen konnte.
 
 | Ort | Was weg ist |
 | --- | --- |
-| PI-Speicherordner: `<runs>/.pi_memory/` und, falls gesetzt, der Ordner aus `TILE_COMPILE_PI_STORAGE_DIR` bzw. aus `ui_state.json` | die Datenbank `pi_store_v2.sqlite` mit `-wal` und `-shm`; die Ordner `context_chat/`, `run_chat/`, `live_image_chat/`, `pi_decisions/`, `pi_backups/`; die Dateien `memories.jsonl`, `shadow_predictions.jsonl`, `pi_retention_deletion_journal.jsonl`, `pi_restore.in_progress.json`; jede weitere Datei und jeder weitere Ordner dort, außer `presets/` |
+| PI-Speicherordner: `<runs>/.pi_memory/` und, falls gesetzt, der Ordner aus `TILE_COMPILE_PI_STORAGE_DIR` bzw. aus `ui_state.json` | die Datenbank `pi_store_v2.sqlite` mit `-wal` und `-shm`; die Ordner `context_chat/`, `run_chat/`, `live_image_chat/`, `pi_decisions/`, `pi_backups/`; die Dateien `memories.jsonl`, `shadow_predictions.jsonl`, `pi_retention_deletion_journal.jsonl`, `pi_restore.in_progress.json`; der Ordner `presets/` mit den gespeicherten Vorgaben des Live Editors; jede weitere Datei und jeder weitere Ordner dort |
 | Laufzeitverzeichnis des Backends | `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`, gespeicherte Scan-Empfehlungen) |
-| Datenverzeichnis des alten Sidecars | `jev_decisions_settings.json` (mit dem Jev-Key), die Jev- und KI-Traffic-Logs, der Modell-Cache des Sidecars |
+| Dateien des alten Sidecars | im PI-Speicherordner und in `<projekt>/runs/.pi_memory/`: `jev_decisions_settings.json` (mit dem Jev-Key), `jev_decisions.log`, `pi_agent_traffic.log`; dazu der Modell-Cache `<projekt>/.tile_compile/pi_model_capabilities.json` |
 | Jeder Lauf-Ordner aus der Lauf-Liste | `artifacts/pi_run_chat_history.json` und `artifacts/pi_outcome_recorded.json` |
 | App-Einstellungen (`ui_state.json`) und localStorage der GUI | alte KI- und Jev-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`) und die PI-Zustände der GUI (angeheftete Läufe und Analysen, Entwürfe) |
 
 **Was bleibt:**
 
-- **`presets/` im PI-Speicherordner:** die gespeicherten Vorgaben des Live
-  Editors. Sie sind von der Person angelegte Einstellungen, keine
-  Memory-Daten.
 - **Lauf-Ordner:** Bilder, Caches, kalibrierte Frames, Drizzle-Artefakte und
   alle übrigen Dateien. Dazu gehören `artifacts/pi_run_provenance.json`
   (trägt die `run_uid` des Laufs), `pi_run_quality.json` und
@@ -744,7 +742,8 @@ wiederholbar und holt nach, was ein früherer Start nicht löschen konnte.
   Fortsetzen alter Läufe wieder; alte Läufe werden nicht von selbst neu
   erfasst.
 - Alle `memories` und Bewertungen sind weg und nicht wiederherstellbar.
-- Die Bearbeitungsschritte alter Live-Editor-Sitzungen sind weg. Exportierte
+- Die Bearbeitungsschritte alter Live-Editor-Sitzungen und die selbst
+  gespeicherten Vorgaben des Live Editors sind weg. Exportierte
   Bilder sind davon nicht betroffen.
 - Ein alter Lauf behält seine `run_uid`, weil sie in seiner Provenienz-Datei
   steht. Wird er wieder erfasst, trägt ihn das Backend mit derselben
@@ -818,6 +817,9 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - die Routen `/ws/ki`, `/api/ki/*` und `/mcp`.
 - **Prüfung:** Jede Zeile aus 3.1 ist abgedeckt oder als entfallen
   begründet.
+- **Stand 2026-12-20:** Der Vertrag liegt vor
+  (`docs/api/ki_mcp_contract_de.md`); die Abdeckung von 3.1 steht dort in
+  Abschnitt 13, die offenen Punkte in Abschnitt 14.
 
 ### M1: Werkzeugregister und MCP-Lesewerkzeuge
 
@@ -1058,14 +1060,15 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     - Die Datenbank ist eine leere v10 ohne die Alt-Tabellen. Der Schein-Key
       und die Texte der Fixture-Antworten stehen in keiner Datei der
       geprüften Orte mehr.
-    - `presets/` ist unverändert.
+    - Der PI-Speicherordner enthält nur noch die neue Datenbank; auch
+      `presets/` ist weg.
     - In den Lauf-Ordnern fehlen nur die zwei genannten Dateien. Bilder,
       Cache, Provenienz und Messwerte sind unverändert.
     - Das Ziel des Symlinks und das fremde Verzeichnis sind unverändert.
     - Der nicht erreichbare Lauf-Ordner und die nicht löschbare Datei sind
       gemeldet; ein zweiter Start mit erreichbarem Ordner holt sie nach.
     - Ein Start ohne alte Daten löscht nichts und ändert die v10-Datenbank
-      nicht. Neue Live-Editor-Sitzungen und neue Backups neben einer
+      nicht. Neue Live-Editor-Sitzungen, neue Vorgaben und neue Backups neben einer
       v10-Datenbank überstehen den Start.
     - Ein alter Lauf wird beim erneuten Erfassen mit seiner bisherigen
       `run_uid` eingetragen.
@@ -1491,8 +1494,15 @@ Damit sind überholt:
 
 Es gilt 5.9 in der jetzigen Fassung: Erkennung bei jedem Start, feste Orte,
 Schema v10 ohne Migration älterer Versionen. Erhalten bleiben nur die
-Lauf-Ordner bis auf zwei Dateien, die Vorgaben des Live Editors in
-`presets/` und die Dateien im Repository.
+Lauf-Ordner bis auf zwei Dateien und die Dateien im Repository. Auch die
+Vorgaben des Live Editors in `presets/` gehen (Entscheidung vom selben Tag).
 
-Nicht am Code bestätigt und in M0 zu klären: der genaue Ablageort der
-Dateien des alten Sidecars (Jev-Einstellungen, Traffic-Logs, Modell-Cache).
+In M0 am Code geklärt (`agent_service/src/services/decisionsSettings.ts`,
+`decisionsLog.ts`, `trafficLog.ts`, `modelService.ts`): Der alte Sidecar
+schrieb `jev_decisions_settings.json`, `jev_decisions.log` und
+`pi_agent_traffic.log` in den Ordner aus `TILE_COMPILE_PI_STORAGE_DIR` oder,
+ohne diese Variable, nach `<projekt>/runs/.pi_memory/`; der Modell-Cache
+liegt in `<projekt>/.tile_compile/pi_model_capabilities.json`. Der zweite
+Ordner kann vom PI-Speicherordner des Backends abweichen und gehört deshalb
+als eigener fester Ort zur Bereinigung. Die vollständige Liste steht im
+Vertrag `docs/api/ki_mcp_contract_de.md`, Abschnitt 10.5.
