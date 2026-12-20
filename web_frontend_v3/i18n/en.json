@@ -2812,6 +2812,8 @@
   "ui.ki.card.apply": "Apply",
   "ui.ki.card.dismiss": "Dismiss",
   "ui.ki.card.dismissed": "Dismissed.",
+  "ui.ki.card.expired": "Expired.",
+  "ui.ki.card.running": "Applying …",
   "ui.ki.card.failed": "Not executed: {message}",
   "ui.ki.chat.close": "Close",
   "ui.ki.chat.cost_unknown": "cost unknown",

@@ -9,7 +9,7 @@ GUI3 besteht aus drei Hauptbereichen:
 | Tab | Sub-Tabs | Zweck |
 |-----|----------|------|
 | **Processing** | Input & Scan, Parameter, Run Monitor | Hauptworkflow: Eingabe scannen, Parameter einstellen, Run starten und überwachen |
-| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor | Eigenständige Werkzeuge für Vorverarbeitung, Plate Solving, Farbkalibrierung und nicht-destruktive FITS-Bearbeitung |
+| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor, KI & MCP | Eigenständige Werkzeuge für Vorverarbeitung, Plate Solving, Farbkalibrierung und nicht-destruktive FITS-Bearbeitung; Rechte und Anbieter der KI (Abschnitt 9) |
 | **History** | Run History | Abgeschlossene Runs durchsuchen, vergleichen und Reports generieren |
 
 ---
@@ -497,3 +497,112 @@ Unter **Tab History → Sub-Tab Run History** können abgeschlossene Runs durchs
 - Reports generieren
 - Runs vergleichen
 - Run-Verzeichnis im Dateimanager öffnen
+
+---
+
+## 9. KI & MCP
+
+tile_compile hat eine eingebaute KI und einen MCP-Server. Beide sehen dasselbe
+und dürfen dasselbe; was sie dürfen, legst du fest. Ohne KI arbeitet das
+Programm unverändert.
+
+### Rechte
+
+Unter **Tab Tools → Sub-Tab KI & MCP** steht, was KI und MCP dürfen:
+
+| Modus | Bedeutung |
+| --- | --- |
+| **aus** | Keine KI, kein MCP. Es geht keine Anfrage an einen Anbieter. |
+| **lesen** (Vorgabe) | Die KI sieht Läufe, Logs, Config, Scan und Bilder und erklärt sie. Sie ändert nichts. |
+| **schreiben** | Die KI darf zusätzlich Änderungen vorschlagen. Jede einzelne bestätigst du selbst. |
+
+Die Umgebungsvariable `TILE_COMPILE_KI_MODUS` begrenzt den Modus von außen.
+KI und MCP sind nur erreichbar, wenn das Programm auf diesem Rechner lauscht
+(127.0.0.1).
+
+### Anbieter und Key
+
+Auf derselben Seite wählst du Anbieter und Modell und trägst den API-Key ein.
+Der Key wird auf diesem Rechner gespeichert und nie wieder angezeigt; die Seite
+zeigt nur, ob einer vorhanden ist. **Verbindung prüfen** schickt eine kurze
+Probe. Die Seite zeigt den Verbrauch des Monats; mit einem Monatsbudget stoppt
+das Programm, bevor es überschritten wird.
+
+Anfragen an einen Anbieter kosten Geld und schicken die Inhalte, auf die sich
+die Frage bezieht (Logzeilen, Config, verkleinerte Bilder), an diesen Anbieter.
+Ohne Key antwortet das Programm selbst mit dem, was es zu einer Stelle weiß.
+
+### Chatfenster
+
+Der Knopf **KI** in der Kopfzeile oder **Alt+K** öffnet das Chatfenster. Es
+bleibt beim Wechsel der Seiten offen. Die KI zeigt, welche Werkzeuge sie
+aufruft; ein Klick auf einen Aufruf zeigt die Einzelheiten. Frühere Gespräche
+stehen in der Liste des Fensters und lassen sich durchsuchen und löschen.
+
+### Auf eine Stelle zeigen
+
+Der Knopf **Zeigen** oder **Alt+Z** schaltet das Zeige-Werkzeug ein (Escape
+schaltet es aus). Ein Klick auf einen Parameter, einen Lauf, eine Phase, eine
+Logzeile, ein Artefakt, das Lauf-Bild oder einen Scan-Wert öffnet ein kleines
+Fenster mit Fragen zu genau dieser Stelle. Der Klick bedient die Stelle dabei
+nicht. **Im Chat fortsetzen** nimmt die Stelle in das Chatfenster mit.
+
+### Vorschläge bestätigen (Modus schreiben)
+
+Will die KI etwas ändern, erscheint im Chat eine **Karte**. Sie zeigt, was
+geschehen soll: bei einer Config-Änderung den Unterschied Zeile für Zeile, bei
+einem Lauf, was gestartet, fortgesetzt oder gestoppt wird, beim Live Editor,
+welche Datei geschrieben wird.
+
+- **Anwenden** führt genau diese Aktion einmal aus. Das Ergebnis steht danach
+  in der Karte.
+- **Verwerfen** schließt die Karte ohne Wirkung.
+- Eine Karte gilt 30 Minuten. Sie gilt auch nicht mehr, wenn sich ihr Ziel
+  inzwischen geändert hat (die Config wurde anders gespeichert, der Lauf hat
+  einen anderen Status, das Bild im Live Editor wurde weiter bearbeitet) oder
+  wenn du den Modus auf lesen oder aus gestellt hast. Dann sagt die Karte das
+  und es geschieht nichts.
+
+Die KI kann eine Karte nicht selbst bestätigen. Bearbeitungsschritte im Live
+Editor (heller, Kontrast, Rückgängig) wirken ohne Karte, weil sie sich
+zurücknehmen lassen; der Export einer Datei braucht eine Karte.
+
+Config-Revisionen und Läufe, die so entstanden sind, tragen die Herkunft `ki`
+oder `mcp`.
+
+### Einen eigenen KI-Client über MCP verbinden
+
+Ein MCP-Client auf demselben Rechner (zum Beispiel Claude Code) bekommt
+dieselben Werkzeuge wie das Chatfenster. Die Seite **KI & MCP** zeigt die
+Adresse und einen fertigen Befehl zum Kopieren, für Claude Code etwa:
+
+```bash
+claude mcp add --transport http tile-compile http://127.0.0.1:8080/mcp
+```
+
+Für Clients, die nur ein lokales Programm starten können (stdio), liegt im
+Paket die Brücke `tile_compile_mcp` neben dem Backend
+(`web_backend_cpp/build/tile_compile_mcp`):
+
+```bash
+claude mcp add tile-compile -- /pfad/zu/web_backend_cpp/build/tile_compile_mcp --port 8080
+```
+
+Die Brücke reicht nur weiter. Sie startet kein tile_compile; läuft das
+Programm nicht, meldet sie das dem Client. Verlangt der Betrieb ein Token
+(Docker), liest sie es aus der Umgebungsvariablen `TILE_COMPILE_MCP_TOKEN`.
+
+Im Modus schreiben wirkt auch über MCP nichts sofort: Der erste Aufruf eines
+Werkzeugs, das etwas ändert, liefert eine Vorschau, die dir der Client zeigt.
+Erst wenn du zustimmst, löst der Client sie mit einem zweiten Aufruf ein. Für
+Vorschau und Einlösung gelten dieselben Regeln wie für eine Karte.
+
+Der Server bringt vier Vorlagen (Prompts) mit: `config_fuer_scan`,
+`lauf_analysieren`, `fehler_erklaeren` und `parameter_erklaeren`.
+
+### Protokoll
+
+Jeder Werkzeugaufruf der KI und über MCP wird auf diesem Rechner
+mitgeschrieben: welches Werkzeug, wann, auf welchem Weg, mit welchem Ergebnis,
+und bei einer Änderung, zu welcher Vorschau sie gehört. Keys stehen nicht
+darin.

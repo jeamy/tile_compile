@@ -20,6 +20,7 @@ struct KiFrage {
     std::string bereich = "allgemein";
     std::string sprache = "de";
     std::string bezug_id;       // "" = ohne Bezug (Vertrag Abschnitt 7)
+    std::string sitzung;        // bereich live_editor: die Sitzung, auf die sich das Gespraech bezieht
 };
 
 /// Nachricht `bereit` fuer eine neue Verbindung.

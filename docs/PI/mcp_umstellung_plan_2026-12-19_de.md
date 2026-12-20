@@ -1048,6 +1048,44 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     - Backend nicht erreichbar.
   - Die Person verbindet Claude Code und lässt einen vorhandenen Lauf
     lesen. Das ist ein Handgriff der Person; es wird kein Lauf gestartet.
+- **Stand 2026-12-20:** umgesetzt bis auf die unten genannten Punkte, 43 von
+  44 Backend-Tests grün (rot ist weiter nur `run_start_naming` mit
+  `JEV_PROPOSAL_STALE`, unabhängig von dieser Arbeit; er entfällt mit Jev in
+  M5), 35 von 35 Frontend-Tests, Seitentest `ki-chat.browser.mjs` grün.
+  - Schreibvertrag: `services/werkzeuge/schreibwerkzeuge.*` mit den acht
+    Schreibwerkzeugen, der Einlösung in der Reihenfolge aus Vertrag 6.1 unter
+    einer Sperre, Karten (`/api/ki/karten/<id>`, `/anwenden`, `/verwerfen`)
+    und den Notizen für das Gespräch. Die Vorschauen von Laufsteuerung und
+    Export stehen in `action_previews` neben denen der Config.
+  - Herkunft: `source`, `preview_id` und `gespraech_id` an der Config-Revision
+    und in der Provenienz des Laufs; das Protokoll nennt die `preview_id`,
+    der Klick der Person steht mit `akteur: "person"` darin.
+  - Brücke `tile_compile_mcp` (`web_backend_cpp/tools/`), in den drei lokalen
+    Paket-Skripten und im Release-Workflow neben dem Backend abgelegt. Die
+    vier Prompts gab es seit M1.
+  - Oberfläche: Die Karte schickt eine Einmal-Kennung; gespeicherte Karten
+    erscheinen nach dem Neuladen mit ihrem Zustand.
+  - Handbuch: Abschnitt 9 „KI & MCP“ in `docs/gui3_user_guide_de.md` und
+    `_en.md`.
+  - Tests: `test_ki_schreiben.cpp` (alle Punkte der Prüfung oben, Läufe nur
+    gegen den Fake-Runner), `test_mcp_bruecke.cpp`.
+  - Anders als oben geplant (Vertrag 4.5, 6.1, 6.4 nennen die Einzelheiten):
+    - `tc_hms_vorschau` und `tc_bge_vorschau` nehmen `parameter` statt
+      `yaml`; `tc_lauf_fortsetzen` hat kein `umfang`; der Export nimmt ein
+      Format statt eines Zielpfads.
+    - Die Prüfung der Einlösung liegt vor der Apply-Route, weil diese weder
+      Modus noch Ablauf noch Einmal-Kennung kennt.
+    - Für Läufe ohne `pi_run_provenance.json` steht der Vermerk in
+      `artifacts/ki_aktionen.json`.
+    - Der Live Editor der Oberfläche spricht weiter seinen eigenen Chat; die
+      Schicht kann ihn über `tc_live_editor` und den Bereich `live_editor`
+      bedienen, umgestellt wird die Oberfläche mit dem Entfernen des alten
+      Wegs in M5. Der Bezug `live:` folgt mit dieser Umstellung.
+  - Nicht geprüft: ein echter Anbieter; die Oberfläche gegen ein laufendes
+    Backend; die Paket-Skripte und der Release-Workflow (nur Syntax
+    geprüft, nicht gebaut); HMS- und BGE-Vorschau über das Werkzeug (es gibt
+    in den Tests keinen Lauf mit den nötigen Bilddaten); der Handgriff der
+    Person mit Claude Code.
 
 ### M5: Altes entfernen und alte Daten löschen
 

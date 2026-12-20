@@ -425,12 +425,12 @@ mit `ab` und `anzahl` geblättert.
 | --- | --- | --- | --- | --- | --- |
 | `tc_config_vorschlag` | erzeugt die Vorschau | `ki`, `mcp` | **`aenderungen[{pfad, wert, grund}]`**, `lauf` | `preview_id`, `plan_sha256`, `config_sha256`, `diff`, `laeuft_ab` | `/api/pi/action-plans/preview` (`pi.action-plan.v1`, Aktionen `config.set`) |
 | `tc_config_anwenden` | löst die Vorschau ein | nur `mcp` | **`preview_id`**, **`plan_sha256`**, **`confirmed`**, **`einmal_id`** | `revision_id`, `config_sha256` | `/api/pi/action-plans/apply` |
-| `tc_hms_vorschau` | keine | `ki`, `mcp` | **`lauf`**, `yaml` | Vorschau-Kennung und Maße | `hme-preview` |
-| `tc_bge_vorschau` | keine | `ki`, `mcp` | **`lauf`**, `yaml` | Vorschau-Kennung und Maße | `bge-preview` |
-| `tc_lauf_starten` | vorschau | `ki`, `mcp` | `name`, `eingabe_ordner[]`, `muster`, `farbmodus`, `yaml`, dazu die Felder aus 6.3 | `lauf`, `run_uid` | `/api/runs/start` |
-| `tc_lauf_fortsetzen` | vorschau | `ki`, `mcp` | **`lauf`**, **`ab_phase`**, `config_revision`, `yaml`, `umfang`, dazu 6.3 | `lauf`, `ab_phase` | `/api/runs/<id>/resume` |
-| `tc_lauf_stoppen` | vorschau | `ki`, `mcp` | **`lauf`**, dazu 6.3 | `status` | `/api/runs/<id>/stop` |
-| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `export`), `werte`, `ziel` (bei `export`), dazu 6.3 bei `export` | neuer Zustand bzw. Exportpfad | `live-image-chat/*` |
+| `tc_hms_vorschau` | keine | `ki`, `mcp` | **`lauf`**, `parameter` | `diagnose`, dazu das Vorschaubild als Bildteil | `hme-preview` |
+| `tc_bge_vorschau` | keine | `ki`, `mcp` | **`lauf`**, `parameter`, `ansicht` (`diagnostics`, `corrected`, `original`, `background`; Vorgabe `diagnostics`) | `diagnose`, bei einer Bildansicht dazu das Bild als Bildteil | `bge-preview` |
+| `tc_lauf_starten` | vorschau | `ki`, `mcp` | `name`, **`eingabe_ordner[]`**, `muster`, `farbmodus` (`OSC`, `MONO`), `yaml`, dazu die Felder aus 6.3 | `lauf`, `run_uid`, `job_id`, `herkunft_vermerkt` | `/api/runs/start` |
+| `tc_lauf_fortsetzen` | vorschau | `ki`, `mcp` | **`lauf`**, **`ab_phase`**, `config_revision`, `yaml`, dazu 6.3 | `lauf`, `ab_phase`, `job_id`, `herkunft_vermerkt` | `/api/runs/<id>/resume` |
+| `tc_lauf_stoppen` | vorschau | `ki`, `mcp` | **`lauf`**, dazu 6.3 | `lauf`, `gestoppt`, `beendete_jobs`, `herkunft_vermerkt` | `/api/runs/<id>/stop` |
+| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `zustand`, `export`), `werte` (bei `setzen`: `{type, params}`), `ziel` (bei `export`: `png` oder `fits`), dazu 6.3 bei `export` | neuer Zustand ohne Bilddaten bzw. `pfad`, `format` | `live-image-chat/*` |
 
 - `tc_config_vorschlag` nimmt nur `pfad`/`wert`-Paare. Die Aktionsarten
   `config.patch`, `config.diff.preview`, `preview.*.plan` und
@@ -440,6 +440,29 @@ mit `ab` und `anzahl` geblättert.
   Einstellungen. `eingabe_ordner` muss innerhalb freigegebener Wurzeln
   liegen.
 - Die Jev-Felder der Start-Route entfallen mit M5.
+- Stand M4, Abweichungen vom Entwurf:
+  - `tc_hms_vorschau` und `tc_bge_vorschau` nehmen `parameter` (das Objekt,
+    das die Oberfläche an die Vorschau-Route sendet), kein `yaml`: Die Routen
+    rechnen aus Parametern, nicht aus einer Config.
+  - `tc_lauf_fortsetzen` hat kein `umfang`. Die Resume-Route kennt kein
+    solches Feld; den Umfang prüft sie selbst aus Phase, Lauf und Config.
+    Das Werkzeug ruft dafür vor der Vorschau denselben Probelauf (`dry_run`)
+    wie die Oberfläche und gibt dessen Ablehnung weiter
+    (`RESUME_PHASE_NOT_FEASIBLE` mit `details.reason`).
+  - `tc_live_editor`, `export`: `ziel` ist das Format. Die Export-Route legt
+    den Dateinamen selbst fest (`outputs/live_image_export_<8 Zeichen der
+    Sitzung>.<format>` im Lauf); ein frei wählbarer Zielpfad wäre ein neuer
+    Schreibweg und kommt nicht dazu.
+  - `tc_live_editor`, `setzen`: Lehnt die Route die Operation ab (sie
+    antwortet dann mit 200 und `last_error`), meldet das Werkzeug
+    `INVALID_ARGUMENTS`. Operationen, die die Route nur vorschlägt
+    (`requires_confirmation`), wendet das Werkzeug wie der Dialog der
+    Oberfläche an (`/reapply`, `origin: "dialog"`). `zustand` liest die
+    Schritte der Sitzung (`GET /api/pi/live-image-chat/state`, neu in M4).
+  - Im Bereich `live_editor` (Feld `bereich` der `frage`, dazu `sitzung`)
+    bekommt das Modell nur `tc_live_editor` angeboten; ein anderer Aufruf
+    ergibt `UNKNOWN_TOOL`. Der Live Editor der Oberfläche benutzt bis M5 noch
+    seinen eigenen Chat.
 
 ### 4.6 Nicht im Register
 
@@ -539,7 +562,7 @@ Laufsteuerung und Export als Aktionsvorschau gleicher Form):
 | --- | --- |
 | `preview_id` | Kennung |
 | `werkzeug`, `argumente` | die genaue Aktion |
-| `ziel_sha256` | Hash dessen, worauf sich die Aktion bezieht: bei Config `plan_sha256` und `config_sha256`; bei Start der Hash aus Config und Eingabe; bei Resume und Stop der Hash aus `run_uid`, Laufzustand und Config-Revision; bei Export der Hash aus Sitzung, Schrittzahl und Zielpfad |
+| `ziel_sha256` | Hash dessen, worauf sich die Aktion bezieht: bei Config `plan_sha256`, dazu wird die Quelle der Config (`source_sha256` aus `/api/config/current`) gemerkt und beim Einlösen verglichen; bei Start der Hash aus Config, Eingabe-Ordnern, Muster, Farbmodus und Name; bei Resume der Hash aus Lauf, Laufstatus, Phase, Config-Revision und Config; bei Stop der Hash aus Lauf und Laufstatus; bei Export der Hash aus Sitzung, Schritten und Format |
 | `weg`, `gespraech_id` | Herkunft |
 | `laeuft_ab` | Vorgabe 1800 s nach dem Anlegen (`TILE_COMPILE_PI_PREVIEW_TTL_SECONDS`, 1 bis 86400) |
 | `zustand` | `pending`, `applying`, `applied`, `dismissed` |
@@ -560,6 +583,25 @@ Teileffekt:
 Die Adapter rufen die bestehende Apply-Logik nie mit `reviewed` und nie ohne
 `preview_id` auf.
 
+Stand M4:
+
+- Die Prüfung liegt vor der Route (`services/werkzeuge/schreibwerkzeuge.cpp`),
+  denn `/api/pi/action-plans/apply` prüft weder Modus noch Ablauf noch eine
+  Einmal-Kennung. Prüfen und Ausführen laufen unter einer Sperre; zwei
+  gleichzeitige Bestätigungen führen einmal aus.
+- Schritt 7 steht in der Ausführung vor Schritt 3: Dieselbe `einmal_id` auf
+  einer angewendeten Vorschau liefert das frühere Ergebnis mit
+  `wiederholt: true`; eine andere Kennung ergibt `PREVIEW_APPLIED`.
+- Eine Vorschau ist nur auf dem Weg einlösbar, auf dem sie entstand. Eine
+  Karte ist über MCP `NOT_FOUND`, ebenso eine Vorschau, die die Oberfläche
+  selbst über `/api/pi/action-plans/preview` angelegt hat.
+- Laufsteuerung und Export merken vor der Wirkung, dass sie laufen. Bricht
+  der Prozess dazwischen ab, bleibt die Vorschau auf `PREVIEW_APPLYING` und
+  wird nicht ein zweites Mal ausgeführt. Scheitert die Route, ist nichts
+  geschehen und die Vorschau bleibt einlösbar.
+- `tc_config_vorschlag` legt für eine Config, die mit den Änderungen ungültig
+  wäre, keine einlösbare Vorschau an (`CONFIG_INVALID`).
+
 ### 6.2 Weg `ki`: Karte
 
 Ein Schreibwerkzeug mit Vorschau liefert dem Modell als Ergebnis
@@ -578,6 +620,14 @@ der GUI:
   Gespräch als Notiz für die nächste Nachricht angehängt; es startet keine
   neue Runde von selbst.
 - „Verwerfen“ setzt die Vorschau auf `dismissed`.
+- Stand M4: Die Karte trägt zusätzlich `aufruf_id` (der Werkzeugaufruf, zu
+  dem sie gehört) und steht in `karten` des gespeicherten Gesprächs; nach dem
+  Neuladen fragt die Oberfläche ihren Zustand ab (`GET
+  /api/ki/karten/<id>`). `karte_id` ist `k_` plus die 32 Hex-Zeichen der
+  `preview_id`. Bestätigen und Verwerfen stehen als Ereignis mit `akteur:
+  "person"` im Protokoll. Die Notiz für das Modell ist ein Textteil mit
+  `notiz: true` in der nächsten Nachricht der Person; die Oberfläche zeigt
+  ihn nicht als Worte der Person.
 
 ### 6.3 Weg `mcp`: zwei Aufrufe
 
@@ -603,6 +653,15 @@ Zusätzliche Eingabefelder der Werkzeuge mit Vorschau:
 
 Config-Revisionen und Lauf-Provenienz tragen `source: "ki"` oder
 `source: "mcp"`, dazu `preview_id` und bei `ki` die `gespraech_id`.
+
+Stand M4: Bei einem Start stehen die Felder in
+`artifacts/pi_run_provenance.json` des neuen Laufs. Jede Lauf-Aktion (`start`,
+`resume`, `stop`) wird dort zusätzlich in `ki_aktionen[]` vermerkt (`aktion`,
+`source`, `preview_id`, `gespraech_id`, `zeit`). Hat ein Lauf keine solche
+Provenienz (älter oder nicht von diesem Programm gestartet), steht der Vermerk
+in `artifacts/ki_aktionen.json`; eine Provenienz wird nicht nachträglich
+erfunden. Das Ergebnis des Werkzeugs sagt mit `herkunft_vermerkt`, ob der
+Vermerk geschrieben wurde.
 
 ## 7. Bezug
 
@@ -735,13 +794,15 @@ Alle Antworten sind JSON. Fehler haben die Form
 | `DELETE /api/ki/gespraeche/<id>` | löschen, samt Bildern und Bezügen | → 204; 404 `GESPRAECH_UNBEKANNT`, 409 `GESPRAECH_BESCHAEFTIGT` während einer Antwort |
 | `POST /api/ki/bezug` | Bezug anlegen | `{gespraech_id, form, entwurf, auswahl}`, nur `form` ist Pflicht; ohne `gespraech_id` entsteht eine neue → `{bezug_id, gespraech_id, form, aufgeloest}`; 400 `INVALID_ARGUMENTS`, 404 `BEZUG_UNBEKANNT` oder `GESPRAECH_UNBEKANNT`, 409 `KI_AUS` |
 | `POST /api/ki/bezug/<id>/freigabe` | für MCP freigeben | → `{bezug_id, laeuft_ab}`; 404 `BEZUG_UNBEKANNT`, 409 `KI_AUS` |
-| `POST /api/ki/karten/<id>/anwenden` | Karte bestätigen | `{einmal_id}` → Ergebnis oder Fehler aus 6.1 |
-| `POST /api/ki/karten/<id>/verwerfen` | Karte verwerfen | → 204 |
+| `GET /api/ki/karten/<id>` | Karte mit Zustand | → Karte aus 6.2, dazu `zustand` (`wartet`, `laeuft`, `angewendet`, `verworfen`, `abgelaufen`) und nach dem Anwenden `ergebnis`; 404 `NOT_FOUND` |
+| `POST /api/ki/karten/<id>/anwenden` | Karte bestätigen | `{einmal_id}` (8 bis 128 Zeichen) → `{ok, meldung, ergebnis, zustand}`; Fehler aus 6.1: 400 `INVALID_ARGUMENTS`, 403 `READ_ONLY`, 404 `NOT_FOUND`, sonst 409 |
+| `POST /api/ki/karten/<id>/verwerfen` | Karte verwerfen | → 204; 409 `PREVIEW_APPLIED` oder `PREVIEW_APPLYING` |
 | `GET /api/ki/ereignisse` | Werkzeug-Protokoll | `?lauf=&weg=&ab=&anzahl=` → Zeilen aus 10.1 |
 | `GET /api/ki/altbestand` | Ergebnis der Bereinigung des letzten Starts | → `{geloescht[], reste[]}` |
 
-Stand M3: `einstellungen`, `key`, `pruefen`, `verbrauch`, `ereignisse`,
-`gespraeche` und `bezug` gibt es; `karten` folgt in M4, `altbestand` in M5.
+Stand M4: `einstellungen`, `key`, `pruefen`, `verbrauch`, `ereignisse`,
+`gespraeche`, `bezug` und `karten` gibt es; `altbestand` folgt in M5. Im
+Modus `aus` antworten die `karten`-Routen mit 409 `KI_AUS`.
 `GET` auf `/api/ki/key/<angebot>` ergibt 405.
 
 `POST /api/ki/bezug` braucht kein Modell und arbeitet auch ohne nutzbares
@@ -760,6 +821,13 @@ Angebot; die lokale Antwort nennt dann, was das Programm zum Bezug weiß.
 - Ist das Backend nicht erreichbar, antwortet die Brücke auf eine Anfrage
   mit dem JSON-RPC-Fehler `-32603` und der Meldung, dass tile_compile nicht
   läuft. Sie startet kein Backend.
+- Stand M4: gebaut als Ziel `tile_compile_mcp` in
+  `web_backend_cpp/CMakeLists.txt` (`tools/tile_compile_mcp.cpp`) und in den
+  Paketen neben dem Backend abgelegt (`web_backend_cpp/build/`). `--host`
+  nimmt nur Loopback-Adressen, alles andere beendet die Brücke mit Code 2,
+  ebenso ein unbekanntes Argument. Sie folgt keinen Weiterleitungen und
+  benutzt keinen Proxy. Antwortet das Backend mit 401 oder 404 (Token fehlt
+  oder falsch, Modus `aus`), gibt die Brücke `-32603` mit dem Grund zurück.
 
 ## 10. Speicher
 

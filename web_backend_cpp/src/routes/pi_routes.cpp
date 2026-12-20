@@ -4719,6 +4719,23 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         return json_resp(read_pi_live_image_chat_history(state, run_id));
     });
 
+    // GET /api/pi/live-image-chat/state: what a session holds, without the image. The KI write
+    // tools read the step count from here (docs/api/ki_mcp_contract_de.md, 4.5 and 6.1).
+    CROW_ROUTE(app, "/api/pi/live-image-chat/state").methods("GET"_method)
+    ([live_store](const crow::request& req) {
+        const std::string session_id = req.url_params.get("session_id") ? std::string(req.url_params.get("session_id")) : "";
+        if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
+        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, false);
+        const nlohmann::json operations = live_store->get_operation_history(session_id);
+        return json_resp({{"session_id", session_id},
+                          {"operation_count", operations.is_array() ? operations.size() : 0},
+                          {"operations", operations},
+                          {"can_undo", snapshot.can_undo}, {"can_redo", snapshot.can_redo},
+                          {"next_undo", snapshot.next_undo}, {"next_redo", snapshot.next_redo},
+                          {"image_width", snapshot.width}, {"image_height", snapshot.height}});
+    });
+
     // 9. POST /api/pi/live-image-chat/close
     CROW_ROUTE(app, "/api/pi/live-image-chat/close").methods("POST"_method)
     ([state, live_store](const crow::request& req) {

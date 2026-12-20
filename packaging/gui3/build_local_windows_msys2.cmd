@@ -150,9 +150,11 @@ assemble_bundle() {
   cp "${RUNNER_BUILD_DIR}/tile_compile_runner.exe" "${DIST_BIN}/"
   cp "${RUNNER_BUILD_DIR}/tile_compile_cli.exe" "${DIST_BIN}/"
   cp "${BACKEND_BUILD_DIR}/tile_compile_web_backend.exe" "${BACKEND_BIN_DIR}/"
+  cp "${BACKEND_BUILD_DIR}/tile_compile_mcp.exe" "${BACKEND_BIN_DIR}/"
   copy_deps "${DIST_BIN}/tile_compile_runner.exe"
   copy_deps "${DIST_BIN}/tile_compile_cli.exe"
   copy_deps "${BACKEND_BIN_DIR}/tile_compile_web_backend.exe"
+  copy_deps "${BACKEND_BIN_DIR}/tile_compile_mcp.exe"
   printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
 }
 

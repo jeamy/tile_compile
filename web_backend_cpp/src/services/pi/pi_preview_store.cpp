@@ -126,4 +126,34 @@ bool PiPreviewStore::complete(const std::string& preview_id, const nlohmann::jso
     tx.commit();
     return true;
 }
+
+nlohmann::json PiPreviewStore::create_action(const std::string& kind, const nlohmann::json& entry,
+                                            std::int64_t now, std::int64_t ttl_seconds) {
+    if (!entry.is_object() || kind.empty() || now < 0 || ttl_seconds <= 0 ||
+        now > std::numeric_limits<std::int64_t>::max() - ttl_seconds)
+        throw std::invalid_argument("Invalid action preview, timestamp or TTL");
+    unsigned char random[16];
+    if (RAND_bytes(random, sizeof(random)) != 1) throw std::runtime_error("Cannot generate preview ID");
+    const auto id = "preview_" + hex(random, sizeof(random));
+    nlohmann::json object = entry;
+    object["schema_version"] = "tc.aktionsvorschau.v1";
+    object["preview_id"] = id;
+    object["created_at_epoch"] = now;
+    object["expires_at_epoch"] = now + ttl_seconds;
+    object["state"] = "pending";
+    _db->execute("INSERT INTO action_previews(preview_id, action_plan_id, expires_at, state, json) "
+                 "VALUES(?, ?, ?, 'pending', ?)", {id, "aktion_" + kind, now + ttl_seconds, object.dump()});
+    return object;
+}
+
+bool PiPreviewStore::annotate(const std::string& preview_id, const std::string& key, const nlohmann::json& value) {
+    PiDatabase::Tx tx(*_db);
+    const auto rows = _db->query("SELECT json FROM action_previews WHERE preview_id = ?", {preview_id});
+    if (rows.empty()) return false;
+    auto object = pi_sql_json(rows[0][0]);
+    object[key] = value;
+    _db->execute("UPDATE action_previews SET json = ? WHERE preview_id = ?", {object.dump(), preview_id});
+    tx.commit();
+    return true;
+}
 } // namespace tile_compile::pi

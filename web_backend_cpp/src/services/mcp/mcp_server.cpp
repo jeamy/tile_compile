@@ -86,7 +86,9 @@ json werkzeug_liste() {
                          {"description", w->beschreibung},
                          {"inputSchema", w->eingabe_schema},
                          {"outputSchema", w->ausgabe_schema},
-                         {"annotations", {{"readOnlyHint", w->art == "lesen"}, {"openWorldHint", false}}}});
+                         {"annotations", {{"readOnlyHint", w->art == "lesen"},
+                                          {"destructiveHint", w->name == "tc_lauf_stoppen" || w->name == "tc_config_anwenden"},
+                                          {"openWorldHint", false}}}});
     }
     return {{"tools", tools}};
 }

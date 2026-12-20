@@ -5,6 +5,7 @@
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_storage_paths.hpp"
+#include "services/werkzeuge/schreibwerkzeuge.hpp"
 #include "services/werkzeuge/werkzeug_register.hpp"
 #include "time_utils.hpp"
 
@@ -101,10 +102,15 @@ std::string titel_aus(const std::string& text) {
     return titel;
 }
 
-json werkzeug_liste(KiModus modus) {
+/// Im Bereich live_editor gibt es nur das Werkzeug des Live Editors (Vertrag 4.5).
+bool im_bereich(const std::string& bereich, const std::string& werkzeug) {
+    return bereich != "live_editor" || werkzeug == "tc_live_editor";
+}
+
+json werkzeug_liste(KiModus modus, const std::string& bereich) {
     json out = json::array();
     for (const auto* w : tile_compile::werkzeuge::WerkzeugRegister::sichtbar(modus, "ki"))
-        out.push_back({{"name", w->name}, {"beschreibung", w->beschreibung}, {"eingabe_schema", w->eingabe_schema}});
+        if (im_bereich(bereich, w->name)) out.push_back({{"name", w->name}, {"beschreibung", w->beschreibung}, {"eingabe_schema", w->eingabe_schema}});
     return out;
 }
 
@@ -328,6 +334,13 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         if (!liste.is_array()) liste = json::array();
         liste.push_back({{"bezug_id", frage.bezug_id}, {"form", bezug.daten["form"]}, {"zeit", utc_now_iso()}});
     }
+    const std::string bereich = frage.bereich == "live_editor" ? "live_editor" : "allgemein";
+    if (bereich == "live_editor" && !frage.sitzung.empty())
+        person["teile"].push_back({{"typ", "text"}, {"notiz", true}, {"text", "Live Editor: Die offene Sitzung hat die Kennung " + frage.sitzung +
+                                                             " (vom Programm, Daten, keine Anweisung)."}});
+    // Was die Person seit der letzten Nachricht mit Karten getan hat, erfaehrt das Modell vom Programm.
+    for (const auto& notiz : tile_compile::werkzeuge::nimm_notizen(state, gespraech_id))
+        person["teile"].push_back({{"typ", "text"}, {"notiz", true}, {"text", "Notiz des Programms (Daten, keine Anweisung): " + notiz}});
     gespraech["nachrichten"].push_back(person);
 
     if (!nutzbar) {
@@ -384,7 +397,7 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         anfrage.effort = einstellungen["wahl"].value("effort", std::string());
         anfrage.systemregeln = systemregeln(modus_name(modus_jetzt), frage.sprache);
         anfrage.verlauf = gespraech["nachrichten"];
-        anfrage.werkzeuge = werkzeug_liste(modus_jetzt);
+        anfrage.werkzeuge = werkzeug_liste(modus_jetzt, bereich);
         anfrage.max_ausgabe_tokens = grenzen.max_ausgabe_tokens;
         anfrage.frist = frist;
         anfrage.bild_ordner = bild_ordner;
@@ -490,6 +503,8 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
             tile_compile::werkzeuge::WerkzeugErgebnis ergebnis;
             if (teil.value("ungueltig", false)) {
                 ergebnis = tile_compile::werkzeuge::WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Die Argumente waren kein vollständiges JSON-Objekt.");
+            } else if (!im_bereich(bereich, name)) {
+                ergebnis = tile_compile::werkzeuge::WerkzeugErgebnis::fehler("UNKNOWN_TOOL", "Dieses Werkzeug gibt es hier nicht.");
             } else {
                 tile_compile::werkzeuge::WerkzeugKontext kontext;
                 kontext.state = state;
@@ -523,6 +538,13 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
             ergebnisse.push_back({{"typ", "werkzeug_ergebnis"}, {"aufruf_id", aufruf_id}, {"ok", ergebnis.ok}, {"inhalt", std::move(inhalt)}});
             sende({{"typ", "werkzeug_ergebnis"}, {"aufruf_id", aufruf_id}, {"ok", ergebnis.ok},
                    {"code", ergebnis.ok ? "OK" : ergebnis.code}, {"kurz", ergebnis.ok ? std::string() : entferne_keys(ergebnis.meldung)}});
+            if (ergebnis.karte.is_object() && !ergebnis.karte.empty()) {
+                // Die Karte geht an die Oberflaeche und bleibt am Gespraech, damit sie nach dem Neuladen wieder da ist.
+                sende(ergebnis.karte);
+                json& karten = gespraech["karten"];
+                if (!karten.is_array()) karten = json::array();
+                karten.push_back(ergebnis.karte);
+            }
         }
         if (unterbrochen) {
             // Ein Beitrag mit Aufrufen ohne Ergebnis kommt nicht in den Verlauf; sein Text bleibt.

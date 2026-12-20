@@ -18,6 +18,8 @@ struct ConfigRevision {
     std::string created_at;
     std::optional<std::string> run_id;
     std::string yaml_text;
+    std::string preview_id;     // set when the KI layer or MCP caused the revision
+    std::string gespraech_id;   // way `ki` only
 };
 
 /// @brief Serializes a configuration revision for REST responses.
@@ -33,6 +35,10 @@ public:
                     const std::string& yaml_text,
                     const std::string& source = "save",
                     const std::optional<std::string>& run_id = std::nullopt);
+    /// @brief Names where a stored revision came from, after the fact (the KI layer marks the
+    /// revisions it caused). Returns false for an unknown id.
+    bool set_source(const std::string& revision_id, const std::string& source,
+                    const std::string& preview_id = "", const std::string& gespraech_id = "");
     /// @brief Fetches a revision by id.
     std::optional<ConfigRevision> get(const std::string& revision_id) const;
     /// @brief Lists revisions in insertion order.

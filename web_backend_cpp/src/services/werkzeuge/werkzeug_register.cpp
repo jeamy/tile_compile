@@ -58,6 +58,7 @@ InterneAntwort rufe_route(CrowApp& app, const std::string& methode, const std::s
     out.status = res.code;
     out.body = res.body;
     out.content_type = res.get_header_value("Content-Type");
+    out.diagnose = res.get_header_value("X-HMS-Diagnostics");
     return out;
 }
 
@@ -149,7 +150,11 @@ json ergebnis_json(const std::string& werkzeug, WerkzeugErgebnis& ergebnis) {
 }
 
 const std::vector<Werkzeug>& WerkzeugRegister::alle() {
-    static const std::vector<Werkzeug> werkzeuge = lesewerkzeuge();
+    static const std::vector<Werkzeug> werkzeuge = [] {
+        std::vector<Werkzeug> alle = lesewerkzeuge();
+        for (auto& w : schreibwerkzeuge()) alle.push_back(std::move(w));
+        return alle;
+    }();
     return werkzeuge;
 }
 
@@ -204,6 +209,7 @@ WerkzeugErgebnis WerkzeugRegister::rufe(const WerkzeugKontext& kontext, const st
     ereignis.run_uid = ergebnis.run_uid;
     ereignis.gespraech_id = kontext.gespraech_id;
     ereignis.aufruf_id = kontext.aufruf_id;
+    ereignis.preview_id = ergebnis.preview_id;
     ereignis.eingabe = eingabe;
     ereignis.ergebnis_code = ergebnis.ok ? "OK" : ergebnis.code;
     ereignis.dauer_ms = std::chrono::duration_cast<std::chrono::milliseconds>(

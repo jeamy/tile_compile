@@ -66,7 +66,14 @@ function formatKosten(kosten, waehrung) {
 }
 
 /** Vorschlagskarte (Vertrag 6.2). Erst der Klick auf „Anwenden" fuehrt aus, genau einmal. */
-function karteEl(karte) {
+function einmalId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `e_${Date.now().toString(16)}_${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;
+}
+
+function karteEl(karte, gespeichert = false) {
+  // Eine Kennung je Karte: Kommt dieselbe Bestaetigung zweimal an, fuehrt das Backend sie einmal aus.
+  const einmal_id = einmalId();
   const ergebnis = el("div", { class: "tc-ki-karte-ergebnis tc-text-sm", role: "status" });
   const anwenden = el("button", { class: "tc-btn tc-btn-primary tc-btn-sm", type: "button", "data-karte-anwenden": karte.karte_id },
     t("ui.ki.card.apply", "Anwenden"));
@@ -76,7 +83,8 @@ function karteEl(karte) {
   const rufe = async (aktion, fertigText) => {
     erledigt();   // vor der Anfrage: Ein zweiter Klick sendet nichts mehr.
     try {
-      const antwort = await api.post(`/api/ki/karten/${encodeURIComponent(karte.karte_id)}/${aktion}`, {});
+      const antwort = await api.post(`/api/ki/karten/${encodeURIComponent(karte.karte_id)}/${aktion}`,
+        aktion === "anwenden" ? { einmal_id } : {});
       ergebnis.textContent = antwort?.meldung || fertigText;
       node.classList.add(aktion === "anwenden" ? "tc-ki-karte-angewendet" : "tc-ki-karte-verworfen");
     } catch (e) {
@@ -93,6 +101,23 @@ function karteEl(karte) {
     el("div", { class: "tc-flex tc-gap-2 tc-mt-2" }, anwenden, verwerfen),
     ergebnis,
   );
+  if (gespeichert) {
+    // Nach dem Neuladen zeigt die Karte, was aus ihr geworden ist; nur eine wartende bleibt bedienbar.
+    erledigt();
+    api.get(`/api/ki/karten/${encodeURIComponent(karte.karte_id)}`).then((stand) => {
+      const zustand = stand?.zustand || "";
+      if (zustand === "wartet") { anwenden.disabled = false; verwerfen.disabled = false; return; }
+      const texte = {
+        angewendet: t("ui.ki.card.applied", "Angewendet."),
+        verworfen: t("ui.ki.card.dismissed", "Verworfen."),
+        abgelaufen: t("ui.ki.card.expired", "Abgelaufen."),
+        laeuft: t("ui.ki.card.running", "Wird angewendet …"),
+      };
+      ergebnis.textContent = texte[zustand] || "";
+      if (zustand === "angewendet") node.classList.add("tc-ki-karte-angewendet");
+      else if (zustand === "verworfen" || zustand === "abgelaufen") node.classList.add("tc-ki-karte-verworfen");
+    }).catch(() => { ergebnis.textContent = t("ui.ki.card.expired", "Abgelaufen."); });
+  }
   return node;
 }
 
@@ -144,9 +169,9 @@ export function neueAntwort(ziel) {
       a.details.classList.toggle("tc-ki-aufruf-fehler", !n.ok);
       if (n.kurz) a.inhalt.append(`\n→ ${typeof n.kurz === "string" ? n.kurz : JSON.stringify(n.kurz)}`);
     },
-    karte(n) {
+    karte(n, gespeichert = false) {
       textEl = null;
-      node.appendChild(karteEl(n));
+      node.appendChild(karteEl(n, gespeichert));
       rolle();
     },
     verbrauch(n) {
@@ -244,7 +269,7 @@ export function zeigeGespeichert(ziel, gespraech) {
     const teile = Array.isArray(nachricht.teile) ? nachricht.teile : [];
     if (nachricht.rolle === "person") {
       const bezug = teile.find(teil => teil.bezug_id);
-      const text = teile.filter(teil => teil.typ === "text" && !teil.bezug_id).map(teil => teil.text || "").join("");
+      const text = teile.filter(teil => teil.typ === "text" && !teil.bezug_id && !teil.notiz).map(teil => teil.text || "").join("");
       zeigePerson(ziel, text, bezug?.form);
       antwort = null;
     } else if (nachricht.rolle === "modell") {
@@ -256,7 +281,11 @@ export function zeigeGespeichert(ziel, gespraech) {
       }
     } else if (nachricht.rolle === "werkzeug" && antwort) {
       for (const teil of teile) {
-        if (teil.typ === "werkzeug_ergebnis") antwort.ergebnis({ aufruf_id: teil.aufruf_id, ok: teil.ok !== false, code: teil.code });
+        if (teil.typ !== "werkzeug_ergebnis") continue;
+        antwort.ergebnis({ aufruf_id: teil.aufruf_id, ok: teil.ok !== false, code: teil.code });
+        for (const karte of gespraech.karten || []) {
+          if (karte.aufruf_id === teil.aufruf_id) antwort.karte(karte, true);
+        }
       }
     }
   }

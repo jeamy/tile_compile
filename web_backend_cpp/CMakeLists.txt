@@ -207,6 +207,7 @@ set(BACKEND_SOURCES
     src/services/ki/ki_ereignis_speicher.cpp
     src/services/werkzeuge/werkzeug_register.cpp
     src/services/werkzeuge/lesewerkzeuge.cpp
+    src/services/werkzeuge/schreibwerkzeuge.cpp
     src/services/mcp/mcp_server.cpp
     src/services/run_inspector.cpp
     src/services/report_generator.cpp
@@ -320,6 +321,16 @@ tile_compile_add_build_info(tile_compile_web_backend
         "${CMAKE_CURRENT_SOURCE_DIR}/../tile_compile_cpp/src/core/build_info.cpp")
 install(TARGETS tile_compile_web_backend RUNTIME DESTINATION bin)
 
+# stdio bridge for MCP clients (docs/api/ki_mcp_contract_de.md, 9.3). It only forwards to /mcp.
+add_executable(tile_compile_mcp tools/tile_compile_mcp.cpp)
+if(TARGET nlohmann_json::nlohmann_json)
+    target_link_libraries(tile_compile_mcp PRIVATE nlohmann_json::nlohmann_json)
+else()
+    target_include_directories(tile_compile_mcp PRIVATE ${NLOHMANN_JSON_INCLUDE_DIRS})
+endif()
+target_link_libraries(tile_compile_mcp PRIVATE CURL::libcurl)
+install(TARGETS tile_compile_mcp RUNTIME DESTINATION bin)
+
 if(WIN32)
     target_compile_definitions(tile_compile_web_backend PRIVATE
         _WIN32_WINNT=0x0601
@@ -425,6 +436,12 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_ki_gespraech tests/test_ki_gespraech.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_keys tests/test_ki_keys.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_bezug tests/test_ki_bezug.cpp)
+    add_backend_cpp_test(web_backend_cpp_ki_schreiben tests/test_ki_schreiben.cpp)
+    target_include_directories(web_backend_cpp_ki_schreiben PRIVATE ${CFITSIO_INCLUDE_DIRS})
+    target_link_libraries(web_backend_cpp_ki_schreiben PRIVATE ${CFITSIO_LINK_LIBRARIES})
+    add_backend_cpp_test(web_backend_cpp_mcp_bruecke tests/test_mcp_bruecke.cpp)
+    set_tests_properties(web_backend_cpp_mcp_bruecke PROPERTIES
+        ENVIRONMENT "TILE_COMPILE_MCP_BRUECKE=$<TARGET_FILE:tile_compile_mcp>")
     if(UNIX)
         add_test(NAME web_backend_cpp_docker_start_ki
                  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/test_docker_start_ki.sh)

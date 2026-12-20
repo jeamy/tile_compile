@@ -434,10 +434,12 @@ assemble_bundle() {
   cp "${RUNNER_BUILD_DIR}/tile_compile_runner" "${PAYLOAD}/tile_compile_cpp/build/"
   cp "${RUNNER_BUILD_DIR}/tile_compile_cli" "${PAYLOAD}/tile_compile_cpp/build/"
   cp "${BACKEND_BUILD_DIR}/tile_compile_web_backend" "${PAYLOAD}/web_backend_cpp/build/"
+  cp "${BACKEND_BUILD_DIR}/tile_compile_mcp" "${PAYLOAD}/web_backend_cpp/build/"
   echo "[gui3-package] Collecting macOS runtime libraries"
   collect_macos_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_runner"
   collect_macos_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_cli"
   collect_macos_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_web_backend"
+  collect_macos_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_mcp"
   find "${PAYLOAD}/tile_compile_cpp/lib" -type f \( \
       -name "libc++*.dylib" -o \
       -name "libc++abi*.dylib" -o \

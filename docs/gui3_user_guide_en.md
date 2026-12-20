@@ -9,7 +9,7 @@ GUI3 consists of three main areas:
 | Tab | Sub-Tabs | Purpose |
 |-----|----------|---------|
 | **Processing** | Input & Scan, Parameter, Run Monitor | Main workflow: scan input, adjust parameters, start and monitor runs |
-| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor | Standalone tools for preprocessing, plate solving, color calibration, and non-destructive FITS editing |
+| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor, AI & MCP | Standalone tools for preprocessing, plate solving, color calibration, and non-destructive FITS editing; rights and provider of the AI (section 9) |
 | **History** | Run History | Browse, compare, and generate reports for completed runs |
 
 ---
@@ -484,3 +484,108 @@ Under **Tab History → Sub-Tab Run History**, completed runs can be browsed:
 - Generate reports
 - Compare runs
 - Open run directory in file manager
+
+---
+
+## 9. AI & MCP
+
+tile_compile has a built-in AI and an MCP server. Both see the same things and
+may do the same things; you decide what that is. Without AI the program works
+as before.
+
+### Rights
+
+**Tab Tools → Sub-Tab AI & MCP** sets what the AI and MCP may do:
+
+| Mode | Meaning |
+| --- | --- |
+| **off** | No AI, no MCP. No request goes to a provider. |
+| **read** (default) | The AI sees runs, logs, the config, the scan and images and explains them. It changes nothing. |
+| **write** | The AI may also propose changes. You confirm every single one yourself. |
+
+The environment variable `TILE_COMPILE_KI_MODUS` caps the mode from outside.
+The AI and MCP are reachable only when the program listens on this computer
+(127.0.0.1).
+
+### Provider and key
+
+On the same page you choose provider and model and enter the API key. The key
+is stored on this computer and never shown again; the page only says whether
+one is present. **Check connection** sends a short probe. The page shows the
+month's usage; with a monthly budget the program stops before it is exceeded.
+
+Requests to a provider cost money and send the content the question refers to
+(log lines, config, downscaled images) to that provider. Without a key the
+program answers itself with what it knows about a place.
+
+### Chat window
+
+The **AI** button in the header or **Alt+K** opens the chat window. It stays
+open when you change pages. The AI shows which tools it calls; a click on a
+call shows the details. Earlier conversations are in the window's list and can
+be searched and deleted.
+
+### Pointing at a place
+
+The **Point** button or **Alt+Z** switches the pointing tool on (Escape
+switches it off). A click on a parameter, a run, a phase, a log line, an
+artifact, the run image or a scan value opens a small window with questions
+about exactly that place. The click does not operate the place. **Continue in
+the chat** takes the place into the chat window.
+
+### Confirming proposals (write mode)
+
+When the AI wants to change something, a **card** appears in the chat. It
+shows what would happen: for a config change the difference line by line, for
+a run what is started, resumed or stopped, for the Live Editor which file is
+written.
+
+- **Apply** runs exactly this action once. The result is then shown in the
+  card.
+- **Dismiss** closes the card without effect.
+- A card is valid for 30 minutes. It is also no longer valid when its target
+  has changed in the meantime (the config was saved differently, the run has
+  another status, the image in the Live Editor was edited further) or when you
+  set the mode to read or off. The card then says so and nothing happens.
+
+The AI cannot confirm a card itself. Editing steps in the Live Editor
+(brightness, contrast, undo) take effect without a card because they can be
+undone; exporting a file needs a card.
+
+Config revisions and runs created this way carry the origin `ki` or `mcp`.
+
+### Connecting your own AI client over MCP
+
+An MCP client on the same computer (for example Claude Code) gets the same
+tools as the chat window. The page **AI & MCP** shows the address and a
+ready-made command to copy, for Claude Code:
+
+```bash
+claude mcp add --transport http tile-compile http://127.0.0.1:8080/mcp
+```
+
+For clients that can only start a local program (stdio), the package contains
+the bridge `tile_compile_mcp` next to the backend
+(`web_backend_cpp/build/tile_compile_mcp`):
+
+```bash
+claude mcp add tile-compile -- /path/to/web_backend_cpp/build/tile_compile_mcp --port 8080
+```
+
+The bridge only forwards. It does not start tile_compile; when the program is
+not running, it tells the client. When the setup requires a token (Docker), it
+reads it from the environment variable `TILE_COMPILE_MCP_TOKEN`.
+
+In write mode nothing takes effect immediately over MCP either: the first call
+of a tool that changes something returns a preview, which the client shows
+you. Only when you agree does the client redeem it with a second call. The
+same rules apply to preview and redemption as to a card.
+
+The server brings four prompts: `config_fuer_scan`, `lauf_analysieren`,
+`fehler_erklaeren` and `parameter_erklaeren`.
+
+### Log
+
+Every tool call by the AI and over MCP is recorded on this computer: which
+tool, when, on which way, with which result, and for a change, which preview
+it belongs to. Keys are not in it.

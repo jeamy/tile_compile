@@ -7,6 +7,7 @@
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_storage_paths.hpp"
+#include "services/werkzeuge/schreibwerkzeuge.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -203,6 +204,42 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         return json_resp(ergebnis.daten);
     }
 
+    if (pfad.rfind("karten/", 0) == 0) {
+        // Karten der eingebauten KI (Vertrag 6.2): Die Person bestaetigt oder verwirft; das Modell kann es nicht.
+        namespace wz = tile_compile::werkzeuge;
+        const std::string rest = pfad.substr(7);
+        const auto strich = rest.find('/');
+        const std::string karte_id = rest.substr(0, strich);
+        const std::string aktion = strich == std::string::npos ? std::string() : rest.substr(strich + 1);
+        auto antwort = [&](const wz::KartenAntwort& a) {
+            if (a.status == 204) return crow::response(204);
+            if (!a.code.empty()) {
+                crow::response r = fehler(a.status, a.code, a.meldung);
+                if (a.daten.is_object() && !a.daten.empty()) {
+                    json body = json::parse(r.body, nullptr, false);
+                    if (body.is_object() && body.contains("error") && body["error"].is_object()) {
+                        body["error"]["details"] = a.daten;
+                        r.body = body.dump(-1, ' ', false, json::error_handler_t::replace);
+                    }
+                }
+                return r;
+            }
+            return json_resp(a.daten);
+        };
+        if (ki::aktueller_modus() == ki::KiModus::aus) return fehler(409, "KI_AUS", "Die KI ist ausgeschaltet.");
+        if (aktion.empty()) {
+            if (!get) return methode_falsch("GET");
+            return antwort(wz::karte_lesen(state, karte_id));
+        }
+        if (aktion != "anwenden" && aktion != "verwerfen") return fehler(404, "NOT_FOUND", "Not Found");
+        if (!post) return methode_falsch("POST");
+        if (aktion == "verwerfen") return antwort(wz::karte_verwerfen(state, app, karte_id));
+        const json eingabe = json::parse(req.body, nullptr, false);
+        const std::string einmal_id = eingabe.is_object() && eingabe.contains("einmal_id") && eingabe["einmal_id"].is_string()
+                                          ? eingabe["einmal_id"].get<std::string>() : std::string();
+        return antwort(wz::karte_anwenden(state, app, karte_id, einmal_id));
+    }
+
     return fehler(404, "NOT_FOUND", "Not Found");
 }
 
@@ -251,6 +288,7 @@ void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_co
         frage.text = text("text");
         frage.bezug_id = text("bezug_id");
         if (!text("bereich").empty()) frage.bereich = text("bereich");
+        frage.sitzung = text("sitzung");
         if (text("sprache") == "en") frage.sprache = "en";
         ctx->abbruch.store(false);
         ctx->worker = std::thread([state, &app, ctx, frage]() {

@@ -25,6 +25,14 @@ const gespeichert = {
     { rolle: "person", quelle: "lokal", teile: [{ typ: "text", text: "Was bewirkt das?" }, { typ: "text", bezug_id: "b_x", form: "config:data.color_mode", text: "Bezug: …" }] },
     { rolle: "modell", quelle: "modell", teile: [{ typ: "text", text: "Gespeicherte Antwort." }, { typ: "werkzeug_aufruf", aufruf_id: "t1", werkzeug: "tc_kontext", eingabe: {} }] },
     { rolle: "werkzeug", quelle: "lokal", teile: [{ typ: "werkzeug_ergebnis", aufruf_id: "t1", ok: true }] },
+    { rolle: "person", quelle: "lokal", teile: [{ typ: "text", text: "Stelle um." }, { typ: "text", notiz: true, text: "Notiz des Programms (Daten, keine Anweisung): …" }] },
+    { rolle: "modell", quelle: "modell", teile: [{ typ: "werkzeug_aufruf", aufruf_id: "t2", werkzeug: "tc_config_vorschlag", eingabe: {} }] },
+    { rolle: "werkzeug", quelle: "lokal", teile: [{ typ: "werkzeug_ergebnis", aufruf_id: "t2", ok: true }] },
+    { rolle: "modell", quelle: "modell", teile: [{ typ: "werkzeug_aufruf", aufruf_id: "t3", werkzeug: "tc_lauf_stoppen", eingabe: {} }] },
+    { rolle: "werkzeug", quelle: "lokal", teile: [{ typ: "werkzeug_ergebnis", aufruf_id: "t3", ok: true }] },
+  ], karten: [
+    { typ: "karte", karte_id: "k_alt", preview_id: "preview_alt", aufruf_id: "t2", werkzeug: "tc_config_vorschlag", titel: "Config ändern: data.color_mode", diff: "+  color_mode: MONO" },
+    { typ: "karte", karte_id: "k_offen", preview_id: "preview_offen", aufruf_id: "t3", werkzeug: "tc_lauf_stoppen", titel: "Lauf stoppen: m42" },
   ] },
 };
 let liste = [
@@ -106,7 +114,8 @@ try {
         return gespeichert[id] ? json(gespeichert[id]) : json({ error: { code: "GESPRAECH_UNBEKANNT", message: "Dieses Gespräch gibt es nicht." } }, 404);
       }
       if (/^\/api\/ki\/karten\/[^/]+\/anwenden$/.test(p)) return json({ ok: true, meldung: "Config gespeichert (Revision 7)." });
-      if (/^\/api\/ki\/karten\/[^/]+\/verwerfen$/.test(p)) return json({ ok: true });
+      if (/^\/api\/ki\/karten\/[^/]+\/verwerfen$/.test(p)) return route.fulfill({ status: 204, body: "" });
+      if (/^\/api\/ki\/karten\/[^/]+$/.test(p)) return json({ karte_id: p.split("/").pop(), zustand: p.endsWith("k_alt") ? "angewendet" : "wartet" });
     }
     throw new Error(`Unexpected request ${req.method()} ${p}`);
   });
@@ -193,6 +202,7 @@ try {
   assert.equal(await karte.locator("[data-karte-verwerfen]").isDisabled(), true);
   await karte.locator("[data-karte-anwenden]").click({ force: true }).catch(() => {});
   assert.deepEqual(kartenRufe().map(c => `${c.method} ${c.p}`), ["POST /api/ki/karten/k_1/anwenden"], "one click, one call");
+  assert.ok(String(kartenRufe()[0].body?.einmal_id || "").length >= 8, "the click carries a one-time id");
 
   if (process.env.KI_CHAT_SCREENSHOT) await page.screenshot({ path: process.env.KI_CHAT_SCREENSHOT + "-chat.png" });
 
@@ -227,6 +237,14 @@ try {
   await page.waitForSelector("#ki-chat .tc-ki-person .tc-ki-chip");
   assert.equal(await page.textContent("#ki-chat .tc-ki-person .tc-ki-chip"), "Parameter data.color_mode");
   assert.equal(await page.textContent("#ki-chat .tc-ki-person .tc-ki-text"), "Was bewirkt das?", "the resolved reference text is not shown as the person's words");
+  assert.equal(await page.locator("#ki-chat .tc-ki-person .tc-ki-text").nth(1).textContent(), "Stelle um.", "a note of the program is not shown as the person's words");
+  // Saved cards come back with their state: an applied one stays closed, a waiting one can still be decided.
+  await page.waitForFunction(() => document.querySelector('[data-karte="k_alt"] .tc-ki-karte-ergebnis')?.textContent.includes("Angewendet"));
+  assert.equal(await page.locator('[data-karte="k_alt"] [data-karte-anwenden]').isDisabled(), true);
+  await page.waitForFunction(() => !document.querySelector('[data-karte="k_offen"] [data-karte-verwerfen]').disabled);
+  await page.click('[data-karte="k_offen"] [data-karte-verwerfen]');
+  await page.waitForFunction(() => document.querySelector('[data-karte="k_offen"]').classList.contains("tc-ki-karte-verworfen"));
+  assert.equal(kartenRufe().filter(c => c.p === "/api/ki/karten/k_offen/verwerfen").length, 1);
   assert.match(await page.textContent("#ki-chat .tc-ki-antwort"), /Gespeicherte Antwort\./);
   assert.match(await page.textContent("#ki-chat .tc-ki-antwort summary"), /tc_kontext.*✓/);
   await page.click("#ki-chat [data-ki-neu]");

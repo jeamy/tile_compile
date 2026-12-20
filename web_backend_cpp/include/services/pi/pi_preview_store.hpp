@@ -22,6 +22,12 @@ public:
     bool record_saved(const std::string& preview_id, const std::string& saved_sha256, const std::string& saved_path);
     bool release_apply(const std::string& preview_id);
     bool complete(const std::string& preview_id, const nlohmann::json& result);
+    // Preview of an action that is not a config plan (run start, resume, stop, export). `entry` is stored as given,
+    // with the id, the times and the state added; `kind` names the action in the column action_plan_id.
+    nlohmann::json create_action(const std::string& kind, const nlohmann::json& entry,
+                                 std::int64_t now, std::int64_t ttl_seconds);
+    // Sets one top-level field of the stored JSON, in any state. False for an unknown id.
+    bool annotate(const std::string& preview_id, const std::string& key, const nlohmann::json& value);
 private:
     std::shared_ptr<PiDatabase> _db;
 };

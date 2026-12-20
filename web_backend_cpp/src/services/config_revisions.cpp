@@ -97,7 +97,7 @@ ConfigRevision revision_from_index_entry(const json& item, const fs::path& run_d
 /// @details This implementation stores configuration revision snapshots in memory and on disk; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
 nlohmann::json config_revision_to_json(const ConfigRevision& r) {
-    return {
+    nlohmann::json out = {
         {"revision_id", r.revision_id},
         {"path",        r.path},
         {"created_at",  r.created_at},
@@ -105,6 +105,9 @@ nlohmann::json config_revision_to_json(const ConfigRevision& r) {
         {"run_id",      r.run_id.has_value() ? nlohmann::json(*r.run_id) : nlohmann::json(nullptr)},
         {"has_snapshot", !r.yaml_text.empty()},
     };
+    if (!r.preview_id.empty()) out["preview_id"] = r.preview_id;
+    if (!r.gespraech_id.empty()) out["gespraech_id"] = r.gespraech_id;
+    return out;
 }
 
 std::string ConfigRevisionStore::add(const fs::path& path,
@@ -121,6 +124,19 @@ std::string ConfigRevisionStore::add(const fs::path& path,
     r.yaml_text = yaml_text;
     _revisions.push_back(r);
     return r.revision_id;
+}
+
+bool ConfigRevisionStore::set_source(const std::string& revision_id, const std::string& source,
+                                     const std::string& preview_id, const std::string& gespraech_id) {
+    std::lock_guard<std::mutex> lk(_mutex);
+    for (auto& r : _revisions) {
+        if (r.revision_id != revision_id) continue;
+        r.source = source;
+        r.preview_id = preview_id;
+        r.gespraech_id = gespraech_id;
+        return true;
+    }
+    return false;
 }
 
 /// @brief Implements get.

@@ -46,6 +46,8 @@ struct WerkzeugErgebnis {
     nlohmann::json weiter = nullptr;
     std::vector<WerkzeugBild> bilder;
     std::string run_uid;        // fuer das Protokoll, falls bekannt
+    std::string preview_id;     // fuer das Protokoll, falls der Aufruf eine Vorschau anlegt oder einloest
+    nlohmann::json karte = nullptr;   // Weg `ki`: die Karte fuer die Oberflaeche (Vertrag 6.2)
 
     static WerkzeugErgebnis fehler(std::string code, std::string meldung,
                                    nlohmann::json details = nlohmann::json::object());
@@ -68,6 +70,7 @@ struct InterneAntwort {
     int status{0};
     std::string body;
     std::string content_type;
+    std::string diagnose;       // Kopfzeile X-HMS-Diagnostics, falls die Route sie setzt
     nlohmann::json json() const { return nlohmann::json::parse(body, nullptr, false); }
 };
 
@@ -98,5 +101,7 @@ public:
 
 /// Die Lesewerkzeuge aus Vertrag 4.4.
 std::vector<Werkzeug> lesewerkzeuge();
+/// Die Schreibwerkzeuge aus Vertrag 4.5 (schreibwerkzeuge.cpp).
+std::vector<Werkzeug> schreibwerkzeuge();
 
 }  // namespace tile_compile::werkzeuge

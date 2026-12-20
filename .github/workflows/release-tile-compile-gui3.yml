@@ -146,6 +146,7 @@ jobs:
           cp tile_compile_cpp/build-gui3-release/tile_compile_runner "${PAYLOAD}/tile_compile_cpp/build/"
           cp tile_compile_cpp/build-gui3-release/tile_compile_cli "${PAYLOAD}/tile_compile_cpp/build/"
           cp web_backend_cpp/build-gui3-release/tile_compile_web_backend "${PAYLOAD}/web_backend_cpp/build/"
+          cp web_backend_cpp/build-gui3-release/tile_compile_mcp "${PAYLOAD}/web_backend_cpp/build/"
           bundle_linux_libs() {
             local exe="$1"
             ldd "$exe" \
@@ -165,6 +166,7 @@ jobs:
           bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_runner"
           bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_cli"
           bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_web_backend"
+          bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_mcp"
           printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
           (
             cd bundle
@@ -541,6 +543,7 @@ jobs:
           cp tile_compile_cpp/build-gui3-release/tile_compile_runner.exe "${DIST_BIN}/"
           cp tile_compile_cpp/build-gui3-release/tile_compile_cli.exe "${DIST_BIN}/"
           cp web_backend_cpp/build-gui3-release/tile_compile_web_backend.exe "${BACKEND_BIN_DIR}/"
+          cp web_backend_cpp/build-gui3-release/tile_compile_mcp.exe "${BACKEND_BIN_DIR}/"
           copy_deps() {
             local exe="$1"
             ntldd -R "$exe" 2>/dev/null \
@@ -560,6 +563,7 @@ jobs:
           copy_deps "${DIST_BIN}/tile_compile_runner.exe"
           copy_deps "${DIST_BIN}/tile_compile_cli.exe"
           copy_deps "${BACKEND_BIN_DIR}/tile_compile_web_backend.exe"
+          copy_deps "${BACKEND_BIN_DIR}/tile_compile_mcp.exe"
           printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
 
       - name: Smoke test bundle

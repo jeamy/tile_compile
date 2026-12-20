@@ -112,9 +112,11 @@ assemble_bundle() {
   cp "${RUNNER_BUILD_DIR}/tile_compile_runner" "${PAYLOAD}/tile_compile_cpp/build/"
   cp "${RUNNER_BUILD_DIR}/tile_compile_cli" "${PAYLOAD}/tile_compile_cpp/build/"
   cp "${BACKEND_BUILD_DIR}/tile_compile_web_backend" "${PAYLOAD}/web_backend_cpp/build/"
+  cp "${BACKEND_BUILD_DIR}/tile_compile_mcp" "${PAYLOAD}/web_backend_cpp/build/"
   bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_runner"
   bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_cli"
   bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_web_backend"
+  bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_mcp"
   printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
   (
     cd "${BUNDLE_DIR}"
