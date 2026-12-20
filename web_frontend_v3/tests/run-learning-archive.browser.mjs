@@ -31,7 +31,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on("pageerror", error => errors.push(error.message));
-  page.on("dialog", dialog => dialog.accept());
+  page.on("dialog", () => { throw new Error("no browser dialog is expected"); });
   await page.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -92,13 +92,16 @@ try {
   await page.getByLabel("Snapshot-Version").selectOption("snapshot-a");
   await page.getByLabel("Ausschlussgrund").selectOption("test_run");
   await page.getByRole("button", { name: "Vom Lernen ausschließen", exact: true }).click();
+  await page.click(".tc-dialog [data-dialog-ok]");   // the app's own dialog, not the browser's
   await page.getByRole("button", { name: "Ausschluss aufheben", exact: true }).waitFor();
   assert.deepEqual(apiPosts.at(-1), { path: "/api/pi/run-learning/uid-a/exclusion", body: { confirmed: true, excluded: true, reason_code: "test_run" } });
   await page.getByRole("button", { name: "Ausschluss aufheben", exact: true }).click();
+  await page.click(".tc-dialog [data-dialog-ok]");   // the app's own dialog, not the browser's
   await page.getByRole("button", { name: "Vom Lernen ausschließen", exact: true }).waitFor();
   await page.getByText("Verschobenen Run neu verknüpfen", { exact: true }).first().click();
   await page.getByLabel("Neuer vollständiger Run-Pfad").fill("/fixture/moved-a");
   await page.getByRole("button", { name: "Verschobenen Run neu verknüpfen", exact: true }).click();
+  await page.click(".tc-dialog [data-dialog-ok]");   // the app's own dialog, not the browser's
   await page.locator('[data-archive-detail]').getByText("Ja", { exact: true }).waitFor();
   assert.deepEqual(apiPosts.at(-1), { path: "/api/pi/run-contexts/uid-a/relink", body: { run_dir: "/fixture/moved-a", confirmed: true } });
   // The archive hands the run to the KI chat as a reference; the old assistant event is gone.
@@ -161,6 +164,7 @@ try {
   await page.getByRole("button", { name: "Run-Dateien löschen — Lerndaten behalten", exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "file actions fit mobile viewport");
   await page.getByRole("button", { name: "Run-Dateien löschen — Lerndaten behalten", exact: true }).click();
+  await page.click(".tc-dialog [data-dialog-ok]");
   await page.locator('#run-list').getByText("Keine Runs gefunden", { exact: true }).waitFor();
   await page.locator('[data-archive-detail]').getByText("snapshot-b", { exact: true }).waitFor();
   assert.deepEqual(apiPosts.at(-1), { path: "/api/runs/run-b/delete", body: { run_dir: "/fixture/run-b" } });

@@ -132,7 +132,7 @@ try {
   assert.deepEqual(await page.$$eval(".live-image-viewer__step:not(.live-image-viewer__command)", els => els.map(e => e.dataset.bezug)), ["live:s1:0", "live:s1:1"]);
   assert.match(await page.textContent(".live-image-viewer__steps summary"), /Schritte \(2\)/);
   await page.click(".live-image-viewer__btn--zeigen");
-  assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), true, "the button in the editor switches the tool on");
+  await page.waitForFunction(() => document.body.classList.contains("tc-zeigen-an"));   // the button in the editor switches the tool on
   await page.click('.live-image-viewer__step[data-bezug="live:s1:1"]');
   await page.waitForSelector(".tc-ki-lokal [data-schnellfrage]");
   assert.equal(bezuege.at(-1).form, "live:s1:1");
@@ -147,6 +147,7 @@ try {
   // A command and the image can be pointed at as well, also without any step.
   const zeigeAn = async () => {
     if (!(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")))) await page.click(".live-image-viewer__btn--zeigen");
+    await page.waitForFunction(() => document.body.classList.contains("tc-zeigen-an"));
   };
   await zeigeAn();
   await page.evaluate(() => { document.querySelector(".live-image-viewer__commands").open = true; });

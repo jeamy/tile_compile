@@ -1888,5 +1888,11 @@
   "ui.ki.point.q.liveCmd1": "What does this command do?",
   "ui.ki.point.q.liveCmd2": "When is it useful?",
   "liveImage.commands": "Commands ({n})",
-  "ui.ki.point.info.command": "Command"
+  "ui.ki.point.info.command": "Command",
+  "ui.ki.inactive.title": "AI is not active",
+  "ui.ki.inactive.off": "The AI is switched off. Switch it on under Tools → AI & MCP and choose an offering and a model there.",
+  "ui.ki.inactive.no_offering": "No usable AI offering is chosen. Choose an offering and a model under Tools → AI & MCP and enter the key.",
+  "ui.ki.inactive.settings": "To the settings",
+  "ui.dialog.ok": "OK",
+  "ui.dialog.cancel": "Cancel"
 }

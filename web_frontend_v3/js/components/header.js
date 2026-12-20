@@ -3,8 +3,8 @@
 import { el } from "../utils/dom.js";
 import { getUiState, setUiState } from "../state/ui-state.js";
 import { t } from "../i18n/i18n.js";
-import { umschalteChat } from "../ki/chat.js";
-import { umschalteZeigen } from "../ki/zeigen.js";
+import { chatKnopf } from "../ki/chat.js";
+import { zeigenKnopf } from "../ki/zeigen.js";
 
 export function createHeader(onTabChange) {
   const ui = getUiState();
@@ -25,14 +25,14 @@ export function createHeader(onTabChange) {
         el("button", {
           class: "tc-btn tc-btn-sm", id: "ki-chat-knopf", type: "button", "aria-pressed": "false",
           title: t("ui.ki.chat.open_title", "KI-Chat öffnen oder schließen (Alt+K)"),
-          onclick: () => umschalteChat(),
+          onclick: () => chatKnopf(),
         }, "\u2726 " + t("ui.ki.chat.open", "KI")),
         el("button", {
           class: "tc-btn tc-btn-sm", id: "ki-zeigen-knopf", type: "button", "aria-pressed": "false", "data-zeigen-frei": "",
           title: t("ui.ki.point.title_button", "KI an einer Stelle fragen: Werkzeug einschalten, dann auf die Stelle klicken (Alt+Z)"),
           // Die Markierung in Log oder Report bleibt beim Druecken des Knopfs stehen.
           onmousedown: (e) => e.preventDefault(),
-          onclick: () => umschalteZeigen(),
+          onclick: () => zeigenKnopf(),
         }, "\u2726 " + t("ui.ki.point.button", "Zeigen")),
       ),
       el("div", { class: "tc-locale-switch" },

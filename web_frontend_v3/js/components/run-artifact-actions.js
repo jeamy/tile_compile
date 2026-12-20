@@ -1,3 +1,4 @@
+import { frage } from "../utils/dialog.js";
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { t } from "../i18n/i18n.js";
@@ -15,9 +16,9 @@ export function deletionErrorMessage(error) {
   return keys[code] ? t(`ui.archive.${keys[code]}`) : error.message;
 }
 
-export async function deleteRunFiles(runId, runDir = "", { confirm = message => window.confirm(message), client = api } = {}) {
+export async function deleteRunFiles(runId, runDir = "", { confirm = frage, client = api } = {}) {
   const target = runDir || runId;
-  if (!confirm(t("ui.archive.confirm_delete_files", undefined, { run: runId, path: target }))) return null;
+  if (!await confirm(t("ui.archive.confirm_delete_files", undefined, { run: runId, path: target }))) return null;
   try {
     const capabilities = await client.get(API_ENDPOINTS.pi.runLearning.capabilities);
     if (capabilities?.schema_version !== "pi.run-learning-capabilities.v1" || capabilities.delete_preserves_learning !== true)
@@ -33,7 +34,7 @@ export async function deleteRunFiles(runId, runDir = "", { confirm = message => 
   } catch (error) {
     const code = error?.payload?.error?.code || error?.payload?.code;
     if (code !== "LEARNING_SNAPSHOT_INCOMPLETE" || error.status !== 409) throw error;
-    if (!confirm(t("ui.archive.confirm_incomplete", undefined, { run: runId, path: target }))) return null;
+    if (!await confirm(t("ui.archive.confirm_incomplete", undefined, { run: runId, path: target }))) return null;
     return client.post(API_ENDPOINTS.runs.delete(runId), { ...body, allow_incomplete_snapshot: true });
   }
 }

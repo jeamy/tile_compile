@@ -7,6 +7,7 @@ import { t } from "../i18n/i18n.js";
 import { getConfigState } from "../state/config-state.js";
 import { getUiState } from "../state/ui-state.js";
 import { oeffneChat } from "./chat.js";
+import { mitKi } from "./hinweis.js";
 import { angebotNutzbar, bezugArt, bezugChip, neueAntwort, stelleFrage, zeigePerson } from "./strom.js";
 
 const MAX_AUSWAHL = 4000;
@@ -25,8 +26,6 @@ function uebernimmKi(einstellungen) {
   if (!einstellungen) return;
   kiAus = einstellungen.modus_wirksam === "aus";
   kiNutzbar = angebotNutzbar(einstellungen);
-  const knopf = document.getElementById("ki-zeigen-knopf");
-  if (knopf) knopf.hidden = kiAus;
   if (kiAus) {
     if (an) umschalteZeigen(false);
     schliesseLokal();
@@ -290,7 +289,7 @@ function einrichten() {
     // Alt+Z ueber die Taste, nicht das Zeichen: Am Mac ergibt ⌥Z ein anderes Zeichen.
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyZ") {
       e.preventDefault();
-      umschalteZeigen();
+      zeigenKnopf();
     } else if (e.key === "Escape" && an) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -324,9 +323,9 @@ export function umschalteZeigen(soll) {
   }
 }
 
-/** Lässt sich das Werkzeug gerade einschalten? (Im Modus `aus` nicht.) */
-export function zeigenMoeglich() {
-  return !kiAus;
+/** Der Knopf und die Taste der Person: Ausschalten geht immer, Einschalten nur mit einer nutzbaren KI (sonst der Hinweis). */
+export function zeigenKnopf() {
+  if (an) umschalteZeigen(false); else mitKi(() => umschalteZeigen(true));
 }
 
 export function zeigenAn() {

@@ -1,3 +1,4 @@
+import { frage } from "../utils/dialog.js";
 import { el, clear, statItem } from "../utils/dom.js";
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
@@ -113,7 +114,7 @@ export function createRunLearningArchive({ selectedUid = null, onSelect = () => 
         ...reasons.map(code => el("option", { value: code, selected: code === (current.exclusion_code || "user_choice") }, text(`reason.${code}`))));
       const toggle = el("button", { class: "tc-btn tc-btn-sm", onclick: async () => {
         const excluded = !current.excluded_from_learning;
-        if (!window.confirm(text(excluded ? "confirm_exclude" : "confirm_include", { run: current.run_id || uid }))) return;
+        if (!await frage(text(excluded ? "confirm_exclude" : "confirm_include", { run: current.run_id || uid }))) return;
         toggle.disabled = true;
         try {
           await api.post(API_ENDPOINTS.pi.runLearning.exclusion(current.run_uid), { confirmed: true, excluded, ...(excluded ? { reason_code: reason.value } : {}) });
@@ -140,7 +141,7 @@ export function createRunLearningArchive({ selectedUid = null, onSelect = () => 
       const path = el("input", { class: "tc-input tc-archive-path-input", type: "text", placeholder: text("new_path"), "aria-label": text("new_path") });
       const relink = el("button", { class: "tc-btn tc-btn-sm", onclick: async () => {
         const runDir = path.value.trim();
-        if (!runDir || !window.confirm(text("confirm_relink", { uid: targetUid, path: runDir }))) return;
+        if (!runDir || !await frage(text("confirm_relink", { uid: targetUid, path: runDir }))) return;
         relink.disabled = true;
         try {
           await api.post(API_ENDPOINTS.pi.runRelink(targetUid), { run_dir: runDir, confirmed: true });

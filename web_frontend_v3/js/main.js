@@ -8,7 +8,7 @@ import { createGuardrailBadges } from "./components/guardrail-badges.js";
 import { refreshGuardrails } from "./services/guardrail-service.js";
 import { toast } from "./components/toast.js";
 import { el, clear } from "./utils/dom.js";
-import { createKiChat, umschalteChat } from "./ki/chat.js";
+import { createKiChat, chatKnopf } from "./ki/chat.js";
 import { initZeigen } from "./ki/zeigen.js";
 import { runPageUnmount } from "./utils/page-lifecycle.js";
 
@@ -150,7 +150,7 @@ function setupKeyboardShortcuts() {
     // Alt+K: KI chat, also while typing. (Alt+Z, the point-and-click tool, is handled in ki/zeigen.js.)
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
       e.preventDefault();
-      umschalteChat();
+      chatKnopf();
       return;
     }
     // Skip if typing in input/textarea/select

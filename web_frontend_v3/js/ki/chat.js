@@ -5,6 +5,7 @@ import { api } from "../api/client.js";
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { goToSubTab } from "../utils/navigation.js";
+import { mitKi } from "./hinweis.js";
 import { bezugChip, neueAntwort, stelleFrage, zeigeGespeichert, zeigePerson } from "./strom.js";
 
 const SPEICHER = "gui3.ki-chat";
@@ -248,7 +249,7 @@ export function createKiChat() {
   griff = el("button", {
     class: "tc-ki-griff", id: "ki-chat-griff", type: "button", "aria-pressed": "false", "data-zeigen-frei": "",
     title: t("ui.ki.chat.open_title", "KI-Chat öffnen oder schließen (Alt+K)"),
-    onclick: () => umschalteChat(),
+    onclick: () => chatKnopf(),
   }, "\u2726 " + t("ui.ki.chat.title", "KI-Chat"));
   document.body.appendChild(griff);
   fenster = el("aside", { class: "tc-ki-chat", id: "ki-chat", hidden: true, "data-zeigen-frei": "", "aria-label": t("ui.ki.chat.title", "KI-Chat") },
@@ -309,4 +310,10 @@ export function schliesseChat() {
 export function umschalteChat() {
   if (!fenster) return;
   if (fenster.hidden) oeffneChat(); else schliesseChat();
+}
+
+/** Der Knopf und die Taste der Person: Schließen geht immer, Öffnen nur mit einer nutzbaren KI (sonst der Hinweis). */
+export function chatKnopf() {
+  if (!fenster) return;
+  if (!fenster.hidden) schliesseChat(); else mitKi(() => oeffneChat());
 }

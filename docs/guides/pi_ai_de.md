@@ -13,7 +13,7 @@ zusammen, was es gibt.
 - **Seite Tools → KI & MCP:** Rechte (**aus**, **lesen**, **schreiben**; Vorgabe lesen), Angebote
   (Anthropic oder OpenAI-kompatibel, auch ein lokaler Modellserver), Key je Angebot, Modellwahl,
   Monatsbudget, Verbrauch des Monats und die Karte **PI-Speicherort**.
-- **Chatfenster:** Knopf **KI** in der Kopfzeile, der Griff am linken Rand oder Alt+K. Es ist eine Spalte am linken Rand, die sich die Breite mit der Seite teilt (nichts wird überdeckt; auf schmalen Bildschirmen liegt sie über der Seite), auch neben dem Live Image Editor. Ist der Editor offen, geht sein Bild als Bezug mit, und die KI kann die Sitzung lesen, im Modus schreiben bearbeiten und einen Befehl des Editors samt Dialog öffnen. Es bleibt beim Wechsel der Seiten
+- **Chatfenster:** Knopf **KI** in der Kopfzeile, der Griff am linken Rand oder Alt+K. Ist die KI aus oder kein Angebot mit Modell nutzbar, zeigen die KI-Knöpfe stattdessen einen Hinweis mit **Abbrechen** und **Zu den Einstellungen**. Es ist eine Spalte am linken Rand, die sich die Breite mit der Seite teilt (nichts wird überdeckt; auf schmalen Bildschirmen liegt sie über der Seite), auch neben dem Live Image Editor. Ist der Editor offen, geht sein Bild als Bezug mit, und die KI kann die Sitzung lesen, im Modus schreiben bearbeiten und einen Befehl des Editors samt Dialog öffnen. Es bleibt beim Wechsel der Seiten
   offen.
 - **Zeige-Werkzeug:** Knopf **Zeigen** oder Alt+Z, dann ein Klick auf einen Parameter, einen Lauf,
   eine Phase, eine Logzeile, ein Artefakt oder einen Scan-Wert. Die Frage bezieht sich auf genau

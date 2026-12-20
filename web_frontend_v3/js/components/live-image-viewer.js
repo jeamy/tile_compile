@@ -1,6 +1,7 @@
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
-import { umschalteZeigen, zeigenMoeglich } from "../ki/zeigen.js";
+import { zeigenKnopf } from "../ki/zeigen.js";
+import { eingabeDialog, frage, meldung } from "../utils/dialog.js";
 import { t } from "../i18n/i18n.js";
 
 const FEATURE_PHASE = 2;
@@ -310,9 +311,8 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   zeigenBtn.textContent = `\u2726 ${t("ui.ki.point.button", "Zeigen")}`;
   zeigenBtn.dataset.zeigenFrei = "";
   zeigenBtn.title = t("liveImage.pointTitle", "Auf einen Schritt, einen Befehl oder das Bild zeigen und die KI dazu fragen (Alt+Z)");
-  zeigenBtn.hidden = !zeigenMoeglich();
   zeigenBtn.addEventListener("click", () => {
-    umschalteZeigen();
+    zeigenKnopf();
     // The commands are only pointable in their list: show it together with the tool.
     commandsEl.open = true;
   });
@@ -984,7 +984,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   async function reapplyOperations(operations, askConfirmation = true, origin = "") {
     if (!state.sessionId || state.isLoading || !Array.isArray(operations) || !operations.length) return;
-    if (askConfirmation && !window.confirm(t("liveImage.reapplyConfirm", "Apply this command again?"))) return;
+    if (askConfirmation && !await frage(t("liveImage.reapplyConfirm", "Apply this command again?"))) return;
     const beforeSrc = beginOperation();
     setLoading(true);
     try {
@@ -1169,7 +1169,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   presetSelect.addEventListener("change", () => { state.selectedPresetId = presetSelect.value; });
   async function doSavePresetAs() {
     if (!state.sessionId || state.isLoading) return;
-    const name = window.prompt(t("liveImage.presetNamePrompt", "Preset name:"));
+    const name = await eingabeDialog(t("liveImage.presetNamePrompt", "Preset name:"));
     if (!name || !name.trim()) return;
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.presetSaveAs, { session_id: state.sessionId, name: name.trim() });
@@ -1182,7 +1182,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   presetSaveBtn.addEventListener("click", async () => {
     if (!state.sessionId) return;
     if (!state.selectedPresetId) { await doSavePresetAs(); return; }
-    if (!window.confirm(t("liveImage.presetOverwriteConfirm", "Overwrite the selected preset with all editing steps of this session?"))) return;
+    if (!await frage(t("liveImage.presetOverwriteConfirm", "Overwrite the selected preset with all editing steps of this session?"))) return;
     try { await api.post(API_ENDPOINTS.pi.liveImageChat.presetSave, { session_id: state.sessionId, preset_id: state.selectedPresetId }); await loadPresets(); }
     catch (err) { alertError(err); }
   });
@@ -1262,12 +1262,12 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   function alertError(err) {
     if (isLiveSessionGone(err)) { showSessionExpired(); return; }
-    window.alert(localizedErrorMessage(err));
+    meldung(localizedErrorMessage(err));
   }
 
   async function doApplyPreset() {
     if (!state.sessionId || state.isLoading) return;
-    if (!state.selectedPresetId) { window.alert(t("liveImage.presetNoSelection", "Please select a preset first.")); return; }
+    if (!state.selectedPresetId) { meldung(t("liveImage.presetNoSelection", "Please select a preset first.")); return; }
     const beforeSrc = beginOperation();
     setLoading(true);
     try {
@@ -1422,7 +1422,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   async function doReset() {
     if (!state.sessionId || state.isLoading) return;
-    if (!window.confirm(t("liveImage.confirmReset", "Delete all editing steps, undo/redo and the chat history and restore the original image? This cannot be undone."))) return;
+    if (!await frage(t("liveImage.confirmReset", "Delete all editing steps, undo/redo and the chat history and restore the original image? This cannot be undone."))) return;
     setLoading(true);
     try {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reset, {

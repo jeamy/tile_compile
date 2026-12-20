@@ -52,15 +52,16 @@ const FIXTURE = `<!doctype html><html><head>${["tokens", "base", "layout", "comp
 <script type="module">
 import { loadLocale } from '/ui/js/i18n/i18n.js';
 import { createHeader } from '/ui/js/components/header.js';
-import { createKiChat, umschalteChat } from '/ui/js/ki/chat.js';
-import { initZeigen } from '/ui/js/ki/zeigen.js';
+import { createKiChat, chatKnopf, oeffneChat } from '/ui/js/ki/chat.js';
+import { initZeigen, umschalteZeigen } from '/ui/js/ki/zeigen.js';
 import { setConfigState } from '/ui/js/state/config-state.js';
 await loadLocale('de');
 setConfigState({ draft: { data: { color_mode: 'MONO' } }, config: { data: { color_mode: 'OSC' } } });
 const rootEl = document.getElementById('app-root');
 rootEl.append(createHeader(() => {}), createKiChat());
 initZeigen();
-document.addEventListener('keydown', e => { if (e.altKey && e.code === 'KeyK') umschalteChat(); });
+document.addEventListener('keydown', e => { if (e.altKey && e.code === 'KeyK') chatKnopf(); });
+window.__ki = { oeffneChat, umschalteZeigen };
 window.__bereit = true;
 </script></body></html>`;
 
@@ -127,12 +128,28 @@ try {
 
   // The header carries both buttons; the chat opens from its button and from Alt+K.
   assert.equal(await page.isHidden("#ki-chat"), true);
+  // No usable offering yet: the buttons and keys answer with a hint and the way to the settings.
+  for (const oeffnen of [() => page.click("#ki-chat-knopf"), () => page.keyboard.press("Alt+KeyK"), () => page.click("#ki-chat-griff"),
+    () => page.click("#ki-zeigen-knopf"), () => page.keyboard.press("Alt+KeyZ")]) {
+    await oeffnen();
+    await page.waitForSelector(".tc-dialog");
+    assert.match(await page.textContent(".tc-dialog"), /kein nutzbares KI-Angebot/);
+    assert.equal(await page.locator(".tc-dialog [data-dialog-ok]").count(), 1);
+    assert.equal(await page.isHidden("#ki-chat"), true);
+    assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), false);
+    await page.click(".tc-dialog [data-dialog-abbrechen]");
+    assert.equal(await page.locator(".tc-dialog").count(), 0);
+  }
+  // With a usable offering the chat opens from its button and from Alt+K.
+  einstellungen.keys.anthropic.zustand = "gespeichert";
   await page.click("#ki-chat-knopf");
-  assert.equal(await page.isVisible("#ki-chat"), true);
+  await page.waitForFunction(() => !document.getElementById("ki-chat").hidden);
   assert.equal(await page.getAttribute("#ki-chat-knopf", "aria-pressed"), "true");
   await page.keyboard.press("Alt+KeyK");
   assert.equal(await page.isHidden("#ki-chat"), true);
-  await page.keyboard.press("Alt+KeyK");
+  // A chat that is opened by the program (or was left open) still says what is missing and answers locally.
+  einstellungen.keys.anthropic.zustand = "fehlt";
+  await page.evaluate(() => window.__ki.oeffneChat());
   assert.equal(await page.isVisible("#ki-chat"), true);
 
   // Without a key: the hint with a link to the settings, and the program's own answer marked "lokal".
@@ -159,6 +176,7 @@ try {
   einstellungen.keys.anthropic.zustand = "gespeichert";
   await page.click("#ki-chat [data-ki-zu]");
   await page.click("#ki-chat-knopf");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.waitForFunction(() => !document.querySelector("#ki-chat [data-zustand]"));
   antwort = () => [
     { n: { typ: "gespraech", gespraech_id: G2, quelle: "modell" } },
@@ -253,6 +271,7 @@ try {
   // Point-and-click: Alt+Z and Escape switch the tool, so does the button.
   const an = () => page.evaluate(() => document.body.classList.contains("tc-zeigen-an"));
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   assert.equal(await an(), true);
   assert.equal(await page.getAttribute("#ki-zeigen-knopf", "aria-pressed"), "true");
   assert.match(await page.textContent(".tc-zeigen-leiste"), /Zeige auf eine Stelle/);
@@ -260,9 +279,12 @@ try {
   assert.equal(await an(), false);
   assert.equal(await page.locator(".tc-zeigen-leiste").count(), 0);
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   assert.equal(await an(), false, "the same key switches it off");
   await page.click("#ki-zeigen-knopf");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   assert.equal(await an(), true);
 
   // A click outside a place does nothing to the page and keeps the tool on.
@@ -328,12 +350,14 @@ try {
   // A link is not opened, a text field not focused; without a question the reference waits as a chip.
   await page.click("#ki-chat [data-ki-neu]");
   await page.click("#ki-zeigen-knopf");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.click("#feld");
   assert.equal(await page.evaluate(() => document.activeElement?.id || ""), "", "the field is not focused");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".tc-ki-lokal").count(), 0, "Escape closes the local window");
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.click("#link");
   assert.equal(await page.evaluate(() => location.hash), "", "the link is not followed");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
@@ -351,6 +375,7 @@ try {
 
   // The chip can be removed before sending.
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.click("#zeile");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   assert.deepEqual(calls.filter(c => c.p === "/api/ki/bezug").at(-1).body,
@@ -373,34 +398,41 @@ try {
     const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
   });
   await page.click("#ki-zeigen-knopf");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.click("#zeile");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   assert.equal(calls.filter(c => c.p === "/api/ki/bezug").at(-1).body.auswahl, "Warnung: zu wenige Sterne");
   await page.click(".tc-ki-lokal [data-lokal-zu]");
 
-  // KI off: the hint, no sending; the tool says so instead of failing.
+  // KI off: the buttons answer with the hint; a chat the program opens says so and sends nothing.
   einstellungen.modus_wirksam = "aus";
   await page.click("#ki-chat [data-ki-zu]");
-  await page.click("#ki-chat-knopf");
+  for (const oeffnen of [() => page.click("#ki-chat-knopf"), () => page.keyboard.press("Alt+KeyZ")]) {
+    await oeffnen();
+    await page.waitForSelector(".tc-dialog");
+    assert.match(await page.textContent(".tc-dialog"), /Die KI ist ausgeschaltet/);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".tc-dialog").count(), 0, "Escape closes the hint");
+  }
+  assert.equal(await page.isHidden("#ki-chat"), true);
+  assert.equal(await page.evaluate(() => document.getElementById("ki-zeigen-knopf").hidden), false, "the button stays; it explains");
+  await page.evaluate(() => window.__ki.oeffneChat());
   await page.waitForSelector('#ki-chat [data-zustand="aus"]');
   assert.match(await page.textContent('#ki-chat [data-zustand="aus"]'), /Die KI ist ausgeschaltet/);
   assert.equal(await page.isDisabled("#ki-chat [data-ki-senden]"), true);
   assert.equal(await page.isDisabled("#ki-chat textarea"), true);
-  // The pointing tool is hidden while the KI is off (plan 5.4): it switches itself off again.
-  await page.keyboard.press("Alt+KeyZ");
-  await page.waitForFunction(() => document.getElementById("ki-zeigen-knopf").hidden && !document.body.classList.contains("tc-zeigen-an"));
-  await page.keyboard.press("Alt+KeyZ");
+  // The pointing tool cannot be switched on while the KI is off.
+  await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
+  await page.evaluate(() => window.__ki.umschalteZeigen(true));
   assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), false);
   await page.click("#param");
   assert.equal(await page.locator(".tc-ki-lokal").count(), 0);
-  // The settings page reports a new state: the tool is back.
   einstellungen.modus_wirksam = "lesen";
   await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
-  assert.equal(await page.evaluate(() => document.getElementById("ki-zeigen-knopf").hidden), false);
   // Without a usable offering the local window shows what the program knows about the place (plan 5.6).
   einstellungen.keys.anthropic.zustand = "fehlt";
   await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
-  await page.keyboard.press("Alt+KeyZ");
+  await page.evaluate(() => window.__ki.umschalteZeigen(true));   // switched on by the program; the button would show the hint
   await page.click("#param");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-info]");
   const info = await page.textContent(".tc-ki-lokal [data-lokal-info]");
@@ -415,6 +447,7 @@ try {
   einstellungen.keys.anthropic.zustand = "gespeichert";
   await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
   await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.click("#param");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   assert.equal(await page.locator(".tc-ki-lokal [data-lokal-info]").count(), 0);
@@ -452,6 +485,7 @@ try {
   wsRefuse = true;
   await page.click("#ki-chat [data-ki-zu]");
   await page.click("#ki-chat-knopf");
+  await page.waitForTimeout(150);   // the button asks for the settings first
   await page.waitForFunction(() => !document.querySelector("#ki-chat textarea").disabled);
   await page.click("#ki-chat [data-ki-neu]");
   await page.fill("#ki-chat textarea", "Hallo?");

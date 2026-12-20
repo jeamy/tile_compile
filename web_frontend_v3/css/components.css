@@ -1468,6 +1468,12 @@ body.tc-ki-chat-offen .tc-ki-griff { left: var(--ki-chat-breite); }
 .tc-ki-liste-titel:hover { background: var(--surface-2); }
 .tc-header-ki { display: flex; gap: var(--space-1); }
 .tc-header-ki .tc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* App dialogs (js/utils/dialog.js) lie above everything, the editor included. */
+.tc-dialog { z-index: calc(var(--z-viewer-edit) + 3); }
+body.tc-ki-chat-offen .tc-dialog { left: 0; }
+.tc-dialog .tc-modal { width: min(480px, calc(100vw - 24px)); }
+.tc-dialog-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tc-dialog-text + .tc-input { margin-top: var(--space-2); }
 /* Too narrow to share: the column covers the page. */
 @media (max-width: 800px) {
   :root { --ki-chat-breite: 100vw; }

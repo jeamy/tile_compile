@@ -1888,5 +1888,11 @@
   "ui.ki.point.q.liveCmd1": "Was macht dieser Befehl?",
   "ui.ki.point.q.liveCmd2": "Wann ist er sinnvoll?",
   "liveImage.commands": "Befehle ({n})",
-  "ui.ki.point.info.command": "Befehl"
+  "ui.ki.point.info.command": "Befehl",
+  "ui.ki.inactive.title": "KI ist nicht aktiv",
+  "ui.ki.inactive.off": "Die KI ist ausgeschaltet. Schalte sie unter Tools → KI & MCP ein und wähle dort ein Angebot und ein Modell.",
+  "ui.ki.inactive.no_offering": "Es ist kein nutzbares KI-Angebot gewählt. Wähle unter Tools → KI & MCP ein Angebot und ein Modell und trage den Key ein.",
+  "ui.ki.inactive.settings": "Zu den Einstellungen",
+  "ui.dialog.ok": "OK",
+  "ui.dialog.cancel": "Abbrechen"
 }

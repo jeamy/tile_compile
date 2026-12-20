@@ -13,7 +13,7 @@ exists.
 - **Page Tools → AI & MCP:** permissions (**off**, **read**, **write**; default read), offerings
   (Anthropic or OpenAI-compatible, including a local model server), a key per offering, model
   choice, monthly budget, the month's usage and the card **PI storage location**.
-- **Chat window:** the **AI** button in the header, the handle at the left edge or Alt+K. It is a column at the left edge that shares the width with the page (nothing is covered; on narrow screens it lies above the page), also beside the Live Image Editor. While the editor is open its image goes along as the reference, and the AI can read the session, edit it in write mode and open one of the editor's commands with its dialog. It stays open when you change pages.
+- **Chat window:** the **AI** button in the header, the handle at the left edge or Alt+K. When the AI is off or no offering with a model is usable, the AI buttons show a hint with **Cancel** and **To the settings** instead. It is a column at the left edge that shares the width with the page (nothing is covered; on narrow screens it lies above the page), also beside the Live Image Editor. While the editor is open its image goes along as the reference, and the AI can read the session, edit it in write mode and open one of the editor's commands with its dialog. It stays open when you change pages.
 - **Pointing tool:** the **Point** button or Alt+Z, then a click on a parameter, a run, a phase,
   a log line, an artifact or a scan value. The question refers to exactly that place.
 - **Cards:** in write mode the AI proposes changes (config, starting, resuming or stopping a run,
