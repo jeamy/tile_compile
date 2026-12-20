@@ -29,8 +29,8 @@ Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works 
 ```bash
 # Linux GUI3 (Browser Interface)
 curl -L -o tile_compile_gui3.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.0.zip
-unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.6.0
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.1.zip
+unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.6.1
 
 # Start GUI3 (browser opens automatically)
 ./start_gui3.sh  # http://127.0.0.1:8080/ui/

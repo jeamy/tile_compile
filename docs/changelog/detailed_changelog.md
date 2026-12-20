@@ -2,7 +2,7 @@
 
 ### (2026-12-20)
 
-**After v0.6.0, not yet released — built-in KI layer and MCP server, old AI integration removed (2026-12-20):**
+**v0.6.1 — built-in KI layer and MCP server, old AI integration removed, AI chat column, Live Image Editor with one command list, resume after a resume (2026-12-20):**
 
 - **Removed:** the Node sidecar `agent_service` (port 3001) with its start, Docker, package and release parts; the routes `/api/ai/*`, `/api/scan/analysis*`, `/api/runs/<id>/completion-analysis`, `/api/pi/run-chat` and the Jev and decision-record routes; in the GUI the "AI Recommendations" view of the Parameter page, the AI analysis card and the Jev advice in the Run Monitor, the Jev pages and settings, the assistant dock with the run chat, and the Tools sub-tab "AI & API".
 - **New: KI layer in the C++ backend.** Page **Tools → AI & MCP**: permissions `aus` / `lesen` / `schreiben` (off / read / write, default read; `TILE_COMPILE_KI_MODUS` caps it), offerings of the kind Anthropic or OpenAI-compatible (including local model servers), a key per offering, model choice, monthly budget and usage, and the PI storage location card. A global chat window (Alt+K) and a pointing tool (Alt+Z) for questions about a parameter, run, phase, log line, artifact or scan value. Write actions (config change, start, resume or stop of a run, Live Editor export) appear as cards the person confirms; the AI cannot confirm them.

@@ -1,5 +1,17 @@
 # Release Notes
 
+## v0.6.1 (2026-12-20)
+
+**Built-in AI layer and MCP server instead of the Node sidecar, AI chat as a column, Live Image Editor reworked, resume after a resume:**
+
+- The AI now runs inside the C++ backend: page **Tools → AI & MCP** with permissions off / read / write (default read), offerings of the kind Anthropic or OpenAI-compatible (also local model servers), a key per offering, model choice from the provider's list, monthly budget and usage. Node.js is no longer needed to build or run the application.
+- MCP server at `http://127.0.0.1:8080/mcp` with the same tools as the chat, plus the stdio bridge `tile_compile_mcp`; a write over MCP takes two calls (preview, then redemption). AI and MCP answer only on loopback.
+- The AI chat is a column at the left edge that shares the width with the page, the Live Image Editor and dialogs; with the pointing tool (Alt+Z) a parameter, run, phase, log line, artifact, scan value, editor step, editor command or the editor's image becomes the subject of a question. When the AI is off or no model is usable, its buttons say so and lead to the settings.
+- Live Image Editor: one list of commands instead of the dropdown, the applied steps as a list, presets below the commands, no chat input of its own. In write mode the AI edits the session, knows every operation with its ranges (black point, white point and gamma are `levels`) and can open a command's dialog with proposed values.
+- Resume after a resume: a downstream resume is compared with the config the reused files were made with, so a BGE resume with changed `bge` values no longer blocks later PCC/HMS resumes.
+- Confirmations and messages are dialogs in the app's look instead of the browser's own.
+- Breaking: the Node sidecar `agent_service`, Jev, the AI recommendation views, the run chat and the routes `/api/ai/*` are removed. At the first start after the update an old PI database (below schema v10) and the old AI, Jev and memory data in the PI storage folder are deleted, not converted; keys are entered again per offering. Docker: `--env-file` and `--no-agent` are gone, new is `--bind` (default `127.0.0.1`).
+
 ## v0.6.0 (2026-12-20)
 
 **Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, GUI texts for every parameter:**
