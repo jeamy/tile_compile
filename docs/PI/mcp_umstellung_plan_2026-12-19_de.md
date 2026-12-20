@@ -5,7 +5,8 @@
 - Status: Entwurf. Die Entscheidungen in Abschnitt 2 sind getroffen. Das
   [Review vom 20.12.2026](#9-review-vom-20122026) und der
   [Code-Abgleich vom 20.12.2026](#10-code-abgleich-vom-20122026) sind
-  eingearbeitet; 9.6 und 10.6 sagen, wo.
+  eingearbeitet; 9.6 und 10.6 sagen, wo. Wo 10.7 und 10.8 davon abweichen,
+  gelten sie.
 - Vorbilder in `../W1_SYSTEM`:
   - `@werk1/w1-system-ki`: neutrale Anbieterschicht mit einem Vertrag. Die
     App reicht die Keys hinein.
@@ -66,7 +67,7 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
 2. **Alte KI-Daten werden sofort und ohne Nachfrage entfernt; die neue
    KI startet mit einer bereinigten Basis.** Das Backend löscht beim ersten
    Start nach dem Update alles, was aus der alten KI stammt, endgültig und
-   ohne Papierkorb, bevor es Anfragen annimmt. Es gibt keine Probe-Liste
+   ohne Papierkorb. Anfragen nimmt es erst nach diesem Durchlauf an. Es gibt keine Probe-Liste
    und keinen Klick. Was gelöscht wird, steht in 5.9.
    - Bleiben: das, was nie ein Modell erzeugt hat. Das sind `run-learning`,
      `pre_rules`, `post_run`, das Parametermodell, die übrigen `memories`,
@@ -192,9 +193,11 @@ tile_compile_web_backend
   Werkzeugen.
   - **Eingabe:** Systemregeln, Verlauf, Werkzeugliste, Grenzen (Runden,
     Tokens, Zeit) und eine Abbruch-Marke (`std::atomic<bool>`).
-  - **Ausgabe:** ein Strom von Ereignissen über `/ws/ki`: `text`,
-    `werkzeug_aufruf`, `werkzeug_ergebnis`, `karte`, `verbrauch`, `fertig` und
-    `fehler`.
+  - **Ausgabe:** ein Strom von Ereignissen: `text`, `werkzeug_aufruf`,
+    `verbrauch`, `fertig` und `fehler`.
+  - Die Gesprächsschicht darüber führt die Werkzeuge aus und reicht den Strom
+    über `/ws/ki` an die GUI weiter. Sie ergänzt ihn um `werkzeug_ergebnis` und
+    `karte`; diese beiden gehören nicht zum Anbieter-Vertrag.
   - Strukturierte Antworten (`strukturiert`) und Stapel (`stapel`) werden
     nicht gebraucht und nicht gebaut.
 - **Umsetzungen:**
@@ -429,12 +432,13 @@ die vorhandene Route:
   - Lauscht das Backend auf Nicht-Loopback (`TILE_COMPILE_HOST=0.0.0.0`, LAN,
     Docker), sind diese Routen und `/ws/ki` auf diesem Listener abgeschaltet
     (404). Ein Token ändert daran nichts.
-  - Auf einem nativen Host kann optional ein eigener Loopback-Listener
-    (`TILE_COMPILE_KI_LOOPBACK_PORT` auf `127.0.0.1`) gestartet werden. Im
-    Container (`start_gui3_docker.*`, `docker-compose.yml`), wo Host-Zugriffe
-    über die Docker-Bridge (`172.x.x.x`) eintreffen, bleiben KI, Point&Click
-    und `/mcp` ganz aus; der Start protokolliert das und `docs/reference/docker.md`
-    benennt diese Einschränkung.
+  - Einen zweiten Listener nur für die KI gibt es nicht. Die GUI käme dann
+    von der anderen Adresse, und die Prüfung auf die eigene Origin würde jede
+    ihrer Anfragen abweisen.
+  - Im Container (`start_gui3_docker.*`, `docker-compose.yml`), wo
+    Host-Zugriffe über die Docker-Bridge (`172.x.x.x`) eintreffen, bleiben KI,
+    Point&Click und `/mcp` ganz aus. Der Start protokolliert das, und
+    `docs/reference/docker.md` benennt diese Einschränkung.
 - **Prüfreihenfolge wie in `w1-system-mcp/src/handler.ts` (gilt ebenso im
   `onaccept` von `/ws/ki`, da Crow für WebSockets keine HTTP-Middlewares
   ausführt):**
@@ -474,7 +478,9 @@ die vorhandene Route:
   - Gespräche werden lokal gespeichert, in einem neuen Speicher
     `ki_gespraeche/`.
   - Die Liste ist durchsuchbar, und jedes Gespräch kann gelöscht werden.
-  - `retention` bekommt die Kategorie `ki_gespraeche`.
+  - Die Retention-Kategorie `conversations` bedeutet danach `ki_gespraeche/`
+    und die Live-Editor-Sitzungen in `live_image_chat/`. Die Ordner
+    `context_chat/` und `run_chat/` kennt sie nicht mehr.
 - **Anzeige:**
   - Die Antwort erscheint als Stream.
   - Werkzeugaufrufe werden eingeklappt gezeigt, mit Name und Kurzinhalt.
@@ -488,6 +494,13 @@ die vorhandene Route:
   3. Kein nutzbares Angebot: ein Hinweis mit Link zur Einstellungskarte und
      die lokalen Regelantworten des heutigen PI-Assistenten, gekennzeichnet
      als „lokal“.
+- **Wo lokale Antworten herkommen und liegen:** Die Regeln des heutigen
+  Run-Chats (Stichwort-Erkennung, lokale Vorschläge) wandern in eine Funktion
+  der Gesprächsschicht. Ihre Antworten werden wie alle anderen in
+  `ki_gespraeche/` gespeichert. Die Route `/api/pi/run-chat` mit ihrem
+  Verlaufsspeicher (`read_`/`write_pi_run_chat_history`, `context_chat/`,
+  `run_chat/`, das Lauf-Artefakt) entfällt in M5 ganz; sonst würde sie den
+  alten Speicher nach der Bereinigung neu anlegen.
 - **Herkunft jeder Nachricht:** Neue Einträge tragen `quelle: "lokal"` oder
   `quelle: "modell"` mit Angebot und Modell. Das gilt für Gespräche, den Live
   Editor und Werkzeugergebnisse. Eine spätere Bereinigung kann so sauber
@@ -572,8 +585,10 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
   - **Folgeanfragen:** Ein ungültiger oder nicht unterstützter Header
     `MCP-Protocol-Version` (etwa `2025-03-26`) ergibt HTTP 400. Fehlt der
     Header bei einer einzelnen JSON-RPC-Nachricht nach `initialize`, wird sie
-    kompatibel nach den Einzel-Nachrichten-Regeln von `2025-06-18` verarbeitet;
-    JSON-RPC-Batch-Arrays (`[...]`, ab `2025-06-18` abgeschafft) werden immer
+    nach den Einzel-Nachrichten-Regeln von `2025-06-18` verarbeitet. Das ist
+    eine bewusste Abweichung: Die Spezifikation sieht für diesen Fall die
+    Annahme `2025-03-26` vor, und diese Version unterstützt der Server nicht.
+  - JSON-RPC-Batch-Arrays (`[...]`, ab `2025-06-18` abgeschafft) werden immer
     mit HTTP 400 bzw. `-32600` (`Invalid Request`) abgewiesen.
 - **HTTP:**
   - Der Client sendet `Accept: application/json, text/event-stream`. Der
@@ -643,11 +658,11 @@ und der Bearbeitungsverlauf der Live-Editor-Sitzungen.
 | Speicherort | Was weg ist | Was bleibt |
 | --- | --- | --- |
 | `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`), gespeicherte Scan-Empfehlungen, die alten Traffic-Logs | die ganzen Dateien | – |
-| Jev und Alt-Analyse in Datei und SQLite (`pi_store_v2.sqlite`): `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `jev_documents`, `jev_events`, `decision_records`, `decision_reasons`, `decision_links`, `analysis_contexts`, `analysis_revisions`, `analysis_proposals`, `assistant_thread_events` | alle Zeilen bzw. Dateien | lokale Tabellen (`memories*`, `run_index`, `run_aliases`, `run_learning_*`, `action_previews`, `ki_werkzeug_ereignisse`) |
+| Jev und Alt-Analyse in Datei und SQLite (`pi_store_v2.sqlite`): `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `jev_documents`, `jev_events`, `decision_records`, `decision_reasons`, `decision_links`, `analysis_contexts`, `analysis_revisions`, `analysis_proposals`, `assistant_thread_events` | die Dateien; die Tabellen samt ihren Triggern per `DROP TABLE` in der Migration auf v9 (ein `DELETE` scheitert an den `no_delete`-Triggern von `decision_records` und `decision_links`) | lokale Tabellen (`memories*`, `run_index`, `run_aliases`, `run_learning_*`, `action_previews`, `ki_werkzeug_ereignisse`) |
 | Run-Chat an allen drei Orten: `context_chat/`, `run_chat/` und `artifacts/pi_run_chat_history.json` in den Lauf-Ordnern | die ganzen Dateien, auch mit rein lokalen Antworten | – (Gespräche entstehen neu in `ki_gespraeche/`) |
 | `live_image_chat/` | das Feld `chat_history` jeder Sitzung | `operation_history`, Redo und Bearbeitungsverlauf; die Datei wird atomar ohne `chat_history` neu geschrieben |
-| `memories` | Einträge mit Quelle `scan_ai_apply`, `pi.run-chat`, `pi.run-chat.negative-learning` oder `run_chat_followup` und Einträge, deren Begründung auf `llm_hypothesis` verweist | alle übrigen `memories` |
-| `action_previews` | offene Vorschauen mit Quelle `pi.run-chat*` oder aus der Scan-KI | alle übrigen |
+| `memories` | Einträge mit dem Feld `source` gleich `scan_ai_apply` (angewendete Scan-Empfehlung) oder `pi.run-chat.negative-learning` (Rückmeldung zu Vorschlägen des alten Run-Chats) | alle übrigen `memories` |
+| `action_previews` | alle Vorschauen im Zustand `pending` (die Tabelle hat keine Quellen-Spalte; offene Vorschauen laufen ohnehin ab) | angewendete und verworfene Vorschauen |
 | PI-Backups `pi_backup_*.sqlite` von vor der Bereinigung | die ganzen Dateien | ein neues Backup, das direkt nach der Bereinigung angelegt wird |
 | App-Einstellungen, localStorage | alte KI-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`), Jev- und KI-Zustände der GUI | alles andere |
 
@@ -655,6 +670,13 @@ und der Bearbeitungsverlauf der Live-Editor-Sitzungen.
   Modellantwort die lokale überschrieben (`merge_provider_run_chat_answer`).
   Die lokalen Antworten der übrigen Einträge hängen an denselben Verläufen.
   Ein Aussortieren ließe Bruchstücke stehen, die die neue KI nicht braucht.
+- **`pi.run-chat.negative-learning`:** Diese Einträge halten fest, dass ein
+  Vorschlag des alten Run-Chats nicht geholfen hat. Sie stammen aus einer
+  Rückmeldung der Person, beziehen sich aber auf Vorschläge des alten Chats,
+  auch auf lokale. Für die bereinigte Basis gehen sie mit.
+- **Nicht geprüft:** ob `run-learning` Einträge zu Läufen enthält, deren
+  Config aus einer KI-Empfehlung stammt. Solche Einträge beschreiben
+  gemessene Ergebnisse eines Laufs und bleiben.
 - **Warum die alten Backups gehen:** Sie enthalten die alten Jev-, Analyse-
   und Decision-Daten. Ein Restore würde die bereinigte Basis wieder
   verschmutzen. Statt die alten Backups beim Restore nachträglich zu
@@ -677,18 +699,23 @@ und der Bearbeitungsverlauf der Live-Editor-Sitzungen.
    nötig.
 2. **Ausführung:**
    - Jede JSON-Datei wird atomar umgeschrieben oder gelöscht.
-   - Die SQLite-Tabellen werden in einer Transaktion geleert bzw. bereinigt.
-     Danach folgt `VACUUM`, damit gelöschte Inhalte nicht in freien Seiten
-     der Datei liegen bleiben.
+   - Die Alt-Tabellen werden in der Migration auf v9 gelöscht (`DROP
+     TABLE`), die `memories` und `action_previews` in einer Transaktion
+     bereinigt. Danach folgt `VACUUM`, damit gelöschte Inhalte nicht in
+     freien Seiten der Datei liegen bleiben.
+   - Ein Lauf-Ordner, der nicht erreichbar ist (Platte nicht eingehängt,
+     Ordner gelöscht), wird übersprungen und gemeldet. Er zählt nicht als
+     offenes Ziel: Die Datei dort liest nach M5 kein Code mehr.
    - Symlinks und verlinkte Verzeichnisse werden nicht verfolgt, sondern
      ausgelassen und gemeldet.
 3. **Abschluss:**
    - Die Marke „erledigt“ im Datenverzeichnis wird erst gesetzt, wenn alle
      Ziele bearbeitet sind und das neue Backup steht.
    - Nach einem Abbruch oder Schreibfehler bleibt eine Liste der offenen
-     Ziele. Der nächste Start bearbeitet gezielt diese. Das Backend startet
-     trotzdem; die GUI zeigt einen Hinweis, bis die Bereinigung vollständig
-     ist.
+     Ziele. Der nächste Start bearbeitet gezielt diese.
+   - Das Backend nimmt Anfragen erst an, wenn der Durchlauf beendet ist. Sind
+     danach Ziele offen, startet es trotzdem; die GUI zeigt einen Hinweis, bis
+     die Bereinigung vollständig ist.
    - Das Ergebnis mit Anzahl und Größe je Speicherort geht ins Backend-Log und
      ins Audit.
 4. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
@@ -700,8 +727,11 @@ entfernt werden können.
 
 ## 6. Phasen
 
-Die Reihenfolge ist so gewählt, dass zu keinem Zeitpunkt eine Funktion fehlt.
-Erst wird das Neue gebaut, dann das Alte entfernt.
+Erst wird das Neue gebaut, dann das Alte entfernt. Bis M5 bleibt die alte KI
+benutzbar. Mit M5 fallen zwei Funktionen als eigene Seiten weg: die
+KI-Empfehlung nach dem Scan und die KI-Analyse nach dem Lauf. An ihre Stelle
+treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
+`lauf_analysieren`. Im Docker-Betrieb gibt es nach M5 keine KI (7).
 
 ### M0: Vertrag
 
@@ -807,6 +837,8 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - Das Werkzeug aus 5.6: Knopf, Alt+Z, `data-bezug` an den genannten
     Stellen, lokales Fenster, Auflösung des Bezugs im Backend.
   - Live-Editor-Freitext über die Schicht.
+  - Die lokalen Regeln des Run-Chats als Funktion der Gesprächsschicht, mit
+    Speicherung in `ki_gespraeche/`.
   - Neue i18n-Schlüssel in DE und EN.
 - **Prüfung:**
   - Frontend-Tests mit dem Fake-Anbieter:
@@ -869,8 +901,10 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 - **Arbeit:**
   - **Backend:**
     - Entfernen: `services/ai_service.*`, `routes/ai_routes.cpp`,
-      `/api/scan/analysis*`, `/api/runs/<id>/completion-analysis`, die
-      Sidecar-Teile von `/api/pi/run-chat` und `/api/pi/live-image-chat`.
+      `/api/scan/analysis*`, `/api/runs/<id>/completion-analysis`, die Route
+      `/api/pi/run-chat` mit `/history` und ihrem Verlaufsspeicher (die
+      lokalen Regeln sind seit M3 in der Gesprächsschicht) und der
+      Sidecar-Teil von `/api/pi/live-image-chat`.
     - **Sauberer Schnitt zwischen lokalen Regeln und Jev:**
       - **Bleibt für `pre_rules`, `post_run` und `run_learning`:**
         `pi_decision_state.*`, die lokale Kandidaten- und Regelprüfung aus
@@ -939,8 +973,12 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 
     Danach gilt:
     - Von der alten KI ist nichts mehr lesbar: keine Run-Chat-Datei, keine
-      Alt-Tabelle mit Zeilen, keine KI-`memories`, kein altes Backup, kein
-      `chat_history` in Live-Sitzungen. In der SQLite-Datei finden sich die
+      Alt-Tabelle und keiner ihrer Trigger, keine KI-`memories`, keine offene
+      Vorschau, kein altes Backup, kein `chat_history` in Live-Sitzungen.
+    - Eine lokale Antwort nach der Bereinigung legt weder `context_chat/`
+      noch `run_chat/` neu an.
+    - Ein nicht erreichbarer Lauf-Ordner ist gemeldet und hält die Marke
+      nicht auf. In der SQLite-Datei finden sich die
       Texte der Fixture-Antworten auch roh nicht mehr (nach `VACUUM`).
     - Erhalten sind `run-learning`, `pre_rules`, `post_run`, die lokalen
       `memories`, Audit, die Bildoperationen und der Redo-Stand der
@@ -950,7 +988,7 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     - Die Marke und das neue Backup stehen erst nach vollem Erfolg; nach dem
       Schreibfehler bearbeitet der Neustart nur die offenen Ziele, und ein
       weiterer Start ändert nichts.
-    - Das Backend nimmt keine Anfrage an, bevor die Bereinigung durch ist.
+    - Das Backend nimmt keine Anfrage an, bevor der Durchlauf beendet ist.
   - C++-, Backend- und Frontend-Tests sind grün.
   - Auf den echten Daten läuft die Bereinigung, wenn die Person ihr Backend
     nach dem Update neu startet. Der Agent startet dafür kein Backend.
@@ -1001,6 +1039,19 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     Lauf-Liste, keine verfolgten Symlinks,
   - das Ausführen vor Listener und Retention-Thread,
   - der Fixture-Test aus M5 mit lokalen Daten neben den alten.
+- **Funktionsverlust:**
+  - Die Seiten „KI-Empfehlung“ und „KI-Analyse“ gibt es nach M5 nicht mehr;
+    Ersatz sind Chat und Schnellfragen.
+  - Im Docker-Betrieb gibt es keine KI. **Offen:** ob Docker stattdessen den
+    Port nur auf `127.0.0.1` des Hosts veröffentlicht und das Backend die
+    Bridge-Adresse mit Host-, Origin-Prüfung und Pflicht-Token zulässt.
+  - Unabhängig davon veröffentlicht `start_gui3_docker.sh` den Port heute mit
+    `-p "${HOST_PORT}:8080"` auf allen Interfaces des Hosts, und das Backend
+    hat keine Anmeldung. Auch das ist offen.
+- **Lokale Prozesse:** Jedes Programm desselben Benutzers kann `/mcp` ohne
+  `Origin` aufrufen, so wie die Brücke. Im Modus `schreiben` schützt davor
+  nur das optionale Token. Wer `schreiben` einschaltet, sollte es setzen; die
+  Einstellungskarte weist darauf hin.
 - **Anbieter-APIs ändern sich.** Die zwei Umsetzungen sind klein und
   einzeln getestet. Die Modellliste ist eine Einstellung, keine Konstante im
   Code.
@@ -1026,10 +1077,11 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - `pi_routes.cpp`, `runs_routes.cpp`, `config_routes.cpp` und
     `scan_routes.cpp` für die gemeinsamen Funktionen sowie das Entfernen der
     Jev-/Decision-Record-Zweige.
-  - `pi_database.*` (Schema v9: `ki_werkzeug_ereignisse`; die
-    Alt-Tabellen werden geleert und in einer späteren Version entfernt) und
+  - `pi_database.*` (Schema v9: `ki_werkzeug_ereignisse` neu, die
+    Alt-Tabellen und ihre Trigger per `DROP TABLE` entfernt) und
     `pi_retention_store.*` (die Kategorien `jev` und `decision_records`
-    entfallen, frisches Backup nach der Bereinigung).
+    entfallen, `conversations` neu belegt, frisches Backup nach der
+    Bereinigung).
   - `pi_decision_policy.*` (nur lokale Regeln für `pre_rules`/`post_run`
     behalten).
   - Die GUI-Seiten mit `data-bezug`.
@@ -1177,7 +1229,7 @@ und [November](https://modelcontextprotocol.io/specification/2025-11-25/basic/tr
 
 | Punkt | Umgesetzt in |
 | --- | --- |
-| 9.1 gemischte Bestände, Probe, Abschlussmarke, Restore | 5.9 (Regel je Speicherort, Ablauf, Löschjournal), M5 Prüfung; Herkunft neuer Nachrichten in 5.5 |
+| 9.1 gemischte Bestände, Abschlussmarke | 5.9, M5 Prüfung; Herkunft neuer Nachrichten in 5.5. Probe, Aussortieren und Restore-Abgleich sind durch 10.7 ersetzt. |
 | 9.2 lokale Grenze, Host und Origin, CORS | 5.4 „Lokale Grenze“, M1 Prüfung „Grenze“ |
 | 9.2 getrennte Ausführungsrechte, Karte, `confirmed` bei MCP | 5.4 „Getrennte Rechte“ und „Ausführen“, M4 Prüfung |
 | 9.3 Versionsaushandlung, Header, 202, Brücke | 5.7, M1 und M4 Prüfung |
@@ -1266,7 +1318,8 @@ entsprechend dokumentiert.
 | 10.2 WebSocket `/ws/ki`, Abbruch, `CURLSSLOPT_NATIVE_CA`, `http://`-Key-Sperre, Eingabe-Budget | 1, 4, 5.1, 5.2, M0, M2, M3 |
 | 10.3 Abgrenzung zu `origin_guard.hpp`, `onaccept`, Crow-Listener, Docker-Folge | 2, 3.5, 5.4, M1, M6 |
 | 10.4 Ein-Klick-Karte, Zwei-Schritt-MCP für Läufe/Export, Live-Editor-Sitzung, `DELETE /mcp`, Batches, Brücken-Token | 5.3, 5.4, 5.5, 5.7, M0, M1, M4 |
-| 10.5 Erhalt von `pi_decision_state`/`pi_decision_policy` für `pre_rules`, `config_routes.cpp`, Retention-Pause, `ki_altbestand_bereinigen`, v8→v9-Restore | 5.9, M0, M5, 8 |
+| 10.5 Erhalt von `pi_decision_state`/`pi_decision_policy` für `pre_rules`, `config_routes.cpp` | M5, 8. Retention-Pause, `ki_altbestand_bereinigen` und v8→v9-Restore sind durch 10.7 ersetzt. |
+| 10.3 optionaler Loopback-Listener | gestrichen, siehe 10.8 |
 
 ### 10.7 Nachtrag: automatische Bereinigung (Entscheidung vom 20.12.2026)
 
@@ -1288,3 +1341,23 @@ KI, das `chat_history` der Live-Sitzungen und `VACUUM`. Geblieben sind die
 Abschlussmarke nach vollem Erfolg, die gezielte Wiederholung offener Ziele,
 die feste Liste der Speicherorte und die Grenze von genau einer Datei je
 Lauf-Ordner.
+
+### 10.8 Nachtrag: Konsistenzprüfung vom 20.12.2026
+
+Der ganze Plan wurde noch einmal gelesen und am Code geprüft. Korrigiert
+wurde:
+
+| Punkt | Korrektur | Wo |
+| --- | --- | --- |
+| `DELETE` scheitert an den `no_delete`-Triggern von `decision_records` und `decision_links` | Alt-Tabellen per `DROP TABLE` in der Migration auf v9 | 5.9, M5, 8 |
+| `/api/pi/run-chat` schriebe nach der Bereinigung wieder nach `context_chat/` | Route und Verlaufsspeicher entfallen; lokale Regeln in der Gesprächsschicht, Antworten in `ki_gespraeche/` | 5.5, M3, M5 |
+| Löschliste der `memories` nannte Quellen, die keine Memory-Quellen sind | nur `scan_ai_apply` und `pi.run-chat.negative-learning` | 5.9 |
+| `action_previews` hat keine Quellen-Spalte | alle Vorschauen im Zustand `pending` gehen | 5.9 |
+| zweiter Loopback-Listener verträgt sich nicht mit der Origin-Prüfung | gestrichen | 5.4 |
+| „keine Anfrage vor der Bereinigung“ gegen „startet trotzdem“ | Anfragen erst nach dem Durchlauf; offene Ziele halten den Start nicht auf | 2, 5.9, M5 |
+| nicht erreichbare Lauf-Ordner blieben für immer offen | übersprungen und gemeldet | 5.9, M5 |
+| „zu keinem Zeitpunkt fehlt eine Funktion“ | Funktionsverlust benannt, Docker als offene Frage | 6, 7 |
+| Retention-Kategorie `conversations` zeigte auf die alten Ordner | neu belegt | 5.5, 8 |
+| `karte` stand im Anbieter-Vertrag | gehört zur Gesprächsschicht | 5.1 |
+| fehlender `MCP-Protocol-Version`-Header | als bewusste Abweichung von der Spezifikation benannt | 5.7 |
+| lokale Prozesse ohne `Origin` | als Risiko benannt | 7 |
