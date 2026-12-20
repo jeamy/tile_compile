@@ -2796,6 +2796,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v060-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.6.0 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v054-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3870,6 +3881,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v060-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.6.0 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v054-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4646,6 +4668,17 @@
 
 
 <h1 id="release-notes">Release Notes<a class="headerlink" href="#release-notes" title="Permanent link">&para;</a></h1>
+<h2 id="v060-2026-12-20">v0.6.0 (2026-12-20)<a class="headerlink" href="#v060-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, GUI texts for every parameter:</strong></p>
+<ul>
+<li>New <code>calibration.sensor_pattern</code> (off by default): measures the fixed sensor pattern from the session's own lights and subtracts it before registration, against walking noise; <code>min_gain</code> 5 skips sessions where it would not pay off.</li>
+<li>An OSC run no longer aborts when HMS is on but PCC or astrometry is off or fails: <code>hypermetric_stretch.require_successful_pcc</code> decides whether HMS is skipped or stretches the uncalibrated colours.</li>
+<li><code>stacking.per_frame_cosmetic_correction</code> now also acts in the main run (hot pixels of every frame, before normalization), and <code>linearity.min_overall_linearity</code> warns when too few frames are linear.</li>
+<li>Configuration checked against the code: stricter validation (<code>bayer_pattern</code>, ranges), darks fall back to the dark master, OSC with GBRG and no colour hint runs as OSC, the CLI's schema is embedded at build time. Breaking: <code>registration.max_blind_chain_depth</code>, <code>registration.blind_chain_strong_anchor_cc</code>, <code>pcc.apply_attenuation</code> and <code>hypermetric_stretch.color_strategy</code> had no effect and are removed (migrated with a warning).</li>
+<li>GUI: label, tooltip and explanation for every parameter in German and English, a run monitor that follows the backend status, and live editor presets (bilateral, SCNR) without a model.</li>
+<li>Resume of a run started from the CLI works from HMS, PCC and BGE; launchers ask for Node.js &gt;= 22.19 for the PI sidecar; <code>--version</code> reports the release version.</li>
+<li>Website <a href="https://tile-compile.eibrain.org/">tile-compile.eibrain.org</a> with every phase on a real M42 run, and documentation brought in line with the code (commands, CLI options, example configs, luma denoise defaults).</li>
+</ul>
 <h2 id="v054-2026-12-18">v0.5.4 (2026-12-18)<a class="headerlink" href="#v054-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Annotated preview with verified stars, PCC highlight protection for single-channel plateaus:</strong></p>
 <ul>
