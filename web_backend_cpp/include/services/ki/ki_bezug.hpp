@@ -22,7 +22,8 @@ struct BezugErgebnis {
 /// Legt einen Bezug an und loest ihn auf. `gespraech_id` leer = neues Gespraech (die Kennung
 /// steht in der Antwort). Antwort: `{bezug_id, gespraech_id, form, aufgeloest}`.
 BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_id,
-                            const std::string& form, const nlohmann::json& entwurf, const std::string& auswahl);
+                            const std::string& form, const nlohmann::json& entwurf, const std::string& auswahl,
+                            const std::string& sprache = "de");
 
 /// Liest einen Bezug des Gespraechs neu aufgeloest. `bezug_id` leer = der juengste des Gespraechs.
 /// Eine geaenderte Datei hinter `log:` oder `artefakt:` ergibt BEZUG_VERALTET.
@@ -42,6 +43,6 @@ std::string gespraech_von_bezug(const std::string& bezug_id);
 bool hat_bezuege(const std::shared_ptr<AppState>& state, const std::string& gespraech_id);
 
 /// Kurzer Text fuer die lokale Antwort ohne Modell: was das Programm selbst zum Bezug weiss.
-std::string bezug_als_text(const nlohmann::json& bezug);
+std::string bezug_als_text(const nlohmann::json& bezug, const std::string& sprache = "de");
 
 }  // namespace tile_compile::ki

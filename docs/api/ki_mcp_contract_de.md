@@ -407,7 +407,7 @@ mit `ab` und `anzahl` geblättert.
 | `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Antwort der jeweiligen Route; ihre Listen geblättert | `NO_SCAN` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
 | `tc_config_lesen` | `quelle` (`aktuell`, `vorgabe`; Vorgabe `aktuell`), `pfad` | `quelle`, `config_sha256`, dazu `yaml` (ohne `pfad`) oder `pfad` und `wert` | `CONFIG_PATH_UNKNOWN` | `/api/config/current`, `/defaults` |
 | `tc_config_pruefen` | **`yaml`** | `gueltig`, `fehler[]`, `warnungen[]`, `pfad_hinweise[]` | | `/api/config/validate` |
-| `tc_parameter_erklaeren` | **`pfad`** | `pfad`, `schema` (Typ, Bereich, Auswahl), `vorgabe`, `aktuell`, `in_config_gesetzt`, `hilfe` (aus `description` des Schemas; die i18n-Texte `param.*` sind noch nicht angebunden), `unterpfade[]` | `CONFIG_PATH_UNKNOWN`, `SCHEMA_UNAVAILABLE` | Schema |
+| `tc_parameter_erklaeren` | **`pfad`**, `sprache` (`de` \| `en`, Vorgabe `de`) | `pfad`, `schema` (Typ, Bereich, Auswahl), `vorgabe`, `aktuell`, `in_config_gesetzt`, `name`, `hilfe`, `erklaerung` (die Texte `param.<pfad>.label`, `.short_help`, `.explain` der Oberfläche in der gewünschten Sprache; fehlt `short_help`, steht in `hilfe` die `description` des Schemas), `unterpfade[]` | `CONFIG_PATH_UNKNOWN`, `SCHEMA_UNAVAILABLE` | Schema |
 | `tc_laeufe` | `ab`, `anzahl` (≤ 50, Vorgabe 20), `status` | Antwort von `/api/runs`: `items[]`, `total`; nach `status` gefiltert und geblättert | | `/api/runs` |
 | `tc_lauf_status` | **`lauf`** | Antwort von `/api/runs/<id>/status`; von den Ereignissen nur die letzten 20 (`events_gesamt` nennt die Zahl) | `RUN_NOT_FOUND` | `/api/runs/<id>/status` |
 | `tc_lauf_log` | **`lauf`**, `ende` (Zeilen vom Ende, ≤ 400), `ab`, `anzahl` (≤ 400), `suche` | `run_dir`, `vom_ende`, `zeilen[]` (Text je Zeile, höchstens 2000 Zeichen; eine Suche läuft über die letzten 5000 Zeilen) | `RUN_NOT_FOUND` | `/api/runs/<id>/logs` |
@@ -818,12 +818,13 @@ Alle Antworten sind JSON. Fehler haben die Form
 | `PUT /api/ki/einstellungen` | dasselbe setzen | Objekt aus 10.2, Teile dürfen fehlen → gespeicherter Stand wie bei `GET`; eine Verletzung ergibt 400 `INVALID_ARGUMENTS` |
 | `PUT /api/ki/key/<angebot>` | Key setzen | `{key}` → `{zustand}` |
 | `DELETE /api/ki/key/<angebot>` | gespeicherten Key entfernen | → `{zustand}` |
+| `POST /api/ki/modelle` | Modell-Liste des Anbieters | `{angebot}` → `{ok, code, meldung, modelle: [{id, name}]}`, nach `id` sortiert; fragt `GET <adresse>/v1/models` (Anthropic) oder `GET <adresse>/models` (OpenAI-kompatibel) mit dem gespeicherten Key, kostet keine Tokens; im Modus `aus` 409 `KI_AUS` |
 | `POST /api/ki/pruefen` | Verbindungsprobe | `{angebot, modell}` → `{ok, code, meldung, dauer_ms}`; im Modus `aus` 409 `KI_AUS` |
 | `GET /api/ki/verbrauch` | Verbrauch | `?monat=JJJJ-MM` → `{monat, waehrung, kosten, budget_monat_usd, reserviert, runden_ohne_preis, modelle: [{angebot, modell, runden, geschaetzte_runden, runden_ohne_preis, eingabe_tokens, ausgabe_tokens, cache_schreiben_tokens, cache_lesen_tokens, kosten}]}` |
 | `GET /api/ki/gespraeche` | Liste, neueste zuerst | `?suche=&ab=&anzahl=` (`anzahl` ≤ 200, Vorgabe 50; `suche` trifft Titel und Texte ohne Groß-/Kleinschreibung) → `{items: [{gespraech_id, titel, geaendert, bereich}], weiter}` |
 | `GET /api/ki/gespraeche/<id>` | ein Gespräch | → Objekt aus 3.6 |
 | `DELETE /api/ki/gespraeche/<id>` | löschen, samt Bildern und Bezügen | → 204; 404 `GESPRAECH_UNBEKANNT`, 409 `GESPRAECH_BESCHAEFTIGT` während einer Antwort |
-| `POST /api/ki/bezug` | Bezug anlegen | `{gespraech_id, form, entwurf, auswahl}`, nur `form` ist Pflicht; ohne `gespraech_id` entsteht eine neue → `{bezug_id, gespraech_id, form, aufgeloest}`; 400 `INVALID_ARGUMENTS`, 404 `BEZUG_UNBEKANNT` oder `GESPRAECH_UNBEKANNT`, 409 `KI_AUS` |
+| `POST /api/ki/bezug` | Bezug anlegen | `{gespraech_id, form, entwurf, auswahl, sprache}`, nur `form` ist Pflicht (`sprache`: `de` \| `en`, Vorgabe `de`, bestimmt die Hilfetexte eines Parameters); ohne `gespraech_id` entsteht eine neue → `{bezug_id, gespraech_id, form, aufgeloest}`; 400 `INVALID_ARGUMENTS`, 404 `BEZUG_UNBEKANNT` oder `GESPRAECH_UNBEKANNT`, 409 `KI_AUS` |
 | `POST /api/ki/bezug/<id>/freigabe` | für MCP freigeben | → `{bezug_id, laeuft_ab}`; 404 `BEZUG_UNBEKANNT`, 409 `KI_AUS` |
 | `GET /api/ki/karten/<id>` | Karte mit Zustand | → Karte aus 6.2, dazu `zustand` (`wartet`, `laeuft`, `angewendet`, `verworfen`, `abgelaufen`) und nach dem Anwenden `ergebnis`; 404 `NOT_FOUND` |
 | `POST /api/ki/karten/<id>/anwenden` | Karte bestätigen | `{einmal_id}` (8 bis 128 Zeichen) → `{ok, meldung, ergebnis, zustand}`; Fehler aus 6.1: 400 `INVALID_ARGUMENTS`, 403 `READ_ONLY`, 404 `NOT_FOUND`, sonst 409 |

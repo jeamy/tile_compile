@@ -52,6 +52,8 @@ try {
         state.keys[k].zustand = req.method() === "PUT" ? "gespeichert" : "fehlt";
         return json({ zustand: state.keys[k].zustand });
       }
+      if (p === "/api/ki/modelle") return json({ ok: true, code: "OK", meldung: "", modelle: [
+        { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" }, { id: "claude-opus-5-5", name: "" }, { id: "claude-sonnet-5-5", name: "" }] });
       if (p === "/api/ki/pruefen") return json({ ok: true, code: "OK", meldung: "", dauer_ms: 123 });
       // Slower than the probe: a result written before the redraw has finished would be lost.
       if (p === "/api/ki/verbrauch") await new Promise(resolve => setTimeout(resolve, 150));
@@ -125,6 +127,37 @@ try {
   await page.waitForSelector('[data-angebot="openai"] input[type="password"]');
   assert.equal(state.angebote.length, 2);
   assert.equal(state.angebote[1].key_noetig, false);
+
+  // Models: chips, a list from the provider, a name by hand. Saving keeps the scroll position.
+  {
+    const karte = '[data-angebot="anthropic"]';
+    const chips = () => page.$$eval(`${karte} [data-modell]`, els => els.map(e => e.dataset.modell));
+    await page.click(`${karte} [data-modell-laden]`);
+    await page.waitForSelector(`${karte} [data-modell-wahl]`);
+    assert.deepEqual(calls.filter(c => c.p === "/api/ki/modelle").at(-1).body, { angebot: "anthropic" });
+    const vorher = await chips();
+    const optionen = await page.$$eval(`${karte} [data-modell-wahl] option`, els => els.map(e => e.value).filter(Boolean));
+    assert.ok(optionen.includes("claude-haiku-5-5") && !optionen.some(o => vorher.includes(o)), "the list offers what is not chosen yet: " + optionen);
+    assert.match(await page.textContent(`${karte} [data-modell-wahl]`), /claude-haiku-5-5 \(Claude Haiku 5\.5\)/);
+    await page.selectOption(`${karte} [data-modell-wahl]`, "claude-haiku-5-5");
+    await page.waitForSelector(`${karte} [data-modell="claude-haiku-5-5"]`);
+    await page.fill(`${karte} [data-modell-eigen]`, " eigenes-modell ");
+    await page.press(`${karte} [data-modell-eigen]`, "Enter");
+    await page.waitForSelector(`${karte} [data-modell="eigenes-modell"]`);
+    await page.click(`${karte} [data-modell="eigenes-modell"] button`);
+    await page.waitForFunction(() => !document.querySelector('[data-modell="eigenes-modell"]'));
+    assert.deepEqual(await chips(), [...vorher, "claude-haiku-5-5"]);
+    await page.evaluate(() => document.getElementById("ki-speichern").scrollIntoView({ block: "center" }));
+    const oben = await page.evaluate(() => scrollY);
+    assert.ok(oben > 100, `the page is scrolled: ${oben}`);
+    await page.click("#ki-speichern");
+    await page.waitForSelector("text=Gespeichert");
+    assert.deepEqual(calls.filter(c => c.p === "/api/ki/einstellungen" && c.method === "PUT").at(-1).body.angebote[0].modelle, [...vorher, "claude-haiku-5-5"]);
+    // The new model adds a row to the price table above the button; the page must not go back to the top.
+    await page.waitForTimeout(400);
+    const danach = await page.evaluate(() => scrollY);
+    assert.ok(danach >= oben - 2 && danach <= oben + 120, `saving keeps the place on the page: ${oben} -> ${danach}`);
+  }
 
   // A rejected save keeps the form and says why.
   const before = calls.length;

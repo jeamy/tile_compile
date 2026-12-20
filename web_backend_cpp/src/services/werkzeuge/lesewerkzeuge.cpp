@@ -209,8 +209,30 @@ WerkzeugErgebnis tc_config_pruefen(const WerkzeugKontext& k, const json& eingabe
 
 // ---- tc_parameter_erklaeren --------------------------------------------------------------------
 
+/// Ein Text der Oberflaeche zu einem Parameter (`param.<pfad>.<art>` aus i18n/<sprache>.json), "" wenn es keinen gibt.
+/// Die Datei wird je Sprache einmal gelesen und bei geaenderter Zeit neu.
+std::string parameter_text(const WerkzeugKontext& k, const std::string& sprache, const std::string& pfad, const char* art) {
+    static std::mutex schloss;
+    static std::map<std::string, std::pair<fs::file_time_type, json>> texte;
+    if (!k.state) return "";
+    const fs::path datei = k.state->runtime.ui_dir / "i18n" / ((sprache == "en" ? "en" : "de") + std::string(".json"));
+    std::error_code ec;
+    const auto zeit = fs::last_write_time(datei, ec);
+    if (ec) return "";
+    std::lock_guard<std::mutex> lock(schloss);
+    auto& eintrag = texte[datei.string()];
+    if (eintrag.second.is_null() || eintrag.first != zeit) {
+        std::ifstream in(datei, std::ios::binary);
+        json j = json::parse(in, nullptr, false);
+        eintrag = {zeit, j.is_object() ? std::move(j) : json::object()};
+    }
+    const auto it = eintrag.second.find("param." + pfad + "." + art);
+    return it != eintrag.second.end() && it->is_string() ? it->get<std::string>() : std::string();
+}
+
 WerkzeugErgebnis tc_parameter_erklaeren(const WerkzeugKontext& k, const json& eingabe) {
     const std::string pfad = eingabe["pfad"].get<std::string>();
+    const std::string sprache = eingabe.value("sprache", std::string("de")) == "en" ? "en" : "de";
     const auto antwort = rufe_route(*k.app, "GET", "/api/config/schema");
     const json schema = antwort.json();
     if (antwort.status != 200 || !schema.is_object())
@@ -231,6 +253,13 @@ WerkzeugErgebnis tc_parameter_erklaeren(const WerkzeugKontext& k, const json& ei
         for (auto it = (*node)["properties"].begin(); it != (*node)["properties"].end(); ++it) unterpfade.push_back(it.key());
     out.ergebnis = {{"pfad", pfad}, {"schema", beschreibung}, {"unterpfade", unterpfade},
                     {"hilfe", node->value("description", std::string())}};
+    // Die Hilfetexte der Oberflaeche in der gewuenschten Sprache; ohne sie bleibt die Beschreibung des Schemas.
+    const std::string kurz = parameter_text(k, sprache, pfad, "short_help");
+    const std::string lang = parameter_text(k, sprache, pfad, "explain");
+    const std::string name = parameter_text(k, sprache, pfad, "label");
+    if (!kurz.empty()) out.ergebnis["hilfe"] = kurz;
+    if (!lang.empty()) out.ergebnis["erklaerung"] = lang;
+    if (!name.empty()) out.ergebnis["name"] = name;
     if (node->contains("default")) out.ergebnis["vorgabe"] = (*node)["default"];
     json baum;
     std::string yaml, sha;
@@ -533,7 +562,8 @@ std::vector<Werkzeug> lesewerkzeuge() {
         lesen("tc_config_pruefen", "Prueft einen YAML-Text gegen die Regeln der Config. Speichert nichts.",
               objekt_schema({{"yaml", text_feld("Die Config als YAML", 200000)}}, json::array({"yaml"})), tc_config_pruefen),
         lesen("tc_parameter_erklaeren", "Erklaert einen Config-Parameter: Typ, Vorgabe, erlaubte Werte, Hilfetext, aktueller Wert.",
-              objekt_schema({{"pfad", text_feld("Pfad mit Punkten", 300)}}, json::array({"pfad"})), tc_parameter_erklaeren),
+              objekt_schema({{"pfad", text_feld("Pfad mit Punkten", 300)}, {"sprache", wahl_feld("Sprache der Hilfetexte (Vorgabe de)", {"de", "en"})}},
+                            json::array({"pfad"})), tc_parameter_erklaeren),
         lesen("tc_laeufe", "Liste der Laeufe, neueste zuerst.",
               objekt_schema({{"ab", ab}, {"anzahl", zahl_feld("Eintraege", 1, 50)},
                              {"status", text_feld("nur Laeufe mit diesem Status", 40)}}), tc_laeufe),

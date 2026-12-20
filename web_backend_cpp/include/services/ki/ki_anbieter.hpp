@@ -44,6 +44,10 @@ public:
 /// Liefert die Umsetzung des Angebots. `key` darf leer sein.
 std::unique_ptr<KiAnbieter> erzeuge_anbieter(const KiAngebot& angebot, std::string key);
 
+/// Fragt die Modell-Liste des Anbieters ab (Anthropic: GET /v1/models, OpenAI-kompatibel: GET /models).
+/// `{ok, code, meldung, modelle: [{id, name}]}`, nach `id` sortiert.
+nlohmann::json hole_modelle(const KiAngebot& angebot, const std::string& key);
+
 /// Schaetzung aus der Laenge: Bytes durch 3, aufgerundet.
 std::int64_t schaetze_tokens(std::size_t bytes);
 /// Schaetzung der Eingabe einer Anfrage (Systemregeln, Werkzeugschemata, Verlauf, Bilder).

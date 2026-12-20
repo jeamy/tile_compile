@@ -1368,8 +1368,9 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
       liegt über dem Zeige-Werkzeug).
     - `effort_feld`, `eager_input_streaming` und Cache-Preise sind nur in
       der Einstellungsdatei setzbar, nicht in der Oberfläche.
-    - `tc_parameter_erklaeren` liefert die Beschreibung aus dem Schema,
-      nicht die Hilfetexte aus `i18n/`.
+    - (erledigt am 20.12.: `tc_parameter_erklaeren` liefert die Hilfetexte
+      der Oberfläche in der Sprache der Anfrage; die lokalen Antworten und
+      das Zeige-Fenster ebenso.)
     - Reste im Code: `pi_assistant.*` (`/api/pi/assistant/*`),
       `PiToolRegistry` (`/api/pi/tools*`, von drei Lesewerkzeugen benutzt),
       `/api/pi/memories*` ohne Oberfläche, die vier lokalen Regelmodule,

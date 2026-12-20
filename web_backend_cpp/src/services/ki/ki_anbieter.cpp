@@ -57,7 +57,7 @@ int fortschritt(void* userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t) 
 
 Transport sende(const std::string& url, const std::vector<std::string>& kopfzeilen, const std::string& rumpf,
                 const std::atomic<bool>& abbruch, std::chrono::steady_clock::time_point frist,
-                std::function<void(const char*, std::size_t)> daten) {
+                std::function<void(const char*, std::size_t)> daten, bool get = false) {
     Transport ergebnis;
     CURL* curl = curl_easy_init();
     if (!curl) { ergebnis.netzfehler = true; return ergebnis; }
@@ -65,9 +65,13 @@ Transport sende(const std::string& url, const std::vector<std::string>& kopfzeil
     curl_slist* liste = nullptr;
     for (const auto& zeile : kopfzeilen) liste = curl_slist_append(liste, zeile.c_str());
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_POST, 1L);
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, rumpf.c_str());
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(rumpf.size()));
+    if (get) {
+        curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
+    } else {
+        curl_easy_setopt(curl, CURLOPT_POST, 1L);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, rumpf.c_str());
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(rumpf.size()));
+    }
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, liste);
     // Redirects werden nie verfolgt: Der Key geht nur an das Ziel des Angebots.
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
@@ -654,6 +658,47 @@ std::string base64_kodiert(const std::string& bytes) {
         out.push_back(i + 2 < bytes.size() ? alphabet[b2 & 63] : '=');
     }
     return out;
+}
+
+json hole_modelle(const KiAngebot& angebot, const std::string& key) {
+    auto fehler = [](const std::string& code, const std::string& meldung = "") {
+        return json{{"ok", false}, {"code", code}, {"meldung", meldung.empty() ? std::string(meldung_fuer(code)) : meldung}, {"modelle", json::array()}};
+    };
+    const std::string vor = vorpruefung(angebot, key);
+    if (!vor.empty()) return fehler(vor);
+    const bool anthropic = angebot.umsetzung == "anthropic";
+    std::vector<std::string> kopf = {"accept: application/json"};
+    if (anthropic) {
+        kopf.push_back("anthropic-version: 2026-10-21");
+        kopf.push_back("x-api-key: " + key);
+    } else if (!key.empty()) {
+        kopf.push_back("authorization: Bearer " + key);
+    }
+    const std::string url = ohne_schraegstrich(angebot.adresse) + (anthropic ? "/v1/models?limit=1000" : "/models");
+    std::string rumpf;
+    const std::atomic<bool> abbruch{false};
+    const Transport t = sende(url, kopf, "", abbruch, std::chrono::steady_clock::now() + std::chrono::seconds(20),
+                              [&](const char* daten, std::size_t n) { if (rumpf.size() < (4u << 20)) rumpf.append(daten, n); }, true);
+    if (t.zeitlimit) return fehler("ZEITLIMIT");
+    if (t.netzfehler) return fehler("NETZ");
+    if (t.status < 200 || t.status >= 300) return fehler(t.status == 404 ? "ANTWORT_UNLESBAR" : code_fuer_status(t.status),
+                                                         t.status == 404 ? "Der Anbieter nennt keine Modell-Liste." : "");
+    const json antwort = json::parse(rumpf, nullptr, false);
+    const json* daten = antwort.is_object() && antwort.contains("data") && antwort["data"].is_array() ? &antwort["data"]
+                      : antwort.is_array() ? &antwort : nullptr;
+    if (!daten) return fehler("ANTWORT_UNLESBAR");
+    std::vector<std::pair<std::string, std::string>> liste;
+    for (const auto& m : *daten) {
+        if (!m.is_object() || !m.contains("id") || !m["id"].is_string()) continue;
+        const std::string id = m["id"].get<std::string>();
+        if (id.empty() || id.size() > 200) continue;
+        liste.emplace_back(id, m.contains("display_name") && m["display_name"].is_string() ? m["display_name"].get<std::string>() : std::string());
+        if (liste.size() >= 2000) break;
+    }
+    std::sort(liste.begin(), liste.end());
+    json modelle = json::array();
+    for (const auto& [id, name] : liste) modelle.push_back({{"id", id}, {"name", name}});
+    return {{"ok", true}, {"code", "OK"}, {"meldung", ""}, {"modelle", modelle}};
 }
 
 std::unique_ptr<KiAnbieter> erzeuge_anbieter(const KiAngebot& angebot, std::string key) {

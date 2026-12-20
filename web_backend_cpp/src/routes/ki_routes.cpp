@@ -127,6 +127,20 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         return json_resp({{"zustand", ki::key_zustand(*angebot)}});
     }
 
+    if (pfad == "modelle") {
+        if (!post) return methode_falsch("POST");
+        if (ki::aktueller_modus() == ki::KiModus::aus) return fehler(409, "KI_AUS", "Die KI ist ausgeschaltet.");
+        const json eingabe = json::parse(req.body, nullptr, false);
+        if (!eingabe.is_object() || !eingabe.contains("angebot") || !eingabe["angebot"].is_string())
+            return fehler(400, "INVALID_ARGUMENTS", "Erwartet wird {\"angebot\": \"…\"}.");
+        try {
+            return json_resp(ki::liste_modelle(eingabe["angebot"].get<std::string>()));
+        } catch (const std::exception& e) {
+            std::cerr << "[ki] Modell-Liste fehlgeschlagen: " << ki::entferne_keys(e.what()) << std::endl;
+            return fehler(500, "INTERNAL", "Die Modell-Liste ist unerwartet fehlgeschlagen.");
+        }
+    }
+
     if (pfad == "pruefen") {
         if (!post) return methode_falsch("POST");
         if (ki::aktueller_modus() == ki::KiModus::aus) return fehler(409, "KI_AUS", "Die KI ist ausgeschaltet.");
@@ -186,7 +200,8 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         };
         try {
             const auto ergebnis = ki::lege_bezug_an(state, app, text("gespraech_id"), text("form"),
-                                                    eingabe.contains("entwurf") ? eingabe["entwurf"] : json(nullptr), text("auswahl"));
+                                                    eingabe.contains("entwurf") ? eingabe["entwurf"] : json(nullptr), text("auswahl"),
+                                                    text("sprache") == "en" ? "en" : "de");
             if (!ergebnis.ok()) return fehler(bezug_status(ergebnis.code), ergebnis.code, ergebnis.meldung);
             return json_resp(ergebnis.daten);
         } catch (const std::exception& e) {

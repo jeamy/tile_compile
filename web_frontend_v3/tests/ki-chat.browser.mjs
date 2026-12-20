@@ -101,7 +101,7 @@ try {
       if (p === "/api/ki/bezug" && req.method() === "POST") {
         if (einstellungen.modus_wirksam === "aus") return json({ error: { code: "KI_AUS", message: "Die KI ist ausgeschaltet." } }, 409);
         bezugZaehler += 1;
-        return json({ bezug_id: `b_${"3".repeat(32)}_${String(bezugZaehler).padStart(16, "0")}`, gespraech_id: "g_" + "3".repeat(32), form: body.form, aufgeloest: { art: "parameter", pfad: "data.color_mode", gespeichert: "OSC", vorgabe: "OSC", hilfe: "Farbmodus der Rohdaten", schema: { type: "string" } } });
+        return json({ bezug_id: `b_${"3".repeat(32)}_${String(bezugZaehler).padStart(16, "0")}`, gespraech_id: "g_" + "3".repeat(32), form: body.form, aufgeloest: { art: "parameter", pfad: "data.color_mode", gespeichert: "OSC", vorgabe: "OSC", hilfe: "Farbmodus der Rohdaten", in_config_gesetzt: true, erklaerung: "lang", schema: { type: "string" } } });
       }
       if (/^\/api\/ki\/bezug\/[^/]+\/freigabe$/.test(p)) return json({ bezug_id: decodeURIComponent(p.split("/")[4]), laeuft_ab: "2026-12-20T12:15:00Z" });
       if (p === "/api/ki/gespraeche") {
@@ -279,7 +279,7 @@ try {
   assert.equal(await an(), false, "the tool goes off after taking a place");
   await page.waitForSelector(".tc-ki-lokal [data-schnellfrage]");
   let bezugRuf = calls.filter(c => c.p === "/api/ki/bezug").at(-1);
-  assert.deepEqual(bezugRuf.body, { form: "config:data.color_mode", entwurf: "MONO" }, "the form and the unsaved value go to the backend");
+  assert.deepEqual(bezugRuf.body, { form: "config:data.color_mode", sprache: "de", entwurf: "MONO" }, "the form, the language and the unsaved value go to the backend");
   assert.equal(await page.textContent(".tc-ki-lokal .tc-ki-chip"), "Parameter data.color_mode");
   assert.deepEqual(await page.locator(".tc-ki-lokal [data-schnellfrage]").allTextContents(), ["Was bewirkt das?", "Welcher Wert passt zu meinen Daten?"]);
 
@@ -354,7 +354,7 @@ try {
   await page.click("#zeile");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   assert.deepEqual(calls.filter(c => c.p === "/api/ki/bezug").at(-1).body,
-    { form: "log:run1:0", auswahl: "REGISTRATION | Warnung: zu wenige Sterne" }, "a log line goes with its text");
+    { form: "log:run1:0", sprache: "de", auswahl: "REGISTRATION | Warnung: zu wenige Sterne" }, "a log line goes with its text");
   await page.click(".tc-ki-lokal [data-lokal-chat]");
   await page.waitForSelector("#ki-chat .tc-ki-chips .tc-ki-chip");
   await page.click("#ki-chat .tc-ki-chips .tc-ki-chip-x");
@@ -407,6 +407,8 @@ try {
   assert.match(info, /Vorgabe: OSC/);
   assert.match(info, /Hilfe: Farbmodus der Rohdaten/);
   assert.doesNotMatch(info, /parameter/);
+  assert.match(info, /In der Config gesetzt: ja/, "no raw field names, booleans in words");
+  assert.doesNotMatch(info, /in_config_gesetzt|true|lang/);
   assert.equal(await page.evaluate(() => document.querySelector(".tc-ki-lokal [data-lokal-info]").open), true);
   await page.click(".tc-ki-lokal [data-lokal-zu]");
   // With a usable offering the window keeps to the question.

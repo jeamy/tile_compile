@@ -84,11 +84,38 @@ export function createKiMcpPage() {
   const speicher = speicherKarte();
   root.appendChild(speicher);
   let stand = null;   // Antwort von GET /api/ki/einstellungen, wird beim Bearbeiten veraendert
+  // Was der Anbieter eines Angebots an Modellen nennt: kennung -> { zustand: "laedt" | "da" | "fehler", modelle, meldung }.
+  const modellListen = new Map();
+  let listenGeholt = false;
+
+  /** Fragt die Modell-Liste des Anbieters ab. Das Backend liest das gespeicherte Angebot. */
+  async function ladeModelle(kennung) {
+    modellListen.set(kennung, { zustand: "laedt", modelle: [], meldung: "" });
+    try {
+      const r = await api.post("/api/ki/modelle", { angebot: kennung });
+      modellListen.set(kennung, r.ok
+        ? { zustand: "da", modelle: r.modelle || [], meldung: "" }
+        : { zustand: "fehler", modelle: [], meldung: `${r.code}: ${r.meldung}` });
+    } catch (e) {
+      // 404: ein Backend von vor dieser Route.
+      modellListen.set(kennung, { zustand: e.status === 404 ? "alt" : "fehler", modelle: [], meldung: String(e.message || e) });
+    }
+  }
+
+  /** Einmal je Seite: die Listen aller Angebote, die schon erreichbar sind (Key vorhanden oder nicht nötig). */
+  function holeListenEinmal() {
+    if (listenGeholt || stand.modus_wirksam === "aus") return;
+    listenGeholt = true;
+    const bereit = stand.angebote.filter((a) => stand.keys?.[a.kennung] && (!a.key_noetig || stand.keys[a.kennung].zustand !== "fehlt"));
+    if (!bereit.length) return;
+    Promise.all(bereit.map((a) => ladeModelle(a.kennung))).then(() => zeichne());
+  }
 
   async function lade() {
     try {
       stand = await api.get("/api/ki/einstellungen");
       await zeichne();
+      holeListenEinmal();
     } catch (e) {
       clear(root);
       root.appendChild(el("div", { class: "tc-card" },
@@ -172,6 +199,57 @@ export function createKiMcpPage() {
     }
     probe.id = `ki-probe-${angebot.kennung}`;
 
+    // Modelle des Angebots: gewählte als Marken, weitere aus der Liste des Anbieters oder von Hand.
+    const gewaehlt = angebot.modelle || [];
+    const liste = modellListen.get(angebot.kennung);
+    const nimm = (name) => {
+      const sauber = String(name || "").trim();
+      if (!sauber || gewaehlt.includes(sauber)) return;
+      angebot.modelle = [...gewaehlt, sauber];
+      if (stand.wahl.angebot === angebot.kennung && !stand.wahl.modell) stand.wahl.modell = sauber;
+      zeichne();
+    };
+    const eigen = el("input", { class: "tc-input", style: { flex: "1 1 160px", minWidth: "0" }, "data-modell-eigen": "",
+      placeholder: t("ui.ki.offer.model_other", "anderer Modellname"), "aria-label": t("ui.ki.offer.model_other", "anderer Modellname"),
+      onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); nimm(eigen.value); } } });
+    const frei = liste?.zustand === "da" ? liste.modelle.filter((m) => !gewaehlt.includes(m.id)) : [];
+    const modellFeld = el("div", { "data-modelle": "" },
+      el("label", { class: "tc-label" }, t("ui.ki.offer.models", "Modelle")),
+      el("div", { class: "tc-flex tc-gap-1", style: { flexWrap: "wrap" } },
+        ...gewaehlt.map((m) => el("span", { class: "tc-ki-chip", "data-modell": m }, m,
+          el("button", { class: "tc-ki-chip-x", type: "button", title: t("ui.ki.offer.model_remove", "Modell entfernen"),
+            "aria-label": `${t("ui.ki.offer.model_remove", "Modell entfernen")}: ${m}`,
+            onclick: () => {
+              angebot.modelle = gewaehlt.filter((x) => x !== m);
+              if (stand.wahl.angebot === angebot.kennung && stand.wahl.modell === m) stand.wahl.modell = angebot.modelle[0] || "";
+              zeichne();
+            } }, "×"))),
+        gewaehlt.length ? null : el("span", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.offer.models_none", "noch kein Modell"))),
+      el("div", { class: "tc-flex tc-items-center tc-gap-2 tc-mt-2", style: { flexWrap: "wrap" } },
+        liste?.zustand === "da"
+          ? el("select", { class: "tc-select", style: { flex: "1 1 200px", minWidth: "0" }, "data-modell-wahl": "",
+              "aria-label": t("ui.ki.offer.model_add", "Modell aus der Liste hinzufügen …"),
+              onchange: (e) => nimm(e.target.value) },
+              el("option", { value: "" }, t("ui.ki.offer.model_add", "Modell aus der Liste hinzufügen …")),
+              ...frei.map((m) => el("option", { value: m.id }, m.name && m.name !== m.id ? `${m.id} (${m.name})` : m.id)))
+          : null,
+        eigen,
+        el("button", { class: "tc-btn", type: "button", style: { flexShrink: "0" }, onclick: () => nimm(eigen.value) }, t("ui.ki.offer.model_add_button", "Hinzufügen")),
+        neu ? null : el("button", { class: "tc-btn", type: "button", style: { flexShrink: "0" }, "data-modell-laden": "",
+          ...(liste?.zustand === "laedt" ? { disabled: true } : {}),
+          onclick: async () => {
+            // Erst speichern: Das Backend fragt mit der gespeicherten Adresse und dem gespeicherten Key.
+            if (!(await speichere(false))) return;
+            await ladeModelle(angebot.kennung);
+            zeichne();
+          } }, t("ui.ki.offer.model_load", "Liste vom Anbieter laden"))),
+      el("div", { class: "tc-text-sm tc-text-muted", "data-modell-stand": "" },
+        liste?.zustand === "laedt" ? t("ui.ki.offer.model_loading", "Liste wird geladen …")
+          : liste?.zustand === "alt" ? t("ui.ki.offer.model_old_backend", "Das laufende Backend kennt die Abfrage der Modell-Liste noch nicht. Starte das Backend neu; bis dahin lässt sich der Name von Hand eintragen.")
+          : liste?.zustand === "fehler" ? t("ui.ki.offer.model_failed", "Liste nicht geladen ({reason}). Der Name lässt sich von Hand eintragen.", { reason: liste.meldung })
+          : liste?.zustand === "da" ? t("ui.ki.offer.model_count", "{n} Modelle beim Anbieter.", { n: liste.modelle.length })
+          : t("ui.ki.offer.model_hint", "Die Liste kommt vom Anbieter, sobald ein Key gesetzt ist; der Name lässt sich auch von Hand eintragen.")));
+
     return el("div", { class: "tc-card", "data-angebot": angebot.kennung },
       el("div", { class: "tc-flex tc-items-center tc-gap-2" },
         el("div", { class: "tc-card-title", style: { flex: "1 1 auto", marginBottom: "0" } }, `${angebot.name || angebot.kennung} (${angebot.umsetzung})`),
@@ -185,8 +263,7 @@ export function createKiMcpPage() {
             : t("ui.ki.offer.address_hint_openai", "mit Versionsteil, z. B. https://api.openai.com/v1 oder http://127.0.0.1:11434/v1")),
       ),
       el("div", { class: "tc-grid-2 tc-mt-2" },
-        feld(t("ui.ki.offer.models", "Modelle (durch Komma getrennt)"),
-          el("input", { class: "tc-input", value: (angebot.modelle || []).join(", "), onchange: (e) => { angebot.modelle = e.target.value.split(",").map((s) => s.trim()).filter(Boolean); } })),
+        modellFeld,
         angebot.umsetzung === "openai_kompatibel"
           ? el("div", {},
               el("label", { class: "tc-label" }, t("ui.ki.offer.options", "Eigenschaften")),
@@ -285,7 +362,12 @@ export function createKiMcpPage() {
             el("thead", {}, el("tr", {}, ...[t("ui.ki.cost.model", "Modell"), t("ui.ki.cost.rounds", "Runden"), t("ui.ki.cost.input", "Eingabe"), t("ui.ki.cost.output", "Ausgabe"), t("ui.ki.cost.sum", "Kosten")].map((h) => el("th", {}, h)))),
             el("tbody", {},
               ...verbrauch.modelle.map((m) => el("tr", {},
-                el("td", { class: "tc-mono" }, m.modell), el("td", {}, `${m.runden}${m.geschaetzte_runden ? ` (${m.geschaetzte_runden} ${t("ui.ki.cost.estimated", "geschätzt")})` : ""}`),
+                // Dasselbe Modell über zwei Angebote: Der Name des Angebots unterscheidet die Zeilen.
+                el("td", { class: "tc-mono" }, m.modell,
+                  verbrauch.modelle.filter((x) => x.modell === m.modell).length > 1
+                    ? el("span", { class: "tc-text-muted", "data-verbrauch-angebot": "" }, ` · ${stand.angebote.find((x) => x.kennung === m.angebot)?.name || m.angebot}`)
+                    : null),
+                el("td", {}, `${m.runden}${m.geschaetzte_runden ? ` (${m.geschaetzte_runden} ${t("ui.ki.cost.estimated", "geschätzt")})` : ""}`),
                 el("td", {}, String(m.eingabe_tokens + m.cache_schreiben_tokens + m.cache_lesen_tokens)), el("td", {}, String(m.ausgabe_tokens)),
                 el("td", {}, m.runden_ohne_preis === m.runden ? "–" : geld(m.kosten)))),
               el("tr", {}, el("td", { colspan: "4" }, t("ui.ki.cost.total", "Summe") + (verbrauch.budget_monat_usd !== null ? ` / ${t("ui.ki.cost.of_budget", "Budget")} ${geld(verbrauch.budget_monat_usd)}` : "")), el("td", {}, geld(verbrauch.kosten))))),
@@ -321,6 +403,12 @@ export function createKiMcpPage() {
     try { verbrauch = await api.get("/api/ki/verbrauch"); } catch { /* die Karte zeigt dann nichts */ }
     // Jeder neue Stand (Modus, Wahl, Key) geht an das Zeige-Werkzeug.
     window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: stand }));
+    // Die Höhe bleibt während des Neuzeichnens stehen: Sonst schrumpft die Seite und springt an den Anfang.
+    // Ein echter Klick gibt dem Knopf den Fokus; verschwindet er beim Neuzeichnen, setzt der Browser
+    // die Seite an den Anfang. Darum: Lage merken und wiederherstellen, Fokus auf den neuen Knopf.
+    root.style.minHeight = `${root.offsetHeight}px`;
+    const lage = { x: window.scrollX, y: window.scrollY };
+    const fokusId = root.contains(document.activeElement) ? document.activeElement.id : "";
     clear(root);
     root.appendChild(modusKarte());
     root.appendChild(wahlKarte());
@@ -333,6 +421,9 @@ export function createKiMcpPage() {
     root.appendChild(el("div", {}, el("button", { class: "tc-btn tc-btn-primary", id: "ki-speichern", onclick: () => speichere() }, t("ui.ki.save", "Einstellungen speichern"))));
     root.appendChild(mcpKarte());
     root.appendChild(speicher);
+    if (fokusId) document.getElementById(fokusId)?.focus({ preventScroll: true });
+    if (window.scrollX !== lage.x || window.scrollY !== lage.y) window.scrollTo(lage.x, lage.y);
+    root.style.minHeight = "";
   }
 
   lade();

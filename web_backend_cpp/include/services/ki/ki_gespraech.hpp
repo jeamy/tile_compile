@@ -35,6 +35,10 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
 nlohmann::json pruefe_verbindung(const std::shared_ptr<AppState>& state, const std::string& angebot,
                                  const std::string& modell);
 
+/// Die Modelle, die der Anbieter eines Angebots nennt: `{ok, code, meldung, modelle: [{id, name}]}`.
+/// Kostet keine Tokens; der Key geht nur an die Adresse des Angebots.
+nlohmann::json liste_modelle(const std::string& angebot);
+
 /// Die festen Systemregeln (Vertrag 3.5).
 std::string systemregeln(const std::string& modus, const std::string& sprache);
 

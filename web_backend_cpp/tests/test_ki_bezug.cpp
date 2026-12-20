@@ -81,6 +81,13 @@ int laeufe(char** argv) {
         expect_true(!gleich["aufgeloest"]["entwurf_weicht_ab"].get<bool>(), "equal draft is not marked");
         const auto ohne = angelegt(harness, {{"form", "config:data.color_mode"}}, "config reference without draft");
         expect_true(!ohne["aufgeloest"].contains("entwurf"), "no draft field without a draft");
+        // Hilfetexte kommen aus den Texten der Oberflaeche, in der Sprache der Anfrage (Vorgabe deutsch).
+        expect_true(ohne["aufgeloest"]["hilfe"].get<std::string>().find("Farbmodus als Rückfallwert") == 0, "German help by default: " + ohne["aufgeloest"].dump());
+        expect_equal(ohne["aufgeloest"].value("name", std::string()), "Farbmodus", "German label");
+        expect_true(ohne["aufgeloest"].contains("erklaerung"), "long explanation");
+        const auto englisch = angelegt(harness, {{"form", "config:data.color_mode"}, {"sprache", "en"}}, "config reference in English");
+        expect_true(englisch["aufgeloest"]["hilfe"].get<std::string>().find("Colour mode used as a fallback") == 0, "English help on request");
+        expect_equal(englisch["aufgeloest"].value("name", std::string()), "Color Mode", "English label");
         expect_equal(fehlercode(bezug(harness, {{"form", "config:nix.da"}})), "BEZUG_UNBEKANNT", "unknown parameter");
 
         const auto l = angelegt(harness, {{"form", "lauf:bezug_run"}}, "run reference");

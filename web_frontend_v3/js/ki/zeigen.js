@@ -5,6 +5,7 @@ import { api } from "../api/client.js";
 import { el } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { getConfigState } from "../state/config-state.js";
+import { getUiState } from "../state/ui-state.js";
 import { oeffneChat } from "./chat.js";
 import { angebotNutzbar, bezugArt, bezugChip, neueAntwort, stelleFrage, zeigePerson } from "./strom.js";
 
@@ -36,23 +37,31 @@ async function pruefeKi() {
   try { uebernimmKi(await api.get("/api/ki/einstellungen")); } catch { /* ein altes Backend: Das Werkzeug bleibt, die Antwort meldet, was fehlt */ }
 }
 
-const WERT_NAMEN = {
-  pfad: ["ui.ki.point.info.path", "Pfad"], gespeichert: ["ui.ki.point.info.saved", "Gespeichert"],
-  entwurf: ["ui.ki.point.info.draft", "Im Formular"], vorgabe: ["ui.ki.point.info.default", "Vorgabe"],
-  hilfe: ["ui.ki.point.info.help", "Hilfe"], status: ["ui.ki.point.info.status", "Status"],
-};
+// Die Felder eines aufgelösten Bezugs, die das Fenster zeigt, in dieser Reihenfolge, mit ihrem Namen.
+const WERT_NAMEN = [
+  ["name", "ui.ki.point.info.name", "Name"], ["pfad", "ui.ki.point.info.path", "Pfad"], ["lauf", "ui.ki.point.info.run", "Lauf"],
+  ["phase", "ui.ki.point.info.phase", "Phase"], ["metrik", "ui.ki.point.info.metric", "Kennzahl"],
+  ["hilfe", "ui.ki.point.info.help", "Hilfe"],
+  ["gespeichert", "ui.ki.point.info.saved", "Gespeichert"], ["entwurf", "ui.ki.point.info.draft", "Im Formular"],
+  ["vorgabe", "ui.ki.point.info.default", "Vorgabe"], ["in_config_gesetzt", "ui.ki.point.info.set", "In der Config gesetzt"],
+  ["status", "ui.ki.point.info.status", "Status"], ["lauf_status", "ui.ki.point.info.run_status", "Status des Laufs"],
+  ["aktuelle_phase", "ui.ki.point.info.current_phase", "Aktuelle Phase"], ["dauer_s", "ui.ki.point.info.duration", "Dauer (s)"],
+  ["wert", "ui.ki.point.info.value", "Wert"], ["zeile", "ui.ki.point.info.line", "Zeile"], ["angezeigt", "ui.ki.point.info.line", "Zeile"],
+  ["zeilennummer", "ui.ki.point.info.line_no", "Zeilennummer"], ["dateiart", "ui.ki.point.info.kind", "Art der Datei"],
+  ["groesse", "ui.ki.point.info.size", "Größe (Bytes)"], ["geaendert", "ui.ki.point.info.changed", "Geändert"],
+  ["auswahl", "ui.ki.point.info.selection", "Markiert"],
+];
 
-/** Was das Programm zur Stelle weiss, ohne Modell: die einfachen Werte des aufgelösten Bezugs. */
+/** Was das Programm zur Stelle weiss, ohne Modell: die benannten einfachen Werte des aufgelösten Bezugs. */
 function lokaleInfo(aufgeloest) {
   const zeilen = [];
-  for (const [name, wert] of Object.entries(aufgeloest || {})) {
-    if (name === "art" || wert === null || wert === "" || typeof wert === "object") continue;
-    const titel = WERT_NAMEN[name] ? t(...WERT_NAMEN[name]) : name;
-    const text = String(wert);
+  for (const [name, schluessel, vorgabe] of WERT_NAMEN) {
+    const wert = aufgeloest?.[name];
+    if (wert === undefined || wert === null || wert === "" || typeof wert === "object") continue;
+    const text = typeof wert === "boolean" ? (wert ? t("ui.ki.point.info.yes", "ja") : t("ui.ki.point.info.no", "nein")) : String(wert);
     zeilen.push(el("div", { class: "tc-ki-lokal-info-zeile" },
-      el("span", { class: "tc-text-muted" }, `${titel}: `),
-      el("span", { class: name === "hilfe" ? "" : "tc-mono" }, text.length > 600 ? `${text.slice(0, 600)} …` : text)));
-    if (zeilen.length >= 10) break;
+      el("span", { class: "tc-text-muted" }, `${t(schluessel, vorgabe)}: `),
+      el("span", { class: name === "hilfe" || name === "name" || typeof wert === "boolean" ? "" : "tc-mono" }, text.length > 600 ? `${text.slice(0, 600)} …` : text)));
   }
   if (!zeilen.length) return null;
   // Aufklappbar: Nach der ersten Frage klappt der Block zu und gibt der Antwort den Platz.
@@ -167,7 +176,7 @@ async function oeffneLokal(ziel, form) {
 
   let angelegt;
   try {
-    const rumpf = { form };
+    const rumpf = { form, sprache: getUiState().locale === "en" ? "en" : "de" };
     const entwurf = entwurfVon(form);
     if (entwurf !== undefined) rumpf.entwurf = entwurf;
     const auswahl = auswahlVon(ziel, form);

@@ -81,6 +81,30 @@ int laeufe(char** argv) {
         expect_equal(a.anfragen().back().kopf.at("x-api-key"), datei_key, "stored key is used");
     }
 
+    schritt("Modell-Liste");
+    {
+        Antwort liste;
+        liste.stuecke.push_back({R"({"data":[{"id":"modell-b","display_name":"Modell B"},{"id":"modell-a"},{"x":1}],"has_more":false})", 0});
+        a.plane(liste);
+        const auto antwort = harness.post("/api/ki/modelle", {{"angebot", "fa"}});
+        gesehen += antwort.body;
+        const json r = json::parse(antwort.body);
+        expect_true(r["ok"].get<bool>(), "model list succeeds: " + antwort.body);
+        expect_true(r["modelle"].size() == 2, "two models");
+        expect_equal(r["modelle"][0]["id"].get<std::string>(), "modell-a", "sorted by id");
+        expect_equal(r["modelle"][1]["name"].get<std::string>(), "Modell B", "display name is kept");
+        expect_equal(a.anfragen().back().pfad, "/v1/models?limit=1000", "the list is asked with GET /v1/models");
+        expect_equal(a.anfragen().back().kopf.at("x-api-key"), datei_key, "the list uses the same key path");
+        expect_true(a.anfragen().back().rumpf.empty(), "no body is sent");
+        Antwort nein;
+        nein.status = 401;
+        nein.rumpf = "{}";
+        a.plane(nein);
+        const json abgelehnt = json::parse(harness.post("/api/ki/modelle", {{"angebot", "fa"}}).body);
+        expect_true(!abgelehnt["ok"].get<bool>() && abgelehnt["code"] == "KEY_UNGUELTIG", "a refused key is reported");
+        expect_true(!json::parse(harness.post("/api/ki/modelle", {{"angebot", "gibtsnicht"}}).body)["ok"].get<bool>(), "unknown offering");
+    }
+
     schritt("Verbindungsprobe");
     {
         a.plane(AnthropicStrom().text({"OK"}).ende("max_tokens").antwort());

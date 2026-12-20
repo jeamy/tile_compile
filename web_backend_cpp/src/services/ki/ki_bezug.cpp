@@ -125,14 +125,15 @@ json lauf_status(CrowApp& app, const std::string& lauf) {
     return antwort.status == 200 && status.is_object() ? status : json(nullptr);
 }
 
-Aufloesung loese_config(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& pfad, const json& entwurf) {
+Aufloesung loese_config(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& pfad, const json& entwurf,
+                        const std::string& sprache) {
     const auto* werkzeug = tile_compile::werkzeuge::WerkzeugRegister::finde("tc_parameter_erklaeren");
     if (!werkzeug || pfad.empty()) return unbekannt("Diesen Parameter gibt es nicht.");
     tile_compile::werkzeuge::WerkzeugKontext kontext;
     kontext.state = state;
     kontext.app = &app;
     kontext.weg = "ki";
-    const auto ergebnis = werkzeug->ausfuehren(kontext, {{"pfad", pfad}});
+    const auto ergebnis = werkzeug->ausfuehren(kontext, {{"pfad", pfad}, {"sprache", sprache == "en" ? "en" : "de"}});
     if (!ergebnis.ok) return unbekannt("Diesen Parameter gibt es nicht: " + pfad);
     Aufloesung out;
     out.inhalt = {{"art", "parameter"}, {"pfad", pfad},
@@ -141,6 +142,8 @@ Aufloesung loese_config(const std::shared_ptr<AppState>& state, CrowApp& app, co
                   {"vorgabe", ergebnis.ergebnis.contains("vorgabe") ? ergebnis.ergebnis["vorgabe"] : json(nullptr)},
                   {"schema", ergebnis.ergebnis.value("schema", json::object())},
                   {"hilfe", ergebnis.ergebnis.value("hilfe", std::string())}};
+    for (const char* feld : {"name", "erklaerung"})
+        if (ergebnis.ergebnis.contains(feld)) out.inhalt[feld] = ergebnis.ergebnis[feld];
     // Der ungespeicherte Wert der Oberflaeche steht getrennt daneben, nie anstelle des gespeicherten.
     if (!entwurf.is_null() && !entwurf.is_object() && !entwurf.is_array()) {
         out.inhalt["entwurf"] = entwurf;
@@ -287,12 +290,13 @@ Aufloesung loese_scan(CrowApp& app, const std::string& metrik) {
 }
 
 /// Loest eine Form auf. Die Form ist `<art>:<rest>`.
-Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& form, const json& entwurf, const std::string& auswahl) {
+Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& form, const json& entwurf, const std::string& auswahl,
+                 const std::string& sprache) {
     const auto dp = form.find(':');
     if (dp == std::string::npos) return {"INVALID_ARGUMENTS", "Die Form des Bezugs ist <art>:<ziel>.", json::object(), nullptr};
     const std::string art = form.substr(0, dp), rest = form.substr(dp + 1);
     Aufloesung out;
-    if (art == "config") out = loese_config(state, app, rest, entwurf);
+    if (art == "config") out = loese_config(state, app, rest, entwurf, sprache);
     else if (art == "lauf") out = loese_lauf(app, rest);
     else if (art == "phase" || art == "log") {
         // Die Lauf-Kennung enthaelt keinen Doppelpunkt, Phase und Zeile stehen nach dem letzten.
@@ -315,7 +319,7 @@ BezugErgebnis fehler(const std::string& code, const std::string& meldung) { retu
 /// Loest einen gespeicherten Bezug neu auf und prueft, ob seine Datei noch dieselbe ist.
 BezugErgebnis frisch(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_id, const json& eintrag) {
     const Aufloesung a = loese(state, app, eintrag.value("form", std::string()), eintrag.contains("entwurf") ? eintrag["entwurf"] : json(nullptr),
-                               eintrag.value("auswahl", std::string()));
+                               eintrag.value("auswahl", std::string()), eintrag.value("sprache", std::string("de")));
     // Eine geaenderte Datei wird gemeldet, statt eine andere Stelle als dieselbe auszugeben.
     if (eintrag.contains("datei") && eintrag["datei"].is_object() && a.datei != eintrag["datei"])
         return fehler("BEZUG_VERALTET", "Die Datei hinter diesem Bezug hat sich geändert. Zeige die Stelle neu.");
@@ -340,7 +344,8 @@ bool hat_bezuege(const std::shared_ptr<AppState>& state, const std::string& gesp
 }
 
 BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_eingabe,
-                            const std::string& form, const json& entwurf, const std::string& auswahl_eingabe) {
+                            const std::string& form, const json& entwurf, const std::string& auswahl_eingabe,
+                            const std::string& sprache) {
     if (form.empty() || form.size() > 2000) return fehler("INVALID_ARGUMENTS", "Die Form des Bezugs fehlt oder ist zu lang.");
     if (!gespraech_eingabe.empty() && !gespraech_gueltig(gespraech_eingabe)) return fehler("GESPRAECH_UNBEKANNT", "Dieses Gespräch gibt es nicht.");
     std::string auswahl = auswahl_eingabe;
@@ -349,7 +354,7 @@ BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app
         while (cut > 0 && (static_cast<unsigned char>(auswahl[cut]) & 0xC0) == 0x80) --cut;
         auswahl = auswahl.substr(0, cut);
     }
-    const Aufloesung a = loese(state, app, form, entwurf, auswahl);
+    const Aufloesung a = loese(state, app, form, entwurf, auswahl, sprache);
     if (!a.code.empty()) return fehler(a.code, a.meldung);
 
     std::lock_guard<std::mutex> lock(schloss());
@@ -359,6 +364,7 @@ BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app
     json eintrag = {{"bezug_id", "b_" + gespraech_id.substr(2) + "_" + hex(16)}, {"form", form}, {"angelegt", utc_now_iso()},
                     {"freigabe_bis", 0}};
     if (!entwurf.is_null()) eintrag["entwurf"] = entwurf;
+    if (sprache == "en") eintrag["sprache"] = "en";
     if (!auswahl.empty()) eintrag["auswahl"] = auswahl;
     if (a.datei.is_object()) eintrag["datei"] = a.datei;
     liste.push_back(eintrag);
@@ -413,34 +419,42 @@ BezugErgebnis gib_bezug_frei(const std::shared_ptr<AppState>& state, const std::
     return fehler("BEZUG_UNBEKANNT", "Diesen Bezug gibt es nicht.");
 }
 
-std::string bezug_als_text(const json& bezug) {
+std::string bezug_als_text(const json& bezug, const std::string& sprache) {
     const json a = bezug.value("aufgeloest", json::object());
     const std::string art = a.value("art", std::string());
+    const bool en = sprache == "en";
+    auto w = [en](const char* de, const char* englisch) { return std::string(en ? englisch : de); };
     auto wert = [](const json& v) { return v.is_null() ? std::string("–") : v.is_string() ? v.get<std::string>() : v.dump(); };
     std::string text;
     if (art == "parameter") {
-        text = "Parameter " + a.value("pfad", std::string()) + "\n";
-        if (!a.value("hilfe", std::string()).empty()) text += a.value("hilfe", std::string()) + "\n";
-        text += "Gespeichert: " + wert(a.value("gespeichert", json(nullptr))) + "\nVorgabe: " + wert(a.value("vorgabe", json(nullptr)));
-        if (a.contains("entwurf")) text += "\nUngespeichert im Formular: " + wert(a["entwurf"]);
+        text = "Parameter " + a.value("pfad", std::string());
+        if (!a.value("name", std::string()).empty()) text += " (" + a.value("name", std::string()) + ")";
+        text += "\n";
+        const std::string hilfe = a.value("erklaerung", a.value("hilfe", std::string()));
+        if (!hilfe.empty()) text += hilfe + "\n";
+        text += w("Gespeichert: ", "Saved: ") + wert(a.value("gespeichert", json(nullptr))) + w("\nVorgabe: ", "\nDefault: ") +
+                wert(a.value("vorgabe", json(nullptr)));
+        if (a.contains("entwurf")) text += w("\nUngespeichert im Formular: ", "\nUnsaved in the form: ") + wert(a["entwurf"]);
     } else if (art == "lauf") {
-        text = "Lauf " + a.value("lauf", std::string()) + "\nStatus: " + a.value("status", std::string());
+        text = w("Lauf ", "Run ") + a.value("lauf", std::string()) + "\nStatus: " + a.value("status", std::string());
         if (a.contains("aktuelle_phase") && a["aktuelle_phase"].is_string()) text += "\nPhase: " + a["aktuelle_phase"].get<std::string>();
     } else if (art == "phase") {
-        text = "Phase " + a.value("phase", std::string()) + " im Lauf " + a.value("lauf", std::string()) + "\nStatus: " + a.value("status", std::string());
-        if (a.contains("dauer_s") && a["dauer_s"].is_number()) text += "\nDauer: " + wert(a["dauer_s"]) + " s";
+        text = "Phase " + a.value("phase", std::string()) + w(" im Lauf ", " of run ") + a.value("lauf", std::string()) + "\nStatus: " +
+               a.value("status", std::string());
+        if (a.contains("dauer_s") && a["dauer_s"].is_number()) text += w("\nDauer: ", "\nDuration: ") + wert(a["dauer_s"]) + " s";
     } else if (art == "logzeile") {
-        text = "Logzeile im Lauf " + a.value("lauf", std::string()) + "\n" + a.value("zeile", a.value("angezeigt", std::string()));
+        text = w("Logzeile im Lauf ", "Log line of run ") + a.value("lauf", std::string()) + "\n" + a.value("zeile", a.value("angezeigt", std::string()));
     } else if (art == "artefakt") {
-        text = "Artefakt " + a.value("pfad", std::string()) + " im Lauf " + a.value("lauf", std::string()) + "\nGröße: " +
-               wert(a.value("groesse", json(nullptr))) + " Bytes, geändert " + a.value("geaendert", std::string());
+        text = w("Artefakt ", "Artifact ") + a.value("pfad", std::string()) + w(" im Lauf ", " of run ") + a.value("lauf", std::string()) +
+               w("\nGröße: ", "\nSize: ") + wert(a.value("groesse", json(nullptr))) + w(" Bytes, geändert ", " bytes, changed ") +
+               a.value("geaendert", std::string());
     } else if (art == "scan") {
-        text = "Scan-Kennzahl " + a.value("metrik", std::string());
-        if (a.contains("wert")) text += "\nWert: " + wert(a["wert"]);
+        text = w("Scan-Kennzahl ", "Scan metric ") + a.value("metrik", std::string());
+        if (a.contains("wert")) text += w("\nWert: ", "\nValue: ") + wert(a["wert"]);
         if (a.contains("verteilung")) {
             const json& v = a["verteilung"];
-            text += "\nMedian " + wert(v.value("median", json(nullptr))) + ", Minimum " + wert(v.value("min", json(nullptr))) +
-                    ", Maximum " + wert(v.value("max", json(nullptr)));
+            text += "\nMedian " + wert(v.value("median", json(nullptr))) + w(", Minimum ", ", minimum ") + wert(v.value("min", json(nullptr))) +
+                    w(", Maximum ", ", maximum ") + wert(v.value("max", json(nullptr)));
         }
     }
     return text;

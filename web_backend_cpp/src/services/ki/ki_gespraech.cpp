@@ -139,7 +139,7 @@ struct RundenErgebnis {
 
 /// Feste Hinweise des Programms zu Stichworten einer Frage (aus dem frueheren Dialog zum Lauf). Sie
 /// stehen nur in lokalen Antworten; "" = kein Stichwort erkannt.
-std::string lokale_hinweise(const std::string& frage) {
+std::string lokale_hinweise(const std::string& frage, const std::string& sprache) {
     std::string text = frage;
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     auto hat = [&](std::initializer_list<const char*> worte) {
@@ -148,38 +148,61 @@ std::string lokale_hinweise(const std::string& frage) {
         return false;
     };
     std::string out;
-    auto hinweis = [&](const char* titel, const char* ursache, const char* pruefen) {
-        out += std::string(out.empty() ? "" : "\n\n") + titel + "\nMögliche Ursache: " + ursache + "\nPrüfen: " + pruefen;
+    const bool en = sprache == "en";
+    auto hinweis = [&](const char* titel, const char* ursache, const char* pruefen, const char* title, const char* cause, const char* check) {
+        out += std::string(out.empty() ? "" : "\n\n") + (en ? title : titel) + (en ? "\nPossible cause: " : "\nMögliche Ursache: ") +
+               (en ? cause : ursache) + (en ? "\nCheck: " : "\nPrüfen: ") + (en ? check : pruefen);
     };
     if (hat({"schwarzen kern", "schwarzer kern", "schwarze kerne", "schwarzes zentrum", "schwarze zentren", "dunkles zentrum",
              "dunkle zentren", "black core", "black center", "black centre", "donut", "sternkern"}))
         hinweis("Sterne mit dunklem Kern",
                 "zu starke kosmetische Korrektur, Sigma-Rejection, lokale Hintergrundbehandlung oder Stretch.",
-                "lineares Stack und gestrecktes Ergebnis vergleichen, dazu die Zwischenergebnisse vor und nach Korrektur und Rejection.");
+                "lineares Stack und gestrecktes Ergebnis vergleichen, dazu die Zwischenergebnisse vor und nach Korrektur und Rejection.",
+                "Stars with a dark core",
+                "cosmetic correction that is too strong, sigma rejection, local background handling or the stretch.",
+                "compare the linear stack with the stretched result, and the intermediate results before and after correction and rejection.");
     if (hat({"beschnitten", "abgeschnitten", "cropped"}))
         hinweis("Nebel oder Rand wirkt beschnitten",
                 "Zuschnitt auf die gemeinsame Abdeckung nach der Registrierung oder ein zu enges gültiges Fenster.",
-                "common_overlap und die Registrierungs-Artefakte, und ob das Ergebnis kleiner ist als die registrierten Frames.");
+                "common_overlap und die Registrierungs-Artefakte, und ob das Ergebnis kleiner ist als die registrierten Frames.",
+                "Nebula or edge looks cropped",
+                "the crop to the common coverage after registration, or a valid window that is too narrow.",
+                "common_overlap and the registration artifacts, and whether the result is smaller than the registered frames.");
     if (hat({"kaum sichtbar", "zu dunkel", "faint", "too dark"}))
         hinweis("Nebel zu schwach",
                 "Hintergrundextraktion, Hintergrund-Normalisierung oder ein zu dunkles Stretch-Ziel.",
-                "BGE-Bericht, Hintergrundkarten und Stretch-Parameter, und ob ausgedehnte Emission als Hintergrund behandelt wurde.");
+                "BGE-Bericht, Hintergrundkarten und Stretch-Parameter, und ob ausgedehnte Emission als Hintergrund behandelt wurde.",
+                "Nebula too faint",
+                "background extraction, background normalization or a stretch target that is too dark.",
+                "the BGE report, the background maps and the stretch parameters, and whether extended emission was treated as background.");
     if (hat({"gradient", "vignett"}))
         hinweis("Hintergrundgradient",
                 "Vignettierung, Mond oder Lichtverschmutzung, fehlende Flats oder eine BGE, die zu wenig oder zu viel anpasst.",
-                "BGE-Diagnose und Kalibrierung; das Ergebnis mit dem ohne BGE vergleichen.");
+                "BGE-Diagnose und Kalibrierung; das Ergebnis mit dem ohne BGE vergleichen.",
+                "Background gradient",
+                "vignetting, moonlight or light pollution, missing flats, or a BGE that fits too little or too much.",
+                "the BGE diagnostics and the calibration; compare the result with the one without BGE.");
     if (hat({"farbstich", "color cast", "colour cast"}))
         hinweis("Farbstich",
                 "Bayer-Muster, Sternauswahl der PCC, Hintergrund-Neutralisierung oder starke Gradientenbehandlung.",
-                "PCC-Bericht, Bayer-Muster aus den Headern und den Stand der Hintergrund-Neutralisierung.");
+                "PCC-Bericht, Bayer-Muster aus den Headern und den Stand der Hintergrund-Neutralisierung.",
+                "Color cast",
+                "the Bayer pattern, the star selection of the PCC, background neutralization or strong gradient handling.",
+                "the PCC report, the Bayer pattern from the headers and the state of the background neutralization.");
     if (hat({"kachel", "tile pattern", "tile-muster", "naht", "seam"}))
         hinweis("Kachelmuster sichtbar",
                 "zu strenge Beitragskontrolle oder uneinheitliche lokale Qualitätskarten.",
-                "Rekonstruktions-Diagnose, lokale Qualitätskarten und die Multiband-Artefakte.");
+                "Rekonstruktions-Diagnose, lokale Qualitätskarten und die Multiband-Artefakte.",
+                "Tile pattern visible",
+                "contribution control that is too strict, or uneven local quality maps.",
+                "the reconstruction diagnostics, the local quality maps and the multiband artifacts.");
     if (hat({"unscharf", "blur", "fwhm", "elongated", "verzogen", "eiersterne"}))
         hinweis("Sterne unscharf oder verzogen",
                 "Registrierungsfehler, wechselndes Seeing, Fokusdrift oder falsche Frame-Gewichtung.",
-                "Registrierungs-Bericht, FWHM-Verlauf und die verworfenen oder gewichteten Frames.");
+                "Registrierungs-Bericht, FWHM-Verlauf und die verworfenen oder gewichteten Frames.",
+                "Stars blurred or elongated",
+                "registration errors, changing seeing, focus drift or wrong frame weighting.",
+                "the registration report, the FWHM curve and the rejected or weighted frames.");
     return out;
 }
 
@@ -353,13 +376,19 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         // Hinweise zu Stichworten der Frage, und was fuer eine Antwort des Modells fehlt.
         sende({{"typ", "gespraech"}, {"gespraech_id", gespraech_id}, {"quelle", "lokal"}});
         std::string text;
-        if (bezug.ok() && !frage.bezug_id.empty()) text += bezug_als_text(bezug.daten) + "\n\n";
-        const std::string hinweise = lokale_hinweise(frage.text);
+        if (bezug.ok() && !frage.bezug_id.empty()) text += bezug_als_text(bezug.daten, frage.sprache) + "\n\n";
+        const std::string hinweise = lokale_hinweise(frage.text, frage.sprache);
         if (!hinweise.empty()) text += hinweise + "\n\n";
-        text += !angebot
-            ? "Es ist kein KI-Angebot gewählt. Wähle in den Einstellungen unter „KI & MCP“ ein Angebot und ein Modell."
-            : modell.empty() ? "Für das gewählte Angebot ist kein Modell gewählt."
-            : "Für das Angebot „" + angebot->name + "“ ist kein Key hinterlegt. Trage ihn in den Einstellungen unter „KI & MCP“ ein.";
+        if (frage.sprache == "en")
+            text += !angebot
+                ? "No AI offering is chosen. Choose an offering and a model under Tools → AI & MCP."
+                : modell.empty() ? "No model is chosen for the selected offering."
+                : "No key is stored for the offering \"" + angebot->name + "\". Enter it under Tools → AI & MCP.";
+        else
+            text += !angebot
+                ? "Es ist kein KI-Angebot gewählt. Wähle unter Tools → KI & MCP ein Angebot und ein Modell."
+                : modell.empty() ? "Für das gewählte Angebot ist kein Modell gewählt."
+                : "Für das Angebot „" + angebot->name + "“ ist kein Key hinterlegt. Trage ihn unter Tools → KI & MCP ein.";
         text = entferne_keys(text);
         sende({{"typ", "text"}, {"text", text}});
         gespraech["nachrichten"].push_back({{"rolle", "modell"}, {"teile", json::array({{{"typ", "text"}, {"text", text}}})},
@@ -563,6 +592,12 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         speichere(state, gespraech);
     }
     ende("runden_grenze");
+}
+
+json liste_modelle(const std::string& angebot_kennung) {
+    const auto angebot = angebot_aus(lade_einstellungen(), angebot_kennung);
+    if (!angebot) return {{"ok", false}, {"code", "KEIN_ANGEBOT"}, {"meldung", "Dieses Angebot gibt es nicht."}, {"modelle", json::array()}};
+    return hole_modelle(*angebot, key_fuer(*angebot));
 }
 
 json pruefe_verbindung(const std::shared_ptr<AppState>& state, const std::string& angebot_kennung, const std::string& modell_eingabe) {
