@@ -2351,6 +2351,8 @@
   "ui.ki.mcp.hint": "Ein MCP-Client auf diesem Rechner (z. B. Claude Code) sieht dieselben Werkzeuge wie das Chatfenster. Adresse:",
   "ui.ki.mcp.copied": "Kopiert",
   "ui.ki.mcp.copy": "Befehl kopieren",
+  "ui.ki.mcp.scope_user": "für alle Ordner eintragen (--scope user)",
+  "ui.ki.mcp.scope_hint": "Ohne diese Angabe gilt der Eintrag nur für den Ordner, in dem du den Befehl ausführst: Claude Code sieht den Server dann nur, wenn es dort gestartet wird. Eine schon laufende Sitzung sieht ihn erst nach einem Neustart oder nach /mcp.",
   "ui.ki.mcp.token": "Dieser Betrieb verlangt ein Token. Es steht in der Datei .tile_compile_mcp_token neben dem Start-Skript.",
   "ui.ki.mcp.off": "Im Modus „aus“ ist MCP nicht erreichbar.",
   "ui.ki.offer.title": "Angebote",

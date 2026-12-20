@@ -159,6 +159,12 @@ try {
     assert.ok(danach >= oben - 2 && danach <= oben + 120, `saving keeps the place on the page: ${oben} -> ${danach}`);
   }
 
+  // The MCP command for one folder or, on request, for the whole user account.
+  assert.doesNotMatch(await page.textContent("#ki-mcp-befehl"), /--scope/);
+  await page.check("#ki-mcp-fuer-alle");
+  await page.waitForFunction(() => /^claude mcp add --scope user --transport http tile-compile http/.test(document.getElementById("ki-mcp-befehl").textContent));
+  assert.equal(await page.isChecked("#ki-mcp-fuer-alle"), true);
+
   // A rejected save keeps the form and says why.
   const before = calls.length;
   await page.evaluate(() => { const i = document.querySelector('input[max="40"]'); i.value = "99"; i.dispatchEvent(new Event("change")); });

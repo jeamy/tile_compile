@@ -133,6 +133,10 @@ claude mcp add --transport http tile-compile http://127.0.0.1:8080/mcp \
   --header "Authorization: Bearer $TILE_COMPILE_MCP_TOKEN"
 ```
 
+Without `--scope user` the entry applies only to the folder in which the command is run; add
+`--scope user` after `claude mcp add` to have the server in every folder. A Claude Code session that is
+already running sees it after a restart or after `/mcp`.
+
 For clients that can only start a local program (stdio), the bridge `tile_compile_mcp` runs on the host,
 not in the container. It comes with the release package and with a source build
 (`web_backend_cpp/build/tile_compile_mcp`); the Docker image does not provide it for the host. It reads

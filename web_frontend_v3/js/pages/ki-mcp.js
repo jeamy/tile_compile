@@ -87,6 +87,7 @@ export function createKiMcpPage() {
   // Was der Anbieter eines Angebots an Modellen nennt: kennung -> { zustand: "laedt" | "da" | "fehler", modelle, meldung }.
   const modellListen = new Map();
   let listenGeholt = false;
+  let mcpFuerAlle = false;   // den Befehl mit --scope user zeigen
 
   /** Fragt die Modell-Liste des Anbieters ab. Das Backend liest das gespeicherte Angebot. */
   async function ladeModelle(kennung) {
@@ -376,16 +377,21 @@ export function createKiMcpPage() {
 
   function mcpKarte() {
     const adresse = stand.mcp?.adresse || "";
+    const bereich = mcpFuerAlle ? "--scope user " : "";
     const befehl = stand.mcp?.token_noetig
-      ? `claude mcp add --transport http tile-compile ${adresse} --header "Authorization: Bearer $TILE_COMPILE_MCP_TOKEN"`
-      : `claude mcp add --transport http tile-compile ${adresse}`;
+      ? `claude mcp add ${bereich}--transport http tile-compile ${adresse} --header "Authorization: Bearer $TILE_COMPILE_MCP_TOKEN"`
+      : `claude mcp add ${bereich}--transport http tile-compile ${adresse}`;
     return el("div", { class: "tc-card" },
       el("div", { class: "tc-card-title" }, t("ui.ki.mcp.title", "MCP: einen eigenen KI-Client verbinden")),
       el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.mcp.hint", "Ein MCP-Client auf diesem Rechner (z. B. Claude Code) sieht dieselben Werkzeuge wie das Chatfenster. Adresse:")),
       el("div", { class: "tc-mono tc-text-sm tc-mt-2", id: "ki-mcp-adresse" }, adresse),
       el("div", { class: "tc-flex tc-items-center tc-gap-2 tc-mt-2" },
-        el("code", { class: "tc-mono tc-text-sm", style: { flex: "1 1 auto", minWidth: "0", overflowWrap: "anywhere" } }, befehl),
+        el("code", { class: "tc-mono tc-text-sm", id: "ki-mcp-befehl", style: { flex: "1 1 auto", minWidth: "0", overflowWrap: "anywhere" } }, befehl),
         el("button", { class: "tc-btn", style: { flexShrink: "0" }, onclick: () => navigator.clipboard?.writeText(befehl).then(() => toastSuccess(t("ui.ki.mcp.copied", "Kopiert"), "")) }, t("ui.ki.mcp.copy", "Befehl kopieren"))),
+      el("label", { class: "tc-text-sm tc-flex tc-items-center tc-gap-2 tc-mt-2" },
+        el("input", { type: "checkbox", class: "tc-checkbox", id: "ki-mcp-fuer-alle", checked: mcpFuerAlle, onchange: (e) => { mcpFuerAlle = e.target.checked; zeichne(); } }),
+        t("ui.ki.mcp.scope_user", "für alle Ordner eintragen (--scope user)")),
+      el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.mcp.scope_hint", "Ohne diese Angabe gilt der Eintrag nur für den Ordner, in dem du den Befehl ausführst: Claude Code sieht den Server dann nur, wenn es dort gestartet wird. Eine schon laufende Sitzung sieht ihn erst nach einem Neustart oder nach /mcp.")),
       stand.mcp?.token_noetig
         ? el("div", { class: "tc-text-sm tc-text-muted tc-mt-2" }, t("ui.ki.mcp.token", "Dieser Betrieb verlangt ein Token. Es steht in der Datei .tile_compile_mcp_token neben dem Start-Skript."))
         : null,
