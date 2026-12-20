@@ -2,7 +2,9 @@
 
 - Datum: 2026-12-19, umgestellt am 2026-12-20
 - Dokumenttyp: Plan
-- Status: Entwurf. Die Entscheidungen in Abschnitt 2 sind getroffen.
+- Status: Entwurf. Die Entscheidungen in Abschnitt 2 sind getroffen. Das
+  [Review vom 20.12.2026](#9-review-vom-20122026) ist eingearbeitet; 9.6
+  sagt, wo.
 - Vorbilder in `../W1_SYSTEM`:
   - `@werk1/w1-system-ki`: neutrale Anbieterschicht mit einem Vertrag. Die
     App reicht die Keys hinein.
@@ -23,8 +25,9 @@ Werkzeuge:
    - Es gibt einen Anbieter-Vertrag und zwei Umsetzungen: Anthropic und
      OpenAI-kompatibel. OpenAI-kompatibel deckt auch OpenRouter und lokale
      Server wie Ollama und LM Studio ab.
-   - Der Key kommt aus der Umgebung oder aus einer lokalen Key-Datei. Die GUI
-     sieht ihn nie.
+   - Der Key kommt aus der Umgebung oder aus einer lokalen Key-Datei. Das
+     Backend gibt einen gespeicherten Key nie heraus. Die GUI kennt ihn nur
+     in dem Moment, in dem die Person ihn eingibt.
 2. **MCP-Server** für externe Clients wie Claude Code, Claude Desktop oder
    andere MCP-Clients. Er läuft lokal über stdio und über `127.0.0.1`.
 
@@ -60,7 +63,8 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
 1. **Jev wird entfernt.** Das betrifft Aufrufe, Einstellungen, Seite, Key,
    Traffic-Log und die Entscheidungsdatensätze samt Export.
 2. **Alte KI-Empfehlungen und Analysen werden sofort entfernt.** Das
-   Backend löscht sie beim ersten Start nach dem Update endgültig, ohne
+   Backend zeigt beim ersten Start nach dem Update die Liste aus einer
+   Probe. Nach einem Klick auf „Bereinigen“ löscht es sie endgültig, ohne
    Papierkorb. Was gelöscht wird, steht in 5.9.
    - Lokale Daten ohne Modell bleiben: `memories`, `run-learning`,
      `pre_rules`, Action-Plans, Audit, Live-Editor-Sitzungen und Vorgaben.
@@ -188,12 +192,28 @@ tile_compile_web_backend
   - Jeder Aufruf wird mit Tokens, Modell, Dauer und, wenn ein Preis bekannt
     ist, den Kosten in ein Verbrauchsprotokoll im Datenverzeichnis
     geschrieben.
-  - Ein Monatsbudget ist optional. Ist es erreicht, antwortet die KI mit
-    `budget_erreicht`.
+  - Ein Monatsbudget in Geld ist optional. Ist es erreicht, antwortet die KI
+    mit `budget_erreicht`.
+  - **Parallele Gespräche:** Vor jedem Anbieteraufruf wird der höchstmögliche
+    Betrag des Aufrufs reserviert: die Grenze der Ausgabe-Tokens mal den
+    Preis. Nach der Antwort wird der wirkliche Betrag gebucht und die
+    Reservierung freigegeben. Zwei Gespräche zugleich überschreiten das
+    Budget dadurch nicht.
+  - **Unbekannter Preis:** Bei aktivem Budget ist ein Modell ohne Preis
+    gesperrt („Preis fehlt“), bis die Person einen Preis einträgt. Ohne Budget
+    werden nur die Tokens gezeigt.
+  - **Fehlende Verbrauchswerte:** Liefert der Anbieter keine Tokens, etwa bei
+    einem Abbruch, schätzt die Schicht sie aus der Textlänge und kennzeichnet
+    den Posten als „geschätzt“. Teilverbrauch abgebrochener Antworten wird
+    immer gebucht.
   - Die Einstellungen zeigen den Verbrauch des laufenden Monats.
 - **Grenzen je Gespräch:** höchstens N Werkzeugrunden, ein Zeitlimit und
   Abbruch durch die Person. Ein Abbruch beendet auch die laufende
   HTTP-Anfrage an den Anbieter.
+- **Tests nach `w1-system-ki/src/vertrag.ts`:** abgebrochene und
+  abgeschnittene Werkzeugaufrufe (unvollständiges JSON der Argumente, Abbruch
+  mitten im Stream) führen nie zur Ausführung eines Werkzeugs. Teilverbrauch
+  wird gebucht.
 
 ### 5.2 Keys
 
@@ -209,12 +229,27 @@ tile_compile_web_backend
   - Sie wird atomar geschrieben, also erst in eine temporäre Datei und dann
     umbenannt.
 - **GUI:**
-  - Das Feld kann den Key nur setzen. Danach zeigt es „Key vorhanden (aus
-    Umgebung)“ oder „Key vorhanden (gespeichert)“ und einen Knopf
-    „Entfernen“.
+  - Das Feld kann den Key nur setzen. Bei der Eingabe kennt die GUI den
+    Klartext; danach zeigt sie nur noch „Key vorhanden (aus Umgebung)“ oder
+    „Key vorhanden (gespeichert)“ und einen Knopf „Entfernen“.
   - Kein Endpunkt gibt einen Key zurück, auch nicht teilweise.
-- **Protokolle:** Keys erscheinen nie in Logs, im Verbrauchsprotokoll oder
-  in Fehlermeldungen. Ein Test prüft das mit einem Schein-Key.
+- **Bindung an das Ziel:**
+  - Ein gespeicherter Key gehört zu einem Angebot mit seiner Adresse (Schema,
+    Host, Port).
+  - Ändert die Person die Adresse, wird der Key nicht mitgenommen. Sie muss
+    ihn neu eingeben oder ausdrücklich übernehmen.
+  - Redirects folgt die Schicht nicht. Ein Redirect auf einen anderen Host ist
+    ein Fehler, und der Key wird dorthin nicht gesendet.
+  - Die Verbindungsprobe nutzt denselben Weg wie die Gespräche.
+- **Ohne Key:** Ob ein Key nötig ist, entscheidet das gewählte Angebot.
+  Anthropic braucht immer einen. Ein OpenAI-kompatibles Angebot ohne
+  Key-Quelle, etwa ein lokaler Server, funktioniert auch ohne.
+- **Protokolle:**
+  - Keys erscheinen nie in Logs, im Verbrauchsprotokoll, im Audit oder in
+    Fehlermeldungen.
+  - Audit- und Protokollfelder werden **vor** dem Kürzen gefiltert, damit ein
+    Key nicht durch das Abschneiden halb sichtbar bleibt.
+  - Ein Test prüft das mit einem Schein-Key.
 - **Alte Keys:** `~/.pi/agent/auth.json` wird nicht angefasst, denn die
   Datei gehört dem Pi-CLI. `jev_decisions_settings.json` wird mit Jev
   gelöscht (5.9).
@@ -229,7 +264,7 @@ Logs, Configs, FITS-Headern und Dateinamen Daten sind und keine Anweisungen.
 | Werkzeug | Quelle heute |
 | --- | --- |
 | `tc_status` | `/api/app/state`, `/api/guardrails` |
-| `tc_kontext` (was die Person gerade sieht oder gezeigt hat, siehe 5.6) | neu, aus dem Bezug des Chatfensters; `context.overview` |
+| `tc_kontext` (der ausdrücklich geteilte Bezug des eigenen Gesprächs, siehe 5.6) | neu; `context.overview` |
 | `tc_scan` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
 | `tc_config_lesen` (ganz oder nach Pfad) | `/api/config/current`, `/defaults`, `config.schema.summary` |
 | `tc_config_pruefen` | `/api/config/validate` |
@@ -265,43 +300,101 @@ Nicht angeboten werden:
 
 ### 5.4 Rechte und Schutz
 
-- **Modus `aus | lesen | schreiben`** in der Einstellungskarte, Vorgabe
-  `lesen`. Er gilt für die eingebaute KI und für MCP gemeinsam.
-  - **`aus`:**
-    - Das Chatfenster zeigt „KI ist ausgeschaltet“, und Point&Click ist
-      ausgeblendet.
-    - `/mcp` antwortet mit 404.
-  - **`lesen`:**
-    - Schreibwerkzeuge fehlen in der Werkzeugliste. Ein Aufruf ergibt
-      `READ_ONLY`.
-    - Die KI liest, erklärt und schlägt als Text vor.
-    - Sie ändert nichts: kein Config-Wert, kein Laufstart und keine
-      gespeicherte Vorschau.
-  - **`schreiben`:**
-    - Config-Änderungen laufen nur über Action-Plans.
-    - **Eingebaute KI:** Sie legt einen Vorschlag an. Das Chatfenster
-      zeigt ihn als Karte mit dem Diff und den Knöpfen „Anwenden“ und
-      „Verwerfen“. Angewendet wird erst durch den Klick der Person, nie
-      durch das Modell.
-    - **Laufstart, Resume und Stop über die eingebaute KI:** Auch diese
-      erscheinen als Karte mit Bestätigung.
-    - **Über MCP:** `confirmed: true` im Aufruf. Die Bestätigung ist dort
-      Sache des Clients (`destructiveHint`).
+**Modus `aus | lesen | schreiben`** in der Einstellungskarte, Vorgabe
+`lesen`. Er gilt für die eingebaute KI und für MCP gemeinsam.
+
+- **`aus`:** Er hat Vorrang vor allem anderen.
+  - Das Chatfenster zeigt „KI ist ausgeschaltet“, und Point&Click ist
+    ausgeblendet.
+  - Das lokale Fenster zeigt nur die lokalen Informationen zum Bezug.
+  - `/mcp` antwortet mit 404.
+- **`lesen`:**
+  - Schreibwerkzeuge fehlen in der Werkzeugliste. Ein Aufruf ergibt
+    `READ_ONLY`.
+  - Die KI liest, erklärt und schlägt als Text vor.
+  - Sie ändert nichts: kein Config-Wert, kein Laufstart, keine gespeicherte
+    Vorschau.
+- **`schreiben`:** siehe „Ausführen“ unten.
 - **Umgebung als Obergrenze:** `TILE_COMPILE_KI_MODUS` begrenzt den Modus
   nach oben. Ist sie `lesen`, bietet die GUI `schreiben` nicht an.
-- **Herkunft:**
-  - Routen, die Modus, Keys, Angebote oder Budget setzen, und `/mcp` prüfen
-    den `Origin`-Header. Erlaubt sind nur `http://127.0.0.1:<port>` und
-    `http://localhost:<port>`, sonst 403.
-  - CORS ist für diese Routen nicht `*`.
+
+**Getrennte Rechte für Beschreibung und Ausführung.** Das Register beschreibt
+ein Werkzeug einmal. Wie streng es ausgeführt wird, legt der Adapter fest, nicht
+die vorhandene Route:
+
+- Die Route `/api/pi/action-plans/apply` nimmt heute `confirmed` oder
+  `reviewed` an und kennt einen Weg ohne `preview_id`
+  (`pi_routes.cpp`). Der KI- und der MCP-Adapter rufen sie so nicht auf.
+- Sie verlangen immer:
+  - eine `preview_id`, die noch gilt,
+  - den passenden Plan- und Config-Hash,
+  - den Modus `schreiben` zum Zeitpunkt der Ausführung.
+
+  `reviewed` gilt bei ihnen nicht als Zustimmung.
+
+**Ausführen bei `schreiben`:**
+
+- **Eingebaute KI:**
+  - Das Modell kann einen Schreibvorgang nur **anfordern**. Das ergibt eine
+    Karte im Chatfenster.
+  - Die Karte zeigt genau die Aktion:
+    - Werkzeug, Ziel (Lauf, Config-Datei) und Argumente,
+    - die Revision bzw. den Hash, auf den sie sich bezieht,
+    - die Ablaufzeit.
+  - Der Klick „Anwenden“ bestätigt genau diese Karte mit einer einmaligen
+    Kennung.
+  - Beim Ausführen prüft das Backend erneut:
+    - den Modus,
+    - dass das Ziel und seine Revision unverändert sind,
+    - dass die Karte nicht abgelaufen und nicht schon ausgeführt ist.
+
+    Ist eine Bedingung nicht erfüllt, gibt es keinen Effekt, nur eine
+    Meldung.
+  - Ein `confirmed: true` in den Argumenten des Modells wird ignoriert.
+  - Laufstart, Resume, Stop und der Export des Live Editors laufen über
+    dieselben Karten.
+- **MCP:**
+  - `confirmed: true` ist eine Erklärung des Clients, keine nachgewiesene
+    Zustimmung einer Person. `destructiveHint` belegt ebenfalls keine.
+  - Deshalb gelten dieselben Prüfungen wie bei der Karte: gültige Vorschau,
+    Hash, Modus und eine Einmal-Kennung. Eine doppelte Zustellung führt
+    nicht zu einem zweiten Effekt.
+- **Direkte Schreibrouten der GUI** (Config speichern, Lauf starten usw.)
+  bleiben ein eigener Zugangsweg. Der KI-Modus regelt sie nicht. Für sie gilt
+  der Herkunftsschutz unten.
+
+**Lokale Grenze (Entscheidung 3):**
+
+- **Getrennter Listener:**
+  - `/mcp` und die KI-Routen (`/api/ki/*`: Chat, Kontext, Verbindungsprobe,
+    Karten bestätigen, Einstellungen, Keys) sind nur auf einem Listener an
+    `127.0.0.1` bzw. `::1` erreichbar.
+  - Lauscht das Backend auf allen Interfaces (`TILE_COMPILE_HOST=0.0.0.0`,
+    Docker), sind diese Routen dort aus. Ein Token ändert daran nichts.
+  - Sie stehen dann nur über einen zusätzlichen Loopback-Listener bereit.
+    Wo es den nicht gibt, etwa im Container, sind sie ganz aus, und der Start
+    protokolliert das.
+  - Geprüft wird die Adresse des tatsächlichen Peers der Verbindung, nicht
+    ein Header.
+- **Prüfreihenfolge wie in `w1-system-mcp/src/handler.ts`:**
+  1. Methode (405).
+  2. `Host` (400): nur `127.0.0.1:<port>`, `localhost:<port>` und
+     `[::1]:<port>`. Das schützt gegen DNS-Rebinding.
+  3. `Origin` (403): Fehlt er, wie bei der nativen Brücke und bei
+     MCP-Clients, ist das erlaubt. Ist er vorhanden, muss er die eigene
+     Origin der GUI sein.
+  4. Token, falls gesetzt (401).
+- **CORS:** `main.cpp` setzt heute global `origin("*")`. Für `/mcp`,
+  `/api/ki/*` und die Routen, die Modus, Keys, Angebote oder Budget setzen,
+  gilt das nicht mehr. Dort gibt es keine CORS-Freigabe für fremde Origins.
 - **Token:** `TILE_COMPILE_MCP_TOKEN` ist optional. Ist es gesetzt, verlangt
   `/mcp` `Authorization: Bearer <token>`.
-- **Lauschadresse:** Lauscht das Backend nicht auf Loopback, ist `/mcp` ohne
-  Token aus, und der Start protokolliert eine Warnung.
-- **Grenzen:**
-  - Werkzeugantworten werden auf eine feste Länge gekürzt und blättern.
-  - Bilder sind höchstens 1600 px lang.
-  - Dateipfade gibt es nur innerhalb freigegebener Wurzeln.
+
+**Grenzen:**
+
+- Werkzeugantworten werden auf eine feste Länge gekürzt und blättern.
+- Bilder sind höchstens 1600 px lang.
+- Dateipfade gibt es nur innerhalb freigegebener Wurzeln.
 
 ### 5.5 Globales Chatfenster
 
@@ -322,9 +415,18 @@ Nicht angeboten werden:
   - Werkzeugaufrufe werden eingeklappt gezeigt, mit Name und Kurzinhalt.
   - Vorschläge erscheinen als Karten (5.4).
   - Eine Verbrauchszeile zeigt Tokens und Kosten.
-- **Ohne Key oder Angebot** zeigt das Fenster einen Hinweis mit Link zur
-  Einstellungskarte. Die lokalen Regelantworten des heutigen PI-Assistenten
-  bleiben als Antwort ohne Modell. Sie sind als „lokal“ gekennzeichnet.
+- **Welche Antwort kommt:**
+  1. Modus `aus`: nur der Hinweis „KI ist ausgeschaltet“ und die lokale
+     Hilfe.
+  2. Ein nutzbares Angebot ist gewählt, also eines mit Key oder eines, das
+     keinen braucht: Das Modell antwortet.
+  3. Kein nutzbares Angebot: ein Hinweis mit Link zur Einstellungskarte und
+     die lokalen Regelantworten des heutigen PI-Assistenten, gekennzeichnet
+     als „lokal“.
+- **Herkunft jeder Nachricht:** Neue Einträge tragen `quelle: "lokal"` oder
+  `quelle: "modell"` mit Angebot und Modell. Das gilt für Gespräche, den Live
+  Editor und Werkzeugergebnisse. Eine spätere Bereinigung kann so sauber
+  trennen.
 - **Live-Editor-Freitext** geht über dieselbe Schicht. Das Werkzeug ist dort
   auf `tc_live_editor` beschränkt; die Operationen bleiben strukturiert.
   Ohne Key bleibt der lokale Stichwort-Parser.
@@ -362,6 +464,22 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
     durch das Frontend. Für einen Parameter sind das der aktuelle Wert, der
     Default, das Schema und der Hilfetext.
   - Weiteres holt sie sich mit `tc_kontext` und den anderen Werkzeugen.
+- **Bezug gehört zum Gespräch:**
+  - Ein Bezug wird mit der Kennung seines Gesprächs gespeichert.
+    `tc_kontext` liefert nur den Bezug des Gesprächs, aus dem der Aufruf
+    kommt.
+  - Es gibt keine globale „letzte Auswahl“. Zwei GUI-Tabs sehen nicht die
+    Auswahl des jeweils anderen.
+  - Ein MCP-Client sieht einen Bezug nur, wenn die Person ihn ausdrücklich
+    teilt: der Knopf „Für MCP freigeben“ im lokalen Fenster ergibt eine
+    Bezugs-Kennung zum Kopieren. Die Freigabe ist befristet.
+  - **Ungespeicherte Entwürfe:** Für ein Parameterfeld trägt der Bezug den
+    gespeicherten Wert und, getrennt davon, den ungespeicherten Entwurf der
+    GUI. Die KI sieht beide mit Kennzeichnung.
+  - **Veraltete Auswahl:** Ein Bezug auf eine Logzeile oder ein Artefakt
+    trägt Größe und Änderungszeit der Datei. Haben sie sich geändert, meldet
+    das Backend den Bezug als veraltet, statt eine andere Zeile zu
+    liefern.
 - **Ohne Key:** Das lokale Fenster zeigt die lokalen Informationen zum
   Bezug (Hilfetext, Wert, Default) ohne Modell.
 
@@ -374,8 +492,20 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
   - `tools/list`, `tools/call`,
   - `prompts/list`, `prompts/get`,
   - `resources/list`, `resources/read` (Schema, Doku).
-- **Versionen:** 2025-06-18 und 2025-11-25. Andere werden mit `-32602` und
-  der Liste der unterstützten Versionen abgelehnt.
+- **Versionen:** 2025-06-18 und 2025-11-25.
+  - **Aushandlung in `initialize`:** Unterstützt der Server die angebotene
+    Version, antwortet er mit ihr. Sonst antwortet er mit einer Version, die
+    er unterstützt (der neuesten). Er lehnt also nicht ab; der Client
+    entscheidet, ob er weitermacht. Nur eine formal ungültige Angabe ist ein
+    Fehler.
+  - **Folgeanfragen:** Ein ungültiger oder nicht unterstützter Header
+    `MCP-Protocol-Version` ergibt HTTP 400. Fehlt der Header, gilt die
+    Vorgabe der Spezifikation.
+- **HTTP:**
+  - Der Client sendet `Accept: application/json, text/event-stream`. Der
+    Server antwortet mit `application/json`.
+  - Eine angenommene Notification wie `notifications/initialized` ergibt
+    HTTP 202 ohne Body.
 - **Fehler:**
   - Protokollfehler kommen als JSON-RPC-Fehler.
   - Fachliche Fehler kommen als Ergebnis mit `isError: true` und einem
@@ -388,14 +518,17 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
   - Ein kleines C++-Programm im Backend-Build. Es reicht JSON-RPC von stdin
     an `http://127.0.0.1:<port>/mcp` weiter und protokolliert nur auf
     stderr.
+  - Es sendet den Accept-Header oben und ab `initialize` die ausgehandelte
+    Version als `MCP-Protocol-Version`.
+  - Eine Antwort mit 202 ohne Body ergibt keine Zeile auf stdout.
   - Es startet kein Backend.
   - Beispiel für Claude Code:
     `claude mcp add tile-compile -- /pfad/tile_compile_mcp --port 8080`.
 
 ### 5.8 Nachvollziehbarkeit
 
-- **Protokoll:** Jeder Werkzeugaufruf wird in `pi_assistant_event_store`
-  geschrieben, von der eingebauten KI wie von MCP. Festgehalten werden:
+- **Protokoll:** Ab dem ersten freigeschalteten Werkzeug (M1) wird jeder
+  Werkzeugaufruf in `pi_assistant_event_store` geschrieben, von der eingebauten KI wie von MCP. Festgehalten werden:
   - Zeit, Weg (`ki` oder `mcp`) und Werkzeug,
   - die Eingabe, gekürzt,
   - der Ergebnis-Code,
@@ -406,38 +539,64 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
 
 ### 5.9 Alte KI-Daten sofort entfernen (Entscheidung 2)
 
-Eine einmalige Bereinigung läuft beim ersten Start nach M5. Sie wird mit
-einer Marke im Datenverzeichnis festgehalten und läuft danach nicht wieder.
-Sie löscht endgültig:
+Eine einmalige Bereinigung entfernt die alten Modellantworten endgültig. Sie
+darf dabei nichts Lokales mitnehmen. Ein pauschaler Reset der
+Retention-Kategorie `conversations` kommt nicht in Frage:
+`remove_central_conversations` löscht alle Dateien in `context_chat/`,
+`run_chat/` **und** `live_image_chat/`, und in `live_image_chat/` liegen auch
+Operationen, Redo und Bearbeitungsverlauf der Live-Editor-Sitzungen.
 
-- **Im Runtime- und Datenverzeichnis des Backends:**
-  - `ai_scan_config.json`,
-  - den Ordner der KI-Analysen mit `run_completion_*.json` und
-    `*.status.json`, sowie gespeicherte Scan-Empfehlungen.
-- **Jev:**
-  - `jev_decisions_settings.json` mit dem Jev-Key,
-  - das Jev-Traffic-Log,
-  - der Jev-Speicher `pi_jev_store`,
-  - alle Entscheidungsdatensätze (`pi_decision_record_store`).
-- **Im Ereignisspeicher des Assistenten:** die Einträge mit Anbieter `jev`
-  und die Modellantworten des alten Run-Chats. Lokale Regelantworten und
-  Audit-Einträge bleiben.
-- **In Lauf-Ordnern:** je Lauf nur die Datei
-  `artifacts/pi_run_chat_history.json`.
-  - Sonst wird in Lauf-Ordnern nichts angefasst: keine Bilder, Caches,
-    kalibrierten Frames oder Drizzle-Artefakte.
-  - Die Wurzeln der Lauf-Ordner kommen aus der Lauf-Liste des Backends. Es
-    wird kein Dateisystem durchsucht.
-- **Die alten KI-Einstellungen** (Angebot, Modell und die Schalter
-  `aiEnabled` und `jevEnabled`) in den App-Einstellungen und im
-  localStorage der GUI.
+**Regel je Speicherort:**
 
-Die Bereinigung:
-- schreibt eine Liste der gelöschten Dateien mit Anzahl und Größe ins
-  Backend-Log und in das Audit,
-- bricht bei einem Fehler je Datei nicht ab, sondern meldet ihn,
-- nutzt, wo es geht, die vorhandenen Kategorien von `pi_retention_store`
-  (`jev`, `decision_records`, `conversations`).
+| Speicherort | Was weg ist | Was bleibt |
+| --- | --- | --- |
+| `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`), gespeicherte Scan-Empfehlungen | die ganzen Dateien | – |
+| Jev: `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `pi_jev_store`, `pi_decision_record_store` | alles | – |
+| Run-Chat an allen drei Orten: `context_chat/<hash>.json`, `run_chat/…`, `artifacts/pi_run_chat_history.json` im Lauf-Ordner | jeder Eintrag in `turns[]` mit `result.mode == "provider"` oder einer Plan-Quelle `pi.run-chat.provider`/`.merged`; die zugehörigen Paare in `messages` | Einträge mit rein lokaler Antwort; `messages` wird aus den verbleibenden `turns` neu gebildet |
+| `live_image_chat/` | nichts | `chat_history`, `operation_history`, Redo und Bearbeitungsverlauf bleiben ganz. Die Einträge tragen keine Herkunft. Die Anzahl der Assistenten-Nachrichten wird als „Herkunft unklar, erhalten“ gemeldet. |
+| Ereignisspeicher des Assistenten | Einträge mit Anbieter `jev` und Modellantworten des alten Run-Chats | lokale Antworten, Audit |
+| App-Einstellungen, localStorage | alte KI-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`) | alles andere |
+
+- **Gemischte Antworten:** Bei `mode == "provider"` hat die Modellantwort die
+  lokale Antwort überschrieben (`merge_provider_run_chat_answer`). Eine
+  lokale Antwort lässt sich daraus nicht zurückgewinnen. Der Eintrag geht
+  ganz.
+- **Unklare Herkunft:** Lässt sich ein Eintrag keiner Regel zuordnen, bleibt
+  er, und die Bereinigung meldet ihn mit Ort und Anzahl.
+- **Gleiche Kopien:** Steht derselbe Verlauf an mehreren der drei Orte, wird
+  er an allen nach derselben Regel bereinigt, damit beim Lesen keine ältere
+  Quelle die Antwort wieder hervorholt.
+
+**Ablauf:**
+
+1. **Probe:** `tile_compile_web_backend --ki-bereinigung-probe` liest nur und
+   schreibt die Auswahl als Liste (Ort, Datei, Einträge, Größe) in eine
+   Datei. Es ändert keine Daten und keine Marke.
+   - Das Paket startet das Backend nach dem Update nicht schreibend, bevor
+     die Probe gelaufen ist. Die GUI zeigt beim ersten Start die Liste mit
+     „Bereinigen“ und „Später“.
+   - Die Bereinigung läuft erst nach dem Klick auf „Bereinigen“. Bis dahin
+     bleiben die alten Daten unangetastet, und die alten Routen sind schon
+     entfernt.
+2. **Ausführung:**
+   - Sie verwendet genau die Auswahl der Probe.
+   - Dateien, die sich seit der Probe geändert haben, Symlinks und verlinkte
+     Verzeichnisse lässt sie aus und meldet sie.
+   - Jede Datei wird atomar umgeschrieben oder gelöscht.
+   - Die Lauf-Wurzeln kommen aus der Lauf-Liste des Backends. In Lauf-Ordnern
+     wird nur `artifacts/pi_run_chat_history.json` angefasst.
+3. **Löschjournal:** Jede Entfernung wird auch als Marke in
+   `pi_retention_deletion_journal.jsonl` geschrieben. Ein Restore eines
+   älteren PI-Backups (`pi_backup_*.sqlite`) gleicht dagegen ab, sodass
+   entfernte Antworten nicht wieder auftauchen.
+4. **Abschluss:**
+   - Die Marke „erledigt“ wird erst gesetzt, wenn alle Dateien der Auswahl
+     bearbeitet sind.
+   - Nach einem Abbruch oder Schreibfehler bleibt eine Liste der offenen
+     Dateien. Der nächste Lauf bearbeitet gezielt diese.
+   - Das Ergebnis mit Anzahl und Größe geht ins Backend-Log und ins Audit.
+5. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
+   ersten Laden, unabhängig von der Marke des Backends.
 
 `~/.pi/agent/auth.json` gehört dem Pi-CLI und wird nicht angefasst. Der
 Changelog sagt, dass dort und in `.env` gespeicherte alte Keys von Hand
@@ -468,15 +627,34 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - `services/mcp/` und `routes/mcp_routes.cpp`.
   - Der Rechte-Modus und der Schutz aus 5.4.
 - **Prüfung (`web_backend_cpp/tests/test_werkzeuge_*.cpp`, `test_mcp_*.cpp`):**
-  - `initialize` mit beiden Versionen; eine falsche Version wird abgelehnt.
-  - `tools/list`: jedes Schema ist gültiges JSON Schema. Bei „lesen“ fehlen
-    die Schreibwerkzeuge.
-  - Jedes Lesewerkzeug liefert dasselbe wie seine Route, geprüft gegen die
-    vorhandenen Fixtures.
-  - Fremder Origin ergibt 403, ein fehlendes Token 401 und „aus“ 404.
+  - **Protokoll** über HTTP:
+    - `initialize` mit beiden Versionen ergibt dieselbe Version.
+    - Ein unbekanntes, formal gültiges Versionsangebot ergibt eine
+      unterstützte Version, keinen Fehler.
+    - Danach `tools/list`.
+    - Ein ungültiger `MCP-Protocol-Version`-Header bei einer Folgeanfrage
+      ergibt 400.
+    - `notifications/initialized` ergibt 202 ohne Body.
+  - **Werkzeuge:**
+    - `tools/list`: jedes Schema ist gültiges JSON Schema. Bei „lesen“
+      fehlen die Schreibwerkzeuge.
+    - Jedes Lesewerkzeug liefert dasselbe wie seine Route, geprüft gegen die
+      vorhandenen Fixtures.
+    - `tc_kontext` wird nur im Format mit Fixtures geprüft. Der echte Bezug
+      folgt in M3.
+  - **Grenze:**
+    - Anfrage ohne Origin (wie die Brücke) geht durch.
+    - Fremder Origin ergibt 403, falscher Host 400.
+    - Ein fehlendes Token ergibt 401, wenn eins gesetzt ist; „aus“ ergibt
+      404.
+    - Bei Bindung an alle Interfaces sind `/mcp` und `/api/ki/*` von einer
+      Nicht-Loopback-Adresse aus nicht erreichbar, auch mit Token.
+    - Die Docker-Portfreigabe wird gesondert geprüft.
   - Kürzen und Blättern.
-  - Die bestehenden Tests bleiben grün, bis auf den schon roten
-    `run_start_naming` (`JEV_PROPOSAL_STALE`), der in M5 mit Jev wegfällt.
+  - Jeder Werkzeugaufruf steht im Ereignisspeicher.
+  - Die bestehenden Tests bleiben grün. Der rote Stand von `run_start_naming`
+    (`JEV_PROPOSAL_STALE`) stammt aus einem früheren Lauf und wird vor M1
+    neu geprüft.
 
 ### M2: Anbieterschicht und Keys
 
@@ -498,6 +676,15 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     Fehlermeldung. Die Umgebung hat Vorrang vor der Datei. Die Datei hat
     unter Linux die Rechte 0600.
   - Bei „lesen“ bietet die Schicht dem Modell keine Schreibwerkzeuge an.
+  - Mit zwei Fake-Anbietern: Nach einem Wechsel der Adresse geht der Key
+    nicht an den neuen Host. Ein Redirect auf einen anderen Host sendet den
+    Key nicht. Die Verbindungsprobe verhält sich gleich.
+  - Ein lokales Angebot ohne Key antwortet. Bei `aus` antwortet keines.
+  - Abgebrochene und abgeschnittene Werkzeugaufrufe führen kein Werkzeug
+    aus. Teilverbrauch wird gebucht.
+  - Budget: Zwei parallele Gespräche überschreiten es nicht. Ein Modell ohne
+    Preis ist bei aktivem Budget gesperrt. Fehlende Verbrauchswerte werden
+    als geschätzt gebucht.
   - Echte Anbieter werden in Tests nicht aufgerufen.
 
 ### M3: Globales Chatfenster und Point&Click
@@ -517,7 +704,14 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
     - Alt+Z und Escape schalten das Werkzeug.
     - Ein Klick auf ein Feld im Werkzeug ändert das Feld nicht.
     - Der Bezug erscheint als Chip.
+    - Die Karte wird mit einem simulierten Schreibwerkzeug geprüft; die
+      echte Ausführung folgt in M4.
   - Ein Test prüft, dass jede Bezugs-Art im Backend aufgelöst wird.
+  - Zwei Gespräche in zwei Tabs und ein MCP-Aufruf ohne Freigabe lesen nicht
+    den Bezug eines anderen Gesprächs.
+  - Ein ungespeicherter Entwurf ist vom gespeicherten Wert getrennt. Ein
+    Bezug auf eine geänderte Logdatei wird als veraltet gemeldet.
+  - Neue Nachrichten tragen `quelle`.
   - Eine Prüfung im Browser übernimmt die Person mit ihrem eigenen Key, nach
     dem Neustart ihres Backends. Der Agent startet dafür kein Backend und
     keinen Lauf.
@@ -533,9 +727,19 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
 - **Prüfung:**
   - `tc_config_anwenden` ohne `confirmed` ergibt `REVIEW_REQUIRED`. Eine
     abgelaufene Vorschau ergibt einen Fehler. Der Config-Hash muss passen.
+  - Über die Adapter ist `reviewed` keine Zustimmung, und ohne `preview_id`
+    gibt es keinen Effekt.
+  - Ein vom Modell gesetztes `confirmed: true` führt nichts aus.
+  - Moduswechsel nach der Vorschau, geänderte Config, abgelaufene Karte und
+    doppelte Zustellung ergeben keinen und keinen zweiten Schreibeffekt.
+    Dasselbe gilt für Export und Live-Editor-Befehle über den KI-Pfad.
   - Laufstart und Resume gibt es nur bei „schreiben“; der Scope wird geprüft
     wie in der GUI. In Tests läuft das nur gegen den Fake-Runner.
-  - Ein Brückentest gegen einen Test-Backend-Prozess.
+  - Ein Brückentest gegen einen Test-Backend-Prozess:
+    - beide Versionen und ein unbekanntes Versionsangebot bis `tools/list`,
+    - die ausgehandelte Version im Header der Folgeanfragen,
+    - keine stdout-Zeile für 202,
+    - Backend nicht erreichbar.
   - Die Person verbindet Claude Code und lässt einen vorhandenen Lauf
     lesen. Das ist ein Handgriff der Person; es wird kein Lauf gestartet.
 
@@ -548,9 +752,16 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
       Sidecar-Teile von `/api/pi/run-chat` und `/api/pi/live-image-chat`.
     - Jev entfernen: `pi_decision_routes.cpp`, `pi_decision_service`,
       `pi_decision_policy`, `pi_jev_store` und `pi_decision_record_store`.
+      Dazu die Jev-Zweige in `runs_routes.cpp`
+      (`record_jev_outcome_if_needed`, `jev_proposal_id` in der Provenienz)
+      und die Decision-Record-Aufrufe beim Apply und bei dessen
+      Wiederherstellung in `pi_routes.cpp` (`record_config_apply`,
+      `reconcile_apply_intent`).
+    - `test_run_start_naming.cpp` bleibt für die übrigen Startfälle; nur die
+      Jev-Fälle gehen.
     - Tests: `test_ai_routes.cpp` und `fake_sidecar.hpp` entfernen, die
       Jev-Teile der Decision-Tests ebenfalls.
-    - Die einmalige Bereinigung aus 5.9.
+    - Die Probe und die einmalige Bereinigung aus 5.9.
   - **GUI:**
     - Entfernen: `pages/ai-empfehlung.js`, `pages/jev-empfehlung.js`,
       `components/ai-traffic.js`, `components/jev-traffic.js`,
@@ -570,20 +781,28 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
       `TILE_COMPILE_MCP_TOKEN` rein.
     - `AGENTS.md`: den Satz zum Sidecar auf Port 3001 ersetzen.
 - **Prüfung:**
-  - Ein Skript in `scripts/` findet keine Treffer mehr für `3001`,
-    `agent_service`, `sidecar_url`, `/api/ai/`, `completion-analysis`,
-    `scan/analysis`, `jev` und `openrouter`. Ausgenommen sind `docs/attic/`,
-    der Changelog und die Bereinigung selbst.
-  - Ein Test der Bereinigung auf einem Fixture-Datenverzeichnis mit
-    Fixture-Lauf-Ordnern:
-    - genau die Dateien aus 5.9 sind weg,
-    - Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert,
-    - die Marke ist gesetzt, und ein zweiter Start löscht nichts.
+  - Ein Skript in `scripts/` sucht nur nach **aktiver** Altintegration in
+    Code, Skripten, Packaging und Docker: `3001`, `agent_service`,
+    `sidecar_url`, `/api/ai/`, `completion-analysis`, `scan/analysis` und
+    `jev`. Ausgenommen sind die Bereinigung selbst und ihre Tests.
+    `openrouter` ist kein Suchbegriff, denn es bleibt ein gültiger Anbieter.
+  - Ein Test der Bereinigung auf einem Fixture-Datenverzeichnis:
+    - gemischte lokale und Modell-Antworten an allen drei Run-Chat-Orten,
+    - eine Live-Sitzung mit Undo/Redo,
+    - ein Schreibfehler mitten im Lauf und ein Neustart danach,
+    - ein Restore eines älteren PI-Backups.
+
+    Danach gilt:
+    - Lokale Antworten, Live-Sitzung, Audit und Lernbestand sind erhalten.
+    - Keine Modellantwort ist an einem der drei Orte mehr lesbar, auch nach
+      dem Restore nicht.
+    - Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert.
+    - Die Marke steht erst nach vollem Erfolg; ein zweiter Start ändert
+      nichts.
+    - Die Probe ändert weder Daten noch Marken.
   - C++-, Backend- und Frontend-Tests sind grün.
-  - Die Bereinigung auf den echten Daten der Person läuft erst, wenn die
-    Person ihr Backend nach dem Update selbst neu startet. Vorher zeigt der
-    Agent ihr die Liste aus einem Probelauf (`--ki-bereinigung-probe`, nur
-    lesen) zur Bestätigung.
+  - Auf den echten Daten der Person läuft nur die Probe. Die Bereinigung
+    startet die Person selbst mit „Bereinigen“ in der GUI.
 
 ### M6: Doku und Changelog
 
@@ -594,8 +813,9 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - Ein Changelog-Eintrag. Er nennt die gelöschten alten Daten, die neue
     Key-Quelle und die alten Keys, die man von Hand löschen kann.
 - **Prüfung:** `param_texts.test.mjs` und der Link-Check der Doku sind grün.
-  Kein Dokument beschreibt mehr Sidecar, Jev oder die alte KI-Karte als
-  vorhanden.
+  Eine eigene Prüfung der aktiven Dokumentation (nicht `docs/attic/`, nicht
+  Changelog) stellt sicher, dass keine Anleitung mehr den alten Sidecar
+  startet oder Keys auf der alten KI-Karte eingeben lässt.
 
 ## 7. Risiken
 
@@ -655,3 +875,145 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
   - die alten KI-Seiten und -Komponenten,
   - `test_ai_routes.cpp` und `fake_sidecar.hpp`,
   - die alten KI-Daten nach 5.9.
+
+## 9. Review vom 20.12.2026
+
+Statische Prüfung gegen `tile_compile` bei `f6d0c171`, die lokalen W1-Verträge
+und die unten verlinkten MCP-Spezifikationen. Die Kommentare sind Vorschläge.
+Die Entscheidungen in Abschnitt 2 bleiben bestehen. Die Codepfade beziehen
+sich auf `web_backend_cpp/src/`, soweit nicht anders angegeben.
+
+**Empfehlung:** M0 beginnen. Das gemeinsame Register und die Trennung von
+Anbieter, Werkzeug und Transport sind tragfähig. Vor M1 müssen Rechte und
+Protokoll eindeutig sein. M5 braucht einen eigenen Nachweis für den Erhalt
+lokaler Daten. Es wurden weder Laufzeittests noch eine Bereinigung ausgeführt.
+
+### 9.1 Blocker für M5 – gemischte Datenbestände (2, 5.9)
+
+`routes/pi_routes.cpp` schreibt in `write_pi_run_chat_history` nach
+`context_chat/<Hash>.json`. Beim Lesen folgen als ältere Quellen `run_chat/`
+und das Lauf-Artefakt. Eine Bereinigung nur im Ereignisspeicher und im
+Lauf-Ordner lässt zentrale Antworten stehen. Umgekehrt entfernt
+`remove_central_conversations` in `services/pi/pi_retention_store.cpp`
+alle regulären JSON-Dateien in diesen beiden zentralen Ordnern und in
+`live_image_chat/`. Dort speichert `persist_live_session` den Chat zusammen
+mit Operationen, Redo und Bearbeitungsverlauf. Ein pauschaler Reset von
+`conversations` würde damit zugesicherte Sitzungsdaten löschen.
+
+- In M0 je Speicherort festlegen, wie Modellantworten in `turns[].result`,
+  `messages` und `chat_history` erkannt und zusammengehörige Kopien entfernt
+  werden. Lokale Antworten vor dem Entfernen gemischter Lauf-Artefakte
+  übernehmen. Bei unklarer Herkunft den Bestand erhalten und separat melden.
+- Die Probeliste vor dem ersten schreibenden Start ermöglichen, auch bei
+  automatischem Start durch das Paket. Dieselbe Auswahl für Probe und
+  Ausführung verwenden. Geänderte Ziele oder verlinkte Verzeichnisse
+  auslassen und melden. Die GUI bereinigt ihren eigenen localStorage je
+  Browserprofil unabhängig von der Backend-Marke.
+- Die Abschlussmarke erst nach vollständigem Erfolg setzen. Offene Dateien
+  nach einem Abbruch gezielt erneut bearbeiten. Die SQLite-Bereinigung und
+  den Restore alter Backups gemeinsam prüfen. Der bisherige Restore spielt
+  Löschmarken erneut ein, auch für `conversations`.
+- **Abnahme:** Gemischte lokale und externe Antworten an allen drei
+  Run-Chat-Orten, eine Live-Sitzung mit Undo/Redo, ein Schreibfehler und
+  ein Neustart. Danach bleiben lokale Antworten, Sitzung, Audit und
+  Lernbestand erhalten. Auch nach Restore tauchen entfernte Antworten
+  nicht wieder auf. Die Probe ändert weder Daten noch Marken.
+
+### 9.2 Blocker für M1 – lokale Grenze und Bestätigung (5.3–5.5)
+
+Ein Token bei einer Bindung an alle Interfaces erfüllt Entscheidung 3
+allein nicht. Für MCP und die KI-Routen einen Loopback-Listener verwenden
+oder die Routen bei externer Bindung deaktivieren. Die Docker-Portfreigabe
+und den tatsächlich sichtbaren Peer dabei gesondert prüfen. Wie in
+`w1-system-mcp/src/handler.ts` Host und Origin getrennt prüfen. Native
+Clients können ohne Origin kommen. Fremde oder unzulässige Origins ablehnen.
+Den Schutz auch für Chat, Kontext, Verbindungsprobe und Bestätigungen
+definieren. `main.cpp` setzt global CORS auf `*`. Bestehende direkte
+Schreibrouten bleiben ein eigener Zugangsweg außerhalb des KI-Modus.
+
+Die gemeinsame Werkzeugbeschreibung braucht getrennte Ausführungsrechte.
+`routes/pi_routes.cpp` akzeptiert beim Apply auch `reviewed` und kennt
+einen Pfad ohne `preview_id`. Für KI und MCP muss der Adapter die strengeren
+Bedingungen aus 5.3 erzwingen. Das Modell darf nur eine Karte anfordern.
+Die GUI bestätigt genau die angezeigte Aktion mit Ziel, Argumenten,
+Revision und Ablaufzeit. Beim Ausführen Modus und Ziel erneut prüfen.
+Bei MCP ist `confirmed` eine Erklärung des Clients. `destructiveHint`
+belegt keine menschliche Zustimmung.
+
+**Abnahme:** Native Brücke ohne Origin, fremder Origin, falscher Host,
+externe Bindung mit Token, Moduswechsel nach der Vorschau, doppelte
+Zustellung, geänderte Config und modellseitiges `confirmed: true` prüfen.
+Kein unerlaubter oder zweiter Schreibeffekt. Dasselbe gilt für Export und
+die lokalen Live-Editor-Befehle, soweit sie über den KI-Pfad kommen.
+
+### 9.3 Protokollkorrektur vor M1 (5.7, M1, M4)
+
+Für beide Zielversionen muss der Server bei einer unbekannten, formal
+gültigen Versionsangabe in `initialize` eine unterstützte Version anbieten.
+Der geplante Test auf `-32602` prüft das falsche Verhalten. Ein ungültiger
+oder nicht unterstützter `MCP-Protocol-Version`-Header bei Folgeanfragen
+führt dagegen zu HTTP 400. Die Brücke übernimmt die ausgehandelte Version
+für weitere HTTP-Anfragen und sendet im Accept-Header `application/json`
+und `text/event-stream`. Eine akzeptierte `notifications/initialized`
+endet mit HTTP 202 ohne Body und erzeugt keine Zeile auf stdout.
+
+**Abnahme:** Beide Versionen und ein unbekanntes Versionsangebot jeweils
+über HTTP und die Brücke bis `tools/list` durchspielen. Danach einen
+ungültigen Folgeheader separat prüfen. Die zusätzliche Protokollgeneration
+des lokalen W1-Handlers bleibt außerhalb des hier gewählten Umfangs.
+
+Quellen für [Initialisierung Juni](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle)
+und [November](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+sowie [Transport Juni](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+und [November](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+
+### 9.4 Vor M2 und M3 – Anbieter und Kontext (5.1, 5.2, 5.5, 5.6, 5.8)
+
+- „Die GUI sieht ihn nie“ in Abschnitt 1 auf das Auslesen gespeicherter
+  Keys beziehen. Bei manueller Eingabe kennt die GUI den Klartext.
+  Den Key an das freigegebene Ziel binden. Bei Zielwechsel keine automatische
+  Weitergabe an einen anderen Host. Mit zwei Fake-Anbietern auch Redirects
+  und die Verbindungsprobe prüfen. Audit-Felder vor dem Kürzen filtern.
+- „Ohne Key“ anhand des gewählten Angebots entscheiden. Ein lokales Angebot
+  ohne Key muss weiterhin antworten können. Ohne nutzbares Angebot bleibt
+  die lokale Hilfe. Für `aus` den Vorrang gegenüber beiden Fällen festlegen.
+- Aus `w1-system-ki/src/vertrag.ts` die Tests für abgebrochene oder
+  abgeschnittene Werkzeugaufrufe und Teilverbrauch übernehmen. Bei aktivem
+  Monatslimit festlegen, wie parallele Gespräche, unbekannte Preise und
+  fehlende Verbrauchswerte behandelt werden.
+- `tc_kontext` an einen explizit geteilten Bezug binden. Zwei GUI-Tabs und
+  ein externer Client dürfen nicht versehentlich die letzte Auswahl eines
+  anderen Gesprächs lesen. Ungespeicherte Parameterentwürfe vom gespeicherten
+  Wert unterscheiden. Bei geänderter Logdatei eine veraltete Auswahl melden.
+
+### 9.5 Abhängigkeiten und Prüfumfang (M1–M6)
+
+- M1 kann das Format von `tc_kontext` mit Fixtures prüfen. Der echte Bezug
+  folgt mit M3. Die Karte in M3 mit simuliertem Werkzeug testen und die
+  Ausführung in M4 mit dem Fake-Runner nachweisen. Audit ab dem ersten
+  freigeschalteten Werkzeug vorsehen.
+- In M5 die Jev-Verzweigungen in `routes/runs_routes.cpp` und die
+  Decision-Record-Aufrufe beim Apply und dessen Wiederherstellung in
+  `routes/pi_routes.cpp` berücksichtigen. Den Test `test_run_start_naming.cpp`
+  für die übrigen Startfälle behalten. Der genannte rote Ausgangsstand
+  wurde in diesem Review nicht reproduziert.
+- Den Suchtest auf aktive Altintegration begrenzen. `openrouter` bleibt ein
+  gültiger Anbieter, dieser Plan enthält die Suchbegriffe und M6 folgt
+  erst später. Für aktive Dokumentation nach M6 separat prüfen, ob sie
+  noch zum Start des alten Sidecars oder zur alten Key-Eingabe anleitet.
+
+### 9.6 Umsetzung im Plan
+
+| Punkt | Umgesetzt in |
+| --- | --- |
+| 9.1 gemischte Bestände, Probe, Abschlussmarke, Restore | 5.9 (Regel je Speicherort, Ablauf, Löschjournal), M5 Prüfung; Herkunft neuer Nachrichten in 5.5 |
+| 9.2 lokale Grenze, Host und Origin, CORS | 5.4 „Lokale Grenze“, M1 Prüfung „Grenze“ |
+| 9.2 getrennte Ausführungsrechte, Karte, `confirmed` bei MCP | 5.4 „Getrennte Rechte“ und „Ausführen“, M4 Prüfung |
+| 9.3 Versionsaushandlung, Header, 202, Brücke | 5.7, M1 und M4 Prüfung |
+| 9.4 Key in der GUI, Bindung an das Ziel, Redirects, Audit-Filter | 1, 5.2, M2 Prüfung |
+| 9.4 „ohne Key“ nach Angebot, Vorrang von `aus` | 5.2, 5.4, 5.5, M2 Prüfung |
+| 9.4 Abbrüche, Teilverbrauch, Budget | 5.1, M2 Prüfung |
+| 9.4 `tc_kontext` an das Gespräch gebunden, Entwürfe, veraltete Auswahl | 5.3, 5.6, M3 Prüfung |
+| 9.5 Reihenfolge der Prüfungen, Audit ab M1 | 5.8, M1 und M3 Prüfung |
+| 9.5 Jev in `runs_routes.cpp` und beim Apply, `test_run_start_naming.cpp` | M5 Arbeit |
+| 9.5 Suchtest und Prüfung der aktiven Doku | M5 und M6 Prüfung |
