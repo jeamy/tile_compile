@@ -1,6 +1,6 @@
-// Free text of the Live Editor (plan M5): with a KI that is on and a usable model it goes
-// to /ws/ki with `bereich: live_editor` and the session, and the viewer reloads image and undo
-// state afterwards; otherwise it goes to the text parser route. No backend, no provider.
+// The Live Editor and the KI: the editor has no chat of its own (the KI chat column is used); it
+// reloads after an answer there, runs a command the KI asks for, and offers its steps, commands
+// and image to the pointing tool. No backend, no provider.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -94,73 +94,31 @@ try {
     throw new Error(`Unexpected request ${req.method()} ${p}`);
   });
   const src = () => page.getAttribute(".live-image-viewer img", "src");
-  const frage = async text => {
-    await page.fill(".live-image-viewer__input", text);
-    await page.press(".live-image-viewer__input", "Enter");
-  };
 
   await page.goto("https://ki.test/fixture");
   await page.waitForFunction(() => window.__bereit === true);
   await page.waitForFunction(b => document.querySelector(".live-image-viewer img")?.src.endsWith(b), BILD_A);
 
-  // The KI may write and has a model: the question goes to /ws/ki for this session.
-  await frage("Mach den Nebel heller");
-  await page.waitForSelector(".live-image-viewer__chat-history .tc-ki-antwort[data-fertig]");
-  assert.equal(fragen.length, 1);
-  assert.equal(fragen[0].bereich, "live_editor");
-  assert.equal(fragen[0].sitzung, "s1");
-  assert.equal(fragen[0].gespraech_id, "");
-  assert.equal(fragen[0].text, "Mach den Nebel heller");
-  assert.equal(posts.length, 0);
-  assert.match(await page.textContent(".live-image-viewer__chat-history"), /Ich habe das Bild gestreckt\./);
-  assert.equal(await page.locator(".live-image-viewer__chat-history .tc-ki-aufruf").count(), 1);
-  // Image and undo state come from the session afterwards.
+  // The editor has no chat input of its own: questions go to the KI chat column.
+  assert.equal(await page.locator(".live-image-viewer__input").count(), 0);
+
+  // After an answer in the KI chat the editor reloads image and undo state (the model may have worked on the session).
+  bild = BILD_B; schritte = 1;
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("tc-ki-antwort-fertig")));
   await page.waitForFunction(b => document.querySelector(".live-image-viewer img")?.src.endsWith(b), BILD_B);
   assert.equal((await src()).endsWith(BILD_B), true);
 
-  // The second question continues the same conversation.
-  await frage("Noch etwas mehr");
-  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__chat-history .tc-ki-antwort[data-fertig]").length === 2);
-  assert.equal(fragen[1].gespraech_id, G);
-  assert.equal(fragen[1].sitzung, "s1");
-
-  // A KI that may only read still gets the question; the backend then offers no tool and the
-  // model proposes in text (the mock answers as before).
-  einstellungen.modus_wirksam = "lesen";
-  await frage("Was würdest du tun?");
-  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__chat-history .tc-ki-antwort[data-fertig]").length === 3);
-  assert.equal(fragen.length, 3);
-  assert.equal(fragen[2].bereich, "live_editor");
-  assert.equal(posts.length, 0);
-
-  // Without a usable offering, and with the KI off, the text parser reads the text.
-  for (const aendern of [() => { einstellungen.modus_wirksam = "schreiben"; einstellungen.keys.anthropic.zustand = "fehlt"; },
-    () => { einstellungen.modus_wirksam = "aus"; einstellungen.keys.anthropic.zustand = "gespeichert"; }]) {
-    aendern();
-    const vorher = posts.length;
-    await frage("stretch");
-    await page.waitForFunction(k => document.querySelectorAll(".live-image-viewer__chat-bubble--assistant").length >= k, vorher + 1);
-    assert.equal(posts.length, vorher + 1);
-    assert.equal(posts[vorher].session_id, "s1");
-    assert.equal(posts[vorher].message, "stretch");
-  }
-  assert.equal(fragen.length, 3);
-
-  // The conversation is remembered for the run: a reopened editor shows it again and continues it.
-  einstellungen.modus_wirksam = "schreiben";
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gui3.live-editor-ki"))["run1"]), G);
-  await page.evaluate(async () => {
-    await window.__viewer.doClose();
-    const m = await import('/ui/js/components/live-image-viewer.js');
-    window.__viewer = m.createLiveImageViewer('run1', '', () => {});
-    await window.__viewer.open();
-  });
-  await page.waitForFunction(() => /Gespeicherte Antwort des Modells\./.test(document.querySelector(".live-image-viewer__chat-history")?.textContent || ""));
-  await frage("Und weiter?");
-  for (let i = 0; i < 200 && fragen.length < 4; i += 1) await page.waitForTimeout(50);
-  await page.waitForFunction(() => !document.querySelector(".live-image-viewer__input")?.disabled);
-  await page.waitForTimeout(300);
-  assert.equal(fragen[3].gespraech_id, G);
+  // The KI asks the editor to run a command (tool operation befehl): it runs like a click, with the proposed values.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("tc-ki-oberflaeche", { detail: { aktion: "live_befehl", sitzung: "anders", befehl: "levels" } })));
+  await page.waitForTimeout(200);
+  assert.equal(posts.length, 0, "a request for another session is ignored");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("tc-ki-oberflaeche", { detail: {
+    aktion: "live_befehl", sitzung: "s1", befehl: "levels", werte: { type: "levels", params: { black: 0.03, gamma: 0.9 } } } })));
+  for (let i = 0; i < 100 && posts.length < 1; i += 1) await page.waitForTimeout(50);
+  assert.deepEqual(posts[0].operation, { type: "levels", params: { black: 0.03, white: 1, gamma: 0.9 } });
+  assert.equal(posts[0].suggest, undefined, "the proposed values stand");
+  assert.equal(posts[0].session_id, "s1");
+  await page.waitForTimeout(200);
 
   // The applied steps are listed; each is a place for the pointing tool, which works above the editor.
   liste.push({ type: "brightness", params: { midtones: 0.1 } }, { type: "contrast", params: { amount: 0.1 } });
@@ -208,16 +166,6 @@ try {
   assert.equal(bezuege.at(-1).form, "live:s1:bild");
   await page.click(".tc-ki-lokal [data-lokal-zu]");
   liste.length = 0;
-
-  // A conversation that no longer exists is forgotten.
-  gespraechDa = false;
-  await page.evaluate(async () => {
-    await window.__viewer.doClose();
-    const m = await import('/ui/js/components/live-image-viewer.js');
-    window.__viewer = m.createLiveImageViewer('run1', '', () => {});
-    await window.__viewer.open();
-  });
-  await page.waitForFunction(() => !(JSON.parse(localStorage.getItem("gui3.live-editor-ki") || "{}").run1));
 
   assert.deepEqual(errors, []);
   console.log("live-editor-ki page: ok");

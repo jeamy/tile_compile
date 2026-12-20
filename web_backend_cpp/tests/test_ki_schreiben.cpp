@@ -357,6 +357,9 @@ int laeufe(char** argv) {
         expect_equal(zustand_schritte(harness, sitzung), 0L, "undone");
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "redo"}})), "OK", "redo");
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", "gibt-es-nicht"}, {"operation", "undo"}})), "SESSION_NOT_FOUND", "unknown session");
+        expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "setzen"}, {"werte", {{"type", "levels"}, {"params", {{"black", 0.03}, {"white", 1.0}, {"gamma", 0.9}}}}}})), "OK", "black point and gamma are the levels operation");
+        expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "undo"}})), "OK", "levels step taken back");
+        expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "befehl"}, {"befehl", "levels"}, {"werte", {{"type", "levels"}, {"params", {{"black", 2}}}}}})), "INVALID_ARGUMENTS", "dialog values are checked");
         // befehl: Die Oberflaeche fuehrt einen Befehl ihrer Liste aus. Eine unbekannte Kennung ist ein Fehler; ueber MCP gibt es ihn nicht.
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "befehl"}, {"befehl", "gibt-es-nicht"}})), "INVALID_ARGUMENTS", "unknown command");
         {

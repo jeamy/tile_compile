@@ -396,7 +396,7 @@ Der Bericht enthält:
 
 Den **Live Editor** im Bereich **Letztes Bild** des Run Monitors öffnen oder auf die Bild-Preview klicken. Der Editor erzeugt und aktualisiert eine getrennte Arbeitsdatei `live_edit.fits`; das Quell-FITS bleibt unverändert.
 
-Er bietet deterministische Bildoperationen, Live-Previews für Parameter, **Anwenden**/**Abbrechen**, Undo/Redo, Wiederholen, Vorher/Aktuell-Vergleich, PNG-/FITS-Export und einen Chat für Freitext. Der vollständige Ablauf, die Speicherung, unterstützte Operationen und die Rolle der KI stehen im [Live-Image-Editor-Handbuch](guides/live_image_editor_de.md).
+Er bietet deterministische Bildoperationen, Live-Previews für Parameter, **Anwenden**/**Abbrechen**, Undo/Redo, Wiederholen, Vorher/Aktuell-Vergleich, PNG-/FITS-Export und daneben die Spalte des KI-Chats. Der vollständige Ablauf, die Speicherung, unterstützte Operationen und die Rolle der KI stehen im [Live-Image-Editor-Handbuch](guides/live_image_editor_de.md).
 
 ---
 

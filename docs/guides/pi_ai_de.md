@@ -24,8 +24,8 @@ zusammen, was es gibt.
 - **MCP-Server:** `http://127.0.0.1:8080/mcp` für einen eigenen KI-Client auf demselben Rechner,
   dazu die stdio-Brücke `tile_compile_mcp`. Ein MCP-Client bekommt dieselben Werkzeuge wie das
   Chatfenster.
-- **Live Image Editor:** Freitext geht an die KI, wenn sie nicht ausgeschaltet und ein Modell nutzbar
-  ist (im Modus lesen schlägt sie nur vor); sonst deutet ihn der eingebaute Textparser. Siehe
+- **Live Image Editor:** Er hat kein eigenes Eingabefeld; Fragen und Aufträge gehen in das Chatfenster
+  (im Modus lesen schlägt die KI nur vor, im Modus schreiben bearbeitet sie die Sitzung). Siehe
   [Live Image Editor](live_image_editor_de.md#verwendung-der-ki).
 
 ## Keys

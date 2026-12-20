@@ -1,6 +1,5 @@
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
-import { kannLiveEditor, neueAntwort, stelleFrage, zeigeGespeichert } from "../ki/strom.js";
 import { umschalteZeigen, zeigenMoeglich } from "../ki/zeigen.js";
 import { t } from "../i18n/i18n.js";
 
@@ -236,35 +235,6 @@ function warningText(warning) {
   const match = text.match(/^invalid_operation:\s*(.*)$/s);
   if (match) return t("liveImage.warning.invalidOperation", "Operation rejected: {detail}", { detail: match[1] });
   return text;
-}
-
-// Which KI conversation belongs to a run's editor, kept in this browser so the model's answers
-// are there again when the editor is reopened. The conversation itself lives in the backend.
-const KI_GESPRAECHE_KEY = "gui3.live-editor-ki";
-
-function liesKiGespraeche() {
-  try {
-    const roh = JSON.parse(globalThis.localStorage?.getItem(KI_GESPRAECHE_KEY) || "{}");
-    return roh && typeof roh === "object" && !Array.isArray(roh) ? roh : {};
-  } catch { return {}; }
-}
-
-export function merkeKiGespraech(runId, gespraechId) {
-  if (!runId) return;
-  try {
-    const alle = liesKiGespraeche();
-    delete alle[runId];
-    if (gespraechId) alle[runId] = gespraechId;
-    // The newest 50 runs are enough; object keys keep insertion order.
-    const namen = Object.keys(alle);
-    for (const name of namen.slice(0, Math.max(0, namen.length - 50))) delete alle[name];
-    globalThis.localStorage?.setItem(KI_GESPRAECHE_KEY, JSON.stringify(alle));
-  } catch { /* without storage the conversation is simply not restored */ }
-}
-
-export function gemerktesKiGespraech(runId) {
-  const id = liesKiGespraeche()[runId];
-  return typeof id === "string" ? id : "";
 }
 
 export function createLiveImageViewer(runId, runDir, onClose) {
@@ -685,7 +655,6 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   presetSaveActions.append(presetSaveBtn, presetSaveAsBtn);
   presetControls.append(presetSelect, presetSaveActions);
   presetRow.append(presetControls, presetApplyBtn);
-  chatPanel.appendChild(presetRow);
 
   // Help box
   const helpBox = document.createElement("div");
@@ -702,35 +671,8 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   commandsList.className = "live-image-viewer__steps-list";
   commandsEl.append(commandsSummary, commandsList);
   chatPanel.appendChild(commandsEl);
+  chatPanel.appendChild(presetRow);   // presets below the commands
 
-  // Chat input
-  const inputRow = document.createElement("div");
-  inputRow.className = "live-image-viewer__input-row";
-
-  const chatInput = document.createElement("input");
-  chatInput.type = "text";
-  chatInput.className = "live-image-viewer__input";
-  chatInput.placeholder = t("liveImage.chatPlaceholder", "Type a message...");
-  chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && chatInput.value.trim()) {
-      sendChat(chatInput.value.trim());
-      chatInput.value = "";
-    }
-  });
-
-  const sendBtn = document.createElement("button");
-  sendBtn.className = "live-image-viewer__send-btn";
-  sendBtn.textContent = t("liveImage.send", "Send");
-  sendBtn.addEventListener("click", () => {
-    if (chatInput.value.trim()) {
-      sendChat(chatInput.value.trim());
-      chatInput.value = "";
-    }
-  });
-
-  inputRow.appendChild(chatInput);
-  inputRow.appendChild(sendBtn);
-  chatPanel.appendChild(inputRow);
 
   // Export buttons
   const exportRow = document.createElement("div");
@@ -762,17 +704,17 @@ export function createLiveImageViewer(runId, runDir, onClose) {
 
   // The KI asks the editor to run one of its commands (tool tc_live_editor, operation befehl):
   // it runs like a click, after the answer that asked for it has ended.
-  let pendingCommand = "";
+  let pendingCommand = null;   // {id, werte}
   function runPendingCommand() {
     if (!pendingCommand || state.isLoading || !state.sessionId) return;
-    const id = pendingCommand;
-    pendingCommand = "";
-    runCommand(id);
+    const { id, werte } = pendingCommand;
+    pendingCommand = null;
+    runCommand(id, werte);
   }
   function onKiOberflaeche(e) {
     const auftrag = e.detail || {};
     if (auftrag.aktion !== "live_befehl" || auftrag.sitzung !== state.sessionId) return;
-    pendingCommand = String(auftrag.befehl || "");
+    pendingCommand = { id: String(auftrag.befehl || ""), werte: auftrag.werte && typeof auftrag.werte === "object" ? auftrag.werte : null };
     runPendingCommand();
   }
   window.addEventListener("tc-ki-oberflaeche", onKiOberflaeche, { signal: windowListeners.signal });
@@ -791,7 +733,8 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     runPendingCommand();
   }, { signal: windowListeners.signal });
 
-  function runCommand(id) {
+  // `werte` ({type, params}, from the KI): the command's dialog opens with these values instead of its defaults.
+  function runCommand(id, werte = null) {
     const command = PRESET_COMMANDS.find((item) => item.id === id && item.phase <= FEATURE_PHASE);
     if (command) {
       helpBox.textContent = t(command.help, command.help);
@@ -805,7 +748,12 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     } else if (command.action === "reset") {
       doReset();
     } else if (command.operation) {
-      sendStructured(presetChatRequest(command, state.sessionId, t, uiLocale()), command.label);
+      const request = presetChatRequest(command, state.sessionId, t, uiLocale());
+      if (werte && werte.type === command.operation.type && werte.params && typeof werte.params === "object") {
+        request.operation = { type: werte.type, params: { ...command.operation.params, ...werte.params } };
+        delete request.suggest;   // the proposed values stand, no image-derived ones
+      }
+      sendStructured(request, command.label);
     }
   }
 
@@ -1275,7 +1223,6 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
-      await restoreKiGespraech();
 
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       await loadPresets();
@@ -1283,20 +1230,6 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       reportError(err);
     } finally {
       setLoading(false);
-    }
-  }
-
-  // The KI conversation of this run's editor, shown below the session's own history.
-  async function restoreKiGespraech() {
-    const id = gemerktesKiGespraech(runId);
-    state.kiGespraechId = "";
-    if (!id) return;
-    try {
-      const gespraech = await api.get(`/api/ki/gespraeche/${encodeURIComponent(id)}`);
-      zeigeGespeichert(chatHistoryEl, gespraech);
-      state.kiGespraechId = id;
-    } catch {
-      merkeKiGespraech(runId, "");   // deleted, expired, or the KI is off
     }
   }
 
@@ -1346,49 +1279,6 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateRepeatControl(false);
     } catch (err) { cancelOperation(); reportError(err); }
     finally { setLoading(false); }
-  }
-
-  // Free text goes to the built-in KI when it is on and has a usable model (/ws/ki, area
-  // live_editor): in mode "schreiben" it edits through its tool, in mode "lesen" it only
-  // proposes in text. Without a usable model the backend's text parser reads it.
-  async function sendChat(msg) {
-    if (!state.sessionId || state.isLoading) return;
-    let einstellungen = null;
-    try { einstellungen = await api.get("/api/ki/einstellungen"); } catch { /* text parser */ }
-    if (state.isLoading) return;
-    if (kannLiveEditor(einstellungen)) { askKi(msg); return; }
-    const locale = uiLocale();
-    await postChat({ session_id: state.sessionId, message: msg, ...(locale ? { locale } : {}) }, msg);
-  }
-
-  // The KI works on the session through its tool tc_live_editor; when it is done the
-  // viewer reloads image and undo state. One conversation per opened viewer.
-  function askKi(msg) {
-    const sessionId = state.sessionId;
-    const beforeSrc = beginOperation();
-    addChatBubble("user", msg);
-    setLoading(true);
-    updateAdjustControls(false, "", 0);
-    updateRepeatControl(false);
-    stelleFrage({
-      text: msg,
-      gespraechId: state.kiGespraechId || "",
-      bereich: "live_editor",
-      sitzung: sessionId,
-      antwort: neueAntwort(chatHistoryEl),
-      onGespraech: (id) => { state.kiGespraechId = id; merkeKiGespraech(runId, id); },
-      onFertig: async () => {
-        try {
-          if (state.sessionId !== sessionId) return;
-          const resp = await api.get(`${API_ENDPOINTS.pi.liveImageChat.state}?session_id=${encodeURIComponent(sessionId)}&image=1`);
-          if (state.sessionId !== sessionId) return;
-          const changed = resp.image_base64 && `data:image/jpeg;base64,${resp.image_base64}` !== beforeSrc;
-          if (changed) commitOperation(resp.image_base64, beforeSrc); else cancelOperation();
-          updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
-        } catch (err) { cancelOperation(); reportError(err); }
-        finally { setLoading(false); runPendingCommand(); }
-      },
-    });
   }
 
   // A GUI command: a structured operation, the same with and without a model.
@@ -1948,5 +1838,5 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     if (typeof onClose === "function") onClose();
   }
 
-  return { open, sendChat, doUndo, doRedo, doReset, doClose };
+  return { open, doUndo, doRedo, doReset, doClose };
 }

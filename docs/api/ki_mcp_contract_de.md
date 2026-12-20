@@ -430,7 +430,7 @@ mit `ab` und `anzahl` geblättert.
 | `tc_lauf_starten` | vorschau | `ki`, `mcp` | `name`, **`eingabe_ordner[]`**, `muster`, `farbmodus` (`OSC`, `MONO`), `yaml`, dazu die Felder aus 6.3 | `lauf`, `run_uid`, `job_id`, `herkunft_vermerkt` | `/api/runs/start` |
 | `tc_lauf_fortsetzen` | vorschau | `ki`, `mcp` | **`lauf`**, **`ab_phase`**, `config_revision`, `yaml`, dazu 6.3 | `lauf`, `ab_phase`, `job_id`, `herkunft_vermerkt` | `/api/runs/<id>/resume` |
 | `tc_lauf_stoppen` | vorschau | `ki`, `mcp` | **`lauf`**, dazu 6.3 | `lauf`, `gestoppt`, `beendete_jobs`, `herkunft_vermerkt` | `/api/runs/<id>/stop` |
-| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `zustand`, `befehl`, `export`), `werte` (bei `setzen`: `{type, params}`), `befehl` (bei `befehl`, nur Weg `ki`: die Kennung eines Befehls der Befehlsliste des Editors; der Editor führt ihn nach der Antwort aus wie ein Klick und öffnet so auch dessen Dialog, das Ereignis `werkzeug_ergebnis` trägt dazu `oberflaeche: {aktion: "live_befehl", sitzung, befehl}`), `ziel` (bei `export`: `png` oder `fits`), dazu 6.3 bei `export` | neuer Zustand ohne Bilddaten bzw. `pfad`, `format` | `live-image-chat/*` |
+| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `zustand`, `befehl`, `export`), `werte` (bei `setzen`: `{type, params}`), `befehl` (bei `befehl`, nur Weg `ki`: die Kennung eines Befehls der Befehlsliste des Editors; der Editor führt ihn nach der Antwort aus wie ein Klick und öffnet so auch dessen Dialog, mit `werte` öffnet der Dialog mit diesen geprüften Werten, das Ereignis `werkzeug_ergebnis` trägt dazu `oberflaeche: {aktion: "live_befehl", sitzung, befehl}`), `ziel` (bei `export`: `png` oder `fits`), dazu 6.3 bei `export` | neuer Zustand ohne Bilddaten bzw. `pfad`, `format` | `live-image-chat/*` |
 
 - `tc_config_vorschlag` nimmt nur `pfad`/`wert`-Paare. Die Aktionsarten
   `config.patch`, `config.diff.preview`, `preview.*.plan` und
@@ -462,20 +462,16 @@ mit `ab` und `anzahl` geblättert.
   - Im Bereich `live_editor` (Feld `bereich` der `frage`, dazu `sitzung`)
     bekommt das Modell nur `tc_live_editor` angeboten; ein anderer Aufruf
     ergibt `UNKNOWN_TOOL`.
-  - Stand M5: Der Freitext des Live Editors geht an `/ws/ki` mit
-    `bereich: live_editor` und `sitzung`, wenn der geltende Modus nicht
-    `aus` ist und das gewählte Angebot nutzbar ist. Im Modus `lesen` bekommt
-    das Modell `tc_live_editor` nicht angeboten (es ist ein Schreibwerkzeug)
-    und eine Notiz des Programms, Operationen nur als Text vorzuschlagen.
-    Ein geöffneter Editor führt ein Gespräch; die Antwort steht in seinem
-    Verlauf. Die Oberfläche merkt sich die Kennung des Gesprächs je Lauf im
-    Browser (`localStorage`, `gui3.live-editor-ki`) und zeigt es beim
-    erneuten Öffnen wieder. Nach `fertig` lädt er Bild und
-    Undo-Stand der Sitzung neu: `GET /api/pi/live-image-chat/state` liefert
-    mit `image=1` zusätzlich `image_base64` und `image_mime`. In jedem
-    anderen Fall (Modus `aus` oder kein nutzbares Angebot) geht der
-    Freitext wie bisher an `POST /api/pi/live-image-chat`; dort deutet ihn nur noch der Textparser
-    des Programms (`mode: local_fallback`), kein Modell. Der Editor
+  - Stand 20.12.: Der Editor hat kein eigenes Eingabefeld mehr; Fragen
+    gehen in das Chatfenster (Abschnitt 5.5), das neben dem Editor steht.
+    Ist der Editor offen, legt das Chatfenster für eine Frage ohne anderen
+    Bezug den Bezug `live:<session>:bild` an; dessen Text nennt dem Modell
+    die Sitzung. Nach `fertig` lädt der Editor Bild und Undo-Stand neu:
+    `GET /api/pi/live-image-chat/state` liefert mit `image=1` zusätzlich
+    `image_base64` und `image_mime`. Der Bereich `live_editor` bleibt im
+    Protokoll, die Oberfläche benutzt ihn nicht mehr; ebenso deutet
+    `POST /api/pi/live-image-chat` Freitext weiter mit dem Textparser, die
+    Oberfläche schickt dorthin nur noch strukturierte Befehle. Der Editor
     zeigt die angewendeten Schritte als Liste; jeder Eintrag trägt den
     Bezug `live:<session>:<index>` (Abschnitt 7).
 

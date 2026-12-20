@@ -383,7 +383,7 @@ The report includes:
 
 Open the **Live Editor** from the **Latest image** panel in Run Monitor, or click the image preview. The editor creates and updates a separate `live_edit.fits` working file, so the source FITS remains unchanged.
 
-It provides deterministic image operations, live parameter previews, **Apply**/**Cancel**, undo/redo, repeat, before/current comparison, PNG/FITS export, and a chat for free text. See the full [Live Image Editor guide](guides/live_image_editor_en.md) for the workflow, storage behavior, supported operations, and the role of the AI.
+It provides deterministic image operations, live parameter previews, **Apply**/**Cancel**, undo/redo, repeat, before/current comparison, PNG/FITS export, and the AI chat column beside it. See the full [Live Image Editor guide](guides/live_image_editor_en.md) for the workflow, storage behavior, supported operations, and the role of the AI.
 
 ---
 

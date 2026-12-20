@@ -13,6 +13,7 @@
 #include "services/ki/ki_ereignis_speicher.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
+#include "services/pi/pi_image_ops.hpp"
 #include "services/pi/pi_preview_store.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 #include "services/werkzeuge/werkzeug_bau.hpp"
@@ -765,7 +766,16 @@ WerkzeugErgebnis tc_live_editor(const WerkzeugKontext& k, const json& eingabe) {
         const auto zustand = rufe_route(*k.app, "GET", "/api/pi/live-image-chat/state", {{"session_id", sitzung}});
         if (zustand.status != 200) return WerkzeugErgebnis::fehler("SESSION_NOT_FOUND", "Diese Live-Editor-Sitzung gibt es nicht mehr.");
         WerkzeugErgebnis out;
-        out.ergebnis = {{"oberflaeche", {{"aktion", "live_befehl"}, {"sitzung", sitzung}, {"befehl", befehl}}},
+        json auftrag = {{"aktion", "live_befehl"}, {"sitzung", sitzung}, {"befehl", befehl}};
+        if (eingabe.contains("werte") && eingabe["werte"].is_object() && eingabe["werte"].contains("type")) {
+            // Werte, mit denen der Dialog oeffnet: dieselbe Pruefung wie beim Anwenden.
+            const json op = {{"type", eingabe["werte"]["type"]}, {"params", eingabe["werte"].value("params", json::object())}};
+            const json pruefung = tile_compile::pi::validate_op(op);
+            if (!pruefung.empty())
+                return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: 'werte' passt nicht: " + pruefung.value("error", std::string("ungültige Operation")));
+            auftrag["werte"] = op;
+        }
+        out.ergebnis = {{"oberflaeche", auftrag},
                         {"hinweis", "Der Live Editor führt den Befehl nach dieser Antwort aus, wie ein Klick in seiner Befehlsliste. Ein Befehl mit "
                                     "Dialog (etwa blackLevel, levels, colorBalance, curves, crop) öffnet seinen Dialog mit Live-Vorschau; die "
                                     "Person stellt ein und klickt Anwenden. Das Ergebnis siehst du erst mit zustand in einer späteren Runde."}};
@@ -878,18 +888,28 @@ std::vector<Werkzeug> schreibwerkzeuge() {
                   objekt_schema(mit_bestaetigung({{"lauf", text_feld("Lauf-Kennung", 300)}}), json::array({"lauf"})),
                   [](const WerkzeugKontext& k, const json& e) { return mit_vorschau(k, "tc_lauf_stoppen", e); }),
         schreiben("tc_live_editor", "vorschau", {"ki", "mcp"},
-                  "Bearbeitet das Bild einer offenen Live-Editor-Sitzung. setzen wendet eine Operation an ({type, params}; etwa brightness mit "
-                  "midtones, shadows, highlights von -1 bis 1, contrast oder saturation mit amount von -1 bis 1, invert ohne Parameter; "
-                  "fehlt ein Parameter, nennt ihn der Fehler), undo und redo "
-                  "nehmen einen Schritt zurück oder wieder vor, zustand liest die Schritte; das wirkt sofort und lässt sich zurücknehmen. "
-                  "befehl (nur eingebaute KI) lässt den Editor einen Befehl seiner Befehlsliste ausführen wie ein Klick und öffnet so auch "
-                  "dessen Dialog mit Live-Vorschau, wenn die Person selbst einstellen will; Feld befehl ist die Kennung des Befehls. "
+                  "Bearbeitet das Bild einer offenen Live-Editor-Sitzung. setzen wendet eine Operation an ({type, params}, alle genannten "
+                  "Parameter sind nötig): brightness {midtones, shadows, highlights je -1..1}; contrast, saturation, vibrance, "
+                  "color_temperature {amount -1..1}; levels {black 0..1, white 0..1, gamma 0.1..5, black < white} für Schwarzpunkt/Schwarzwert, "
+                  "Weißpunkt und Gamma (Gamma < 1 hellt die Mitteltöne auf, > 1 dunkelt sie ab); curves {points: 2 bis 32 Paare [x, y] in 0..1}; "
+                  "shadow_recovery, highlight_recovery {strength 0..1}; color_balance {red, green, blue je -1..1}; local_contrast {strength 0..1, "
+                  "radius 0.5..10}; sharpen {amount 0..1, radius 0.5..5}; denoise {strength 0..1, luminance true|false}; chroma_denoise "
+                  "{strength 0..1, protect 0..1}; bilateral {d 3..15 ganzzahlig, sigma_color 10..150, sigma_space 10..150}; rmgreen {strength 0..1}; "
+                  "unpurple, star_desaturation, dehaze {amount 0..1}; fixbanding {amount 0..1, sigma 0.5..5}; crop {x, y, w, h in Pixeln}; "
+                  "invert {}. Nennt die Person einen Wert (etwa „Schwarzpunkt 0,03, Gamma 0,9“), ist das ein Auftrag: die passende Operation "
+                  "wählen und setzen, nicht zurückfragen. undo und redo nehmen einen Schritt zurück oder wieder vor, zustand liest die "
+                  "Schritte; das wirkt sofort und lässt sich zurücknehmen. "
+                  "befehl (nur eingebaute KI) lässt den Editor einen Befehl seiner Befehlsliste ausführen wie ein Klick; so öffnest du auf "
+                  "Wunsch („öffne den Dialog“, „zeig mir den Regler“) den Dialog mit Live-Vorschau, in dem die Person selbst einstellt und "
+                  "Anwenden klickt: blackLevel und levels (Schwarzpunkt, Weißpunkt, Gamma), shadowRecovery, highlightRecovery, colorBalance, "
+                  "localContrast, chromaDenoise, curves, crop. Mit werte ({type, params}) öffnet der Dialog mit diesen Werten statt mit seinen "
+                  "Vorgaben. Die übrigen Befehle wirken sofort wie ihr Klick. "
                   "export schreibt eine Datei (ziel: png oder fits) in den Ordner outputs des Laufs und braucht die Bestätigung der Person "
                   "(Karte, über MCP REVIEW_REQUIRED und ein zweiter Aufruf).",
                   objekt_schema(mit_bestaetigung({{"sitzung", text_feld("Kennung der Live-Editor-Sitzung", 200)},
                                                   {"operation", wahl_feld("Was geschehen soll", {"setzen", "undo", "redo", "zustand", "befehl", "export"})},
                                                   {"befehl", text_feld(std::string("Bei befehl: die Kennung, eine von: ") + kLiveBefehle, 40)},
-                                                  {"werte", {{"type", "object"}, {"description", "Bei setzen: die Operation als {type, params}"}}},
+                                                  {"werte", {{"type", "object"}, {"description", "Bei setzen: die Operation als {type, params}. Bei befehl (freiwillig): die Werte, mit denen der Dialog öffnet"}}},
                                                   {"ziel", wahl_feld("Bei export: das Dateiformat", {"png", "fits"})}}),
                                 json::array({"sitzung", "operation"})),
                   tc_live_editor),

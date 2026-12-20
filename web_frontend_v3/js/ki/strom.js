@@ -231,15 +231,6 @@ export function angebotNutzbar(einstellungen) {
 }
 
 /**
- * Ob der Freitext des Live Editors an das Modell geht: Die KI ist nicht aus und das gewählte
- * Angebot ist nutzbar. Im Modus `lesen` bekommt das Modell das Werkzeug des Editors nicht und
- * schlägt Operationen nur als Text vor; ohne nutzbares Angebot deutet der Textparser.
- */
-export function kannLiveEditor(einstellungen) {
-  return Boolean(einstellungen) && einstellungen.modus_wirksam !== "aus" && angebotNutzbar(einstellungen);
-}
-
-/**
  * Stellt eine Frage auf einer eigenen Verbindung. `bereich: "live_editor"` mit `sitzung`
  * beschränkt das Modell auf das Werkzeug des Live Editors (Vertrag 4.5). Die Nachrichten gehen an `antwort`
  * (von `neueAntwort`). `onGespraech(id)` meldet die Kennung, `onFertig(grund)` das Ende,
