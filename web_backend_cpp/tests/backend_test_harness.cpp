@@ -71,6 +71,9 @@ HttpResponse http_request(const std::string& method,
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response_body);
+    std::string response_headers;
+    curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, curl_write);
+    curl_easy_setopt(curl, CURLOPT_HEADERDATA, &response_headers);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     // Send dot segments as written, so traversal tests reach the server.
     curl_easy_setopt(curl, CURLOPT_PATH_AS_IS, 1L);
@@ -89,6 +92,9 @@ HttpResponse http_request(const std::string& method,
                 headers = curl_slist_append(headers, "Content-Type: application/json");
             curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
         }
+    } else if (method != "GET" && method != "PATCH") {
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str());
+        if (body.has_value()) curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body->c_str());
     } else if (method == "PATCH") {
         curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PATCH");
         if (body.has_value()) {
@@ -107,7 +113,7 @@ HttpResponse http_request(const std::string& method,
     if (rc != CURLE_OK) {
         throw TestFailure(std::string("HTTP request failed: ") + curl_easy_strerror(rc));
     }
-    return {status_code, response_body};
+    return {status_code, response_body, response_headers};
 }
 
 fs::path make_temp_dir() {
@@ -181,6 +187,13 @@ void BackendHarness::start() {
         // Not the checkout's .allowed_roots: its grants (possibly "/") would
         // widen every path check, and grant-root calls would append to it.
         setenv("TILE_COMPILE_ALLOWED_ROOTS_FILE", (_runtime_dir / "allowed_roots").c_str(), 1);
+        // Not the user's own KI settings (mode, later keys): a test must not depend on them.
+        setenv("TILE_COMPILE_KI_CONFIG_DIR", (_runtime_dir / "ki_config").c_str(), 1);
+        unsetenv("TILE_COMPILE_KI_MODUS");
+        unsetenv("TILE_COMPILE_MCP_TOKEN");
+        unsetenv("TILE_COMPILE_KI_CONTAINER");
+        unsetenv("TILE_COMPILE_PUBLIC_PORT");
+        unsetenv("TILE_COMPILE_DOCKER_BIND");
         for (const auto& [k, v] : _env_overrides) {
             setenv(k.c_str(), v.c_str(), 1);
         }
@@ -242,6 +255,12 @@ HttpResponse BackendHarness::post(const std::string& path, const nlohmann::json&
 HttpResponse BackendHarness::post_raw(const std::string& path, const std::string& body,
                                       const std::vector<std::string>& headers) const {
     return http_request("POST", base_url() + path, body, headers);
+}
+
+HttpResponse BackendHarness::request(const std::string& method, const std::string& path,
+                                     const std::optional<std::string>& body,
+                                     const std::vector<std::string>& headers) const {
+    return http_request(method, base_url() + path, body, headers);
 }
 
 HttpResponse BackendHarness::get_with_headers(const std::string& path,

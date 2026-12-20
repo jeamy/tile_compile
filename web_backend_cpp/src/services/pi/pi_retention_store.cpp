@@ -230,6 +230,7 @@ void reconcile_deletions(const std::shared_ptr<PiDatabase>& db,
             db->execute("DELETE FROM decision_reasons WHERE decision_id IN (SELECT decision_id FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':')", {uid, uid, uid});
             db->execute("DELETE FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':'", {uid, uid, uid});
             db->execute("DELETE FROM assistant_thread_events WHERE run_uid = ?", {uid});
+            db->execute("DELETE FROM ki_werkzeug_ereignisse WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM run_learning_previews WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM run_learning_state WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM run_learning_snapshots WHERE run_uid = ?", {uid});
@@ -262,7 +263,8 @@ void reconcile_deletions(const std::shared_ptr<PiDatabase>& db,
                     db->execute("DELETE FROM assistant_thread_events"); db->execute("DELETE FROM run_learning_previews");
                     db->execute("DELETE FROM run_learning_state"); db->execute("DELETE FROM run_learning_snapshots");
                     db->execute("DELETE FROM run_aliases"); db->execute("DELETE FROM run_index");
-                } else if (category != "conversations") throw std::runtime_error("unknown PI-reset tombstone category");
+                } else if (category == "ki_ereignisse") db->execute("DELETE FROM ki_werkzeug_ereignisse");
+                else if (category != "conversations") throw std::runtime_error("unknown PI-reset tombstone category");
             }
             db->execute("INSERT OR IGNORE INTO retention_deletion_journal(operation_id, context_uid, operation, created_at, categories) VALUES(?, 'all', 'pi_reset', ?, ?)",
                         {operation_id, entry.value("created_at", iso_utc(0)), categories.dump()});
@@ -675,6 +677,7 @@ nlohmann::json PiRetentionStore::forget_run(const std::string& uid, bool confirm
         "DELETE FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':'",
         {uid, uid, uid});
     const int deleted_events = _db->execute("DELETE FROM assistant_thread_events WHERE run_uid = ?", {uid});
+    _db->execute("DELETE FROM ki_werkzeug_ereignisse WHERE run_uid = ?", {uid});
     _db->execute("DELETE FROM run_learning_previews WHERE run_uid = ?", {uid});
     _db->execute("DELETE FROM run_learning_state WHERE run_uid = ?", {uid});
     const int deleted_snapshots = _db->execute("DELETE FROM run_learning_snapshots WHERE run_uid = ?", {uid});
@@ -699,7 +702,7 @@ nlohmann::json PiRetentionStore::reset(const std::vector<std::string>& categorie
     if (!confirmed) throw std::invalid_argument("confirmed=true is required for PI reset");
     if (now < 0) throw std::invalid_argument("reset time must be non-negative");
     static const std::set<std::string> allowed = {
-        "memories", "jev", "decision_records", "previews", "conversations", "run_learning"};
+        "memories", "jev", "decision_records", "previews", "conversations", "run_learning", "ki_ereignisse"};
     const std::set<std::string> selected(categories.begin(), categories.end());
     if (selected.empty()) throw std::invalid_argument("at least one data category must be selected");
     for (const auto& category : selected) {
@@ -728,6 +731,7 @@ nlohmann::json PiRetentionStore::reset(const std::vector<std::string>& categorie
         deleted_rows += _db->execute("DELETE FROM jev_documents");
     }
     if (selected.count("previews")) deleted_rows += _db->execute("DELETE FROM action_previews");
+    if (selected.count("ki_ereignisse")) deleted_rows += _db->execute("DELETE FROM ki_werkzeug_ereignisse");
     if (selected.count("run_learning")) {
         deleted_rows += _db->execute("DELETE FROM assistant_thread_events");
         deleted_rows += _db->execute("DELETE FROM run_learning_previews");

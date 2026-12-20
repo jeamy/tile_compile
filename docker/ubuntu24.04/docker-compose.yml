@@ -19,12 +19,19 @@ services:
       dockerfile: docker/ubuntu24.04/Dockerfile
     container_name: tile-compile-web-backend
     ports:
-      - "${HOST_PORT:-8080}:8080"
+      # Published on the host's loopback only: the backend has no login. For access from the
+      # LAN set TILE_COMPILE_DOCKER_BIND=0.0.0.0 in .env; the built-in KI and /mcp are then off.
+      - "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}:${HOST_PORT:-8080}:8080"
     volumes:
       - "${INPUT_DIR:-./tmp/docker-input}:/data/input"
       - "${RUNS_DIR:-./tmp/docker-runs}:/data/runs"
       - "${ASTAP_DATA_DIR:-./tmp/docker-astap}:/data/astap"
       - "${SIRIL_CATALOG_DIR:-./tmp/docker-siril}:/data/siril"
+      # Settings, keys and conversations of the KI survive `docker rm` here.
+      - "${KI_DIR:-./tmp/docker-ki}:/data/ki"
+    extra_hosts:
+      # A model server on the host (Ollama, LM Studio) is reachable under this name.
+      - "host.docker.internal:host-gateway"
     env_file:
       - path: ../../.env
         required: false
@@ -44,4 +51,12 @@ services:
       TILE_COMPILE_CLI: /opt/tile_compile/tile_compile_cpp/build/tile_compile_cli
       TILE_COMPILE_RUNNER: /opt/tile_compile/tile_compile_cpp/build/tile_compile_runner
       TILE_COMPILE_AI_AGENT_AUTOSTART: "${TILE_COMPILE_AI_AGENT_AUTOSTART:-1}"
+      # KI and /mcp in the container (docs/api/ki_mcp_contract_de.md, section 8). The backend
+      # enables them only when the port is published on 127.0.0.1 (it reads
+      # TILE_COMPILE_DOCKER_BIND) and TILE_COMPILE_MCP_TOKEN is set in .env.
+      TILE_COMPILE_KI_CONTAINER: "1"
+      TILE_COMPILE_DOCKER_BIND: "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
+      TILE_COMPILE_PUBLIC_PORT: "${HOST_PORT:-8080}"
+      TILE_COMPILE_KI_CONFIG_DIR: /data/ki/config
+      TILE_COMPILE_KI_DATA_DIR: /data/ki/data
 #    restart: unless-stopped

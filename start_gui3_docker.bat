@@ -24,6 +24,11 @@ if exist "%ENV_FILE%" (
 set "IMAGE_TAG=tile-compile-web-backend:ubuntu24.04"
 if not defined CONTAINER_NAME set "CONTAINER_NAME=tile-compile-web-backend"
 if not defined HOST_PORT set "HOST_PORT=8080"
+rem Host address the port is published on. 127.0.0.1 keeps the backend (no login) off
+rem the LAN and is the condition for the built-in KI and /mcp.
+if not defined TILE_COMPILE_DOCKER_BIND set "TILE_COMPILE_DOCKER_BIND=127.0.0.1"
+if not defined KI_DIR set "KI_DIR=%PROJECT_ROOT%\tmp\docker-ki"
+if not defined MCP_TOKEN_FILE set "MCP_TOKEN_FILE=%PROJECT_ROOT%\.tile_compile_mcp_token"
 if not defined INPUT_DIR set "INPUT_DIR=%PROJECT_ROOT%\tmp\docker-input"
 if not defined RUNS_DIR set "RUNS_DIR=%PROJECT_ROOT%\tmp\docker-runs"
 if not defined ASTAP_DATA_DIR set "ASTAP_DATA_DIR=%PROJECT_ROOT%\tmp\docker-astap"
@@ -36,6 +41,7 @@ if "%~1"=="" goto args_done
 if /i "%~1"=="--image-tag" ( set "IMAGE_TAG=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--name" ( set "CONTAINER_NAME=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--port" ( set "HOST_PORT=%~2" & shift & shift & goto parse_args )
+if /i "%~1"=="--bind" ( set "TILE_COMPILE_DOCKER_BIND=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--input-dir" ( set "INPUT_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--runs-dir" ( set "RUNS_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--env-file" ( set "ENV_FILE=%~2" & shift & shift & goto parse_args )
@@ -84,16 +90,37 @@ if "%NO_AGENT%"=="1" (
   echo [docker] PI AI sidecar disabled
 )
 
+rem KI and /mcp only when the port is published on the host's loopback
+rem (docs/api/ki_mcp_contract_de.md, section 8).
+set "KI_FLAGS="
+if "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" (
+  if not defined TILE_COMPILE_MCP_TOKEN (
+    if not exist "%MCP_TOKEN_FILE%" (
+      powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')" > "%MCP_TOKEN_FILE%"
+      echo [docker] MCP token written to %MCP_TOKEN_FILE%
+    )
+    set /p TILE_COMPILE_MCP_TOKEN=<"%MCP_TOKEN_FILE%"
+  )
+  if not exist "%KI_DIR%" mkdir "%KI_DIR%"
+  rem The token is passed by name: its value comes from the environment.
+  set "KI_FLAGS=-v "%KI_DIR%:/data/ki" --add-host=host.docker.internal:host-gateway -e TILE_COMPILE_KI_CONTAINER=1 -e TILE_COMPILE_PUBLIC_PORT=%HOST_PORT% -e TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config -e TILE_COMPILE_KI_DATA_DIR=/data/ki/data -e TILE_COMPILE_MCP_TOKEN"
+  echo [docker] KI and /mcp enabled ^(port published on 127.0.0.1 only^)
+) else (
+  echo [docker] Port published on %TILE_COMPILE_DOCKER_BIND%: built-in KI and /mcp are off
+)
+
 echo [docker] Starting %CONTAINER_NAME% on http://127.0.0.1:%HOST_PORT%/ui/
 docker run -d ^
   --name "%CONTAINER_NAME%" ^
-  -p "%HOST_PORT%:8080" ^
+  -p "%TILE_COMPILE_DOCKER_BIND%:%HOST_PORT%:8080" ^
   -v "%INPUT_DIR%:/data/input" ^
   -v "%RUNS_DIR%:/data/runs" ^
   -v "%ASTAP_DATA_DIR%:/data/astap" ^
   -v "%SIRIL_CATALOG_DIR%:/data/siril" ^
   !ENV_FILE_FLAGS! ^
   !AGENT_FLAGS! ^
+  !KI_FLAGS! ^
+  -e TILE_COMPILE_DOCKER_BIND="%TILE_COMPILE_DOCKER_BIND%" ^
   -e TILE_COMPILE_PROJECT_ROOT="/opt/tile_compile" ^
   -e TILE_COMPILE_HOST="0.0.0.0" ^
   -e TILE_COMPILE_PORT="8080" ^
@@ -127,6 +154,8 @@ echo Options:
 echo   --image-tag ^<tag^>        Docker image tag (default: %IMAGE_TAG%)
 echo   --name ^<name^>            Container name (default: %CONTAINER_NAME%)
 echo   --port ^<port^>            Host port mapped to container 8080 (default: %HOST_PORT%)
+echo   --bind ^<address^>         Host address the port is published on (default: 127.0.0.1);
+echo                            anything else switches the built-in KI and /mcp off
 echo   --input-dir ^<path^>       Host input data directory mount (default: %INPUT_DIR%)
 echo   --runs-dir ^<path^>        Host runs output directory mount (default: %RUNS_DIR%)
 echo   --env-file ^<path^>        Path to .env file with API keys (default: %ENV_FILE%)

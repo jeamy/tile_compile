@@ -11,6 +11,7 @@
 #include "routes/ws_routes.hpp"
 #include "routes/tools_routes.hpp"
 #include "routes/preprocessing_routes.hpp"
+#include "routes/mcp_routes.hpp"
 #include "tile_compile/core/build_info.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 #include "services/pi/pi_retention_store.hpp"
@@ -235,6 +236,10 @@ int main(int argc, char* argv[]) {
             .methods("GET"_method, "POST"_method, "PUT"_method,
                      "DELETE"_method, "OPTIONS"_method)
             .headers("Content-Type", "Authorization", "Accept");
+        // Kein CORS fuer die KI-Routen: Eine fremde Seite bekommt dort keine Freigabe
+        // (docs/api/ki_mcp_contract_de.md, Abschnitt 8).
+        cors.prefix("/mcp").ignore();
+        cors.prefix("/api/ki").ignore();
 
         register_system_routes(app, state);
         register_jobs_routes(app, state);
@@ -248,6 +253,7 @@ int main(int argc, char* argv[]) {
         register_ws_routes(app, state);
         register_tools_routes(app, state);
         register_preprocessing_routes(app, state);
+        tile_compile::routes::register_mcp_routes(app, state);
 
         auto read_ui_file = [&state](const fs::path& relative_path) -> std::optional<std::pair<fs::path, std::string>> {
             if (relative_path.is_absolute() || relative_path.has_root_name()) return std::nullopt;

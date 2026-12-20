@@ -872,6 +872,22 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - Die bestehenden Tests bleiben grün. Der rote Stand von `run_start_naming`
     (`JEV_PROPOSAL_STALE`) stammt aus einem früheren Lauf und wird vor M1
     neu geprüft.
+- **Stand 2026-12-20:** umgesetzt, 38 von 39 Backend-Tests grün.
+  - Abweichung von der Arbeit oben: Die Lesewerkzeuge ziehen keine Logik aus
+    den Routen-Lambdas heraus, sie rufen die Route im selben Prozess auf
+    (`app.handle_full`). Werkzeug und Route können so nicht auseinanderlaufen,
+    und die Routen bleiben unberührt. Die Felder der Ergebnisse stehen im
+    Vertrag, Abschnitt 4.4.
+  - `tc_kontext` meldet bis M3 `BEZUG_UNBEKANNT`.
+  - `run_start_naming` ist weiter rot und hängt nicht an M1: Der Test legt
+    einen Jev-Vorschlag mit `saved_revision_ids` an, setzt aber keine aktive
+    Config-Revision; `runs_routes.cpp` lehnt dann mit `JEV_PROPOSAL_STALE`
+    ab. Der Jev-Teil entfällt mit M5, der Test wird dort mit ihm bereinigt.
+  - Offen für M2: Die Keys aus `.env` erreichen das Backend im Container
+    noch nicht.
+  - Docker: Die Start-Skripte veröffentlichen den Port auf `127.0.0.1`;
+    für das LAN braucht es `--bind`, und dort ist die KI aus.
+    `start_gui3_docker.bat` ist unter Windows nicht gelaufen.
 
 ### M2: Anbieterschicht und Keys
 

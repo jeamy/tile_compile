@@ -196,6 +196,12 @@ set(BACKEND_SOURCES
     src/routes/ws_routes.cpp
     src/routes/tools_routes.cpp
     src/routes/preprocessing_routes.cpp
+    src/routes/mcp_routes.cpp
+    src/services/ki/ki_modus.cpp
+    src/services/ki/ki_ereignis_speicher.cpp
+    src/services/werkzeuge/werkzeug_register.cpp
+    src/services/werkzeuge/lesewerkzeuge.cpp
+    src/services/mcp/mcp_server.cpp
     src/services/run_inspector.cpp
     src/services/report_generator.cpp
     src/services/scan_summary.cpp
@@ -407,6 +413,13 @@ if(BUILD_TESTS)
 
     add_backend_cpp_test(web_backend_cpp_contract tests/test_backend_contract.cpp)
     add_backend_cpp_test(web_backend_cpp_tools_jobs tests/test_tools_api_jobs.cpp)
+    add_backend_cpp_test(web_backend_cpp_mcp_protokoll tests/test_mcp_protokoll.cpp)
+    add_backend_cpp_test(web_backend_cpp_mcp_grenze tests/test_mcp_grenze.cpp)
+    add_backend_cpp_test(web_backend_cpp_werkzeuge_lesen tests/test_werkzeuge_lesen.cpp)
+    if(UNIX)
+        add_test(NAME web_backend_cpp_docker_start_ki
+                 COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/test_docker_start_ki.sh)
+    endif()
     add_backend_cpp_test(web_backend_cpp_ai_routes tests/test_ai_routes.cpp)
     target_sources(web_backend_cpp_ai_routes PRIVATE
         src/backend_runtime.cpp

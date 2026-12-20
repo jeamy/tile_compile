@@ -11,6 +11,7 @@
 struct HttpResponse {
     long status_code{0};
     std::string body;
+    std::string headers;  // raw response header lines
 };
 
 class TestFailure : public std::runtime_error {
@@ -36,6 +37,10 @@ public:
     HttpResponse post_raw(const std::string& path, const std::string& body,
                           const std::vector<std::string>& headers) const;
     HttpResponse get_with_headers(const std::string& path, const std::vector<std::string>& headers) const;
+    /// Any method with explicit headers; `body` is sent when given (also for DELETE/PUT).
+    HttpResponse request(const std::string& method, const std::string& path,
+                         const std::optional<std::string>& body = std::nullopt,
+                         const std::vector<std::string>& headers = {}) const;
     int port() const { return _port; }
     nlohmann::json get_json(const std::string& path) const;
     nlohmann::json post_json(const std::string& path, const nlohmann::json& payload) const;

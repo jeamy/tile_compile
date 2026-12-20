@@ -304,7 +304,7 @@ int PiDatabase::schema_version() {
 void PiDatabase::init_schema() {
     Tx tx(*this);
     const int version = schema_version();
-    if (version != 0 && version != 2 && version != 3 && version != 4 && version != 5 && version != 6 && version != 7 && version != kPiDatabaseSchemaVersion) {
+    if (version != 0 && version != 2 && version != 3 && version != 4 && version != 5 && version != 6 && version != 7 && version != 8 && version != kPiDatabaseSchemaVersion) {
         throw std::runtime_error("Unsupported PI database schema: " + std::to_string(version));
     }
     if (version == 0) {
@@ -383,6 +383,20 @@ void PiDatabase::init_schema() {
             execute(std::string("CREATE TRIGGER ") + table + "_no_update BEFORE UPDATE ON " + table +
                 " BEGIN SELECT RAISE(ABORT, 'analysis identities and revisions are immutable'); END");
         execute("PRAGMA user_version = 8");
+    }
+    if (version < 9) {
+        // v9: Protokoll der Werkzeugaufrufe von eingebauter KI und MCP
+        // (docs/api/ki_mcp_contract_de.md, 10.1). run_uid bewusst ohne Fremdschluessel:
+        // auch Werkzeuge ohne Lauf werden protokolliert.
+        execute("CREATE TABLE IF NOT EXISTS ki_werkzeug_ereignisse ("
+                "seq INTEGER PRIMARY KEY AUTOINCREMENT, zeit TEXT NOT NULL, "
+                "weg TEXT NOT NULL CHECK (weg IN ('ki','mcp')), werkzeug TEXT NOT NULL, "
+                "art TEXT NOT NULL CHECK (art IN ('lesen','schreiben')), run_uid TEXT, gespraech_id TEXT, "
+                "aufruf_id TEXT, preview_id TEXT, eingabe TEXT NOT NULL, ergebnis_code TEXT NOT NULL, "
+                "dauer_ms INTEGER NOT NULL, akteur TEXT NOT NULL)");
+        execute("CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_zeit ON ki_werkzeug_ereignisse(zeit)");
+        execute("CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_run ON ki_werkzeug_ereignisse(run_uid)");
+        execute("PRAGMA user_version = 9");
     }
     tx.commit();
 }

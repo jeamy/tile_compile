@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Die Docker-Start-Skripte veroeffentlichen auf 127.0.0.1 und schalten den Container-Modus der
+# KI nur dann ein (docs/api/ki_mcp_contract_de.md, Abschnitt 8). Startet kein Docker.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+run_script() {
+  # Keine .env des Checkouts, kein Token aus der Umgebung des Aufrufers.
+  env -u TILE_COMPILE_MCP_TOKEN -u TILE_COMPILE_DOCKER_BIND -u HOST_PORT \
+    ENV_FILE="${WORK}/keine.env" MCP_TOKEN_FILE="${WORK}/token" KI_DIR="${WORK}/ki" \
+    INPUT_DIR="${WORK}/in" RUNS_DIR="${WORK}/runs" ASTAP_DATA_DIR="${WORK}/astap" SIRIL_CATALOG_DIR="${WORK}/siril" \
+    bash "${REPO_ROOT}/start_gui3_docker.sh" --dry-run --port 18123 "$@"
+}
+
+# Vorgabe: Loopback, Container-Modus, Token aus der Datei, Wert nicht in der Ausgabe.
+out="$(run_script)"
+grep -q -- '-p 127.0.0.1:18123:8080' <<<"${out}" || fail "default publishes on 127.0.0.1"
+grep -q -- '-e TILE_COMPILE_KI_CONTAINER=1' <<<"${out}" || fail "default enables container mode"
+grep -q -- '-e TILE_COMPILE_PUBLIC_PORT=18123' <<<"${out}" || fail "published port is passed"
+grep -q -- '-e TILE_COMPILE_MCP_TOKEN ' <<<"${out}" || fail "token is passed by name"
+grep -q -- '--add-host=host.docker.internal:host-gateway' <<<"${out}" || fail "host gateway is set"
+grep -q -- "-v ${WORK}/ki:/data/ki" <<<"${out}" || fail "KI volume is mounted"
+[[ -s "${WORK}/token" ]] || fail "token file is written"
+[[ "$(stat -c '%a' "${WORK}/token")" == "600" ]] || fail "token file has mode 600"
+token="$(cat "${WORK}/token")"
+[[ ${#token} -ge 32 ]] || fail "token is long enough"
+if grep -q -- "${token}" <<<"${out}"; then fail "token value must not be printed"; fi
+
+# Ein zweiter Start behaelt das Token.
+run_script >/dev/null
+[[ "$(cat "${WORK}/token")" == "${token}" ]] || fail "token is kept across starts"
+
+# LAN: offene Freigabe, kein Container-Modus, kein Token.
+out="$(run_script --bind 0.0.0.0)"
+grep -q -- '-p 0.0.0.0:18123:8080' <<<"${out}" || fail "LAN publishes on 0.0.0.0"
+if grep -q -- 'TILE_COMPILE_KI_CONTAINER' <<<"${out}"; then fail "LAN must not enable container mode"; fi
+if grep -q -- 'TILE_COMPILE_MCP_TOKEN' <<<"${out}"; then fail "LAN must not pass a token"; fi
+grep -q -- '-e TILE_COMPILE_DOCKER_BIND=0.0.0.0' <<<"${out}" || fail "bind address is passed to the backend"
+
+# Compose und Windows-Skript: dieselbe Freigabe.
+compose="${REPO_ROOT}/docker/ubuntu24.04/docker-compose.yml"
+grep -q -- '"${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}:${HOST_PORT:-8080}:8080"' "${compose}" || fail "compose publishes on 127.0.0.1"
+grep -q -- 'TILE_COMPILE_DOCKER_BIND: "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"' "${compose}" || fail "compose passes the bind address"
+if grep -qE -- '^\s*-\s*"\$\{HOST_PORT' "${compose}"; then fail "compose has an open port mapping"; fi
+bat="${REPO_ROOT}/start_gui3_docker.bat"
+grep -q -- '-p "%TILE_COMPILE_DOCKER_BIND%:%HOST_PORT%:8080"' "${bat}" || fail "bat publishes on the bind address"
+if grep -q -- '-p "%HOST_PORT%:8080"' "${bat}"; then fail "bat has an open port mapping"; fi
+
+echo "ok"

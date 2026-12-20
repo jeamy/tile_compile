@@ -372,24 +372,30 @@ Fehler:
 
 ### 4.4 Lesewerkzeuge (`art: lesen`, `bestaetigung: keine`, Wege `ki` und `mcp`)
 
+Stand M1: Ein Lesewerkzeug ruft seine Route im selben Prozess auf
+(`app.handle_full`), es gibt keine zweite Fassung der Logik. `ergebnis` ist
+deshalb die Antwort der Route mit deren Feldnamen, wo die Spalte „Ergebnis“
+das sagt; eigene Felder des Werkzeugs sind deutsch benannt. Listen werden
+mit `ab` und `anzahl` geblättert.
+
 | Werkzeug | Eingabe (Pflicht **fett**) | Ergebnis | Eigene Fehler | Quelle |
 | --- | --- | --- | --- | --- |
-| `tc_status` | | `version`, `modus`, `projekt`, `eingabe_ordner`, `aktive_laeufe[]`, `guardrails[]` | | `/api/app/state`, `/api/guardrails` |
-| `tc_kontext` | `bezug_id` (nur Weg `mcp`, dort Pflicht) | aufgelöster Bezug nach Abschnitt 7 | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | neu |
-| `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Scan-Zusammenfassung bzw. Zeilen je Frame | `NO_SCAN` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
-| `tc_config_lesen` | `quelle` (`aktuell`, `vorgabe`; Vorgabe `aktuell`), `pfad` | `yaml` (ganz) oder `wert`, dazu `config_sha256` | `CONFIG_PATH_UNKNOWN` | `/api/config/current`, `/defaults` |
-| `tc_config_pruefen` | **`yaml`** | `gueltig`, `fehler[]`, `warnungen[]` | | `/api/config/validate` |
-| `tc_parameter_erklaeren` | **`pfad`** | `typ`, `vorgabe`, `bereich`, `aktuell`, `hilfe`, `unterpfade[]` | `CONFIG_PATH_UNKNOWN`, `SCHEMA_UNAVAILABLE` | Schema, i18n `param.*` |
-| `tc_laeufe` | `ab`, `anzahl` (≤ 50), `status` | `laeufe[{lauf, run_uid, name, status, begonnen, beendet}]` | | `/api/runs` |
-| `tc_lauf_status` | **`lauf`** | `status`, `phase`, `fortschritt`, `phasen[]`, `fehler` | `RUN_NOT_FOUND` | `/api/runs/<id>/status` |
-| `tc_lauf_log` | **`lauf`**, `datei`, `ende` (Zeilen vom Ende, ≤ 400), `ab`, `anzahl` (≤ 400), `stufe`, `suche` | `zeilen[{nr, text}]`, `datei`, `groesse`, `geaendert` | `RUN_NOT_FOUND`, `PATH_NOT_ALLOWED` | `/api/runs/<id>/logs` |
-| `tc_lauf_artefakte` | **`lauf`** | `artefakte[{pfad, art, groesse, geaendert}]` | `RUN_NOT_FOUND` | `run.artifacts.summary` |
-| `tc_lauf_report` | **`lauf`** | Zusammenfassung des Reports | `RUN_NOT_FOUND`, `PATH_NOT_FOUND` | `run.report.summary` |
-| `tc_lauf_config` | **`lauf`**, `revision` | `yaml`, `config_sha256`, `revisionen[{id, zeit, source}]` | `RUN_NOT_FOUND`, `NOT_FOUND` | `/api/runs/<id>/config`, `/config-revisions` |
-| `tc_bild` | **`lauf`**, **`pfad`**, `kante` (≤ 1600, Vorgabe 1024) | JPEG und `breite`, `hoehe`, `quelle_breite`, `quelle_hoehe` | `RUN_NOT_FOUND`, `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `RENDER_FAILED` | `image-preview`, `artifacts/view` |
+| `tc_status` | | `modus`, `app` (Antwort von `/api/app/state`), `guardrails` (Antwort der Route oder `null`) | | `/api/app/state`, `/api/guardrails` |
+| `tc_kontext` | `bezug_id` (nur Weg `mcp`, dort Pflicht) | aufgelöster Bezug nach Abschnitt 7; bis M3 immer `BEZUG_UNBEKANNT` | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | neu |
+| `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Antwort der jeweiligen Route; ihre Listen geblättert | `NO_SCAN` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
+| `tc_config_lesen` | `quelle` (`aktuell`, `vorgabe`; Vorgabe `aktuell`), `pfad` | `quelle`, `config_sha256`, dazu `yaml` (ohne `pfad`) oder `pfad` und `wert` | `CONFIG_PATH_UNKNOWN` | `/api/config/current`, `/defaults` |
+| `tc_config_pruefen` | **`yaml`** | `gueltig`, `fehler[]`, `warnungen[]`, `pfad_hinweise[]` | | `/api/config/validate` |
+| `tc_parameter_erklaeren` | **`pfad`** | `pfad`, `schema` (Typ, Bereich, Auswahl), `vorgabe`, `aktuell`, `in_config_gesetzt`, `hilfe` (aus `description` des Schemas; die i18n-Texte `param.*` sind noch nicht angebunden), `unterpfade[]` | `CONFIG_PATH_UNKNOWN`, `SCHEMA_UNAVAILABLE` | Schema |
+| `tc_laeufe` | `ab`, `anzahl` (≤ 50, Vorgabe 20), `status` | Antwort von `/api/runs`: `items[]`, `total`; nach `status` gefiltert und geblättert | | `/api/runs` |
+| `tc_lauf_status` | **`lauf`** | Antwort von `/api/runs/<id>/status`; von den Ereignissen nur die letzten 20 (`events_gesamt` nennt die Zahl) | `RUN_NOT_FOUND` | `/api/runs/<id>/status` |
+| `tc_lauf_log` | **`lauf`**, `ende` (Zeilen vom Ende, ≤ 400), `ab`, `anzahl` (≤ 400), `suche` | `run_dir`, `vom_ende`, `zeilen[]` (Text je Zeile, höchstens 2000 Zeichen; eine Suche läuft über die letzten 5000 Zeilen) | `RUN_NOT_FOUND` | `/api/runs/<id>/logs` |
+| `tc_lauf_artefakte` | **`lauf`** | Antwort von `run.artifacts.summary` | `RUN_NOT_FOUND` | `run.artifacts.summary` |
+| `tc_lauf_report` | **`lauf`** | Antwort von `run.report.summary`; von den Ereignissen im Status nur die letzten 20 | `RUN_NOT_FOUND`, `PATH_NOT_FOUND` | `run.report.summary` |
+| `tc_lauf_config` | **`lauf`**, `revision` | Antwort von `/api/runs/<id>/config`, dazu `revisionen[]` (die `items` von `/config-revisions`) | `RUN_NOT_FOUND`, `NOT_FOUND` | `/api/runs/<id>/config`, `/config-revisions` |
+| `tc_bild` | **`lauf`**, **`pfad`**, `kante` (64 bis 1600, Vorgabe 1024) | JPEG und `pfad`, `breite`, `hoehe`, `quelle_breite`, `quelle_hoehe`, `medientyp`; nur FITS-Artefakte | `RUN_NOT_FOUND`, `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | `image-preview` |
 | `tc_vorschau_plan` | **`art`** (`bge`, `hms`, `resume`), **`lauf`**, `yaml`, `ab_phase` (bei `resume` Pflicht) | der Plan der jeweiligen Vorschau; nichts wird gespeichert oder gerechnet | `RUN_NOT_FOUND`, `RUN_CONTEXT_UNAVAILABLE`, `RESUME_PHASE_NOT_FEASIBLE`, `VALIDATION_ERROR` | `preview.*.plan` |
-| `tc_lernhistorie` | `lauf`, `ab`, `anzahl` (≤ 50) | `eintraege[]` aus dem Lern-Archiv und den `memories` | | `run-learning`, `memories` |
-| `tc_doku` | `thema` (Suche) oder `abschnitt` (Kennung), `sprache` | `abschnitte[{kennung, titel}]` bzw. `text` | `NOT_FOUND` | `docs/`, `param_texts` |
+| `tc_lernhistorie` | `lauf`, `ab`, `anzahl` (≤ 50) | `lernarchiv[]` und `memories[]` | | `run-learning`, `memories` |
+| `tc_doku` | `thema` (Suche) oder `abschnitt` (Kennung), `sprache`, `ab` | `abschnitte[{kennung, titel, zeichen}]` bzw. `kennung`, `titel`, `text`; Kennungen haben die Form `<dokument>#<n>` | `NOT_FOUND` | feste Liste von Dateien in `docs/` |
 
 ### 4.5 Schreibwerkzeuge (`art: schreiben`)
 
@@ -604,7 +610,7 @@ Gilt für `/mcp`, `/api/ki/*` und `/ws/ki`.
 | --- | --- | --- |
 | Loopback | Backend lauscht auf `127.0.0.1` oder `::1` | aktiv; die Peer-Adresse muss Loopback sein, sonst 404 |
 | LAN | Backend lauscht auf einer anderen Adresse, kein Container-Modus | 404, auch mit Token |
-| Container | `TILE_COMPILE_KI_CONTAINER=1` | aktiv; die Peer-Adresse muss privat sein, sonst 404; `Host` und `Origin` gegen den Port aus `TILE_COMPILE_PUBLIC_PORT`; `/mcp` nur mit Token |
+| Container | `TILE_COMPILE_KI_CONTAINER=1`, `TILE_COMPILE_MCP_TOKEN` gesetzt und `TILE_COMPILE_DOCKER_BIND` leer oder Loopback | aktiv; die Peer-Adresse muss privat sein, sonst 404; `Host` und `Origin` gegen den Port aus `TILE_COMPILE_PUBLIC_PORT`; `/mcp` nur mit Token |
 
 Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
 
@@ -617,7 +623,11 @@ Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
 | 4 | `Authorization: Bearer <token>`, wenn `TILE_COMPILE_MCP_TOKEN` gesetzt ist (nur `/mcp`) | 401 |
 
 - Der Vergleich des Tokens läuft in konstanter Zeit.
-- Für diese Routen gibt es keine CORS-Freigabe; `OPTIONS` ergibt 405.
+- Für diese Routen gibt es keine CORS-Freigabe. `OPTIONS` beantwortet Crow
+  selbst mit 204; die Antwort trägt kein `Access-Control-Allow-Origin`, ein
+  Browser lässt die eigentliche Anfrage also nicht zu.
+- Fehlt im Container-Modus eine der drei Bedingungen, gilt der Betrieb als
+  LAN: 404.
 - `/api/ki/*` ist auch im Modus `aus` erreichbar, damit die Einstellungen
   bedienbar bleiben. Die Routen dort, die ein Modell aufrufen
   (`/api/ki/pruefen`), ergeben dann `KI_AUS`.
@@ -848,7 +858,7 @@ Codes der Routen behalten ihre Bedeutung.
 | `RUN_NOT_FOUND`, `RUN_CONTEXT_UNAVAILABLE`, `RUN_LAUNCH_FAILED`, `RUN_IDENTITY_CONFLICT`, `RUN_ID_ALIAS_CONFLICT`, `RUN_CONFIG_REVISION_FAILED`, `RESUME_PHASE_NOT_FEASIBLE` | Lauf | nein |
 | `VALIDATION_ERROR`, `NO_VALID_UPDATES`, `SCHEMA_UNAVAILABLE`, `CONFIG_PATH_UNKNOWN` | Config; `CONFIG_PATH_UNKNOWN` ist neu | teils |
 | `NO_SCAN` | kein Scan vorhanden | nein |
-| `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `RENDER_FAILED` | Artefakt und Bild | nein |
+| `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | Artefakt und Bild | nein |
 | `SESSION_NOT_FOUND`, `IO_ERROR`, `SAVE_FAILED` | Live Editor und Export | nein |
 | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | Bezug | ja |
 | `BUDGET_ERREICHT`, `PREIS_FEHLT`, `KEIN_ANGEBOT` | Budget und Angebot | ja |
