@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3305,6 +3305,7 @@
 <li><code>--run-id &lt;id&gt;</code> custom run id for grouping</li>
 <li><code>--project-root &lt;path&gt;</code> project root directory</li>
 <li><code>--stdin</code> with <code>--config -</code> to read YAML from stdin</li>
+<li><code>--version [--json]</code> print the build information (also on <code>tile_compile_cli</code>)</li>
 </ul>
 <h3 id="resume-mode">Resume mode<a class="headerlink" href="#resume-mode" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>./tile_compile_runner<span class="w"> </span>resume-reconstruction<span class="w"> </span><span class="se">\</span>
@@ -3327,8 +3328,8 @@
   the M1–M3 predecessors are never touched. The config may differ from the
   run-start config <strong>only</strong> in the sections consumed at-or-after the entry
   point (e.g. a HYPERMETRIC_STRETCH resume accepts changes to
-  <code>hypermetric_stretch</code> and <code>runtime_limits</code>; a PCC resume additionally
-  accepts <code>pcc</code> and <code>chroma_denoise</code>). Any other changed section aborts
+  <code>hypermetric_stretch</code>, <code>annotation</code> and <code>runtime_limits</code>; a PCC resume
+  additionally accepts <code>pcc</code> and <code>chroma_denoise</code>). Any other changed section aborts
   with <code>FORWARD_STAGE_CONFIG_SCOPE_MISMATCH</code>.</li>
 </ul>
 <p><code>MULTIBAND</code> is not a resume entry; it always re-runs with
@@ -3341,6 +3342,7 @@ resume (downstream resume from persisted outputs still works).</p>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--config<span class="w"> </span>/path/to/preprocess.json<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/path/to/runs
 </span></code></pre></div>
+<p>Options: <code>--project-root &lt;path&gt;</code>, <code>--run-id &lt;id&gt;</code>, <code>--stdin</code> (with <code>--config -</code>, JSON from stdin).</p>
 <h2 id="cli-scan">CLI Scan<a class="headerlink" href="#cli-scan" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>./tile_compile_cli<span class="w"> </span>scan<span class="w"> </span>/path/to/lights<span class="w"> </span>--frames-min<span class="w"> </span><span class="m">30</span>
 </span></code></pre></div>
@@ -3350,30 +3352,38 @@ resume (downstream resume from persisted outputs still works).</p>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>./tile_compile_cli<span class="w"> </span>dump-default-config<span class="w">                     </span><span class="c1"># Print default config as JSON</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>./tile_compile_cli<span class="w"> </span>load-config<span class="w"> </span>&lt;path&gt;<span class="w">                    </span><span class="c1"># Load and display config YAML</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>./tile_compile_cli<span class="w"> </span>save-config<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="o">[</span>--stdin<span class="o">]</span><span class="w">            </span><span class="c1"># Save config YAML</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>./tile_compile_cli<span class="w"> </span>validate-config<span class="w"> </span><span class="o">(</span>--path<span class="w"> </span>P<span class="w"> </span><span class="p">|</span><span class="w"> </span>--yaml<span class="w"> </span>Y<span class="w"> </span><span class="p">|</span><span class="w"> </span>--stdin<span class="o">)</span><span class="w"> </span><span class="o">[</span>--project-root<span class="w"> </span>R<span class="o">]</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>./tile_compile_cli<span class="w"> </span>validate-config<span class="w"> </span><span class="o">(</span>--path<span class="w"> </span>P<span class="w"> </span><span class="p">|</span><span class="w"> </span>--yaml<span class="w"> </span>Y<span class="w"> </span><span class="p">|</span><span class="w"> </span>--stdin<span class="o">)</span><span class="w"> </span><span class="o">[</span>--project-root<span class="w"> </span>R<span class="o">]</span><span class="w"> </span><span class="o">[</span>--strict-exit-codes<span class="o">]</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1">#   JSON: valid, errors, warnings, path_issues. path_issues lists configured paths that do</span>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="c1">#   not exist (key, status, fallback, blocking, message); relative calibration paths resolve</span>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="c1">#   against R (default: project root of --path, else the current directory).</span>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="c1"># Run inspection</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>./tile_compile_cli<span class="w"> </span>list-runs<span class="w"> </span>/path/to/runs
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>./tile_compile_cli<span class="w"> </span>get-run-status<span class="w"> </span>/path/to/runs/&lt;run_id&gt;
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>./tile_compile_cli<span class="w"> </span>get-run-logs<span class="w"> </span>/path/to/runs/&lt;run_id&gt;<span class="w"> </span><span class="o">[</span>--tail<span class="w"> </span>N<span class="o">]</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>./tile_compile_cli<span class="w"> </span>list-artifacts<span class="w"> </span>/path/to/runs/&lt;run_id&gt;
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="c1"># Input scanning</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>./tile_compile_cli<span class="w"> </span>scan<span class="w"> </span>/path/to/lights<span class="w"> </span><span class="o">[</span>--frames-min<span class="w"> </span>N<span class="o">]</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>
-</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="c1"># FITS analysis</span>
-</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>./tile_compile_cli<span class="w"> </span>fits-stats<span class="w"> </span>/path/to/image.fits
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>./tile_compile_cli<span class="w"> </span>migrate-config<span class="w"> </span>&lt;<span class="k">in</span>&gt;<span class="w"> </span>&lt;out&gt;<span class="w">                </span><span class="c1"># Rewrite a legacy config (drops removed keys such as method:)</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="c1"># Run inspection</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>./tile_compile_cli<span class="w"> </span>list-runs<span class="w"> </span>/path/to/runs
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>./tile_compile_cli<span class="w"> </span>get-run-status<span class="w"> </span>/path/to/runs/&lt;run_id&gt;
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>./tile_compile_cli<span class="w"> </span>get-run-logs<span class="w"> </span>/path/to/runs/&lt;run_id&gt;<span class="w"> </span><span class="o">[</span>--tail<span class="w"> </span>N<span class="o">]</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>./tile_compile_cli<span class="w"> </span>list-artifacts<span class="w"> </span>/path/to/runs/&lt;run_id&gt;
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="c1"># Input scanning</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>./tile_compile_cli<span class="w"> </span>scan<span class="w"> </span>/path/to/lights<span class="w"> </span><span class="o">[</span>--frames-min<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--with-checksums<span class="o">]</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>./tile_compile_cli<span class="w"> </span>scan-metrics<span class="w"> </span>/path/to/lights<span class="w">              </span><span class="c1"># Per-frame metrics of the input</span>
 </span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>
-</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="c1"># Photometric color calibration (PCC)</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>./tile_compile_cli<span class="w"> </span>pcc-run<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span>--wcs<span class="w"> </span>&lt;wcs.fits&gt;<span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>vizier<span class="p">|</span>siril<span class="o">]</span>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>./tile_compile_cli<span class="w"> </span>pcc-apply<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span><span class="o">[</span>--r<span class="w"> </span>X<span class="o">]</span><span class="w"> </span><span class="o">[</span>--g<span class="w"> </span>Y<span class="o">]</span><span class="w"> </span><span class="o">[</span>--b<span class="w"> </span>Z<span class="o">]</span>
-</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a>
-</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="c1"># GUI state (for external tool integration)</span>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>./tile_compile_cli<span class="w"> </span>load-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>./tile_compile_cli<span class="w"> </span>save-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--stdin<span class="w"> </span><span class="p">|</span><span class="w"> </span>&lt;JSON&gt;<span class="o">]</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="c1"># FITS analysis</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>./tile_compile_cli<span class="w"> </span>fits-stats<span class="w"> </span>/path/to/image.fits
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="c1"># Photometric color calibration (PCC)</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>./tile_compile_cli<span class="w"> </span>pcc-run<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span>--wcs<span class="w"> </span>&lt;wcs.fits&gt;<span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>siril<span class="p">|</span>vizier_gaia<span class="p">|</span>vizier_apass<span class="o">]</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="c1">#   Without --source (or any other value): Siril catalogue, then Gaia, then APASS.</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="c1">#   Further options: --siril-catalog-dir, --mag-limit, --mag-bright-limit, --min-stars, --sigma-clip,</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="c1">#   --aperture-radius-px, --annulus-inner-px, --annulus-outer-px, --radii-mode, --aperture-fwhm-mult,</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="c1">#   --annulus-inner-fwhm-mult, --annulus-outer-fwhm-mult, --min-aperture-px, --background-model,</span>
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="c1">#   --chroma-strength, --k-max, --apply-attenuation, --max-condition-number, --max-residual-rms</span>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>./tile_compile_cli<span class="w"> </span>pcc-apply<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span><span class="o">[</span>--r<span class="w"> </span>X<span class="o">]</span><span class="w"> </span><span class="o">[</span>--g<span class="w"> </span>Y<span class="o">]</span><span class="w"> </span><span class="o">[</span>--b<span class="w"> </span>Z<span class="o">]</span>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="c1"># GUI state (for external tool integration)</span>
+</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>./tile_compile_cli<span class="w"> </span>load-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span>
+</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>./tile_compile_cli<span class="w"> </span>save-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--stdin<span class="w"> </span><span class="p">|</span><span class="w"> </span>&lt;JSON&gt;<span class="o">]</span>
 </span></code></pre></div>
 <h2 id="diagnostic-report">Diagnostic Report<a class="headerlink" href="#diagnostic-report" title="Permanent link">&para;</a></h2>
 <p>Generate an HTML quality report from a finished run via GUI3 (<strong>Generate

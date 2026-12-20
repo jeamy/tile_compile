@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3771,7 +3771,7 @@
 <ul>
 <li>Die Pipeline ist fest auf <strong>CFA Forward Drizzle + Multiband</strong> ausgelegt (<code>tile_compile_runner reconstruct</code>); es gibt keinen Methoden-Selektor mehr.</li>
 <li><code>method</code>, <code>pipeline.mode</code>, <code>aqmh.*</code>, <code>tile.*</code>, <code>tile_denoise.*</code>, <code>local_metrics.*</code>, <code>synthetic.*</code>, <code>validation.*</code>, <code>assumptions.*</code> und die Classic-<code>stacking.*</code>-Felder wurden entfernt; die Zuordnung alter auf neue Schluessel steht in der Konfigurationsreferenz §1.</li>
-<li>Die ehemaligen <code>aqmh.reconstruction.*</code>-Tuningwerte leben unter <code>registration.*</code> (Prewarp/Debayer) und <code>reconstruction.drizzle.*</code> / <code>reconstruction.clipping.*</code> weiter.</li>
+<li>Die ehemaligen <code>aqmh.reconstruction.*</code>-Tuningwerte leben unter <code>reconstruction.drizzle.*</code> / <code>reconstruction.clipping.*</code> weiter; die Prewarp-/Debayer-Schlüssel unter <code>registration.*</code> wurden am 2026-11-23 entfernt.</li>
 <li><code>aqmh.pyramid.*</code> heisst jetzt <code>reconstruction.quality.pyramid.*</code>.</li>
 <li><code>stacking.common_overlap_required_fraction</code> heisst jetzt <code>reconstruction.common_overlap_required_fraction</code>.</li>
 </ul>
@@ -4767,7 +4767,7 @@ Akkumulatoren pro Frame oder Worker.</p>
 </tr>
 <tr>
 <td><code>reconstruction.drizzle.chunk_halo_rows</code></td>
-<td>Zeilen, Ganzzahl &gt;=-1, Default -1</td>
+<td>Zeilen, Ganzzahl, -1 oder &gt;= 1 (0 wird abgelehnt), Default -1</td>
 <td>Kompatibilitätsfeld. Die exakte Quellfootprint-Aufzählung erfasst auch über Streifengrenzen ragende Droplets; im CPU-Uniform-/Coverage-Pfad werden keine Ausgabe-Halozeilen benötigt.</td>
 </tr>
 <tr>

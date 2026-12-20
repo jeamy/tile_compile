@@ -1537,7 +1537,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1565,7 +1565,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -4192,7 +4192,7 @@
 <p>Nach dem Scan wechseln Sie zum Sub-Tab <strong>Parameter</strong>.</p>
 <h3 id="konfiguration-laden">Konfiguration laden<a class="headerlink" href="#konfiguration-laden" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Beispielkonfiguration laden</strong>: Über den Konfigurations-Selector eine der mitgelieferten Beispiel-YAMLs wählen (z.B. <code>M42.global_medium.yaml</code>).</li>
+<li><strong>Beispielkonfiguration laden</strong>: Über den Konfigurations-Selector eine der mitgelieferten Beispiel-YAMLs wählen (z.B. <code>m42_dwarf2_full_frame.example.yaml</code> aus <code>tile_compile_cpp/examples/</code>).</li>
 <li><strong>Leere Konfiguration</strong>: Mit Default-Werten starten.</li>
 <li><strong>Bestehende Konfiguration hochladen</strong>: Eine eigene YAML-Datei hochladen.</li>
 </ul>
@@ -4207,24 +4207,32 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Pipeline</strong></td>
-<td><code>pipeline.mode</code> (production/preview)</td>
+<td><strong>Data / Output</strong></td>
+<td><code>data.color_mode</code>, <code>data.bayer_pattern</code> (RGGB/BGGR/GBRG/GRBG), <code>output.*</code></td>
 </tr>
 <tr>
-<td><strong>Registrierung</strong></td>
-<td><code>registration.allow_rotation</code>, <code>registration.transform_model</code> (similarity/affine), <code>registration.engine</code></td>
+<td><strong>Linearity / Calibration</strong></td>
+<td><code>linearity.*</code>; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, <code>calibration.sensor_pattern.*</code></td>
 </tr>
 <tr>
-<td><strong>Rekonstruktion</strong></td>
-<td><code>reconstruction.quality.pyramid.*</code> (lokale Qualitätskarten: <code>scales</code>, <code>base_window_px</code>, <code>sharpness_weight</code>, <code>snr_weight</code>, <code>score_scale</code>, <code>artifact_sigma</code>, <code>max_artifact_fraction</code>), <code>reconstruction.drizzle.*</code>, <code>reconstruction.multiband.*</code></td>
+<td><strong>Normalization / Global metrics</strong></td>
+<td><code>normalization.*</code>, <code>global_metrics.*</code> (Bildgewichte)</td>
+</tr>
+<tr>
+<td><strong>Registration</strong></td>
+<td><code>registration.allow_rotation</code>, <code>registration.transform_model</code> (similarity/affine), <code>registration.engine</code>, <code>registration.use_astrometry</code></td>
+</tr>
+<tr>
+<td><strong>Dithering</strong></td>
+<td><code>dithering.*</code></td>
+</tr>
+<tr>
+<td><strong>Reconstruction</strong></td>
+<td><code>reconstruction.quality.pyramid.*</code> (lokale Qualitätskarten), <code>reconstruction.drizzle.*</code>, <code>reconstruction.multiband.*</code></td>
 </tr>
 <tr>
 <td><strong>Stacking</strong></td>
-<td><code>stacking.method</code> (sigma_clip/median/average), Sigma-Clip-Parameter</td>
-</tr>
-<tr>
-<td><strong>Debayer</strong></td>
-<td><code>data.bayer_pattern</code> (RGGB/BGGR/GBRG/GRBG)</td>
+<td><code>stacking.per_frame_cosmetic_correction</code>, <code>stacking.per_frame_cosmetic_correction_sigma</code>, <code>stacking.static_defect_map.*</code></td>
 </tr>
 <tr>
 <td><strong>Astrometry</strong></td>
@@ -4232,23 +4240,23 @@
 </tr>
 <tr>
 <td><strong>BGE</strong></td>
-<td><code>bge.method</code> (einziger Ein-/Ausschalter, "none" deaktiviert BGE), <code>bge.fit.method</code>, <code>bge.autobge</code>, <code>bge.autotune</code></td>
+<td><code>bge.method</code> (einziger Ein/Aus-Schalter, "none" schaltet BGE ab), <code>bge.auto_detect.*</code>, <code>bge.fit.method</code>, <code>bge.autobge</code>, <code>bge.autotune</code></td>
 </tr>
 <tr>
 <td><strong>PCC</strong></td>
 <td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.siril_catalog_dir</code></td>
 </tr>
 <tr>
+<td><strong>Chroma / Luma Denoise</strong></td>
+<td><code>chroma_denoise.*</code>, <code>luma_denoise.*</code></td>
+</tr>
+<tr>
 <td><strong>HyperMetric Stretch</strong></td>
-<td><code>hypermetric_stretch.enabled</code>, Farbstrategie, Konvergenz</td>
+<td><code>hypermetric_stretch.enabled</code>, <code>mode</code>, <code>sensor_profile</code>, <code>target_bg</code>, <code>protect_b</code>, <code>convergence_power</code>, <code>log_d_mode</code></td>
 </tr>
 <tr>
-<td><strong>Kalibrierung</strong></td>
-<td>Bias/Dark/Flat-Pfade</td>
-</tr>
-<tr>
-<td><strong>Assumptions</strong></td>
-<td><code>frames_min</code>, <code>frames_reduced_threshold</code></td>
+<td><strong>Annotation</strong></td>
+<td><code>annotation.*</code> (beschriftete Vorschau nach dem Stretch)</td>
 </tr>
 <tr>
 <td><strong>Runtime Limits</strong></td>
@@ -4304,7 +4312,7 @@
 <h3 id="run-monitor">Run Monitor<a class="headerlink" href="#run-monitor" title="Permanent link">&para;</a></h3>
 <p>Der Run Monitor zeigt:</p>
 <ul>
-<li><strong>Aktuelle Phase</strong>: Welche Pipeline-Phase gerade läuft (SCAN_INPUT → REGISTRATION → ... → PCC → DONE)</li>
+<li><strong>Aktuelle Phase</strong>: Welche Pipeline-Phase gerade läuft (SCAN_INPUT → CHANNEL_SPLIT → NORMALIZATION → REGISTRATION → … → PCC → HYPERMETRIC_STRETCH)</li>
 <li><strong>Phasen-Fortschritt</strong>: Status jeder Phase (pending, running, ok, skipped, error)</li>
 <li><strong>Warnungen und Fehler</strong>: Prominent angezeigt im Warnungs-Banner</li>
 <li><strong>Run-Statistiken</strong>: Verarbeitete Frames, verbleibende Zeit (falls verfügbar)</li>
@@ -4338,7 +4346,9 @@ wiederverwendet.</p>
 <ol>
 <li>In der Phasenliste die Phase anklicken, ab der die Verarbeitung fortgesetzt
    werden soll, beispielsweise <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code> oder
-   <code>HYPERMETRIC_STRETCH</code>.</li>
+   <code>HYPERMETRIC_STRETCH</code>. Auch <code>GLOBAL_QUALITY</code> und
+   <code>FORWARD_DRIZZLE</code> sind Einstiegspunkte; sie rechnen die Rekonstruktion aus den
+   aufbewahrten Zwischendaten neu (die Config muss unverändert sein).</li>
 <li>Der Abschnitt <strong>Resume</strong> öffnet sich und zeigt die gewählte Phase rechts als
    Badge an.</li>
 <li>Die YAML unter <strong>Config YAML</strong> prüfen. Mit <strong>Aktuelle Config laden</strong> kann die
@@ -4434,10 +4444,6 @@ zeigt ein Tooltip die Wirkung und den zulässigen Bereich an.</p>
 <tr>
 <td><strong>Fester log D</strong></td>
 <td>Manuelle logarithmische Stretch-Stärke. Höhere Werte machen schwache Strukturen stärker sichtbar.</td>
-</tr>
-<tr>
-<td><strong>Farbstrategie</strong></td>
-<td>Wählt automatische oder feste Farbbehandlung.</td>
 </tr>
 <tr>
 <td><strong>Feste Farbstrategie</strong></td>

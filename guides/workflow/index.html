@@ -1143,7 +1143,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../raw_stack_gui/" class="md-nav__link">
+      <a href="../../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1171,7 +1171,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../raw_stack_gui_de/" class="md-nav__link">
+      <a href="../../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3409,10 +3409,6 @@ detail. The active phase order:</p>
 <td>HYPERMETRIC_STRETCH</td>
 <td>Optional VeraLux HyperMetric Stretch after PCC</td>
 </tr>
-<tr>
-<td>DONE</td>
-<td>Final status (<code>ok</code> or <code>validation_failed</code>)</td>
-</tr>
 </tbody>
 </table>
 <blockquote>
@@ -3471,17 +3467,12 @@ Multiband pipeline, phase by phase.</p>
 <h3 id="example-profiles">Example profiles<a class="headerlink" href="#example-profiles" title="Permanent link">&para;</a></h3>
 <p>Complete standalone example configs are available under <code>tile_compile_cpp/examples/</code>.</p>
 <ul>
-<li><code>full_mode.example.yaml</code></li>
-<li><code>reduced_mode.example.yaml</code></li>
-<li><code>emergency_mode.example.yaml</code></li>
-<li><code>smart_telescope_dwarf_seestar.example.yaml</code></li>
-<li><code>smart_telescope_very_bright_star.example.yaml</code></li>
-<li><code>canon_low_n_high_quality.example.yaml</code></li>
-<li><code>very_bright_star_anti_seam.example.yaml</code></li>
-<li><code>canon_equatorial_balanced.example.yaml</code></li>
-<li><code>mono_full_mode.example.yaml</code></li>
-<li><code>mono_small_n_anti_grid.example.yaml</code> (recommended for MONO low-frame datasets, e.g. ~10..40, to reduce drizzle hole/artifact risk)</li>
-<li><code>mono_small_n_ultra_conservative.example.yaml</code> (recommended for very small MONO datasets, e.g. ~8..25, when reconstruction stability matters more than aggressive enhancement)</li>
+<li><code>m42_dwarf2_full_frame.example.yaml</code>, <code>m31_dwarf2_full_frame.example.yaml</code>, <code>ic434_dwarf2_full_frame.example.yaml</code> — full-frame DWARF II runs (placeholder paths); the <code>.demo.yaml</code> variants carry the paths of the reference machine</li>
+<li><code>m42_dwarf2_full_frame_luma.example.yaml</code>, <code>m31_dwarf2_full_frame_luma.example.yaml</code> — the same with luma denoise</li>
+<li><code>mono.example.yaml</code> — MONO data</li>
+<li><code>reconstruction_tuning.example.yaml</code> — drizzle/multiband tuning on top of <code>tile_compile.yaml</code></li>
+<li><code>forward_drizzle_streaming.example.yaml</code> — forward-drizzle streaming (diagnostics)</li>
+<li><code>ic434_AI.yaml</code> — an IC 434 config written with the AI assistant</li>
 </ul>
 <p>See also: <a href="https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md">Examples README</a> for the intended use case and tuning focus of each profile.</p>
 <h2 id="binary-releases-gui3">Binary Releases (GUI3)<a class="headerlink" href="#binary-releases-gui3" title="Permanent link">&para;</a></h2>
@@ -3492,7 +3483,7 @@ Multiband pipeline, phase by phase.</p>
 <li>Crow backend (<code>web_backend_cpp/</code>)</li>
 <li>native C++ tools (<code>tile_compile_runner</code>, <code>tile_compile_cli</code>, <code>tile_compile_web_backend</code>)</li>
 <li>launchers for Linux, macOS, and Windows</li>
-<li>optional PI AI sidecar (<code>agent_service/</code>, requires Node.js &gt;= 20)</li>
+<li>optional PI AI sidecar (<code>agent_service/</code>, requires Node.js &gt;= 22.19)</li>
 </ul>
 <p>At runtime, GUI3 uses the local Crow/C++ backend as the process adapter for the C++ runner/CLI.</p>
 <h2 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h2>
@@ -3530,7 +3521,7 @@ Multiband pipeline, phase by phase.</p>
 <ul>
 <li>macOS release bundles are built with an explicit deployment target and are intended to run from macOS 15 upward.</li>
 <li>Linux bundles do not bundle <code>glibc</code>, so older distributions than the current build baseline are not guaranteed to work.</li>
-<li>The optional PI AI sidecar (<code>agent_service/</code>) requires <strong>Node.js &gt;= 20</strong>. If Node.js is not installed or too old, the backend starts without the AI sidecar and prints a warning. See <a href="https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md">GUI3 README</a> for details.</li>
+<li>The optional PI AI sidecar (<code>agent_service/</code>) requires <strong>Node.js &gt;= 22.19</strong>. If Node.js is not installed or too old, the backend starts without the AI sidecar and prints a warning. See <a href="https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md">GUI3 README</a> for details.</li>
 </ul>
 <h2 id="paper-example-data-sources">Paper Example Data Sources<a class="headerlink" href="#paper-example-data-sources" title="Permanent link">&para;</a></h2>
 <ul>

@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3169,31 +3169,39 @@
 
 
 <h1 id="cli-reference">CLI Reference<a class="headerlink" href="#cli-reference" title="Permanent link">&para;</a></h1>
+<p>Short overview; every command and option in detail: <a href="../../reference/cli/">CLI Reference (full)</a>.</p>
 <h2 id="tile_compile_runner">tile_compile_runner<a class="headerlink" href="#tile_compile_runner" title="Permanent link">&para;</a></h2>
 <p>Pipeline execution:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tile_compile_runner<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tile_compile_runner<span class="w"> </span>reconstruct<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>--config<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--input-dir<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span>--runs-dir<span class="w"> </span>&lt;path&gt;
 </span></code></pre></div>
 <p>Resume:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>tile_compile_runner<span class="w"> </span>resume<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>tile_compile_runner<span class="w"> </span>resume-reconstruction<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--run-dir<span class="w"> </span>&lt;path&gt;<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--from-phase<span class="w"> </span>&lt;PHASE&gt;
 </span></code></pre></div>
-<p>Options:
+<p>Raw preprocessing (separate pipeline):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>tile_compile_runner<span class="w"> </span>preprocess<span class="w"> </span>--config<span class="w"> </span>&lt;preprocess.json&gt;<span class="w"> </span>--runs-dir<span class="w"> </span>&lt;path&gt;
+</span></code></pre></div>
+<p>Options of <code>reconstruct</code>:
 - <code>--max-frames &lt;n&gt;</code> — limit frames (0 = no limit)
-- <code>--max-tiles &lt;n&gt;</code> — limit classic tile processing (0 = no limit)
 - <code>--dry-run</code> — validate without full processing
 - <code>--run-id &lt;id&gt;</code> — custom run ID
-- <code>--stdin</code> — read config from stdin</p>
-<p>Pipeline phases run from <code>SCAN_INPUT</code> (0) through <code>DONE</code> (18), including
-<code>HYPERMETRIC_STRETCH</code> (17). Supported resume entry points depend on available
-artifacts; common points are <code>STACKING</code>, <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code>, and
-<code>HYPERMETRIC_STRETCH</code>.</p>
+- <code>--project-root &lt;path&gt;</code> — project root directory
+- <code>--stdin</code> — read the config from stdin (with <code>--config -</code>)</p>
+<p><code>--version [--json]</code> prints the build information.</p>
+<p>The runner emits these phases in order: <code>SCAN_INPUT</code>, <code>CHANNEL_SPLIT</code>,
+<code>NORMALIZATION</code>, <code>REGISTRATION</code>, <code>NORMALIZED_CACHE</code>, <code>SAMPLING_GEOMETRY</code>,
+<code>COMMON_OVERLAP</code>, <code>SOURCE_QUALITY_MAPS</code>, <code>GLOBAL_QUALITY</code>, <code>FORWARD_DRIZZLE</code>,
+<code>MULTIBAND</code>, <code>STACKING</code> (a pass-through), <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code>,
+<code>HYPERMETRIC_STRETCH</code>. Resume entry points are <code>GLOBAL_QUALITY</code>,
+<code>FORWARD_DRIZZLE</code>, <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code> and <code>HYPERMETRIC_STRETCH</code>
+(<code>HMS</code> is an alias); details in the <a href="../../reference/cli/#resume-mode">full reference</a>.</p>
 <p>GPU selection is configured in YAML, not with a runner flag:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">runtime_limits</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">acceleration_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">runtime_limits</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">acceleration_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span>
 </span></code></pre></div>
 <p>Inspect <code>artifacts/acceleration_context.json</code> or the live log fields
 <code>cpu_workers</code>, <code>gpu</code>, and <code>backend</code> to confirm the effective backend.</p>
@@ -3202,23 +3210,27 @@ artifacts; common points are <code>STACKING</code>, <code>ASTROMETRY</code>, <co
 - <code>get-schema</code> — print JSON schema
 - <code>dump-default-config</code> — default config as JSON
 - <code>load-config &lt;path&gt;</code> — load YAML
-- <code>save-config &lt;path&gt;</code> — save YAML
-- <code>validate-config</code> — validate</p>
+- <code>save-config &lt;path&gt; [--stdin]</code> — save YAML
+- <code>validate-config (--path P | --yaml Y | --stdin) [--project-root R] [--strict-exit-codes]</code> — validate
+- <code>migrate-config &lt;in&gt; &lt;out&gt;</code> — rewrite a legacy config (removes keys such as <code>method:</code>)</p>
 <p>Run inspection:
 - <code>list-runs &lt;dir&gt;</code>
 - <code>get-run-status &lt;dir&gt;</code>
 - <code>get-run-logs &lt;dir&gt; [--tail N]</code>
 - <code>list-artifacts &lt;dir&gt;</code></p>
 <p>Input:
-- <code>scan &lt;dir&gt; [--frames-min N]</code></p>
+- <code>scan &lt;dir&gt; [--frames-min N] [--with-checksums]</code>
+- <code>scan-metrics &lt;dir&gt;</code></p>
 <p>FITS:
 - <code>fits-stats &lt;path&gt;</code></p>
 <p>PCC:
-- <code>pcc-run &lt;in.fits&gt; &lt;out.fits&gt; --wcs &lt;wcs.fits&gt; [--source vizier|siril]</code>
+- <code>pcc-run &lt;in.fits&gt; &lt;out.fits&gt; --wcs &lt;wcs.fits&gt; [--source siril|vizier_gaia|vizier_apass] [...]</code>
+  (without <code>--source</code>: Siril catalogue, then Gaia, then APASS)
 - <code>pcc-apply &lt;in.fits&gt; &lt;out.fits&gt; [--r X] [--g Y] [--b Z]</code></p>
 <p>GUI state:
 - <code>load-gui-state [--path &lt;file&gt;]</code>
 - <code>save-gui-state [--path &lt;file&gt;] [--stdin | &lt;JSON&gt;]</code></p>
+<p><code>--version [--json]</code> prints the build information.</p>
 
 
 

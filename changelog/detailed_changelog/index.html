@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -4523,6 +4523,12 @@
 
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
 <h3 id="unreleased">(unreleased)<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h3>
+<p><strong>Resume of a CLI-started run, website and docs (2026-12-19/20):</strong></p>
+<ul>
+<li><strong>Resume after a CLI start:</strong> a run started outside the GUI has no <code>run_start</code> config revision; the GUI saves the original as <code>resume_previous_config</code> before writing the resume config, so an HMS/PCC/BGE resume failed with <code>FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH</code>. The runner now also accepts a recorded revision whose sha256 equals the run provenance.</li>
+<li><strong>Website</strong> <a href="https://tile-compile.eibrain.org/">tile-compile.eibrain.org</a>: every phase on a real M42 run, the GUI, films and 30 raw frames to try; linked from the READMEs and these docs.</li>
+<li><strong>Docs brought in line with the code:</strong> runner subcommands <code>reconstruct</code> / <code>resume-reconstruction</code> in the quick start and installation, the short CLI reference rewritten, <code>migrate-config</code>, <code>scan-metrics</code>, <code>--version</code> and the <code>pcc-run</code> options in the CLI reference, the GUI guide's parameter categories and phase order, the example config lists, Node.js &gt;= 22.19 for the AI sidecar, a luma denoise section with its defaults in the configuration reference, the Raw Stack pages in the navigation.</li>
+</ul>
 <p><strong>PCC/HMS without abort, dead keys removed, linearity threshold and per-frame cosmetics in the main run (2026-12-19):</strong></p>
 <ul>
 <li><strong>HMS without a successful PCC:</strong> an OSC run no longer aborts with <code>FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC</code> when <code>hypermetric_stretch.enabled</code> is on but <code>pcc.enabled</code> or <code>astrometry.enabled</code> is off. <code>hypermetric_stretch.require_successful_pcc</code> now decides: <code>true</code> (default) skips HMS (HYPERMETRIC_STRETCH <code>skipped</code>, <code>reason: pcc_not_successful</code>, <code>pcc_reason</code> <code>disabled</code>, <code>no_wcs</code>, <code>no_catalog_stars</code> or <code>fit_failed</code>); a disabled PCC leaves the downstream successful, an enabled PCC that fails still fails the run. <code>false</code> stretches the uncalibrated RGB (<code>input_stage: without_pcc:&lt;reason&gt;</code>) and a PCC failure is not fatal. The separate <code>preprocess</code> command still always skips HMS without a successful PCC.</li>

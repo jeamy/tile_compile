@@ -1537,7 +1537,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1565,7 +1565,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -4192,7 +4192,7 @@
 <p>After scanning, switch to the <strong>Parameter</strong> sub-tab.</p>
 <h3 id="loading-configuration">Loading Configuration<a class="headerlink" href="#loading-configuration" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Load example config</strong>: Choose one of the bundled example YAMLs via the configuration selector (e.g., <code>M42.global_medium.yaml</code>).</li>
+<li><strong>Load example config</strong>: Choose one of the bundled example YAMLs via the configuration selector (e.g., <code>m42_dwarf2_full_frame.example.yaml</code> from <code>tile_compile_cpp/examples/</code>).</li>
 <li><strong>Empty configuration</strong>: Start with default values.</li>
 <li><strong>Upload existing config</strong>: Upload your own YAML file.</li>
 </ul>
@@ -4207,24 +4207,32 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Pipeline</strong></td>
-<td><code>pipeline.mode</code> (production/preview)</td>
+<td><strong>Data / Output</strong></td>
+<td><code>data.color_mode</code>, <code>data.bayer_pattern</code> (RGGB/BGGR/GBRG/GRBG), <code>output.*</code></td>
+</tr>
+<tr>
+<td><strong>Linearity / Calibration</strong></td>
+<td><code>linearity.*</code>; bias/dark/flat directories or masters, dark auto-selection, <code>calibration.sensor_pattern.*</code></td>
+</tr>
+<tr>
+<td><strong>Normalization / Global metrics</strong></td>
+<td><code>normalization.*</code>, <code>global_metrics.*</code> (frame weights)</td>
 </tr>
 <tr>
 <td><strong>Registration</strong></td>
-<td><code>registration.allow_rotation</code>, <code>registration.transform_model</code> (similarity/affine), <code>registration.engine</code></td>
+<td><code>registration.allow_rotation</code>, <code>registration.transform_model</code> (similarity/affine), <code>registration.engine</code>, <code>registration.use_astrometry</code></td>
+</tr>
+<tr>
+<td><strong>Dithering</strong></td>
+<td><code>dithering.*</code></td>
 </tr>
 <tr>
 <td><strong>Reconstruction</strong></td>
-<td><code>reconstruction.quality.pyramid.*</code> (local quality maps: <code>scales</code>, <code>base_window_px</code>, <code>sharpness_weight</code>, <code>snr_weight</code>, <code>score_scale</code>, <code>artifact_sigma</code>, <code>max_artifact_fraction</code>), <code>reconstruction.drizzle.*</code>, <code>reconstruction.multiband.*</code></td>
+<td><code>reconstruction.quality.pyramid.*</code> (local quality maps), <code>reconstruction.drizzle.*</code>, <code>reconstruction.multiband.*</code></td>
 </tr>
 <tr>
 <td><strong>Stacking</strong></td>
-<td><code>stacking.method</code> (sigma_clip/median/average), sigma-clip parameters</td>
-</tr>
-<tr>
-<td><strong>Debayer</strong></td>
-<td><code>data.bayer_pattern</code> (RGGB/BGGR/GBRG/GRBG)</td>
+<td><code>stacking.per_frame_cosmetic_correction</code>, <code>stacking.per_frame_cosmetic_correction_sigma</code>, <code>stacking.static_defect_map.*</code></td>
 </tr>
 <tr>
 <td><strong>Astrometry</strong></td>
@@ -4232,23 +4240,23 @@
 </tr>
 <tr>
 <td><strong>BGE</strong></td>
-<td><code>bge.method</code> (sole on/off switch, "none" disables BGE), <code>bge.fit.method</code>, <code>bge.autobge</code>, <code>bge.autotune</code></td>
+<td><code>bge.method</code> (sole on/off switch, "none" disables BGE), <code>bge.auto_detect.*</code>, <code>bge.fit.method</code>, <code>bge.autobge</code>, <code>bge.autotune</code></td>
 </tr>
 <tr>
 <td><strong>PCC</strong></td>
 <td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.siril_catalog_dir</code></td>
 </tr>
 <tr>
+<td><strong>Chroma / Luma denoise</strong></td>
+<td><code>chroma_denoise.*</code>, <code>luma_denoise.*</code></td>
+</tr>
+<tr>
 <td><strong>HyperMetric Stretch</strong></td>
-<td><code>hypermetric_stretch.enabled</code>, color strategy, convergence</td>
+<td><code>hypermetric_stretch.enabled</code>, <code>mode</code>, <code>sensor_profile</code>, <code>target_bg</code>, <code>protect_b</code>, <code>convergence_power</code>, <code>log_d_mode</code></td>
 </tr>
 <tr>
-<td><strong>Calibration</strong></td>
-<td>Bias/Dark/Flat paths</td>
-</tr>
-<tr>
-<td><strong>Assumptions</strong></td>
-<td><code>frames_min</code>, <code>frames_reduced_threshold</code></td>
+<td><strong>Annotation</strong></td>
+<td><code>annotation.*</code> (annotated preview after the stretch)</td>
 </tr>
 <tr>
 <td><strong>Runtime Limits</strong></td>
@@ -4304,7 +4312,7 @@
 <h3 id="run-monitor">Run Monitor<a class="headerlink" href="#run-monitor" title="Permanent link">&para;</a></h3>
 <p>The Run Monitor displays:</p>
 <ul>
-<li><strong>Current phase</strong>: Which pipeline phase is running (SCAN_INPUT → REGISTRATION → ... → PCC → DONE)</li>
+<li><strong>Current phase</strong>: Which pipeline phase is running (SCAN_INPUT → CHANNEL_SPLIT → NORMALIZATION → REGISTRATION → … → PCC → HYPERMETRIC_STRETCH)</li>
 <li><strong>Phase progress</strong>: Status of each phase (pending, running, ok, skipped, error)</li>
 <li><strong>Warnings and errors</strong>: Prominently displayed in the warning banner</li>
 <li><strong>Run statistics</strong>: Processed frames, estimated time remaining (if available)</li>
@@ -4336,7 +4344,9 @@
 existing run directory and its intermediate artifacts are reused.</p>
 <ol>
 <li>In the phase list, click the phase from which processing should continue,
-   for example <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code>, or <code>HYPERMETRIC_STRETCH</code>.</li>
+   for example <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code>, or <code>HYPERMETRIC_STRETCH</code>. <code>GLOBAL_QUALITY</code>
+   and <code>FORWARD_DRIZZLE</code> are also entry points; they re-run the reconstruction from the
+   kept intermediate data (the config must be unchanged).</li>
 <li>The <strong>Resume</strong> section opens and shows the selected phase in a badge on the
    right.</li>
 <li>Review the YAML in <strong>Config YAML</strong>. Use <strong>Load current config</strong> to restore
@@ -4429,10 +4439,6 @@ the permitted range.</p>
 <tr>
 <td><strong>Fixed log D</strong></td>
 <td>Manual logarithmic stretch strength. Higher values reveal faint structures more strongly.</td>
-</tr>
-<tr>
-<td><strong>Color strategy</strong></td>
-<td>Selects automatic or fixed color handling.</td>
 </tr>
 <tr>
 <td><strong>Fixed color strategy</strong></td>
@@ -4648,7 +4654,7 @@ TAN/CD (without SIP distortion terms).</p>
 12. HyperMetric Stretch (optional)
 13. Report</p>
 <blockquote>
-<p>Detailed documentation: <a href="../raw_stack_gui_en/">docs/raw_stack_gui_de.md</a></p>
+<p>Detailed documentation: <a href="../raw_stack_gui_en/">docs/raw_stack_gui_en.md</a></p>
 </blockquote>
 <hr />
 <h2 id="8-run-history">8. Run History<a class="headerlink" href="#8-run-history" title="Permanent link">&para;</a></h2>

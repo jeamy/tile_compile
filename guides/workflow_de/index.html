@@ -1143,7 +1143,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../raw_stack_gui/" class="md-nav__link">
+      <a href="../../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1171,7 +1171,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../raw_stack_gui_de/" class="md-nav__link">
+      <a href="../../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3409,10 +3409,6 @@ aktive Phasenreihenfolge:</p>
 <td>HYPERMETRIC_STRETCH</td>
 <td>Optionaler VeraLux HyperMetric Stretch nach PCC</td>
 </tr>
-<tr>
-<td>DONE</td>
-<td>Endstatus (<code>ok</code> oder <code>validation_failed</code>)</td>
-</tr>
 </tbody>
 </table>
 <blockquote>
@@ -3470,19 +3466,14 @@ Multiband-Pipeline, Phase für Phase.</p>
 <li>Praktische Beispiele: <a href="../../configuration_examples_practical_de/">Konfigurationsbeispiele &amp; Best Practices</a></li>
 </ul>
 <h3 id="beispielprofile">Beispielprofile<a class="headerlink" href="#beispielprofile" title="Permanent link">&para;</a></h3>
-<p>Vollständige eigenständige Beispiel-Konfigurationen unter <code>tile_compile_cpp/examples/</code>.</p>
+<p>Vollständige eigenständige Beispiel-Configs liegen unter <code>tile_compile_cpp/examples/</code>.</p>
 <ul>
-<li><code>full_mode.example.yaml</code></li>
-<li><code>reduced_mode.example.yaml</code></li>
-<li><code>emergency_mode.example.yaml</code></li>
-<li><code>smart_telescope_dwarf_seestar.example.yaml</code></li>
-<li><code>smart_telescope_very_bright_star.example.yaml</code></li>
-<li><code>canon_low_n_high_quality.example.yaml</code></li>
-<li><code>very_bright_star_anti_seam.example.yaml</code></li>
-<li><code>canon_equatorial_balanced.example.yaml</code></li>
-<li><code>mono_full_mode.example.yaml</code></li>
-<li><code>mono_small_n_anti_grid.example.yaml</code> (empfohlen für MONO-Datensätze mit wenigen Frames, z.B. ~10..40, zur Reduzierung des Drizzle-Loch-/Artefakt-Risikos)</li>
-<li><code>mono_small_n_ultra_conservative.example.yaml</code> (empfohlen für sehr kleine MONO-Datensätze, z.B. ~8..25, wenn Nahtstabilität wichtiger ist als aggressive Verbesserung)</li>
+<li><code>m42_dwarf2_full_frame.example.yaml</code>, <code>m31_dwarf2_full_frame.example.yaml</code>, <code>ic434_dwarf2_full_frame.example.yaml</code> — DWARF-II-Läufe mit vollem Bild (Platzhalterpfade); die <code>.demo.yaml</code>-Varianten tragen die Pfade der Referenzmaschine</li>
+<li><code>m42_dwarf2_full_frame_luma.example.yaml</code>, <code>m31_dwarf2_full_frame_luma.example.yaml</code> — dasselbe mit Luma-Entrauschung</li>
+<li><code>mono.example.yaml</code> — MONO-Daten</li>
+<li><code>reconstruction_tuning.example.yaml</code> — Drizzle-/Multiband-Tuning auf Basis von <code>tile_compile.yaml</code></li>
+<li><code>forward_drizzle_streaming.example.yaml</code> — Forward-Drizzle-Streaming (Diagnose)</li>
+<li><code>ic434_AI.yaml</code> — eine IC-434-Config, mit dem KI-Assistenten erstellt</li>
 </ul>
 <p>Siehe auch: <a href="https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md">Examples README</a> für den vorgesehenen Anwendungsfall und Abstimmungsschwerpunkt jedes Profils.</p>
 <h2 id="binary-releases-gui3">Binary-Releases (GUI3)<a class="headerlink" href="#binary-releases-gui3" title="Permanent link">&para;</a></h2>
@@ -3493,7 +3484,7 @@ Multiband-Pipeline, Phase für Phase.</p>
 <li>Crow-Backend (<code>web_backend_cpp/</code>)</li>
 <li>Native C++-Tools (<code>tile_compile_runner</code>, <code>tile_compile_cli</code>, <code>tile_compile_web_backend</code>)</li>
 <li>Launcher für Linux, macOS und Windows</li>
-<li>Optionaler PI-AI-Sidecar (<code>agent_service/</code>, benötigt Node.js &gt;= 20)</li>
+<li>Optionaler PI-AI-Sidecar (<code>agent_service/</code>, benötigt Node.js &gt;= 22.19)</li>
 </ul>
 <p>Zur Laufzeit verwendet GUI3 das lokale Crow/C++-Backend als Prozess-Adapter für den C++-Runner/CLI.</p>
 <h2 id="schnellstart">Schnellstart<a class="headerlink" href="#schnellstart" title="Permanent link">&para;</a></h2>
@@ -3531,7 +3522,7 @@ Multiband-Pipeline, Phase für Phase.</p>
 <ul>
 <li>macOS-Release-Bundles sind mit einem expliziten Deployment-Target gebaut und sollen ab macOS 15 laufen.</li>
 <li>Linux-Bundles bündeln keine <code>glibc</code>, daher werden ältere Distributionen als die aktuelle Build-Basis nicht garantiert unterstützt.</li>
-<li>Der optionale PI-AI-Sidecar (<code>agent_service/</code>) benötigt <strong>Node.js &gt;= 20</strong>. Wenn Node.js nicht installiert oder zu alt ist, startet das Backend ohne AI-Sidecar und gibt eine Warnung aus. Siehe <a href="https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md">GUI3 README</a> für Details.</li>
+<li>Der optionale PI-AI-Sidecar (<code>agent_service/</code>) benötigt <strong>Node.js &gt;= 22.19</strong>. Wenn Node.js nicht installiert oder zu alt ist, startet das Backend ohne AI-Sidecar und gibt eine Warnung aus. Siehe <a href="https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md">GUI3 README</a> für Details.</li>
 </ul>
 <h2 id="paper-beispieldaten">Paper-Beispieldaten<a class="headerlink" href="#paper-beispieldaten" title="Permanent link">&para;</a></h2>
 <ul>

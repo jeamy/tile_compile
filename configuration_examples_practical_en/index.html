@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -3771,7 +3771,7 @@
 <ul>
 <li>The pipeline is fixed to <strong>CFA Forward Drizzle + Multiband</strong> (<code>tile_compile_runner reconstruct</code>); there is no method selector anymore.</li>
 <li><code>method</code>, <code>pipeline.mode</code>, <code>aqmh.*</code>, <code>tile.*</code>, <code>tile_denoise.*</code>, <code>local_metrics.*</code>, <code>synthetic.*</code>, <code>validation.*</code>, <code>assumptions.*</code> and the classic <code>stacking.*</code> fields were removed; the old-to-new key mapping is in configuration reference §1.</li>
-<li>The former <code>aqmh.reconstruction.*</code> tuning values live on under <code>registration.*</code> (prewarp/debayer) and <code>reconstruction.drizzle.*</code> / <code>reconstruction.clipping.*</code>.</li>
+<li>The former <code>aqmh.reconstruction.*</code> tuning values live on under <code>reconstruction.drizzle.*</code> / <code>reconstruction.clipping.*</code>; the prewarp/debayer keys under <code>registration.*</code> were removed on 2026-11-23.</li>
 <li><code>aqmh.pyramid.*</code> is now <code>reconstruction.quality.pyramid.*</code>.</li>
 <li><code>stacking.common_overlap_required_fraction</code> is now <code>reconstruction.common_overlap_required_fraction</code>.</li>
 </ul>
@@ -4755,7 +4755,7 @@ accumulators per frame or worker.</p>
 </tr>
 <tr>
 <td><code>reconstruction.drizzle.chunk_halo_rows</code></td>
-<td>rows, integer &gt;=-1, default -1</td>
+<td>rows, integer, -1 or &gt;= 1 (0 is rejected), default -1</td>
 <td>Compatibility field. Exact source-footprint enumeration includes droplets crossing stripe boundaries; CPU Uniform/coverage does not need duplicate output halo rows.</td>
 </tr>
 <tr>

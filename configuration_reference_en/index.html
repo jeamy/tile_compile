@@ -993,7 +993,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
         
   
   
@@ -1021,7 +1021,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
         
   
   
@@ -2340,6 +2340,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#luma-denoise" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9c. Luma Denoise
+      
+    </span>
+  </a>
   
 </li>
       
@@ -6494,6 +6505,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#luma-denoise" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9c. Luma Denoise
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#10-global-metrics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7947,7 +7969,8 @@
 <li><a href="#5-calibration">Calibration</a></li>
 <li><a href="#7-normalization">Normalization</a></li>
 <li><a href="#8-registration">Registration</a>
-9b. <a href="#chroma-denoise">Chroma Denoise</a></li>
+9b. <a href="#chroma-denoise">Chroma Denoise</a>
+9c. <a href="#luma-denoise">Luma Denoise</a></li>
 <li><a href="#10-global-metrics">Global Metrics</a></li>
 <li><a href="#14-reconstruction">Reconstruction</a></li>
 <li><a href="#15-debayer">Debayer</a></li>
@@ -9893,6 +9916,150 @@ source:
 </tbody>
 </table>
 <p><strong>Purpose:</strong> Fraction of the estimated bias deviation subtracted from the chroma planes.</p>
+<hr />
+<h2 id="luma-denoise">9c. Luma Denoise<a class="headerlink" href="#luma-denoise" title="Permanent link">&para;</a></h2>
+<p>Wavelet denoise of the luminance on the linear post-stack image, before <code>chroma_denoise</code> (at <code>post_stack_linear</code>), BGE and PCC. Off by default. Defaults from <code>configuration.hpp</code> (<code>LumaDenoiseConfig</code>); every key in detail: <a href="#a4b-luma-denoise">A.4b Luma denoise</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Key <code>luma_denoise.*</code></th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>false</code></td>
+<td>Turns the luma wavelet denoise stage on (opt-in).</td>
+</tr>
+<tr>
+<td><code>luma_guard_strength</code></td>
+<td><code>0.85</code></td>
+<td>Guard against detail loss, [0,1].</td>
+</tr>
+<tr>
+<td><code>blend_amount</code></td>
+<td><code>0.85</code></td>
+<td>Blend between original and denoised luma, [0,1].</td>
+</tr>
+<tr>
+<td><code>star_protection.enabled</code></td>
+<td><code>true</code></td>
+<td>Star mask keeps star cores and halos sharp.</td>
+</tr>
+<tr>
+<td><code>star_protection.threshold_sigma</code></td>
+<td><code>6.0</code></td>
+<td>Detection threshold of the star mask (sigma).</td>
+</tr>
+<tr>
+<td><code>star_protection.dilate_px</code></td>
+<td><code>8</code></td>
+<td>Growth radius of the star mask.</td>
+</tr>
+<tr>
+<td><code>star_protection.local_background_px</code></td>
+<td><code>0</code></td>
+<td>Star cut against a local background (0 = image-wide sky median); 12 recommended for bright nebulae and galaxies.</td>
+</tr>
+<tr>
+<td><code>structure_protection.enabled</code></td>
+<td><code>true</code></td>
+<td>Protects pixels with a steep local gradient.</td>
+</tr>
+<tr>
+<td><code>structure_protection.gradient_percentile</code></td>
+<td><code>90</code></td>
+<td>Gradient cutoff of the structure mask.</td>
+</tr>
+<tr>
+<td><code>extended_source_protection.enabled</code></td>
+<td><code>false</code></td>
+<td>Protects broad, diffuse nebulosity.</td>
+</tr>
+<tr>
+<td><code>extended_source_protection.luma_sigma</code></td>
+<td><code>2.5</code></td>
+<td>Detection threshold above the sky (sigma).</td>
+</tr>
+<tr>
+<td><code>extended_source_protection.dilate_px</code></td>
+<td><code>30</code></td>
+<td>Dilation after detection.</td>
+</tr>
+<tr>
+<td><code>wavelet.enabled</code></td>
+<td><code>true</code></td>
+<td>Wavelet soft-threshold denoise.</td>
+</tr>
+<tr>
+<td><code>wavelet.levels</code></td>
+<td><code>3</code></td>
+<td>Number of wavelet levels.</td>
+</tr>
+<tr>
+<td><code>wavelet.threshold_scale</code></td>
+<td><code>1.5</code></td>
+<td>Threshold multiplier.</td>
+</tr>
+<tr>
+<td><code>wavelet.soft_k</code></td>
+<td><code>1.0</code></td>
+<td>Shrinkage exponent; 1 is classic soft thresholding.</td>
+</tr>
+<tr>
+<td><code>wavelet.boost</code></td>
+<td><code>0</code></td>
+<td>Amplifies detail clearly above the noise (0 = pure denoise).</td>
+</tr>
+<tr>
+<td><code>wavelet.local_noise</code></td>
+<td><code>false</code></td>
+<td>Threshold per region at its own noise level.</td>
+</tr>
+<tr>
+<td><code>wavelet.noise_source</code></td>
+<td><code>effective_support</code></td>
+<td>Noise scale of the thresholds: global, image or effective_support.</td>
+</tr>
+<tr>
+<td><code>bilateral.enabled</code></td>
+<td><code>false</code></td>
+<td>Additional bilateral stage.</td>
+</tr>
+<tr>
+<td><code>bilateral.sigma_spatial</code></td>
+<td><code>1.5</code></td>
+<td>Spatial sigma (px).</td>
+</tr>
+<tr>
+<td><code>bilateral.sigma_range</code></td>
+<td><code>2.0</code></td>
+<td>Range sigma, multiple of the background luma sigma.</td>
+</tr>
+<tr>
+<td><code>sharpness_guard.enabled</code></td>
+<td><code>false</code></td>
+<td>Backs off when stars get wider.</td>
+</tr>
+<tr>
+<td><code>sharpness_guard.max_fwhm_increase_pct</code></td>
+<td><code>1.0</code></td>
+<td>Allowed FWHM increase (%).</td>
+</tr>
+<tr>
+<td><code>sharpness_guard.min_matched_stars</code></td>
+<td><code>15</code></td>
+<td>Stars needed for the check.</td>
+</tr>
+<tr>
+<td><code>sharpness_guard.max_backoff_steps</code></td>
+<td><code>2</code></td>
+<td>Back-off steps.</td>
+</tr>
+</tbody>
+</table>
 <hr />
 <h2 id="10-global-metrics">10. Global Metrics<a class="headerlink" href="#10-global-metrics" title="Permanent link">&para;</a></h2>
 <p>Global quality metrics.</p>
