@@ -3,7 +3,7 @@
 **High-quality astronomical image reconstruction from short-exposure deep-sky datasets.**
 
 !!! tip "Website"
-    [tile-compile.eibrain.org](https://tile-compile.eibrain.org/) shows every phase of the pipeline on a real M42 run, with animations from the run's own data, the GUI, short films and ten raw frames to try (German and English).
+    [tile-compile.eibrain.org](https://tile-compile.eibrain.org/) shows every phase of the pipeline on a real M42 run, with animations from the run's own data, the GUI, short films and 30 raw frames to try as one zip (German and English).
 
 ---
 

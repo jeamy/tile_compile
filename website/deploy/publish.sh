@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copies the site to big. Usage: website/deploy/publish.sh [--dry-run]
-# website/www/media/ (the ten M42 frames for download) and website/www/video/ (the films, written by
+# website/www/media/ (the zip of 30 raw M42 frames, written by website/www/make_frames.py) and website/www/video/ (the films, written by
 # website/film/record.mjs) are not in git; they are copied when present.
 # Cloudflare and browsers keep images for hours, so img/ and video/ are published as img-<hash>/ and
 # video-<hash>/ (hash of their contents) and index.html is rewritten to point there: a changed picture
@@ -9,7 +9,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 test -f "$here/www/index.html" || { echo "no website/www/index.html" >&2; exit 1; }
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
-rsync -rlt --exclude="*.part" --exclude="*.py" --exclude="__pycache__/" --exclude="img/*.json" "$here/www/" "$stage/"
+rsync -rlt --exclude="*.part" --exclude="*.py" --exclude="__pycache__/" --exclude="img/*.json" --exclude="media/*.json" "$here/www/" "$stage/"
 cp "$here/www/index.html" "$stage/index.html.src"
 for d in img video; do
   test -d "$stage/$d" || continue

@@ -167,10 +167,10 @@ Technik: einfache DOM-, Canvas- und SVG-Animationen ohne Bibliothek, Bilder als 
 6. **Stretch-Kurve:** aus dem Code nachgerechnet, nicht angenähert. Erledigt am 19. Dezember (oben).
 7. **Video:** ja, quer und hoch (wie transitsieve: `<name>.mp4` und `<name>-tall.mp4`, Deutsch und Englisch). Erledigt am 19. Dezember: `tc-m42[-de][-tall].mp4`, 1280 × 720 und 720 × 1280.
 8. **Objekte:** M42 (durchgehendes Beispiel seit dem 19. Dezember), M31 und IC 434 als weitere Beispiele.
-9. **Beispieldaten:** 10 M42-Lights zum Herunterladen. Gewählt: je Zehntel der Nacht das Bild mit dem höchsten
-   `global_weight` von `m42_web` (Indizes 56, 117, 157, 208, 275, 309, 408, 453, 543, 587; FWHM 6,06–6,40 px,
-   Median aller 610: 6,53), zusammen 166 MB, 10 s, Gain 60. Die Header enthalten keinen Aufnahmeort. Für die
-   Seite umbenannt ohne Leerzeichen (`M42_10s60_Astro_<Zeit>.fits`). Vorschlag, noch offen: dazu der Dark-Master und eine Beispiel-Config.
+9. **Beispieldaten:** 30 M42-Lights als ein Zip (`media/m42-raw-30.zip`, 237 MB, mit README.txt), geschrieben von
+   `website/www/make_frames.py`. Gewählt: je Dreißigstel der Nacht das Bild mit dem höchsten `global_weight` von
+   `m42_web`, 10 s, Gain 60 (Wunsch vom 20. Dezember; vorher 10 Einzeldateien). Die Header enthalten keinen
+   Aufnahmeort. Im Zip umbenannt ohne Leerzeichen (`M42_10s60_Astro_<Zeit>.fits`). Vorschlag, noch offen: dazu der Dark-Master und eine Beispiel-Config.
 10. **Bildbearbeitung an M42 (`m42_web`), als Schrittfolge mit Screenshots und im Video:**
     1. **HMS-Vorschau** im Run Monitor (`web_frontend_v3/js/components/hms-preview.js`): `target_bg` heller oder
        dunkler, je nachdem, was visuell besser passt, mit Live-Vorschau; übernehmen und den Lauf ab
