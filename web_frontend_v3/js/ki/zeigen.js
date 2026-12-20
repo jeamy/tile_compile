@@ -41,6 +41,8 @@ async function pruefeKi() {
 const WERT_NAMEN = [
   ["name", "ui.ki.point.info.name", "Name"], ["pfad", "ui.ki.point.info.path", "Pfad"], ["lauf", "ui.ki.point.info.run", "Lauf"],
   ["phase", "ui.ki.point.info.phase", "Phase"], ["metrik", "ui.ki.point.info.metric", "Kennzahl"],
+  ["schritt", "ui.ki.point.info.step", "Schritt"], ["schritte", "ui.ki.point.info.steps", "Schritte in der Sitzung"],
+  ["operation", "ui.ki.point.info.operation", "Operation"],
   ["hilfe", "ui.ki.point.info.help", "Hilfe"],
   ["gespeichert", "ui.ki.point.info.saved", "Gespeichert"], ["entwurf", "ui.ki.point.info.draft", "Im Formular"],
   ["vorgabe", "ui.ki.point.info.default", "Vorgabe"], ["in_config_gesetzt", "ui.ki.point.info.set", "In der Config gesetzt"],
@@ -77,6 +79,7 @@ function schnellfragen(art) {
     phase: [t("ui.ki.point.q.phase1", "Was macht diese Phase?"), t("ui.ki.point.q.phase2", "Warum ist das so?")],
     log: [t("ui.ki.point.q.log1", "Was bedeutet diese Zeile?"), t("ui.ki.point.q.log2", "Ist das ein Problem?")],
     artefakt: [t("ui.ki.point.q.artifact1", "Was ist das für eine Datei?"), t("ui.ki.point.q.artifact2", "Was sagt sie über den Lauf?")],
+    live: [t("ui.ki.point.q.live1", "Was macht dieser Schritt?"), t("ui.ki.point.q.live2", "Sind diese Werte sinnvoll?")],
     scan: [t("ui.ki.point.q.scan1", "Was bedeutet diese Kennzahl?"), t("ui.ki.point.q.scan2", "Ist dieser Wert gut?")],
   }[art] || [t("ui.ki.point.q.any", "Was ist das?")];
 }
@@ -220,7 +223,8 @@ async function oeffneLokal(ziel, form) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); frage(eingabe.value.trim()); }
   });
   fenster.appendChild(el("div", { class: "tc-flex tc-gap-2 tc-mt-2 tc-ki-lokal-knoepfe" },
-    el("button", {
+    // Im Live Editor liegt das Chatfenster unter dem Editor; das Gespräch bleibt in diesem Fenster.
+    bezugArt(form) === "live" ? null : el("button", {
       class: "tc-btn tc-btn-sm tc-btn-primary", type: "button", "data-lokal-chat": "",
       onclick: () => {
         // Das Gespraech geht ins globale Fenster; ohne gestellte Frage wartet dort der Bezug als Chip.
@@ -314,6 +318,11 @@ export function umschalteZeigen(soll) {
     leiste = null;
     if (rahmen) rahmen.hidden = true;
   }
+}
+
+/** Lässt sich das Werkzeug gerade einschalten? (Im Modus `aus` nicht.) */
+export function zeigenMoeglich() {
+  return !kiAus;
 }
 
 export function zeigenAn() {

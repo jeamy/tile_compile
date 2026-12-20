@@ -150,7 +150,8 @@ std::vector<TileMetrics> build_bge_tile_metrics_from_rgb(
 namespace tile_compile::runner {
 int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     const config::Config &cfg, std::string phase_upper, std::ostream &log_file,
-    const std::function<bool(const std::string &)> &abort_if_runtime_limit_exceeded) {
+    const std::function<bool(const std::string &)> &abort_if_runtime_limit_exceeded,
+    DownstreamOutcome *outcome) {
   namespace core = tile_compile::core;
   namespace io = tile_compile::io;
   namespace astro = tile_compile::astrometry;
@@ -2094,6 +2095,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         io::write_fits_float(predenoise_b_path, pcc_predenoise_B, out_hdr);
       }
     }
+    if (outcome) outcome->pcc_output_written = true;
     pcc_lap("write_outputs_s");
 
     core::json matrix_json = core::json::array();

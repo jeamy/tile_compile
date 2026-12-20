@@ -185,10 +185,8 @@ int main(int argc, char** argv) {
         schreibe(vorgabe / "live_image_chat" / "neu.json", "{\"operation_history\":[]}");
         schreibe(vorgabe / "presets" / "neu.json", "{}");
         expect_true(fs::exists(vorgabe / "pi_retention_deletion_journal.jsonl"), "the new store keeps its deletion journal");
-        const auto frage = harness.post_json("/api/pi/assistant/ask", {{"question", "Was sagt der letzte Scan zu den Frames?"}});
-        expect_equal(frage["_http_status"].get<long>(), 200L, "local answer works");
         expect_true(!fs::exists(vorgabe / "context_chat") && !fs::exists(vorgabe / "run_chat"),
-                    "a local answer creates neither context_chat nor run_chat");
+                    "the new store has neither context_chat nor run_chat");
         harness.restart();
         const auto wieder = harness.get_json("/api/ki/altbestand");
         expect_true(wieder["geloescht"].empty() && wieder["reste"].empty(), "a second start deletes nothing either");

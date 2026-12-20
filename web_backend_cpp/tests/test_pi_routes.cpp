@@ -150,15 +150,10 @@ int main(int argc, char** argv) {
         expect_equal(unknown["_http_status"].get<long>(), 404L, "pi unknown tool status");
         expect_true(!unknown["ok"].get<bool>(), "pi unknown tool not ok");
 
-        const auto answer = harness.post_json("/api/pi/assistant/ask", {
-            {"question", "Was sagt der letzte Scan zu den Frames?"}
-        });
-        expect_equal(answer["_http_status"].get<long>(), 200L, "pi assistant ask status");
-        expect_equal(answer["schema_version"].get<std::string>(), "pi.assistant-answer.v1", "pi assistant answer schema");
-        expect_equal(answer["mode"].get<std::string>(), "local_read_only", "pi assistant mode");
-        expect_true(answer["answer"].get<std::string>().find("Frames") != std::string::npos,
-                    "pi assistant scan answer mentions frames");
-        expect_true(answer["evidence"].is_array() && !answer["evidence"].empty(), "pi assistant evidence present");
+        // The local answerer /api/pi/assistant/ask is gone: the KI layer answers locally (ki_gespraech).
+        // Crow answers an unknown path with 404 or, for a method it knows elsewhere, 405.
+        const long ask_status = harness.post("/api/pi/assistant/ask", {{"question", "x"}}).status_code;
+        expect_true(ask_status == 404L || ask_status == 405L, "the old local answer route is gone");
 
         const auto run_dir = harness.create_run("pi_fixture_run", {
             {{"type", "phase_start"}, {"phase_name", "BGE"}},
@@ -257,13 +252,6 @@ int main(int argc, char** argv) {
                     "pi blocked bge preview is not ready");
 
         harness.post_json("/api/runs/pi_fixture_run/set-current", nlohmann::json::object());
-        const auto report_answer = harness.post_json("/api/pi/assistant/ask", {
-            {"question", "Welche Report Artefakte und Phasenprobleme gibt es?"}
-        });
-        expect_equal(report_answer["_http_status"].get<long>(), 200L, "pi report assistant status");
-        expect_true(report_answer["answer"].get<std::string>().find("Artefakte") != std::string::npos,
-                    "pi report assistant mentions artifacts");
-        expect_true(report_answer["evidence"].size() >= 2, "pi report assistant evidence count");
 
         const auto storage_default = harness.get_json("/api/pi/storage");
         expect_equal(storage_default["_http_status"].get<long>(), 200L, "pi storage default status");

@@ -17,6 +17,19 @@ void require_same_static_defect_map(const config::Config &orig,
 // sha256 in run provenance (or the run-start revision); empty when unverifiable.
 std::string verified_original_config_yaml(const fs::path &dir,
                                          const core::json &provenance);
+// Which config the persisted downstream files were made with, and the latest
+// phase a downstream resume may start from so that it reuses only files of
+// that config. A downstream resume compares its scope against config_yaml.
+struct DownstreamState {
+  std::string config_yaml;          // raw YAML text
+  std::string latest_resume_phase;  // ASTROMETRY|BGE|PCC|HYPERMETRIC_STRETCH
+};
+// From artifacts/downstream_state.json (written by every resume), else derived
+// from the event log and the saved config revisions.
+DownstreamState load_downstream_state(const fs::path &dir,
+                                      const core::json &provenance);
+void save_downstream_state(const fs::path &dir, const DownstreamState &state,
+                           const std::string &resume_from);
 }
 int resume_forward_drizzle_command(const std::string &run_dir,
                                   const std::string &from_phase);

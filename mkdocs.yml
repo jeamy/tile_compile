@@ -3,6 +3,10 @@ site_url: https://jeamy.github.io/tile_compile/
 docs_dir: docs
 exclude_docs: |
   api/cpp/html/
+  # Working analyses whose links point at source files outside docs/:
+  # readable in the repository, not part of the site.
+  pipeline_optimierungsanalyse_2026-12-08_de.md
+  pipeline_entrauschung_analyse_und_umsetzung_2026-12-13_de.md
 theme:
   name: material
   custom_dir: mkdocs_overrides

@@ -1,6 +1,6 @@
 # Jev: Bestätigung von `set_pixfrac` und `set_clip_sigmas` (2026-09-26)
 
-> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter; `candidates_v1.json` verweist auf dieses Dokument. Das Skript `web_backend_cpp/scripts/jev_screening/confirm_candidates.py` gibt es nicht mehr.
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter; `candidates_v1.json` verweist auf dieses Dokument. Das Skript `web_backend_cpp/scripts/jev_screening/confirm_candidates.py` gibt es nicht mehr.
 
 Bestätigung der in `release_policy_v2.json` vorab registrierten Kandidaten auf fünf unabhängigen Sessions
 (`--max-frames 120`, Downstream-Stufen in allen Armen aus; innerhalb einer Session identischer Build, M104 lief mit einem älteren Runner-Build als die vier anderen Sessions). Kontrolle: pixfrac 0,8 und Clipping 4/4

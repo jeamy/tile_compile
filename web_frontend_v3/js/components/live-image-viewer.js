@@ -1,6 +1,7 @@
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { kannLiveEditor, neueAntwort, stelleFrage, zeigeGespeichert } from "../ki/strom.js";
+import { umschalteZeigen, zeigenMoeglich } from "../ki/zeigen.js";
 import { t } from "../i18n/i18n.js";
 
 const FEATURE_PHASE = 2;
@@ -333,6 +334,16 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   redoBtn.addEventListener("click", () => doRedo());
   toolbarBtns.appendChild(redoBtn);
 
+  // Das Zeige-Werkzeug der KI: Der Knopf im Kopf der Seite liegt unter dem Editor.
+  const zeigenBtn = document.createElement("button");
+  zeigenBtn.className = "live-image-viewer__btn live-image-viewer__btn--zeigen";
+  zeigenBtn.textContent = `\u2726 ${t("ui.ki.point.button", "Zeigen")}`;
+  zeigenBtn.dataset.zeigenFrei = "";
+  zeigenBtn.title = t("liveImage.pointTitle", "Auf einen Schritt zeigen und die KI dazu fragen (Alt+Z)");
+  zeigenBtn.hidden = !zeigenMoeglich();
+  zeigenBtn.addEventListener("click", () => umschalteZeigen());
+  toolbarBtns.appendChild(zeigenBtn);
+
   const resetBtn = document.createElement("button");
   resetBtn.className = "live-image-viewer__btn live-image-viewer__btn--reset";
   resetBtn.textContent = t("liveImage.reset", "Reset");
@@ -476,6 +487,50 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   // --- Chat panel ---
   const chatPanel = document.createElement("div");
   chatPanel.className = "live-image-viewer__chat";
+
+  // Die angewendeten Schritte der Sitzung; jeder ist eine Stelle für das Zeige-Werkzeug (live:<sitzung>:<index>).
+  const stepsEl = document.createElement("details");
+  stepsEl.className = "live-image-viewer__steps";
+  stepsEl.open = true;
+  const stepsSummary = document.createElement("summary");
+  const stepsList = document.createElement("div");
+  stepsList.className = "live-image-viewer__steps-list";
+  stepsEl.append(stepsSummary, stepsList);
+  chatPanel.appendChild(stepsEl);
+  let stepsToken = 0;
+
+  function renderSteps(operations) {
+    const ops = Array.isArray(operations) ? operations : [];
+    stepsSummary.textContent = t("liveImage.steps", "Schritte ({n})", { n: ops.length });
+    stepsList.innerHTML = "";
+    if (!ops.length) {
+      const leer = document.createElement("div");
+      leer.className = "live-image-viewer__steps-empty";
+      leer.textContent = t("liveImage.stepsEmpty", "Noch kein Schritt angewendet.");
+      stepsList.appendChild(leer);
+      return;
+    }
+    ops.forEach((op, index) => {
+      const zeile = document.createElement("div");
+      zeile.className = "live-image-viewer__step";
+      zeile.dataset.bezug = `live:${state.sessionId}:${index}`;
+      zeile.textContent = `${index + 1}. ${liveImageOperationLabel(op)}`;
+      stepsList.appendChild(zeile);
+    });
+    stepsList.scrollTop = stepsList.scrollHeight;
+  }
+
+  /** Liest die Schritte neu; nur die letzte Anfrage zählt. */
+  async function refreshSteps() {
+    const token = ++stepsToken;
+    if (!state.sessionId || state.sessionExpired) { renderSteps([]); return; }
+    try {
+      const resp = await api.get(`${API_ENDPOINTS.pi.liveImageChat.state}?session_id=${encodeURIComponent(state.sessionId)}`);
+      if (token === stepsToken) renderSteps(resp.operations);
+    } catch {
+      if (token === stepsToken) renderSteps([]);
+    }
+  }
 
   const chatHistoryEl = document.createElement("div");
   chatHistoryEl.className = "live-image-viewer__chat-history";
@@ -1132,6 +1187,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     state.canRedo = canRedo;
     state.nextUndo = nextUndo || null;
     state.nextRedo = nextRedo || null;
+    refreshSteps();
     undoBtn.disabled = !canUndo;
     redoBtn.disabled = !canRedo;
     undoBtn.title = canUndo

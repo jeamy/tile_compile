@@ -181,7 +181,36 @@ std::optional<std::string> downstream_resume_scope_violation(
     const auto& allowed = *allowed_ptr;
 
     std::string orig_yaml;
+    // Downstream resumes: the runner records in artifacts/downstream_state.json which config the persisted downstream
+    // files were made with and from which phase on they may be reused (DownstreamState in runner_forward_drizzle.cpp).
+    const auto& order = tile_compile::pi::resume_phases_latest_first();
+    const auto position = [&order](const std::string& phase) { return std::find(order.begin(), order.end(), phase); };
+    const bool reconstruction_resume = phase_upper == "GLOBAL_QUALITY" || phase_upper == "FORWARD_DRIZZLE";
+    const fs::path state_path = run_dir / "artifacts" / "downstream_state.json";
+    std::error_code state_ec;
+    if (!reconstruction_resume && fs::is_regular_file(state_path, state_ec)) {
+        std::string latest = "ASTROMETRY";  // unreadable: only a full downstream resume is safe
+        try {
+            const auto state_json = nlohmann::json::parse(tile_compile::routes::read_file_str(state_path));
+            const auto yaml_text = state_json.at("config_yaml").get<std::string>();
+            const auto phase = state_json.at("latest_resume_phase").get<std::string>();
+            if (!yaml_text.empty() && position(phase) <= position("ASTROMETRY")) {
+                orig_yaml = yaml_text;
+                latest = phase;
+            }
+        } catch (...) {
+        }
+        if (position(phase_upper) < position(latest)) {
+            return "FORWARD_STAGE_DOWNSTREAM_STATE_INCOMPLETE: " + phase_upper +
+                   " cannot reuse the files of the previous resume (it did not finish or produced no new PCC result); "
+                   "resume from " + latest + " or earlier";
+        }
+    }
     for (const auto& rev : list_run_config_revisions(run_dir)) {
+        if (!orig_yaml.empty()) break;
+        // Resumed before the runner kept that record: the run-start config may no longer be the right reference. The
+        // runner derives it from the event log and decides.
+        if (!reconstruction_resume && rev.source == "resume_selected_config") return std::nullopt;
         // list_run_config_revisions only populates path/source/created_at,
         // not yaml_text (that is read lazily elsewhere) -- read the file.
         if (rev.source == "run_start") {
@@ -250,8 +279,8 @@ std::optional<std::string> downstream_resume_scope_violation(
     }
     if (bad.empty()) return std::nullopt;
     return "FORWARD_STAGE_CONFIG_SCOPE_MISMATCH: " + phase_upper +
-           " resume allows changes only in the downstream sections; "
-           "changed outside scope: " + bad;
+           " resume allows changes only in the downstream sections, compared "
+           "with the config the reused files were made with; changed outside scope: " + bad;
 }
 
 /// @brief Implements sanitize run id.

@@ -380,6 +380,20 @@ int laeufe(char** argv) {
         expect_equal(code(bestaetige(harness, "tc_live_editor", exp, e2["details"], "einmal-export-3")), "PREVIEW_APPLIED", "no second export");
         expect_true(fs::last_write_time(e3["ergebnis"]["pfad"].get<std::string>()) == zeit, "file written once");
         expect_equal(static_cast<long>(exporte(outputs).size()), 1L, "one export file");
+
+        // Bezug live:<sitzung>:<index>: ein Schritt der Sitzung als Stelle (Vertrag 7).
+        const auto b = harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":1"}});
+        expect_equal(b["_http_status"].get<long>(), 200L, "live reference: " + b.dump().substr(0, 300));
+        const json& a = b["aufgeloest"];
+        expect_equal(a.value("art", std::string()), "live_schritt", "kind");
+        expect_equal(a.value("operation", std::string()), "contrast", "the second step");
+        expect_true(a["schritt"] == 2 && a["schritte"] == 2 && a["ist_letzter"] == true, "position in the session: " + a.dump());
+        expect_true(a["werte"]["params"].contains("amount"), "the step's values");
+        expect_true(b.dump().find("image_base64") == std::string::npos, "no pixels in a reference");
+        expect_equal(harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":2"}})["_http_status"].get<long>(), 404L, "no such step");
+        expect_equal(harness.post_json("/api/ki/bezug", {{"form", "live:gibt-es-nicht:0"}})["_http_status"].get<long>(), 404L, "no such session");
+        expect_equal(harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":x"}})["_http_status"].get<long>(), 400L, "index must be a number");
+        expect_equal(harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":-1"}})["_http_status"].get<long>(), 400L, "index is not negative");
     }
 
     schritt("ki: Karten");

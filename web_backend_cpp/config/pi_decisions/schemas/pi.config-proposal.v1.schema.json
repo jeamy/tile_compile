@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "pi.config-proposal.v1",
-  "description": "Result of a resolved Jev decision, per docs/PI/pi_jev_implementierungsplan_de.md section 3.4. Persisted server-side; the frontend only ever displays/applies this shape, never constructs one.",
+  "description": "Result of a resolved Jev decision, per docs/PI/attic/pi_jev_implementierungsplan_de.md section 3.4. Persisted server-side; the frontend only ever displays/applies this shape, never constructs one.",
   "type": "object",
   "required": [
     "proposal_id",

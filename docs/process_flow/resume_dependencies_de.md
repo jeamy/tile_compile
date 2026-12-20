@@ -36,18 +36,35 @@ Forward Drizzle) unangetastet:
 
 | Angeforderte Phase | Mindest-Abhängigkeiten | Änderbare Config-Sektionen | Was läuft |
 |---|---|---|---|
-| `ASTROMETRY` | `outputs/stacked_rgb.fits` oder `stacked_rgb_solve.fits` | `astrometry`, `bge`, `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | ASTROMETRY, BGE, PCC, HYPERMETRIC_STRETCH (soweit aktiviert) |
-| `BGE` | wie oben | `bge`, `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | BGE, PCC, HYPERMETRIC_STRETCH |
-| `PCC` | wie oben; bei `bge.method != "none"` zusätzlich konsistentes `stacked_rgb_bge_linear.fits` | `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | PCC, HYPERMETRIC_STRETCH |
-| `HYPERMETRIC_STRETCH` | wie oben plus `outputs/stacked_rgb_pcc.fits` (lineares HMS-Input) | `hypermetric_stretch`, `runtime_limits` | HYPERMETRIC_STRETCH |
+| `ASTROMETRY` | `outputs/stacked_rgb.fits` oder `stacked_rgb_solve.fits` | `astrometry`, `bge`, `pcc`, `chroma_denoise`, `luma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | ASTROMETRY, BGE, PCC, HYPERMETRIC_STRETCH (soweit aktiviert) |
+| `BGE` | wie oben | `bge`, `pcc`, `chroma_denoise`, `luma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | BGE, PCC, HYPERMETRIC_STRETCH |
+| `PCC` | wie oben; bei `bge.method != "none"` zusätzlich konsistentes `stacked_rgb_bge_linear.fits` | `pcc`, `chroma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | PCC, HYPERMETRIC_STRETCH |
+| `HYPERMETRIC_STRETCH` | wie oben plus `outputs/stacked_rgb_pcc.fits` (lineares HMS-Input) | `hypermetric_stretch`, `annotation`, `runtime_limits` | HYPERMETRIC_STRETCH |
 
-Für Downstream-Resume wird die Config **abschnittsweise** gegen die
-Run-Start-Config verglichen (die Revision aus
-`artifacts/config_revisions/`, sonst `config.yaml` bei passendem sha256):
-nur die in der Tabelle erlaubten Sektionen dürfen abweichen. Jede andere
-Änderung wird mit `FORWARD_STAGE_CONFIG_SCOPE_MISMATCH` abgelehnt — so
+Für Downstream-Resume wird die Config **abschnittsweise** mit der Config
+verglichen, mit der die wiederverwendeten Dateien erzeugt wurden: die des
+letzten erfolgreichen Laufs oder Resumes. Nach einem BGE-Resume mit
+geänderter `bge`-Sektion gilt also diese als Bezug für spätere PCC- und
+HMS-Resumes, nicht mehr die Run-Start-Config. Nur die in der Tabelle
+erlaubten Sektionen dürfen abweichen. Jede andere Änderung wird mit `FORWARD_STAGE_CONFIG_SCOPE_MISMATCH` abgelehnt — so
 kann z.B. der HMS-Editor `hypermetric_stretch.*` ändern, ohne die
 persistierten PCC-/Rekonstruktions-Artefakte zu invalidieren.
+
+Den Bezug hält jeder Resume in `artifacts/downstream_state.json` fest:
+`config_yaml` (Config-Text vom Beginn des Resumes) und
+`latest_resume_phase`, die späteste Phase, ab der nur zusammenpassende
+Dateien wiederverwendet werden. Sie wird vor dem ersten Schreiben auf die
+Einstiegsphase gesenkt und erst nach Erfolg wieder angehoben. Bricht ein
+BGE-Resume ab, ist deshalb erst wieder ab `BGE` (oder früher) ein Resume
+möglich; hat PCC kein neues `stacked_rgb_pcc.fits` geschrieben (aus,
+übersprungen, fehlgeschlagen), bleibt es bei `PCC`. Ein späterer Einstieg
+wird mit `FORWARD_STAGE_DOWNSTREAM_STATE_INCOMPLETE` abgelehnt, die Meldung
+nennt die mögliche Phase. Ist die Datei unlesbar, geht nur `ASTROMETRY`.
+Für Läufe ohne diese Datei leitet der Runner den Stand aus
+`logs/run_events.jsonl` und den Revisionen in `artifacts/config_revisions/`
+ab, sonst gilt die Run-Start-Config. `stacking.static_defect_map` und
+`stacking.per_frame_cosmetic_correction` sowie
+`calibration.sensor_pattern` werden immer mit dem Run-Start verglichen.
 
 `MULTIBAND` ist kein Resume-Einstiegspunkt; es läuft immer zusammen mit
 FORWARD_DRIZZLE erneut. Jeder andere Phasenname wird mit

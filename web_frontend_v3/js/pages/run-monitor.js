@@ -1054,7 +1054,14 @@ async function monitorResumeStartup(jobId, phase, runId) {
     const detail = String(job?.data?.stderr || job?.data?.stdout || job?.error ||
       t("ui.toast.resume_failed", "Resume fehlgeschlagen")).trim();
     if (activeLogViewer) activeLogViewer.addLine(formatTime(), "ERROR", `Resume | failed | ${phase} | ${detail}`);
-    toastError(t("ui.toast.resume_failed", "Resume fehlgeschlagen"), detail);
+    // The reason first: warnings about migrated config keys are not why the resume failed.
+    const zeilen = detail.split(/\r?\n/).map((z) => z.trim()).filter(Boolean);
+    const warnungen = zeilen.filter((z) => z.startsWith("[CONFIG-MIGRATION] WARN"));
+    const grund = zeilen.filter((z) => !z.startsWith("[CONFIG-MIGRATION] WARN")).join("\n");
+    toastError(t("ui.toast.resume_failed", "Resume fehlgeschlagen"),
+      grund && warnungen.length
+        ? `${grund}\n${t("ui.toast.resume_failed_warnings", "({n} Hinweise zu alten Config-Schlüsseln stehen im Log.)", { n: warnungen.length })}`
+        : detail);
     await refreshRunStatus(runId);
     return;
   }

@@ -33,18 +33,34 @@ never touch the M1–M3 predecessors (sampling geometry, forward drizzle):
 
 | Requested phase | Minimum dependencies | Mutable config sections | What runs |
 |---|---|---|---|
-| `ASTROMETRY` | `outputs/stacked_rgb.fits` or `stacked_rgb_solve.fits` | `astrometry`, `bge`, `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | ASTROMETRY, BGE, PCC, HYPERMETRIC_STRETCH (as enabled) |
-| `BGE` | as above | `bge`, `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | BGE, PCC, HYPERMETRIC_STRETCH |
-| `PCC` | as above; with `bge.method != "none"` also a consistent `stacked_rgb_bge_linear.fits` | `pcc`, `chroma_denoise`, `hypermetric_stretch`, `runtime_limits` | PCC, HYPERMETRIC_STRETCH |
-| `HYPERMETRIC_STRETCH` | as above plus `outputs/stacked_rgb_pcc.fits` (the linear HMS input) | `hypermetric_stretch`, `runtime_limits` | HYPERMETRIC_STRETCH |
+| `ASTROMETRY` | `outputs/stacked_rgb.fits` or `stacked_rgb_solve.fits` | `astrometry`, `bge`, `pcc`, `chroma_denoise`, `luma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | ASTROMETRY, BGE, PCC, HYPERMETRIC_STRETCH (as enabled) |
+| `BGE` | as above | `bge`, `pcc`, `chroma_denoise`, `luma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | BGE, PCC, HYPERMETRIC_STRETCH |
+| `PCC` | as above; with `bge.method != "none"` also a consistent `stacked_rgb_bge_linear.fits` | `pcc`, `chroma_denoise`, `hypermetric_stretch`, `annotation`, `runtime_limits` | PCC, HYPERMETRIC_STRETCH |
+| `HYPERMETRIC_STRETCH` | as above plus `outputs/stacked_rgb_pcc.fits` (the linear HMS input) | `hypermetric_stretch`, `annotation`, `runtime_limits` | HYPERMETRIC_STRETCH |
 
 For a downstream resume the config is compared **per top-level section**
-against the run-start config (the revision under
-`artifacts/config_revisions/`, else `config.yaml` when its sha256 still
-matches provenance): only the sections listed above may differ. Any other
+with the config the reused files were made with: that of the last
+successful run or resume. After a BGE resume with a changed `bge` section,
+that section is the reference for later PCC and HMS resumes, no longer the
+run-start config. Only the sections listed above may differ. Any other
 change is rejected with `FORWARD_STAGE_CONFIG_SCOPE_MISMATCH` — this lets
 the HMS editor modify `hypermetric_stretch.*` without invalidating the
 persisted PCC/reconstruction artifacts.
+
+Every resume records the reference in `artifacts/downstream_state.json`:
+`config_yaml` (the config text read when the resume began) and
+`latest_resume_phase`, the latest phase that reuses only matching files. It
+is lowered to the entry phase before the first write and raised again only on
+success. After an aborted BGE resume only `BGE` or earlier can be resumed;
+when PCC wrote no new `stacked_rgb_pcc.fits` (off, skipped, failed) it stays
+at `PCC`. A later entry is refused with
+`FORWARD_STAGE_DOWNSTREAM_STATE_INCOMPLETE`, and the message names the
+possible phase. With an unreadable file only `ASTROMETRY` works. For runs
+without the file the runner derives the state from `logs/run_events.jsonl`
+and the revisions in `artifacts/config_revisions/`, else the run-start config
+applies. `stacking.static_defect_map`,
+`stacking.per_frame_cosmetic_correction` and `calibration.sensor_pattern`
+are always compared with the run start.
 
 `MULTIBAND` is not a resume entry point; it always re-runs together with
 FORWARD_DRIZZLE. Every other phase name is rejected with

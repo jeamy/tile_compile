@@ -529,6 +529,34 @@ int main(int argc, char** argv) {
         expect_equal(scope_ok["_http_status"].get<long>(), 200L, "in-scope-only HMS resume config accepted");
         expect_true(scope_ok.value("feasible", false), "in-scope-only HMS resume reports feasible");
 
+        // After a resume the runner's record is the reference, not the
+        // run-start config: chroma_denoise changed there stays accepted, the
+        // run-start value is now the out-of-scope one.
+        const auto hms_dry_run = [&](const std::string& chroma, const std::string& phase) {
+            return harness.post_json("/api/runs/hms_resume_scope_check/resume", {
+                {"from_phase", phase},
+                {"run_dir", "runs/hms_resume_scope_check"},
+                {"config_yaml", "data:\n  color_mode: OSC\nchroma_denoise:\n  enabled: " + chroma +
+                                "\nhypermetric_stretch:\n  sensor_profile: rec709\n"},
+                {"dry_run", true}
+            })["_http_status"].get<long>();
+        };
+        const auto write_state = [&](const std::string& latest) {
+            harness.make_file("runs/hms_resume_scope_check/artifacts/downstream_state.json", nlohmann::json({
+                {"schema_version", 1}, {"latest_resume_phase", latest},
+                {"config_yaml", "data:\n  color_mode: OSC\nchroma_denoise:\n  enabled: false\n"
+                                "hypermetric_stretch:\n  sensor_profile: rec709\n"}}).dump());
+        };
+        write_state("HYPERMETRIC_STRETCH");
+        expect_equal(hms_dry_run("false", "HYPERMETRIC_STRETCH"), 200L, "HMS resume compares with the recorded config");
+        expect_equal(hms_dry_run("true", "HYPERMETRIC_STRETCH"), 409L, "the run-start value is out of scope after the resume");
+        write_state("PCC");
+        expect_equal(hms_dry_run("false", "HYPERMETRIC_STRETCH"), 409L, "HMS resume refused without a current PCC result");
+        expect_equal(hms_dry_run("false", "PCC"), 200L, "PCC resume allowed without a current PCC result");
+        harness.make_file("runs/hms_resume_scope_check/artifacts/downstream_state.json", "{");
+        expect_equal(hms_dry_run("true", "PCC"), 409L, "an unreadable record refuses a later phase");
+        expect_equal(hms_dry_run("true", "ASTROMETRY"), 200L, "an unreadable record allows a full downstream resume");
+
         // GLOBAL_QUALITY/FORWARD_DRIZZLE resume: config sections that never
         // feed the reused reconstruction predecessors are in scope, mirroring
         // the runner's own allowed_reconstruction_resume_sections. This is

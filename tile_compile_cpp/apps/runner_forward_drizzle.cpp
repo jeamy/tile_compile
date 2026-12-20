@@ -190,6 +190,117 @@ std::string original_run_config_yaml(const fs::path &dir,
   return {};
 }
 
+int downstream_phase_rank(const std::string &p) {
+  if (p=="ASTROMETRY") return 0;
+  if (p=="BGE") return 1;
+  if (p=="PCC") return 2;
+  if (p=="HYPERMETRIC_STRETCH"||p=="HMS") return 3;
+  return -1;
+}
+
+const char *downstream_phase_of_rank(int rank) {
+  static const char *names[]={"ASTROMETRY","BGE","PCC","HYPERMETRIC_STRETCH"};
+  return names[std::clamp(rank,0,3)];
+}
+
+fs::path downstream_state_path(const fs::path &dir) {
+  return dir/"artifacts/downstream_state.json";
+}
+
+// The state of a directory without artifacts/downstream_state.json, derived
+// from its event log and the config revisions the GUI saved:
+//  - config: the newest "resume_selected_config" revision saved at or before
+//    the last successful resume (the GUI saves it immediately before it starts
+//    the resume), else the original run config;
+//  - latest phase: lowered by a resume that started phases after that success
+//    without finishing, and to PCC when the last PCC wrote no result.
+DownstreamState derive_downstream_state(const fs::path &dir,
+                                        const json &provenance) {
+  // Second resolution of both time stamps: "2026-12-19T21:10:23".
+  const auto second = [](const std::string &ts) {
+    return ts.size()>=19 ? ts.substr(0,19) : std::string();
+  };
+  std::string last_success;
+  int unfinished=3;  // lowest phase of an earlier resume that did not finish
+  int started=3;     // lowest phase started since the last run_end, ...
+  int rebuilt=3;     // ... without ASTROMETRY, which BGE and PCC resumes run too
+  bool pcc_current=true, first_run_ended=false;
+  try {
+    std::ifstream events(dir/"logs/run_events.jsonl");
+    std::string line;
+    while (std::getline(events,line)) {
+      if (line.find("\"run_end\"")==std::string::npos &&
+          line.find("\"phase_start\"")==std::string::npos &&
+          line.find("\"phase_end\"")==std::string::npos) continue;
+      const auto e = json::parse(line,nullptr,false);
+      if (!e.is_object()) continue;
+      const auto text = [&e](const char *key) {
+        const auto it=e.find(key);
+        return it!=e.end() && it->is_string() ? it->get<std::string>()
+                                              : std::string();
+      };
+      const auto type=text("type"), phase=text("phase_name");
+      if (type=="phase_start") {
+        // The first run uses one config throughout; only resumes can mix.
+        const int rank = phase=="STACKING" ? 0 : downstream_phase_rank(phase);
+        if (first_run_ended && rank>=0) {
+          started=std::min(started,rank);
+          if (phase!="ASTROMETRY") rebuilt=std::min(rebuilt,rank);
+        }
+      } else if (type=="phase_end") {
+        if (phase=="PCC") pcc_current = text("status")=="ok";
+      } else if (type=="run_end") {
+        const bool resumed=first_run_ended;
+        first_run_ended=true;
+        const int entry=std::max(0,downstream_phase_rank(text("resume_from")));
+        const int was_started=started, was_rebuilt=rebuilt;
+        started=rebuilt=3;
+        const auto success=e.find("success");
+        if (success==e.end() || !success->is_boolean() || !success->get<bool>()) {
+          if (resumed && was_started<3)
+            unfinished=std::min(unfinished,std::max(entry,was_started));
+          continue;
+        }
+        // Phases before the entry: a resume that was killed without a run_end.
+        if (was_rebuilt<entry) unfinished=std::min(unfinished,was_rebuilt);
+        const auto ts=second(text("ts"));
+        if (ts.empty() || entry>unfinished) continue;
+        last_success=ts;
+        unfinished=3;
+      }
+    }
+  } catch (const std::exception &) {
+  }
+  unfinished=std::min(unfinished,started);
+  DownstreamState state{{},downstream_phase_of_rank(
+      pcc_current ? unfinished : std::min(unfinished,2))};
+  std::error_code ec;
+  const auto idx_path = dir/"artifacts/config_revisions/index.json";
+  if (!last_success.empty() && fs::is_regular_file(idx_path,ec)) {
+    try {
+      fs::path best;
+      std::string best_ts;
+      for (const auto &e : json::parse(core::read_text(idx_path))) {
+        if (e.value("source",std::string())!="resume_selected_config" ||
+            !e.contains("file_name") || !e.contains("created_at") ||
+            !e["created_at"].is_string())
+          continue;
+        const auto ts = second(e["created_at"].get<std::string>());
+        if (ts.empty() || ts>last_success || ts<best_ts) continue;
+        const auto rev = idx_path.parent_path()/
+            fs::path(e["file_name"].get<std::string>()).filename();
+        if (!fs::is_regular_file(rev,ec)) continue;
+        best = rev; best_ts = ts;
+      }
+      if (!best.empty()) state.config_yaml=core::read_text(best);
+    } catch (const std::exception &) {
+    }
+  }
+  if (state.config_yaml.empty())
+    state.config_yaml=original_run_config_yaml(dir,provenance);
+  return state;
+}
+
 // Config sections allowed to differ for a GLOBAL_QUALITY/FORWARD_DRIZZLE
 // resume: the reconstruction predecessors (NORMALIZED_CACHE, SAMPLING_
 // GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS) are reused from cache and
@@ -355,6 +466,33 @@ json validate_provenance(const fs::path &dir,
 }
 }
 
+DownstreamState load_downstream_state(const fs::path &dir,
+                                      const core::json &provenance) {
+  std::error_code ec;
+  if (!fs::exists(downstream_state_path(dir),ec))
+    return derive_downstream_state(dir,provenance);
+  try {
+    const auto j=json::parse(core::read_text(downstream_state_path(dir)));
+    DownstreamState st{j.at("config_yaml").get<std::string>(),
+                       j.at("latest_resume_phase").get<std::string>()};
+    if (!st.config_yaml.empty() && downstream_phase_rank(st.latest_resume_phase)>=0)
+      return st;
+  } catch (const std::exception &) {
+  }
+  // Unreadable: only a resume that rebuilds all downstream files is safe.
+  return {original_run_config_yaml(dir,provenance),"ASTROMETRY"};
+}
+
+void save_downstream_state(const fs::path &dir, const DownstreamState &state,
+                           const std::string &resume_from) {
+  core::write_text_atomic(downstream_state_path(dir),
+      json({{"schema_version",1},
+            {"resume_from",resume_from},
+            {"recorded_at",core::get_iso_timestamp()},
+            {"latest_resume_phase",state.latest_resume_phase},
+            {"config_yaml",state.config_yaml}}).dump(2));
+}
+
 void require_same_static_defect_map(const config::Config &orig,
                                     const config::Config &cur) {
   check_same_static_defect_map(orig, cur);
@@ -397,6 +535,9 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
   try {
     if (!resume_from.empty() && resume_from!="GLOBAL_QUALITY" && resume_from!="FORWARD_DRIZZLE")
       throw std::invalid_argument("FORWARD_STAGE_UNSUPPORTED_RESUME_PHASE");
+    // Kept as read here: config.yaml may be edited while the resume runs.
+    const std::string resume_config_yaml =
+        resume_from.empty() ? std::string() : core::read_text(dir/"config.yaml");
     const auto provenance=validate_provenance(dir,sampling,resume_from);
     auto reconstruction_cfg=cfg.reconstruction;
     if (!reconstruction_cfg.drizzle.memory_budget_mb)
@@ -1434,6 +1575,13 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
       // hypermetric_stretch.require_successful_pcc (skip or stretch anyway);
       // the run no longer aborts here after the whole reconstruction.
       begin(Phase::STACKING);
+      // A resume replaces stacked_rgb and everything after it: from here on
+      // the downstream files belong to the current config.
+      const bool track_downstream=
+          !resume_from.empty() && sampling.color_mode==ColorMode::OSC;
+      DownstreamState downstream_state{resume_config_yaml,"ASTROMETRY"};
+      if (track_downstream)
+        save_downstream_state(dir,downstream_state,resume_from);
       write_forward_downstream_inputs(dir,sampling,drizzle,&emitter,run_id,&log);
       end({{"mode","forward_drizzle_pass_through"},
            {"photometry_applied_once",true},{"output_scale",drizzle.output_scale}});
@@ -1445,8 +1593,14 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
           return std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()
               > cfg.runtime_limits.hard_abort_hours*3600.0;
         };
-        if (run_rgb_downstream(dir,run_id,cfg,"ASTROMETRY",log,abort_downstream)!=0)
+        DownstreamOutcome outcome;
+        if (run_rgb_downstream(dir,run_id,cfg,"ASTROMETRY",log,abort_downstream,&outcome)!=0)
           throw std::runtime_error("FORWARD_DOWNSTREAM_FAILED");
+        if (track_downstream) {
+          downstream_state.latest_resume_phase=
+              outcome.pcc_output_written ? "HYPERMETRIC_STRETCH" : "PCC";
+          save_downstream_state(dir,downstream_state,resume_from);
+        }
       } else {
         for (const auto phase : {Phase::ASTROMETRY,Phase::BGE,Phase::PCC,Phase::HYPERMETRIC_STRETCH}) {
           begin(phase);
@@ -1522,6 +1676,8 @@ bool is_downstream_resume_phase(const std::string &p) {
 // sections consumed at-or-after the resume entry, plus non-numeric runtime
 // limits. Every earlier section must stay identical so the reused
 // predecessor artifacts remain valid for the effective configuration.
+// "Identical" refers to the config those artifacts were made with
+// (DownstreamState), which a previous resume may have changed.
 const std::set<std::string> &allowed_resume_sections(const std::string &p) {
   static const std::set<std::string> hms =
       {"hypermetric_stretch","annotation","runtime_limits"};
@@ -1542,8 +1698,8 @@ const std::set<std::string> &allowed_resume_sections(const std::string &p) {
 int resume_downstream_command(const fs::path &dir, const json &provenance,
                               const std::string &phase_upper) {
   config::ConfigMigrationReport migration;
-  const auto cfg=config::Config::from_yaml_text_migrated(
-      core::read_text(dir/"config.yaml"),migration);
+  const std::string cfg_yaml = core::read_text(dir/"config.yaml");
+  const auto cfg=config::Config::from_yaml_text_migrated(cfg_yaml,migration);
   cfg.validate();
 
   const std::string orig_yaml = tile_compile::runner::original_run_config_yaml(dir,provenance);
@@ -1553,16 +1709,29 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
   const auto orig = config::Config::from_yaml_text_migrated(
       orig_yaml,orig_migration);
   tile_compile::runner::require_same_static_defect_map(orig, cfg);
-  const auto &allowed = allowed_resume_sections(
-      phase_upper=="HMS" ? "HYPERMETRIC_STRETCH" : phase_upper);
+  // The reused files were made with the config of the last successful run or
+  // resume, not necessarily with the run-start config.
+  const std::string entry = phase_upper=="HMS" ? "HYPERMETRIC_STRETCH" : phase_upper;
+  auto state = runner::load_downstream_state(dir,provenance);
+  if (runner::downstream_phase_rank(entry) >
+      runner::downstream_phase_rank(state.latest_resume_phase))
+    throw std::runtime_error(
+        "FORWARD_STAGE_DOWNSTREAM_STATE_INCOMPLETE: "+entry+
+        " cannot reuse the files of the previous run or resume (it did not "
+        "finish or wrote no new PCC result); resume from "+
+        state.latest_resume_phase+" or earlier");
+  const auto &allowed = allowed_resume_sections(entry);
   const std::string bad = tile_compile::runner::out_of_scope_changes(
-      tile_compile::runner::config_sections(orig),
+      tile_compile::runner::config_sections_of_yaml(
+          state.config_yaml,"last successful"),
       tile_compile::runner::config_sections(cfg), allowed);
   if (!bad.empty())
     throw std::runtime_error(
         "FORWARD_STAGE_CONFIG_SCOPE_MISMATCH: "+phase_upper+
         " resume allows changes only in the downstream sections; "
-        "changed outside scope: "+bad);
+        "changed outside scope (compared with the last successful run of "
+        "this directory): "+bad+
+        ". Resume from the phase that owns the changed section instead.");
 
   // Fail closed on missing predecessor artifacts BEFORE touching the log.
   const fs::path outputs = dir/"outputs";
@@ -1596,9 +1765,19 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
                std::chrono::steady_clock::now()-t0).count()
         > cfg.runtime_limits.hard_abort_hours*3600.0;
   };
+  // Lowered before the first write, raised again on success: an aborted
+  // resume never leaves files that a later phase would take for consistent.
+  state.latest_resume_phase=entry;
+  runner::save_downstream_state(dir,state,entry);
+  runner::DownstreamOutcome outcome;
   const int rc = runner::run_rgb_downstream(dir,run_id,cfg,phase_upper,log,
-                                            abort_fn);
+                                            abort_fn,&outcome);
   if (rc==0) {
+    state.config_yaml=cfg_yaml;
+    state.latest_resume_phase=
+        entry=="HYPERMETRIC_STRETCH" || outcome.pcc_output_written
+            ? "HYPERMETRIC_STRETCH" : "PCC";
+    runner::save_downstream_state(dir,state,entry);
     tile_compile::reconstruction::write_post_run_star_shape_artifact(
         dir, cfg.hypermetric_stretch.output_rgb, cfg.hypermetric_stretch.enabled);
     // Refresh the checkpoint's downstream markers (same contract as the

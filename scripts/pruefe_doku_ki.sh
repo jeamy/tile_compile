@@ -48,12 +48,12 @@ MIT_HINWEIS=(
   'docs/PI/pi_live_image_chat_plan.md'
   'docs/PI/DECISIONTRACE/pi_run_learning_archive_de.md'
   'docs/PI/DECISIONTRACE/pi_retention_policy_de.md'
-  'docs/PI/pi_jev_bestaetigung_pixfrac_clip_20260926_de.md'
-  'docs/PI/pi_jev_effektgroessen_nachgelagert_20260926.md'
-  'docs/PI/pi_jev_effektgroessen_rekonstruktion_20260926.md'
-  'docs/PI/pi_jev_hms_effektgroessen_20260925.md'
-  'docs/PI/pi_jev_m5_evaluation_de.md'
-  'docs/PI/pi_jev_nachgelagert_bestaetigung_vorschlag_de.md'
+  'docs/PI/attic/pi_jev_bestaetigung_pixfrac_clip_20260926_de.md'
+  'docs/PI/attic/pi_jev_effektgroessen_nachgelagert_20260926.md'
+  'docs/PI/attic/pi_jev_effektgroessen_rekonstruktion_20260926.md'
+  'docs/PI/attic/pi_jev_hms_effektgroessen_20260925.md'
+  'docs/PI/attic/pi_jev_m5_evaluation_de.md'
+  'docs/PI/attic/pi_jev_nachgelagert_bestaetigung_vorschlag_de.md'
 )
 
 # A line with one of these words states that the old part is gone; it instructs nobody.

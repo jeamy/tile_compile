@@ -12,6 +12,15 @@ export function bezugArt(form) {
   return String(form || "").split(":")[0];
 }
 
+/**
+ * Text einer Fehlermeldung des Backends. Das Backend schreibt deutsch; bei englischer Oberfläche
+ * steht für die bekannten Codes der englische Text, sonst die Meldung des Backends.
+ */
+export function fehlerText(code, meldung) {
+  if (getUiState().locale !== "en" || !code) return meldung || code || "";
+  return t(`ui.ki.error.${code}`, meldung || code);
+}
+
 /** Lesbarer Name eines Bezugs fuer den Chip. */
 export function bezugName(form) {
   const text = String(form || "");
@@ -29,6 +38,10 @@ export function bezugName(form) {
     return t("ui.ki.ref.artifact", "Artefakt {name}", { name: rest.slice(i + 1) });
   }
   if (art === "scan") return t("ui.ki.ref.scan", "Scan-Kennzahl {name}", { name: rest });
+  if (art === "live") {
+    const index = Number(rest.slice(rest.lastIndexOf(":") + 1));
+    return t("ui.ki.ref.live", "Live-Editor-Schritt {n}", { n: Number.isInteger(index) ? index + 1 : "?" });
+  }
   return text;
 }
 
@@ -188,7 +201,7 @@ export function neueAntwort(ziel) {
     },
     fehler(n) {
       node.appendChild(el("div", { class: "tc-ki-fehler", role: "alert", "data-code": n.code || "" },
-        n.meldung || n.code || t("ui.ki.chat.failed", "Die Antwort ist fehlgeschlagen.")));
+        fehlerText(n.code, n.meldung) || t("ui.ki.chat.failed", "Die Antwort ist fehlgeschlagen.")));
       rolle();
     },
     fertig(grund) {

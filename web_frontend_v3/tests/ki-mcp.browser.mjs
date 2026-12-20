@@ -159,6 +159,21 @@ try {
     assert.ok(danach >= oben - 2 && danach <= oben + 120, `saving keeps the place on the page: ${oben} -> ${danach}`);
   }
 
+  // Settings that used to be reachable only in the file: eager tool input and cache prices.
+  {
+    assert.equal(await page.isChecked('[data-angebot="anthropic"] [data-eager]'), true);
+    await page.uncheck('[data-angebot="anthropic"] [data-eager]');
+    const zeile = '[data-preis="claude-sonnet-5-5"] input';
+    assert.equal(await page.locator(zeile).count(), 4, "input, output, cache write, cache read");
+    await page.locator(zeile).nth(2).fill("3.75");
+    await page.locator(zeile).nth(2).dispatchEvent("change");
+    await page.click("#ki-speichern");
+    await page.waitForFunction(() => document.querySelector('[data-angebot="anthropic"] [data-eager]')?.checked === false);
+    const rumpf = calls.filter(c => c.p === "/api/ki/einstellungen" && c.method === "PUT").at(-1).body;
+    assert.equal(rumpf.angebote[0].eager_input_streaming, false);
+    assert.equal(rumpf.preise["claude-sonnet-5-5"].cache_schreiben, 3.75);
+  }
+
   // The MCP command for one folder or, on request, for the whole user account.
   assert.doesNotMatch(await page.textContent("#ki-mcp-befehl"), /--scope/);
   await page.check("#ki-mcp-fuer-alle");

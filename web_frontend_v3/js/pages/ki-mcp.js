@@ -6,6 +6,7 @@ import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { toastError, toastSuccess } from "../components/toast.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
+import { fehlerText } from "../ki/strom.js";
 
 const EFFORTS = ["", "low", "medium", "high", "xhigh", "max"];
 const MODI = ["aus", "lesen", "schreiben"];
@@ -96,7 +97,7 @@ export function createKiMcpPage() {
       const r = await api.post("/api/ki/modelle", { angebot: kennung });
       modellListen.set(kennung, r.ok
         ? { zustand: "da", modelle: r.modelle || [], meldung: "" }
-        : { zustand: "fehler", modelle: [], meldung: `${r.code}: ${r.meldung}` });
+        : { zustand: "fehler", modelle: [], meldung: `${r.code}: ${fehlerText(r.code, r.meldung)}` });
     } catch (e) {
       // 404: ein Backend von vor dieser Route.
       modellListen.set(kennung, { zustand: e.status === 404 ? "alt" : "fehler", modelle: [], meldung: String(e.message || e) });
@@ -193,7 +194,7 @@ export function createKiMcpPage() {
       try {
         const modell = stand.wahl.angebot === angebot.kennung ? stand.wahl.modell : (angebot.modelle[0] || "");
         const r = await api.post("/api/ki/pruefen", { angebot: angebot.kennung, modell });
-        zeige(r.ok ? t("ui.ki.probe.ok", "Verbindung steht ({ms} ms)", { ms: r.dauer_ms }) : `${r.code}: ${r.meldung}`);
+        zeige(r.ok ? t("ui.ki.probe.ok", "Verbindung steht ({ms} ms)", { ms: r.dauer_ms }) : `${r.code}: ${fehlerText(r.code, r.meldung)}`);
       } catch (e) {
         zeige(String(e.message || e));
       }
@@ -271,8 +272,18 @@ export function createKiMcpPage() {
               el("label", { class: "tc-text-sm tc-flex tc-items-center tc-gap-2" },
                 el("input", { type: "checkbox", class: "tc-checkbox", checked: angebot.key_noetig, onchange: (e) => { angebot.key_noetig = e.target.checked; } }), t("ui.ki.offer.key_needed", "braucht einen Key")),
               el("label", { class: "tc-text-sm tc-flex tc-items-center tc-gap-2" },
-                el("input", { type: "checkbox", class: "tc-checkbox", checked: angebot.bilder, onchange: (e) => { angebot.bilder = e.target.checked; } }), t("ui.ki.offer.images", "versteht Bilder")))
-          : el("div", {}),
+                el("input", { type: "checkbox", class: "tc-checkbox", checked: angebot.bilder, onchange: (e) => { angebot.bilder = e.target.checked; } }), t("ui.ki.offer.images", "versteht Bilder")),
+              el("label", { class: "tc-label tc-mt-2" }, t("ui.ki.offer.effort_field", "Feld für die Gründlichkeit (leer = nicht senden)")),
+              el("input", { class: "tc-input", "data-effort-feld": "", maxlength: "40", value: angebot.effort_feld || "", placeholder: "reasoning_effort",
+                onchange: (e) => { angebot.effort_feld = e.target.value.trim(); } }),
+              el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.offer.effort_field_hint", "Name des Felds, in dem dieser Server die gewählte Gründlichkeit erwartet, bei OpenAI reasoning_effort. Leer lassen, wenn der Server das Feld ablehnt.")))
+          : el("div", {},
+              el("label", { class: "tc-label" }, t("ui.ki.offer.options", "Eigenschaften")),
+              el("label", { class: "tc-text-sm tc-flex tc-items-center tc-gap-2" },
+                el("input", { type: "checkbox", class: "tc-checkbox", "data-eager": "", checked: angebot.eager_input_streaming !== false,
+                  onchange: (e) => { angebot.eager_input_streaming = e.target.checked; } }),
+                t("ui.ki.offer.eager", "Werkzeug-Eingaben schon beim Entstehen empfangen")),
+              el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.offer.eager_hint", "Abschalten, wenn ein Proxy vor dem Anbieter das Feld eager_input_streaming ablehnt."))),
       ),
       neu
         ? el("div", { class: "tc-text-sm tc-text-muted tc-mt-2" }, t("ui.ki.offer.save_first", "Erst speichern, dann lässt sich ein Key setzen."))
@@ -354,8 +365,11 @@ export function createKiMcpPage() {
         t("ui.ki.cost.budget_hint", "Ist das Budget erreicht, antwortet die KI nicht mehr. Mit Budget braucht jedes Modell einen Eingabe- und Ausgabepreis.")),
       el("div", { class: "tc-label tc-mt-2" }, t("ui.ki.cost.prices", "Preise in USD je Million Tokens")),
       el("table", { class: "tc-frame-table" },
-        el("thead", {}, el("tr", {}, el("th", {}, t("ui.ki.cost.model", "Modell")), el("th", {}, t("ui.ki.cost.input", "Eingabe")), el("th", {}, t("ui.ki.cost.output", "Ausgabe")))),
-        el("tbody", {}, ...modelle.map((m) => el("tr", {}, el("td", { class: "tc-mono" }, m), el("td", {}, preisFeld(m, "eingabe")), el("td", {}, preisFeld(m, "ausgabe")))))),
+        el("thead", {}, el("tr", {}, el("th", {}, t("ui.ki.cost.model", "Modell")), el("th", {}, t("ui.ki.cost.input", "Eingabe")), el("th", {}, t("ui.ki.cost.output", "Ausgabe")),
+          el("th", {}, t("ui.ki.cost.cache_write", "Cache schreiben")), el("th", {}, t("ui.ki.cost.cache_read", "Cache lesen")))),
+        el("tbody", {}, ...modelle.map((m) => el("tr", { "data-preis": m }, el("td", { class: "tc-mono" }, m), el("td", {}, preisFeld(m, "eingabe")), el("td", {}, preisFeld(m, "ausgabe")),
+          el("td", {}, preisFeld(m, "cache_schreiben")), el("td", {}, preisFeld(m, "cache_lesen")))))),
+      el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.cost.cache_hint", "Cache-Preise sind freiwillig: Ohne sie zählen Cache-Tokens zum Eingabepreis.")),
       el("div", { class: "tc-label tc-mt-2" }, t("ui.ki.cost.month", "Verbrauch im Monat {month}", { month: verbrauch?.monat || "" })),
       !verbrauch || verbrauch.modelle.length === 0
         ? el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.cost.none", "noch nichts"))

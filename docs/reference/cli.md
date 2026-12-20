@@ -41,7 +41,8 @@ Supported resume phases (case-insensitive; `HMS` is an alias for
   (`outputs/stacked_rgb*.fits`; HMS additionally requires
   `outputs/stacked_rgb_pcc.fits`) and re-runs only the downstream chain —
   the M1–M3 predecessors are never touched. The config may differ from the
-  run-start config **only** in the sections consumed at-or-after the entry
+  config of the last successful run or resume
+  (`artifacts/downstream_state.json`) **only** in the sections consumed at-or-after the entry
   point (e.g. a HYPERMETRIC_STRETCH resume accepts changes to
   `hypermetric_stretch`, `annotation` and `runtime_limits`; a PCC resume
   additionally accepts `pcc` and `chroma_denoise`). Any other changed section aborts

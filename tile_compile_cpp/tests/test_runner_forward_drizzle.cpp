@@ -1185,3 +1185,141 @@ TEST_CASE("forward downstream publishes the effective support map",
   REQUIRE(runner::ensure_effective_support(dir,&note).empty());
   REQUIRE(note.rfind("v2_store_unavailable",0)==0);
 }
+
+// A resume from BGE may change `bge`; a later resume from HYPERMETRIC_STRETCH
+// must then be compared with that config, not with the run-start config.
+TEST_CASE("forward downstream state is derived for runs without a record",
+          "[forward-runner][resume-baseline]") {
+  core::AtomicOutput staging{fs::temp_directory_path()/"runner-fd-state"};
+  const fs::path dir = staging.path();
+  fs::create_directories(dir/"artifacts/config_revisions");
+  fs::create_directories(dir/"logs");
+  const std::string start = "bge:\n  method: autobge\n";
+  const std::string after_bge = "bge:\n  method: none\n";
+  const std::string later = "bge:\n  method: classic\n";
+  core::write_text_atomic(dir/"artifacts/config_revisions/start.yaml",start);
+  core::write_text_atomic(dir/"artifacts/config_revisions/bge.yaml",after_bge);
+  core::write_text_atomic(dir/"artifacts/config_revisions/later.yaml",later);
+  core::write_text_atomic(dir/"config.yaml",later);
+  const core::json provenance = {
+      {"config",{{"sha256",core::sha256_file(dir/"artifacts/config_revisions/start.yaml")}}}};
+  core::write_text_atomic(dir/"artifacts/config_revisions/index.json",core::json::array({
+      {{"source","resume_previous_config"},{"file_name","start.yaml"},{"created_at","2026-12-19T20:42:09Z"}},
+      {{"source","resume_selected_config"},{"file_name","bge.yaml"},{"created_at","2026-12-19T21:10:23Z"}},
+      {{"source","resume_selected_config"},{"file_name","later.yaml"},{"created_at","2026-12-20T19:30:30Z"}}}).dump());
+  const auto check = [&](const std::string &log, const std::string &yaml,
+                         const std::string &phase) {
+    core::write_text_atomic(dir/"logs/run_events.jsonl",log);
+    const auto state = runner::load_downstream_state(dir,provenance);
+    CHECK(state.config_yaml==yaml);
+    CHECK(state.latest_resume_phase==phase);
+  };
+  const std::string first =
+      "{\"type\":\"phase_start\",\"phase_name\":\"BGE\",\"ts\":\"2026-12-19T20:10:00.000Z\"}\n"
+      "{\"type\":\"phase_end\",\"phase_name\":\"PCC\",\"status\":\"ok\",\"ts\":\"2026-12-19T20:11:00.000Z\"}\n"
+      "{\"type\":\"run_end\",\"success\":true,\"ts\":\"2026-12-19T20:11:09.000Z\"}\n";
+  // As the runner logs it: a BGE resume starts ASTROMETRY first.
+  const std::string bge_started =
+      "{\"type\":\"phase_start\",\"phase_name\":\"ASTROMETRY\",\"ts\":\"2026-12-19T21:10:24.000Z\"}\n"
+      "{\"type\":\"phase_start\",\"phase_name\":\"BGE\",\"ts\":\"2026-12-19T21:10:24.000Z\"}\n";
+  const std::string bge_ok =
+      "{\"type\":\"run_end\",\"success\":true,\"resume_from\":\"BGE\",\"ts\":\"2026-12-19T21:11:09.683Z\"}\n";
+  const std::string pcc_skipped =
+      "{\"type\":\"phase_end\",\"phase_name\":\"PCC\",\"status\":\"skipped\",\"ts\":\"2026-12-19T21:11:00.000Z\"}\n";
+
+  check("",start,"HYPERMETRIC_STRETCH");
+  check(first,start,"HYPERMETRIC_STRETCH");
+  // The BGE resume succeeded; the revision saved a day later does not count.
+  check(first+bge_started+bge_ok,after_bge,"HYPERMETRIC_STRETCH");
+  // PCC was skipped in it: an older stacked_rgb_pcc.fits is not its result.
+  check(first+bge_started+pcc_skipped+bge_ok,after_bge,"PCC");
+  // The BGE resume failed, or was killed (then its entry is not known).
+  const std::string bge_failed =
+      "{\"type\":\"run_end\",\"success\":false,\"resume_from\":\"BGE\",\"ts\":\"2026-12-19T21:11:09.683Z\"}\n";
+  const std::string hms_ok =
+      "{\"type\":\"phase_start\",\"phase_name\":\"HYPERMETRIC_STRETCH\",\"ts\":\"2026-12-19T21:12:00.000Z\"}\n"
+      "{\"type\":\"run_end\",\"success\":true,\"resume_from\":\"HYPERMETRIC_STRETCH\",\"ts\":\"2026-12-19T21:12:09.000Z\"}\n";
+  check(first+bge_started+bge_failed,start,"BGE");
+  check(first+bge_started,start,"ASTROMETRY");
+  // An HMS resume on top does not repair them; a BGE resume does.
+  check(first+bge_started+bge_failed+hms_ok,start,"BGE");
+  check(first+bge_started+hms_ok,start,"BGE");
+  check(first+bge_started+bge_failed+bge_started+bge_ok,after_bge,"HYPERMETRIC_STRETCH");
+  check(first+bge_started+bge_ok+hms_ok,after_bge,"HYPERMETRIC_STRETCH");
+  // A first run that stopped in the middle used one config throughout.
+  check(bge_started,start,"HYPERMETRIC_STRETCH");
+
+  // The record wins; an unreadable one allows only a full downstream resume.
+  runner::save_downstream_state(dir,{later,"PCC"},"BGE");
+  check(first+bge_started+bge_ok,later,"PCC");
+  core::write_text_atomic(dir/"artifacts/downstream_state.json","{");
+  check(first+bge_started+bge_ok,start,"ASTROMETRY");
+}
+
+TEST_CASE("resume command accepts and rejects by the config of the reused files",
+          "[forward-runner][forward-downstream][resume-baseline]") {
+  core::AtomicOutput staging{fs::temp_directory_path()/"runner-fd-resume-command"};
+  const fs::path dir = staging.path();
+  fs::create_directories(dir/"artifacts/config_revisions");
+  fs::create_directories(dir/"logs");
+  fs::create_directories(dir/"outputs");
+  const auto plane=Matrix2Df::Constant(8,8,10.0f);
+  const auto mask=Matrix2Df::Ones(8,8).eval();
+  io::write_fits_rgb(dir/"outputs/stacked_rgb.fits",plane,plane,plane,{});
+  io::write_fits_rgb(dir/"outputs/stacked_rgb_pcc.fits",plane,plane,plane,{});
+  io::write_fits_float(dir/"outputs/canvas_mask.fits",mask,{});
+  io::write_fits_float(dir/"outputs/common_overlap_mask.fits",mask,{});
+  const auto yaml=[](const std::string &guards, const std::string &target_bg,
+                     const std::string &luma="false") {
+    return "astrometry:\n  enabled: false\npcc:\n  enabled: false\n"
+           "bge:\n  method: none\n  autobge:\n    apply_guards: "+guards+"\n"
+           "luma_denoise:\n  enabled: "+luma+"\n"
+           "hypermetric_stretch:\n  enabled: true\n  target_bg: "+target_bg+"\n";
+  };
+  const auto start=yaml("true","0.16"), after_bge=yaml("false","0.16");
+  core::write_text_atomic(dir/"artifacts/config_revisions/start.yaml",start);
+  core::write_text_atomic(dir/"artifacts/config_revisions/bge.yaml",after_bge);
+  core::write_text_atomic(dir/"artifacts/config_revisions/index.json",core::json::array({
+      {{"source","run_start"},{"file_name","start.yaml"},{"created_at","2026-12-19T19:53:17Z"}},
+      {{"source","resume_selected_config"},{"file_name","bge.yaml"},{"created_at","2026-12-19T21:10:23Z"}}}).dump());
+  core::write_text_atomic(dir/"artifacts/run_provenance.json",core::json({
+      {"execution_scope","forward_drizzle_m1_m3"},
+      {"config",{{"sha256",core::sha256_file(dir/"artifacts/config_revisions/start.yaml")}}}}).dump());
+  core::write_text_atomic(dir/"logs/run_events.jsonl",
+      "{\"type\":\"run_end\",\"success\":true,\"ts\":\"2026-12-19T20:11:09.000Z\"}\n"
+      "{\"type\":\"run_end\",\"success\":true,\"resume_from\":\"BGE\",\"ts\":\"2026-12-19T21:11:09.000Z\"}\n");
+  const auto resume=[&](const std::string &config, const std::string &phase) {
+    core::write_text_atomic(dir/"config.yaml",config);
+    return resume_forward_drizzle_command(dir.string(),phase);
+  };
+  const auto latest=[&] {
+    return core::json::parse(core::read_text(dir/"artifacts/downstream_state.json"))
+        .at("latest_resume_phase").get<std::string>();
+  };
+
+  // `bge` differs from the run start but is what the files were made with.
+  REQUIRE(resume(yaml("false","0.11"),"HYPERMETRIC_STRETCH")==0);
+  REQUIRE(latest()=="HYPERMETRIC_STRETCH");
+
+  // `bge` back at the run-start value no longer matches them. Nothing starts.
+  const auto log_before=core::read_text(dir/"logs/run_events.jsonl");
+  REQUIRE(resume(yaml("true","0.11"),"HYPERMETRIC_STRETCH")!=0);
+  REQUIRE(resume(yaml("true","0.11"),"PCC")!=0);
+  REQUIRE(core::read_text(dir/"logs/run_events.jsonl")==log_before);
+
+  // A BGE resume that fails (no canvas mask for luma_denoise) blocks every
+  // later phase until BGE ran again.
+  fs::rename(dir/"outputs/canvas_mask.fits",dir/"outputs/canvas_mask.bak");
+  REQUIRE(resume(yaml("true","0.11","true"),"BGE")!=0);
+  fs::rename(dir/"outputs/canvas_mask.bak",dir/"outputs/canvas_mask.fits");
+  REQUIRE(latest()=="BGE");
+  REQUIRE(resume(yaml("false","0.11"),"PCC")!=0);
+
+  // It succeeds, but PCC is off: the old stacked_rgb_pcc.fits stays and must
+  // not be stretched as the result of this config.
+  REQUIRE(resume(yaml("true","0.11"),"BGE")==0);
+  REQUIRE(fs::exists(dir/"outputs/stacked_rgb_pcc.fits"));
+  REQUIRE(latest()=="PCC");
+  REQUIRE(resume(yaml("true","0.11"),"HYPERMETRIC_STRETCH")!=0);
+  REQUIRE(resume(yaml("true","0.11"),"PCC")==0);
+}

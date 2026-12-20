@@ -33,7 +33,7 @@
     "enable_adaptive_weights": {
       "status": "rejected_by_futility",
       "catalog_status": "rejected",
-      "evidence": "docs/PI/pi_jev_m5_evaluation_de.md (six paired sessions, matched stars; FWHM ratio 0.999-1.005 against a required <= 0.95; noise +2-3 % on half; reference frame changes)"
+      "evidence": "docs/PI/attic/pi_jev_m5_evaluation_de.md (six paired sessions, matched stars; FWHM ratio 0.999-1.005 against a required <= 0.95; noise +2-3 % on half; reference frame changes)"
     },
     "set_pixfrac": {
       "status": "pre_registered",

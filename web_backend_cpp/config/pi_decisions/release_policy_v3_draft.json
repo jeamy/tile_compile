@@ -4,7 +4,7 @@
   "frozen_before_test": false,
   "note": "PROPOSAL for the downstream candidates. Not loaded by any code. Becomes a policy only when the safety bounds are endorsed by the user and the file is frozen (frozen_at_utc) before any confirmation run. Bounds encode a value judgement about what a downstream change may cost.",
   "generated": "2026-09-26",
-  "basis": "docs/PI/pi_jev_effektgroessen_nachgelagert_20260926.md (single session IC4605, ratios of 'off' variants inverted for enable-candidates)",
+  "basis": "docs/PI/attic/pi_jev_effektgroessen_nachgelagert_20260926.md (single session IC4605, ratios of 'off' variants inverted for enable-candidates)",
   "primary_endpoint": "matched_background_noise_ratio_candidate_over_control",
   "noise_ratio_ci_upper_max": 0.9,
   "safety_bounds": {

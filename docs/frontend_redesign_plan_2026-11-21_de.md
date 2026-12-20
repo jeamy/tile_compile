@@ -2,7 +2,7 @@
 
 **Datum:** 2026-11-21  
 **Scope:** `web_frontend_v3/css/` (Stufe 1 + 2), optional `bge-preview.js`, `hms-preview.js`, `run_dashboard.html` (Stufe 3)  
-**Interaktives Mockup:** [docs/mockups/frontend_v3_observatory_mockup.html](mockups/frontend_v3_observatory_mockup.html)
+**Interaktives Mockup:** `docs/mockups/frontend_v3_observatory_mockup.html` (nicht im Repository)
 
 ---
 

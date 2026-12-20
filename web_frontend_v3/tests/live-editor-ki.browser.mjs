@@ -54,6 +54,8 @@ try {
     });
     ws.send(JSON.stringify({ typ: "bereit", modus: "schreiben", angebot: "anthropic", modell: "claude-sonnet-5-5", nutzbar: true }));
   });
+  const liste = [];      // steps the state route reports
+  const bezuege = [];    // bodies of POST /api/ki/bezug
   await page.route("**/*", async route => {
     const req = route.request(); const url = new URL(req.url()); const p = url.pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -71,12 +73,18 @@ try {
           { rolle: "modell", quelle: "modell", teile: [{ typ: "text", text: "Gespeicherte Antwort des Modells." }] }], karten: [] })
         : json({ error: { code: "GESPRAECH_UNBEKANNT", message: "Dieses Gespräch gibt es nicht." } }, 404);
     }
+    if (p === "/api/ki/bezug" && req.method() === "POST") {
+      bezuege.push(req.postDataJSON());
+      return json({ bezug_id: `b_${"4".repeat(32)}_${"0".repeat(15)}1`, gespraech_id: "g_" + "4".repeat(32), form: req.postDataJSON().form,
+        aufgeloest: { art: "live_schritt", sitzung: "s1", index: 1, schritt: 2, schritte: 2, ist_letzter: true, operation: "contrast", werte: { type: "contrast", params: { amount: 0.1 } } } });
+    }
     if (p === "/api/pi/live-image-chat/close") return json({ ok: true });
     if (p === "/api/pi/live-image-chat/create") return json({ session_id: "s1", run_id: "run1", resumed: false, image_base64: bild, image_width: 4, image_height: 4, ...zustand() });
     if (p === "/api/pi/live-image-chat/presets") return json({ presets: [] });
     if (p === "/api/pi/live-image-chat/state") {
       assert.equal(url.searchParams.get("session_id"), "s1");
-      assert.equal(url.searchParams.get("image"), "1");
+      // Without image=1 the editor reads its list of steps.
+      if (url.searchParams.get("image") !== "1") return json({ session_id: "s1", operation_count: liste.length, operations: liste, ...zustand() });
       return json({ session_id: "s1", operation_count: schritte, operations: [], image_base64: bild, ...zustand() });
     }
     if (p === "/api/pi/live-image-chat" && req.method() === "POST") {
@@ -153,6 +161,31 @@ try {
   await page.waitForFunction(() => !document.querySelector(".live-image-viewer__input")?.disabled);
   await page.waitForTimeout(300);
   assert.equal(fragen[3].gespraech_id, G);
+
+  // The applied steps are listed; each is a place for the pointing tool, which works above the editor.
+  liste.push({ type: "brightness", params: { midtones: 0.1 } }, { type: "contrast", params: { amount: 0.1 } });
+  await page.evaluate(async () => {
+    await window.__viewer.doClose();
+    const m = await import('/ui/js/components/live-image-viewer.js');
+    window.__viewer = m.createLiveImageViewer('run1', '', () => {});
+    await window.__viewer.open();
+  });
+  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__step").length === 2);
+  assert.deepEqual(await page.$$eval(".live-image-viewer__step", els => els.map(e => e.dataset.bezug)), ["live:s1:0", "live:s1:1"]);
+  assert.match(await page.textContent(".live-image-viewer__steps summary"), /Schritte \(2\)/);
+  await page.click(".live-image-viewer__btn--zeigen");
+  assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), true, "the button in the editor switches the tool on");
+  await page.click('.live-image-viewer__step[data-bezug="live:s1:1"]');
+  await page.waitForSelector(".tc-ki-lokal [data-schnellfrage]");
+  assert.equal(bezuege.at(-1).form, "live:s1:1");
+  assert.equal(await page.textContent(".tc-ki-lokal .tc-ki-chip"), "Live-Editor-Schritt 2");
+  assert.equal(await page.locator(".tc-ki-lokal [data-lokal-chat]").count(), 0, "the conversation stays in this window");
+  assert.equal(await page.evaluate(() => {
+    const r = document.querySelector(".tc-ki-lokal").getBoundingClientRect();
+    return Boolean(document.elementFromPoint(r.left + 20, r.top + 20)?.closest(".tc-ki-lokal"));
+  }), true, "the window lies above the editor");
+  await page.click(".tc-ki-lokal [data-lokal-zu]");
+  liste.length = 0;
 
   // A conversation that no longer exists is forgotten.
   gespraechDa = false;

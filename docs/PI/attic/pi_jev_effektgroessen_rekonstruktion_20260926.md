@@ -1,6 +1,6 @@
 # Effektgrößen der Rekonstruktionsparameter an IC4605 (120 Frames)
 
-> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter.
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter.
 
 Stand: 2026-09-26. Rohdaten: `pi_jev_effektgroessen_rekonstruktion_20260926.json`. Methode: volle `reconstruct`-Läufe auf 120 Frames von IC4605
 (`--max-frames 120`), je Arm genau eine Änderung gegenüber der Kontrolle (adaptive Gewichtung aus, damit das Referenzbild gleich bleibt: in allen

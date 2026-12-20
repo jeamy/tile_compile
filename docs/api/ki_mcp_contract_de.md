@@ -475,8 +475,9 @@ mit `ab` und `anzahl` geblättert.
     mit `image=1` zusätzlich `image_base64` und `image_mime`. In jedem
     anderen Fall (Modus `aus` oder kein nutzbares Angebot) geht der
     Freitext wie bisher an `POST /api/pi/live-image-chat`; dort deutet ihn nur noch der Textparser
-    des Programms (`mode: local_fallback`), kein Modell. Den Bezug `live:`
-    gibt es noch nicht.
+    des Programms (`mode: local_fallback`), kein Modell. Der Editor
+    zeigt die angewendeten Schritte als Liste; jeder Eintrag trägt den
+    Bezug `live:<session>:<index>` (Abschnitt 7).
 
 ### 4.6 Nicht im Register
 
@@ -699,7 +700,7 @@ Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.
 | Logzeile | `log:<lauf>:<zeile>` | `zeile` mit je 20 Zeilen `davor` und `danach`, `datei`, `groesse`, `geaendert`, `im_log_gefunden` |
 | Artefakt | `artefakt:<lauf>:<pfad>` | `dateiart`, `groesse`, `geaendert`; ein Bild wird nicht mitgeschickt, das Modell holt es mit `tc_bild` |
 | Scan-Kachel | `scan:<metrik>` | `verteilung` aus den Scan-Metriken oder `wert` aus dem Scan |
-| Live-Editor-Schritt | `live:<session>:<index>` | die Operation mit ihren Werten (folgt in M4 mit `tc_live_editor`) |
+| Live-Editor-Schritt | `live:<session>:<index>` | `art: live_schritt`, `sitzung`, `index` (ab 0), `schritt` (ab 1), `schritte`, `ist_letzter`, `operation`, `werte` (die Operation mit ihren Werten), `bild` (Breite, Höhe); keine Pixel. Gibt es die Sitzung oder den Schritt nicht mehr: `BEZUG_UNBEKANNT`; steht an der Stelle inzwischen ein anderer Schritt: `BEZUG_VERALTET` |
 | Textstelle | Zusatz `auswahl` zu `log:` oder `artefakt:` | der markierte Text, höchstens 4000 Zeichen |
 
 Stand M3:

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "pi.decision-state.v1",
-  "description": "Pre-run decision state, per docs/PI/pi_jev_implementierungsplan_de.md section 3.1. Built server-side only by pi_decision_state (M1); never accepted as authoritative input from a client.",
+  "description": "Pre-run decision state, per docs/PI/attic/pi_jev_implementierungsplan_de.md section 3.1. Built server-side only by pi_decision_state (M1); never accepted as authoritative input from a client.",
   "type": "object",
   "required": [
     "schema_version",

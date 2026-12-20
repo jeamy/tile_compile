@@ -1364,17 +1364,25 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     - `start_gui3_docker.bat` reicht jede `TILE_COMPILE_KI_<NAME>_KEY`
       durch.
   - Weiter offen:
-    - Bezug `live:<session>:<index>` (Backend und Oberfläche; der Editor
-      liegt über dem Zeige-Werkzeug).
-    - `effort_feld`, `eager_input_streaming` und Cache-Preise sind nur in
-      der Einstellungsdatei setzbar, nicht in der Oberfläche.
+    - (erledigt am 20.12.: Bezug `live:<session>:<index>`. Der Editor
+      zeigt die Schritte als Liste und hat einen eigenen Knopf „Zeigen“;
+      das Zeige-Werkzeug liegt über dem Editor.)
+    - (erledigt am 20.12.: `effort_feld`, `eager_input_streaming` und die
+      Cache-Preise sind auf der Seite „KI & MCP“ setzbar; Fehlertexte der
+      KI-Schicht erscheinen bei englischer Oberfläche englisch.)
     - (erledigt am 20.12.: `tc_parameter_erklaeren` liefert die Hilfetexte
       der Oberfläche in der Sprache der Anfrage; die lokalen Antworten und
       das Zeige-Fenster ebenso.)
-    - Reste im Code: `pi_assistant.*` (`/api/pi/assistant/*`),
-      `PiToolRegistry` (`/api/pi/tools*`, von drei Lesewerkzeugen benutzt),
-      `/api/pi/memories*` ohne Oberfläche, die vier lokalen Regelmodule,
-      rund 650 unbenutzte Texte, alte Doku-Pfade in `config/pi_decisions/`.
+    - (erledigt am 20.12.: `pi_assistant.*` und `/api/pi/assistant/ask`
+      entfernt; 629 unbenutzte Texte entfernt; die Doku-Pfade in
+      `config/pi_decisions/` zeigen auf `docs/PI/attic/`, die Jev-Belege
+      liegen dort; `mkdocs build --strict` läuft ohne Warnung.)
+    - Bewusst behalten (Abschnitt 10.5): `/api/pi/assistant/capabilities`,
+      `/run-context`, `/select-context`; `PiToolRegistry` (`/api/pi/tools*`,
+      von drei Lesewerkzeugen benutzt); `/api/pi/memories*` ohne Oberfläche;
+      die vier lokalen Regelmodule (`pi_pre_rules`, `pi_post_run`,
+      `pi_decision_policy`, `pi_scan_manifest`). Werkzeugbeschreibungen für
+      das Modell bleiben deutsch.
     - Nicht geprüft bleiben: ein echter Anbieter, Claude Code über
       `tile_compile_mcp`, das Löschen auf den echten Daten, der Bau von
       Docker-Image und Paketen (die Skripte sind nur auf Syntax geprüft).

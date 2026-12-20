@@ -289,6 +289,37 @@ Aufloesung loese_scan(CrowApp& app, const std::string& metrik) {
     return unbekannt("Zu dieser Scan-Kennzahl gibt es keinen Wert: " + metrik);
 }
 
+/// Ein Schritt einer Live-Editor-Sitzung: die Operation an der Stelle `index` (ab 0) der angewendeten Schritte.
+Aufloesung loese_live(CrowApp& app, const std::string& sitzung, const std::string& index_text) {
+    std::size_t index = 0;
+    try {
+        std::size_t gelesen = 0;
+        const long wert = std::stol(index_text, &gelesen);
+        if (gelesen != index_text.size() || wert < 0) throw std::invalid_argument("index");
+        index = static_cast<std::size_t>(wert);
+    } catch (...) {
+        return {"INVALID_ARGUMENTS", "Die Form ist live:<sitzung>:<index>, der Index eine Zahl ab 0.", json::object(), nullptr};
+    }
+    if (sitzung.empty()) return {"INVALID_ARGUMENTS", "Die Form ist live:<sitzung>:<index>.", json::object(), nullptr};
+    const auto antwort = rufe_route(app, "GET", "/api/pi/live-image-chat/state", {{"session_id", sitzung}});
+    const json zustand = antwort.json();
+    if (antwort.status != 200 || !zustand.is_object()) return unbekannt("Diese Live-Editor-Sitzung gibt es nicht mehr.");
+    const json schritte = zustand.value("operations", json::array());
+    if (!schritte.is_array() || index >= schritte.size())
+        return unbekannt("Diesen Schritt gibt es in der Sitzung nicht mehr (zurückgenommen oder zurückgesetzt).");
+    Aufloesung out;
+    const json& schritt = schritte[index];
+    out.inhalt = {{"art", "live_schritt"}, {"sitzung", sitzung}, {"index", index}, {"schritt", index + 1},
+                  {"schritte", schritte.size()}, {"ist_letzter", index + 1 == schritte.size()},
+                  {"operation", schritt.is_object() ? schritt.value("type", std::string()) : std::string()},
+                  {"werte", schritt},
+                  {"bild", {{"breite", zustand.value("image_width", 0)}, {"hoehe", zustand.value("image_height", 0)}}},
+                  {"hinweis", "tc_live_editor mit dieser Sitzung liest die Schritte (zustand) und ändert sie im Modus schreiben."}};
+    // Steht an der Stelle inzwischen ein anderer Schritt, ist der Bezug veraltet.
+    out.datei = {{"schritt", schritt}};
+    return out;
+}
+
 /// Loest eine Form auf. Die Form ist `<art>:<rest>`.
 Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& form, const json& entwurf, const std::string& auswahl,
                  const std::string& sprache) {
@@ -308,6 +339,10 @@ Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std
         const auto erster = rest.find(':');
         if (erster == std::string::npos) return {"INVALID_ARGUMENTS", "Die Form ist artefakt:<lauf>:<pfad>.", json::object(), nullptr};
         out = loese_artefakt(state, rest.substr(0, erster), rest.substr(erster + 1));
+    } else if (art == "live") {
+        const auto letzter = rest.rfind(':');
+        if (letzter == std::string::npos) return {"INVALID_ARGUMENTS", "Die Form ist live:<sitzung>:<index>.", json::object(), nullptr};
+        out = loese_live(app, rest.substr(0, letzter), rest.substr(letzter + 1));
     } else if (art == "scan") out = loese_scan(app, rest);
     else return {"INVALID_ARGUMENTS", "Diese Art von Bezug gibt es nicht: " + art, json::object(), nullptr};
     if (out.code.empty() && !auswahl.empty() && (art == "log" || art == "artefakt")) out.inhalt["auswahl"] = auswahl;
@@ -322,7 +357,9 @@ BezugErgebnis frisch(const std::shared_ptr<AppState>& state, CrowApp& app, const
                                eintrag.value("auswahl", std::string()), eintrag.value("sprache", std::string("de")));
     // Eine geaenderte Datei wird gemeldet, statt eine andere Stelle als dieselbe auszugeben.
     if (eintrag.contains("datei") && eintrag["datei"].is_object() && a.datei != eintrag["datei"])
-        return fehler("BEZUG_VERALTET", "Die Datei hinter diesem Bezug hat sich geändert. Zeige die Stelle neu.");
+        return fehler("BEZUG_VERALTET", eintrag.value("form", std::string()).rfind("live:", 0) == 0
+                                            ? "An dieser Stelle der Sitzung steht inzwischen ein anderer Schritt. Zeige den Schritt neu."
+                                            : "Die Datei hinter diesem Bezug hat sich geändert. Zeige die Stelle neu.");
     if (!a.code.empty()) return fehler(a.code == "INVALID_ARGUMENTS" ? "BEZUG_UNBEKANNT" : a.code, a.meldung);
     return {"", "", {{"bezug_id", eintrag["bezug_id"]}, {"gespraech_id", gespraech_id}, {"form", eintrag["form"]},
                      {"angelegt", eintrag.value("angelegt", std::string())}, {"aufgeloest", a.inhalt}}};
@@ -448,6 +485,13 @@ std::string bezug_als_text(const json& bezug, const std::string& sprache) {
         text = w("Artefakt ", "Artifact ") + a.value("pfad", std::string()) + w(" im Lauf ", " of run ") + a.value("lauf", std::string()) +
                w("\nGröße: ", "\nSize: ") + wert(a.value("groesse", json(nullptr))) + w(" Bytes, geändert ", " bytes, changed ") +
                a.value("geaendert", std::string());
+    } else if (art == "live_schritt") {
+        text = w("Live Editor, Schritt ", "Live editor, step ") + wert(a.value("schritt", json(nullptr))) + w(" von ", " of ") +
+               wert(a.value("schritte", json(nullptr))) + ": " + a.value("operation", std::string());
+        const json werte = a.value("werte", json::object());
+        if (werte.is_object() && werte.contains("params") && werte["params"].is_object())
+            for (auto it = werte["params"].begin(); it != werte["params"].end(); ++it)
+                if (!it.value().is_object() && !it.value().is_array()) text += "\n" + it.key() + ": " + wert(it.value());
     } else if (art == "scan") {
         text = w("Scan-Kennzahl ", "Scan metric ") + a.value("metrik", std::string());
         if (a.contains("wert")) text += w("\nWert: ", "\nValue: ") + wert(a["wert"]);

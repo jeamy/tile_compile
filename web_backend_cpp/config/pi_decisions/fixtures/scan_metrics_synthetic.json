@@ -1,5 +1,5 @@
 {
-  "_fixture_note": "Synthetic scan-metrics.json for pi_decision_state (M1) tests. Shape verified against tile_compile_cpp/apps/cli_main.cpp's actual scan output (frames[] + agg_stats aggregate), 2026-09-22 -- no real dataset content. Deliberately includes a frame with ok=false and one with fwhm<=0 (dropped from the fwhm/roundness aggregate per cli_main.cpp's own filter) to exercise the missing-value paths documented in docs/PI/pi_jev_m0_field_inventory_de.md.",
+  "_fixture_note": "Synthetic scan-metrics.json for pi_decision_state (M1) tests. Shape verified against tile_compile_cpp/apps/cli_main.cpp's actual scan output (frames[] + agg_stats aggregate), 2026-09-22 -- no real dataset content. Deliberately includes a frame with ok=false and one with fwhm<=0 (dropped from the fwhm/roundness aggregate per cli_main.cpp's own filter) to exercise the missing-value paths documented in docs/PI/attic/pi_jev_m0_field_inventory_de.md.",
   "frames": [
     {
       "frame_index": 0,

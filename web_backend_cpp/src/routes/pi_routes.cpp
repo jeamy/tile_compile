@@ -2,7 +2,6 @@
 
 #include "app_state.hpp"
 #include "routes/route_utils.hpp"
-#include "services/pi/pi_assistant.hpp"
 #include "services/pi/pi_context_builder.hpp"
 #include "services/pi/pi_action_validator.hpp"
 #include "services/pi/pi_memory_store.hpp"
@@ -1398,16 +1397,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         tile_compile::pi::PiToolRegistry registry(state);
         const auto result = registry.call_tool(name, input);
         return json_resp(result, result.value("ok", false) ? 200 : 404);
-    });
-
-    CROW_ROUTE(app, "/api/pi/assistant/ask").methods("POST"_method)
-    ([state](const crow::request& req) {
-        auto body = parse_body(req);
-        if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
-        const std::string question = body->value("question", std::string());
-        if (question.empty()) return err_resp("BAD_REQUEST", "question is required", 400);
-        tile_compile::pi::PiAssistant assistant(state);
-        return json_resp(assistant.answer(question));
     });
 
     CROW_ROUTE(app, "/api/pi/retention").methods("GET"_method)

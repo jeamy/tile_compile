@@ -236,7 +236,6 @@ set(BACKEND_SOURCES
     src/services/pi/pi_scan_manifest.cpp
     src/services/pi/pi_schema_utils.cpp
     src/services/pi/pi_tool_registry.cpp
-    src/services/pi/pi_assistant.cpp
     src/services/pi/pi_image_ops.cpp
     src/services/pi/pi_live_edit_recorder.cpp
     src/services/pi/pi_live_image_session.cpp

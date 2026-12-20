@@ -29,9 +29,16 @@ void write_forward_downstream_inputs(const fs::path &run_dir,
 // atomically. Returns the path, or an empty path (with the reason in `note`)
 // when neither source is usable; callers then use the image fallback.
 fs::path ensure_effective_support(const fs::path &run_dir, std::string *note = nullptr);
+// What a run_rgb_downstream call left on disk, for the resume bookkeeping.
+struct DownstreamOutcome {
+  // outputs/stacked_rgb_pcc.fits was rewritten. False when PCC was disabled,
+  // skipped or failed: an older file may then still be there.
+  bool pcc_output_written = false;
+};
 // Shared RGB postprocessing. Forward runs supply newly committed linear
 // inputs and never reuse a WCS or Classic tile metrics from a previous image.
 int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     const config::Config &cfg, std::string phase_upper, std::ostream &log,
-    const std::function<bool(const std::string &)> &abort_if_runtime_limit_exceeded);
+    const std::function<bool(const std::string &)> &abort_if_runtime_limit_exceeded,
+    DownstreamOutcome *outcome = nullptr);
 }
