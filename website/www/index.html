@@ -224,6 +224,7 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
   <a href="#p-ann"><span class="n">M42</span><span lang="de">Das Ergebnis</span><span lang="en">The result</span></a>
   <a href="#edit"><span class="n">✎</span><span lang="de">Bearbeiten in der GUI</span><span lang="en">Editing in the GUI</span></a>
   <a href="#stats"><span class="n">≡</span><span lang="de">Statistik</span><span lang="en">Statistics</span></a>
+  <a href="#ki"><span class="n">✦</span><span lang="de">KI &amp; MCP</span><span lang="en">AI &amp; MCP</span><span class="tag"><span lang="de">NEU</span><span lang="en">NEW</span></span></a>
   <a href="#more"><span class="n">+</span><span lang="de">M31 und IC 434</span><span lang="en">M31 and IC 434</span></a>
   <a href="#get"><span class="n">↓</span><span lang="de">Download &amp; Doku</span><span lang="en">Download &amp; docs</span></a>
 </aside>
@@ -517,6 +518,19 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
       <figcaption><b>artifacts/report.html</b> · <span lang="de">der Bericht des M42-Laufs: Kennzahlen, Sprungmarken zu jeder Phase, Laufübersicht, Phasen und Artefakte (lokale Pfade gekürzt).</span><span lang="en">the report of the M42 run: key figures, jump links to every phase, run overview, phases and artifacts (local paths shortened).</span></figcaption></figure>
     <figure><div class="fig__body" style="background:var(--surface)"><img class="langimg" data-src="img/report-frames-{lang}.png" src="img/report-frames-de.png" alt="report frame metrics" style="width:100%"></div>
       <figcaption><span lang="de">Hintergrund, Rauschen und Gradientenenergie jedes der 610 Bilder, daneben die Lesehilfe: was gut, neutral und auffällig ist.</span><span lang="en">Background, noise and gradient energy of each of the 610 frames, beside them the reading guide: what is good, neutral and suspicious.</span></figcaption></figure>
+  </section>
+
+  <section class="chapter" id="ki">
+    <p class="kicker"><span lang="de">Neu · nach v0.6.0</span><span lang="en">New · after v0.6.0</span></p>
+    <h2><span lang="de">KI &amp; MCP: fragen, worauf man zeigt</span><span lang="en">AI &amp; MCP: ask about what you point at</span></h2>
+    <p><span lang="de">Die nächste Version bringt eine eingebaute KI-Schicht im Backend. Sie ist freiwillig: ohne sie arbeitet tile_compile unverändert. Man wählt selbst den Anbieter (Anthropic oder ein OpenAI-kompatibler Dienst, auch ein lokaler Modellserver), setzt einen eigenen Key und ein Monatsbudget.</span><span lang="en">The next version brings a built-in AI layer in the backend. It is optional: without it tile_compile works as before. You choose the provider (Anthropic or an OpenAI-compatible service, also a local model server), set your own key and a monthly budget.</span></p>
+    <ul>
+      <li><span lang="de"><b>Chat als Spalte</b> am linken Rand (Alt+K), neben jeder Seite und neben dem Live Editor.</span><span lang="en"><b>Chat as a column</b> at the left edge (Alt+K), beside every page and beside the Live Editor.</span></li>
+      <li><span lang="de"><b>Zeigen</b> (Alt+Z): ein Klick auf einen Parameter, einen Lauf, eine Phase, eine Logzeile, ein Artefakt oder einen Schritt im Editor, und die Frage bezieht sich genau darauf.</span><span lang="en"><b>Point</b> (Alt+Z): click a parameter, a run, a phase, a log line, an artifact or an editor step, and the question is about exactly that.</span></li>
+      <li><span lang="de"><b>Lesen oder schreiben</b>: im Modus „lesen“ erklärt und schlägt die KI nur vor. Im Modus „schreiben“ erscheint jede Änderung (Config, Lauf starten oder fortsetzen, Export) als Karte, die man selbst bestätigt.</span><span lang="en"><b>Read or write</b>: in “read” mode the AI only explains and proposes. In “write” mode every change (config, starting or resuming a run, export) appears as a card you confirm yourself.</span></li>
+      <li><span lang="de"><b>MCP-Server</b> unter <code>http://127.0.0.1:8080/mcp</code>: ein eigener KI-Client auf demselben Rechner bekommt dieselben Werkzeuge wie das Chatfenster.</span><span lang="en"><b>MCP server</b> at <code>http://127.0.0.1:8080/mcp</code>: your own AI client on the same computer gets the same tools as the chat window.</span></li>
+    </ul>
+    <p class="note"><span lang="de">KI und MCP antworten nur auf dem eigenen Rechner. Eine Frage schickt die Inhalte, auf die sie sich bezieht (Logzeilen, Config, verkleinerte Bilder), an den gewählten Anbieter und kostet dort Geld. Anleitung: <a href="https://github.com/jeamy/tile_compile/blob/master/docs/guides/pi_ai_de.md">KI &amp; MCP</a>.</span><span lang="en">AI and MCP answer only on your own computer. A question sends what it refers to (log lines, config, reduced pictures) to the chosen provider and costs money there. Guide: <a href="https://github.com/jeamy/tile_compile/blob/master/docs/guides/pi_ai.md">AI &amp; MCP</a>.</span></p>
   </section>
 
   <section class="chapter" id="more">
