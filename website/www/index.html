@@ -132,7 +132,9 @@ ol.callouts li::before { content: counter(c); flex: none; width: 22px; height: 2
 .stackview img.on { opacity: 1; } .stackview .hud { position: absolute; left: 10px; top: 10px; font: 12px/1.5 var(--font-mono); color: #e8eaed; background: rgba(0,0,0,.55); padding: 6px 9px; }
 /* film, editing steps, gallery */
 .film { background: #000; } .film video { display: block; width: 100%; max-height: 80vh; margin: 0 auto; background: #000; }
-.film.tall video { width: auto; height: min(80vh, 900px); }
+.film.tall video { width: min(100%, calc(min(80vh, 900px) * 9 / 16)); height: auto; aspect-ratio: 9 / 16; }
+img, video, canvas, svg { max-width: 100%; }
+@media (max-width: 640px) { main { padding-left: 5px; padding-right: 5px; } html, body { overflow-x: clip; } .bar { padding: 6px 8px; gap: 8px; flex-wrap: wrap; } pre, code { overflow-wrap: anywhere; } }
 .editsteps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .editsteps figure { margin: 0; } .editsteps img { width: 100%; display: block; }
 .gallery { display: grid; grid-template-columns: 1fr; gap: 16px; }
 .quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; } .quick .fig__body img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; } .quick figcaption { font-size: 13px; }
@@ -224,7 +226,7 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
 
   <section class="intro">
     <div class="cmp intro__img" id="cmpTop"><img src="img/hero-hms.jpg" alt="M42 after HMS"><img class="after" src="img/hero-edit.jpg" alt="M42 after the live editor"><div class="split"></div><span class="lab" style="left:10px">HMS</span><span class="lab" style="right:10px">Live Editor</span></div>
-    <p class="intro__cap"><b>stacked_rgb_hms → live_image_export</b> · <span lang="de">links das Ergebnis der Pipeline nach dem HMS, rechts dasselbe Bild nach dem Live Editor (Kurven, um 8,9° gedreht, zugeschnitten). Beide im selben Ausschnitt; ziehen Sie den Regler.</span><span lang="en">left the pipeline's result after HMS, right the same picture after the live editor (curves, turned by 8.9°, cropped). Both in the same frame; drag the slider.</span></p>
+    <p class="intro__cap"><b>stacked_rgb_hms → live_image_export</b> · <span lang="de">links das Ergebnis der Pipeline nach dem HMS, rechts dasselbe Bild nach dem Live Editor (Kurven, um 8,9° gedreht, zugeschnitten). Beide im selben Ausschnitt; ziehen Sie den Regler. Der HMS lief hier mit <code>target_bg</code> 0,16, einem für die Demo bewusst hellen Hintergrund (Vorgabe 0,15, die Beispiel-Config 0,12), damit der schwache äußere Nebel sichtbar wird; die Kurve im Editor dunkelt den Himmel danach von 0,16 auf 0,09 ab.</span><span lang="en">left the pipeline's result after HMS, right the same picture after the live editor (curves, turned by 8.9°, cropped). Both in the same frame; drag the slider. HMS ran here with <code>target_bg</code> 0.16, a background deliberately bright for the demo (default 0.15, the example config 0.12), so that the faint outer nebula shows; the curve in the editor then darkens the sky from 0.16 to 0.09.</span></p>
     <div class="intro__body">
       <p class="kicker"><span lang="de">Open-Source-Astrofoto-Pipeline · C++20 · GPL-3.0</span><span lang="en">Open-source astrophotography pipeline · C++20 · GPL-3.0</span></p>
       <h1><span lang="de">Aus 610 verrauschten Zehn-Sekunden-Bildern wird ein Bild des Orionnebels.</span><span lang="en">610 noisy ten-second frames become one picture of the Orion Nebula.</span></h1>
@@ -603,8 +605,8 @@ function lineChart(svg, series, opts) {
   for (const s of series) {
     const [lo, hi] = s.range, y = v => H - p.b - (H - p.t - p.b) * (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo);
     out += `<polyline fill="none" stroke="${s.c}" stroke-width="1.3" points="${s.v.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
-    const ax = s.axis === 'r' ? W - p.r + 6 : 4, anchor = 'start';
-    out += `<text x="${ax}" y="${p.t + 8}" fill="${s.c}" style="fill:${s.c}">${s.label}</text><text x="${ax}" y="${p.t + 22}">${hi}</text><text x="${ax}" y="${H - p.b}">${lo}</text>`;
+    const ax = s.axis === 'r' ? W - 4 : 4, anchor = s.axis === 'r' ? 'end' : 'start';
+    out += `<text x="${ax}" y="${p.t + 8}" text-anchor="${anchor}" fill="${s.c}" style="fill:${s.c}">${s.label}</text><text x="${ax}" y="${p.t + 22}" text-anchor="${anchor}">${hi}</text><text x="${ax}" y="${H - p.b}" text-anchor="${anchor}">${lo}</text>`;
   }
   for (const f of [0, 1, 2, 3, 4, 5].map(k => Math.round(k * (n - 1) / 5))) out += `<text x="${x(f)}" y="${H - 8}" text-anchor="middle">${f}</text>`;
   out += `<rect id="hov" x="${p.l}" y="${p.t}" width="${W - p.l - p.r}" height="${H - p.t - p.b}" fill="transparent"/>`;
