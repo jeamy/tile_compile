@@ -407,6 +407,7 @@ try {
   assert.match(info, /Vorgabe: OSC/);
   assert.match(info, /Hilfe: Farbmodus der Rohdaten/);
   assert.doesNotMatch(info, /parameter/);
+  assert.equal(await page.evaluate(() => document.querySelector(".tc-ki-lokal [data-lokal-info]").open), true);
   await page.click(".tc-ki-lokal [data-lokal-zu]");
   // With a usable offering the window keeps to the question.
   einstellungen.keys.anthropic.zustand = "gespeichert";
@@ -415,6 +416,32 @@ try {
   await page.click("#param");
   await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
   assert.equal(await page.locator(".tc-ki-lokal [data-lokal-info]").count(), 0);
+  // The answer has room: the history is at least 200 px high and the window stays inside the page.
+  await page.click(".tc-ki-lokal [data-schnellfrage]");
+  await page.waitForSelector(".tc-ki-lokal .tc-ki-antwort");
+  const masse = () => page.evaluate(() => {
+    const f = document.querySelector(".tc-ki-lokal").getBoundingClientRect();
+    const v = document.querySelector(".tc-ki-lokal-verlauf").getBoundingClientRect();
+    return { l: f.left, t: f.top, r: f.right, b: f.bottom, vh: v.height, iw: innerWidth, ih: innerHeight,
+      resize: getComputedStyle(document.querySelector(".tc-ki-lokal")).resize };
+  });
+  let m = await masse();
+  assert.ok(m.vh >= 200, `history height ${m.vh}`);
+  assert.ok(m.t >= 0 && m.b <= m.ih && m.l >= 0 && m.r <= m.iw, JSON.stringify(m));
+  assert.equal(m.resize, "both");
+  // The head moves the window.
+  await page.mouse.move(m.l + 150, m.t + 20);
+  await page.mouse.down();
+  await page.mouse.move(m.l + 110, m.t + 50, { steps: 3 });
+  await page.mouse.up();
+  const m2 = await masse();
+  assert.ok(Math.abs(m2.l - (m.l - 40)) <= 2 || m2.l === 8, `moved from ${m.l} to ${m2.l}`);
+  // On a narrow screen it is a sheet at the bottom edge over the full width.
+  const gross = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 760 });
+  m = await masse();
+  assert.ok(m.l === 0 && Math.abs(m.r - 390) <= 1 && Math.abs(m.b - 760) <= 1 && m.vh >= 200 && m.resize === "none", JSON.stringify(m));
+  await page.setViewportSize(gross);
   await page.click(".tc-ki-lokal [data-lokal-zu]");
   await page.keyboard.press("Escape");
 

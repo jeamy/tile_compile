@@ -2433,6 +2433,7 @@
   "ui.ki.storage.configured": "set permanently",
   "ui.ki.storage.default": "Default",
   "ui.ki.storage.required": "The PI storage location is missing.",
+  "ui.ki.point.info.title": "Data of this place",
   "ui.ki.point.info.path": "Path",
   "ui.ki.point.info.saved": "Saved",
   "ui.ki.point.info.draft": "In the form",

@@ -2433,6 +2433,7 @@
   "ui.ki.storage.configured": "fest eingestellt",
   "ui.ki.storage.default": "Vorgabe",
   "ui.ki.storage.required": "Der PI-Speicherort fehlt.",
+  "ui.ki.point.info.title": "Daten dieser Stelle",
   "ui.ki.point.info.path": "Pfad",
   "ui.ki.point.info.saved": "Gespeichert",
   "ui.ki.point.info.draft": "Im Formular",

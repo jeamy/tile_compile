@@ -55,7 +55,10 @@ function lokaleInfo(aufgeloest) {
     if (zeilen.length >= 10) break;
   }
   if (!zeilen.length) return null;
-  return el("div", { class: "tc-ki-lokal-info tc-text-sm", "data-lokal-info": "" }, ...zeilen);
+  // Aufklappbar: Nach der ersten Frage klappt der Block zu und gibt der Antwort den Platz.
+  return el("details", { class: "tc-ki-lokal-info tc-text-sm", "data-lokal-info": "", open: "" },
+    el("summary", {}, t("ui.ki.point.info.title", "Daten dieser Stelle")),
+    el("div", { class: "tc-ki-lokal-info-inhalt" }, ...zeilen));
 }
 
 function schnellfragen(art) {
@@ -116,7 +119,7 @@ async function oeffneLokal(ziel, form) {
   });
   const freigabe = el("div", { class: "tc-text-sm tc-ki-lokal-freigabe", role: "status" });
   const fenster = el("div", { class: "tc-ki-lokal", role: "dialog", "aria-label": t("ui.ki.point.title", "KI zu dieser Stelle") },
-    el("div", { class: "tc-flex tc-justify-between tc-items-center tc-gap-2" },
+    el("div", { class: "tc-flex tc-justify-between tc-items-center tc-gap-2 tc-ki-lokal-kopf", "data-lokal-kopf": "" },
       bezugChip(form),
       el("button", {
         class: "tc-btn tc-btn-sm", type: "button", "data-lokal-zu": "",
@@ -127,19 +130,37 @@ async function oeffneLokal(ziel, form) {
     fragen, verlauf, eingabe, freigabe,
   );
   document.body.appendChild(fenster);
-  // Dort, wo mehr Platz ist: unter der Stelle oder ueber ihr. Das Fenster waechst mit der Antwort,
-  // bleibt aber im Bild; der Verlauf darin rollt.
-  const links = Math.max(8, Math.min(stelle.left, window.innerWidth - fenster.offsetWidth - 8));
-  const platzUnten = window.innerHeight - stelle.bottom - 16;
-  const platzOben = stelle.top - 16;
-  fenster.style.left = `${links}px`;
-  if (platzUnten >= 360 || platzUnten >= platzOben) {
-    fenster.style.top = `${stelle.bottom + 8}px`;
-    fenster.style.maxHeight = `${Math.max(200, Math.min(560, platzUnten))}px`;
-  } else {
-    fenster.style.bottom = `${window.innerHeight - stelle.top + 8}px`;
-    fenster.style.maxHeight = `${Math.max(200, Math.min(560, platzOben))}px`;
-  }
+  // Unter der Stelle, aber so weit oben, dass eine Antwort Platz hat: Das Fenster darf die Stelle
+  // ueberdecken. Es waechst mit der Antwort bis zum unteren Bildrand, laesst sich am Kopf
+  // verschieben und an der Ecke in der Groesse aendern. Auf schmalen Schirmen ist es ein Blatt
+  // am unteren Rand (CSS), die Lage hier gilt dort nicht.
+  const setze = (links, oben) => {
+    const l = Math.max(8, Math.min(links, window.innerWidth - fenster.offsetWidth - 8));
+    const o = Math.max(8, Math.min(oben, window.innerHeight - 120));
+    fenster.style.left = `${l}px`;
+    fenster.style.top = `${o}px`;
+    fenster.style.maxHeight = `${window.innerHeight - o - 8}px`;
+    fenster.style.maxWidth = `${window.innerWidth - l - 8}px`;
+  };
+  const platz = Math.min(640, window.innerHeight - 16);
+  setze(stelle.left, Math.min(stelle.bottom + 8, window.innerHeight - 8 - platz));
+  const kopf = fenster.querySelector("[data-lokal-kopf]");
+  kopf.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest("button"))) return;
+    const r = fenster.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const zieh = (m) => setze(m.clientX - dx, m.clientY - dy);
+    const ende = () => {
+      kopf.removeEventListener("pointermove", zieh);
+      kopf.removeEventListener("pointerup", ende);
+      kopf.removeEventListener("pointercancel", ende);
+    };
+    kopf.setPointerCapture(e.pointerId);
+    kopf.addEventListener("pointermove", zieh);
+    kopf.addEventListener("pointerup", ende);
+    kopf.addEventListener("pointercancel", ende);
+    e.preventDefault();
+  });
 
   const zustand = { el: fenster, laufend: null, gespraechId: "", bezugId: "", gefragt: false };
   lokal = zustand;
@@ -171,6 +192,7 @@ async function oeffneLokal(ziel, form) {
   const frage = (text) => {
     if (!text || zustand.laufend) return;
     // Der Bezug steht in der ersten Nachricht; danach kennt ihn das Gespraech.
+    fenster.querySelector("[data-lokal-info]")?.removeAttribute("open");
     zeigePerson(verlauf, text, zustand.gefragt ? "" : form);
     const antwort = neueAntwort(verlauf);
     zustand.laufend = stelleFrage({
