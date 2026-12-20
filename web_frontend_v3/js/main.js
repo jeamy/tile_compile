@@ -29,6 +29,7 @@ const SUB_TAB_DEFS = {
     ["astrometry", "ui.subtab.astrometry", "Astrometry"],
     ["pcc", "ui.subtab.pcc", "PCC"],
     ["ai-settings", "ui.subtab.ai_settings", "AI & API"],
+    ["ki-mcp", "ui.subtab.ki_mcp", "KI & MCP"],
   ],
   history: [
     ["run-history", "ui.subtab.run_history", "Run History"],

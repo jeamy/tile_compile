@@ -1,0 +1,415 @@
+#include "services/ki/ki_einstellungen.hpp"
+
+#include "services/ki/ki_modus.hpp"
+#include "time_utils.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <sstream>
+
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace tile_compile::ki {
+
+namespace {
+
+std::mutex& datei_mutex() {
+    static std::mutex m;
+    return m;
+}
+
+std::string klein(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return text;
+}
+
+json lies_json(const fs::path& pfad) {
+    std::ifstream in(pfad);
+    if (!in) return nullptr;
+    return json::parse(in, nullptr, false);
+}
+
+bool kennung_gueltig(const std::string& kennung) {
+    if (kennung.empty() || kennung.size() > 40) return false;
+    return std::all_of(kennung.begin(), kennung.end(), [](unsigned char ch) {
+        return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
+    });
+}
+
+json preis(double eingabe, double ausgabe) {
+    return {{"eingabe", eingabe}, {"ausgabe", ausgabe}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}};
+}
+
+/// Prueft ein Angebot und bringt es in die feste Form. "" oder die Verletzung.
+std::string pruefe_angebot(const json& roh, json& out) {
+    if (!roh.is_object()) return "angebote: Eintrag ist kein Objekt";
+    const std::string kennung = roh.value("kennung", std::string());
+    if (!kennung_gueltig(kennung)) return "angebote: kennung besteht aus a-z, 0-9 und _";
+    const std::string umsetzung = roh.value("umsetzung", std::string());
+    if (umsetzung != "anthropic" && umsetzung != "openai_kompatibel")
+        return "angebote." + kennung + ": umsetzung ist anthropic oder openai_kompatibel";
+    const std::string adresse = roh.value("adresse", std::string());
+    if (ziel_von(adresse).empty()) return "angebote." + kennung + ": adresse beginnt mit http:// oder https://";
+    json modelle = json::array();
+    if (roh.contains("modelle")) {
+        if (!roh["modelle"].is_array()) return "angebote." + kennung + ": modelle ist eine Liste";
+        for (const auto& m : roh["modelle"]) {
+            if (!m.is_string() || m.get<std::string>().empty() || m.get<std::string>().size() > 200)
+                return "angebote." + kennung + ": modelle enthaelt Texte";
+            modelle.push_back(m);
+        }
+    }
+    auto wahr = [&](const char* feld, bool vorgabe) {
+        return roh.contains(feld) && roh[feld].is_boolean() ? roh[feld].get<bool>() : vorgabe;
+    };
+    std::string name = roh.value("name", kennung);
+    if (name.size() > 80) name = name.substr(0, 80);
+    std::string effort_feld = roh.contains("effort_feld") && roh["effort_feld"].is_string()
+        ? roh["effort_feld"].get<std::string>() : std::string();
+    if (effort_feld.size() > 40) return "angebote." + kennung + ": effort_feld ist zu lang";
+    out = {{"kennung", kennung}, {"umsetzung", umsetzung}, {"name", name}, {"adresse", adresse},
+           {"modelle", modelle},
+           // Anthropic braucht immer einen Key.
+           {"key_noetig", umsetzung == "anthropic" ? true : wahr("key_noetig", false)},
+           {"bilder", wahr("bilder", umsetzung == "anthropic")},
+           {"effort_feld", effort_feld},
+           {"eager_input_streaming", wahr("eager_input_streaming", true)}};
+    return "";
+}
+
+std::string pruefe_zahl(const json& obj, const char* feld, int min, int max, int& out) {
+    if (!obj.contains(feld)) return "";
+    if (!obj[feld].is_number_integer()) return std::string("grenzen.") + feld + " ist eine ganze Zahl";
+    const long long v = obj[feld].get<long long>();
+    if (v < min || v > max)
+        return std::string("grenzen.") + feld + " liegt zwischen " + std::to_string(min) + " und " + std::to_string(max);
+    out = static_cast<int>(v);
+    return "";
+}
+
+/// Bringt `roh` in die feste Form; was fehlt, kommt aus `basis`. "" oder die erste Verletzung.
+std::string normalisiere(const json& roh, const json& basis, json& out) {
+    if (!roh.is_object()) return "Einstellungen sind ein Objekt";
+    out = basis;
+    out["schema"] = "tc.ki-einstellungen.v1";
+    if (roh.contains("modus")) {
+        if (!roh["modus"].is_string()) return "modus ist aus, lesen oder schreiben";
+        const std::string m = roh["modus"].get<std::string>();
+        if (m != "aus" && m != "lesen" && m != "schreiben") return "modus ist aus, lesen oder schreiben";
+        out["modus"] = m;
+    }
+    if (roh.contains("angebote")) {
+        if (!roh["angebote"].is_array() || roh["angebote"].size() > 20) return "angebote ist eine Liste mit hoechstens 20 Eintraegen";
+        json liste = json::array();
+        for (const auto& eintrag : roh["angebote"]) {
+            json fest;
+            const std::string fehler = pruefe_angebot(eintrag, fest);
+            if (!fehler.empty()) return fehler;
+            for (const auto& vorhanden : liste)
+                if (vorhanden["kennung"] == fest["kennung"]) return "angebote: kennung " + fest["kennung"].get<std::string>() + " ist doppelt";
+            liste.push_back(std::move(fest));
+        }
+        out["angebote"] = std::move(liste);
+    }
+    if (roh.contains("wahl")) {
+        if (!roh["wahl"].is_object()) return "wahl ist ein Objekt";
+        for (const char* feld : {"angebot", "modell", "effort"})
+            if (roh["wahl"].contains(feld)) {
+                if (!roh["wahl"][feld].is_string() || roh["wahl"][feld].get<std::string>().size() > 200)
+                    return std::string("wahl.") + feld + " ist ein Text";
+                out["wahl"][feld] = roh["wahl"][feld];
+            }
+        const std::string effort = out["wahl"].value("effort", std::string());
+        if (!effort.empty() && effort != "low" && effort != "medium" && effort != "high" && effort != "xhigh" && effort != "max")
+            return "wahl.effort ist leer, low, medium, high, xhigh oder max";
+    }
+    if (roh.contains("grenzen")) {
+        if (!roh["grenzen"].is_object()) return "grenzen ist ein Objekt";
+        KiGrenzen g = grenzen_aus(out);
+        for (const std::string& fehler : {pruefe_zahl(roh["grenzen"], "max_runden", 1, 40, g.max_runden),
+                                          pruefe_zahl(roh["grenzen"], "max_ausgabe_tokens", 1024, 64000, g.max_ausgabe_tokens),
+                                          pruefe_zahl(roh["grenzen"], "zeitlimit_s", 30, 1800, g.zeitlimit_s)})
+            if (!fehler.empty()) return fehler;
+        out["grenzen"] = {{"max_runden", g.max_runden}, {"max_ausgabe_tokens", g.max_ausgabe_tokens}, {"zeitlimit_s", g.zeitlimit_s}};
+    }
+    if (roh.contains("preise")) {
+        if (!roh["preise"].is_object() || roh["preise"].size() > 200) return "preise ist ein Objekt je Modell";
+        json preise = json::object();
+        for (auto it = roh["preise"].begin(); it != roh["preise"].end(); ++it) {
+            if (!it.value().is_object()) return "preise." + it.key() + " ist ein Objekt";
+            json p = json::object();
+            for (const char* feld : {"eingabe", "ausgabe", "cache_schreiben", "cache_lesen"}) {
+                const json wert = it.value().contains(feld) ? it.value()[feld] : json(nullptr);
+                if (!wert.is_null() && (!wert.is_number() || wert.get<double>() < 0 || wert.get<double>() > 1e6))
+                    return "preise." + it.key() + "." + feld + " ist eine Zahl ab 0 oder leer";
+                p[feld] = wert;
+            }
+            preise[it.key()] = std::move(p);
+        }
+        out["preise"] = std::move(preise);
+    }
+    if (roh.contains("budget")) {
+        if (!roh["budget"].is_object()) return "budget ist ein Objekt";
+        const json wert = roh["budget"].contains("monat_usd") ? roh["budget"]["monat_usd"] : json(nullptr);
+        if (!wert.is_null() && (!wert.is_number() || wert.get<double>() < 0 || wert.get<double>() > 1e6))
+            return "budget.monat_usd ist eine Zahl ab 0 oder leer";
+        out["budget"] = {{"monat_usd", wert}};
+    }
+    return "";
+}
+
+fs::path einstellungen_pfad() { return ki_config_dir() / "ki_einstellungen.json"; }
+fs::path keys_pfad() { return ki_config_dir() / "ki_keys.json"; }
+
+std::string env_text(const std::string& name) {
+    const char* value = std::getenv(name.c_str());
+    return value ? std::string(value) : std::string();
+}
+
+json lade_keys() {
+    json datei = lies_json(keys_pfad());
+    if (!datei.is_object() || !datei.contains("keys") || !datei["keys"].is_object())
+        return {{"schema", "tc.ki-keys.v1"}, {"keys", json::object()}};
+    return datei;
+}
+
+std::string key_aus_umgebung(const KiAngebot& angebot) {
+    std::string key = env_text(key_variable(angebot.kennung));
+    if (key.empty() && angebot.umsetzung == "anthropic") key = env_text("ANTHROPIC_API_KEY");
+    return key;
+}
+
+std::string key_aus_datei(const KiAngebot& angebot) {
+    const json datei = lade_keys();
+    if (!datei["keys"].contains(angebot.kennung)) return "";
+    const json& eintrag = datei["keys"][angebot.kennung];
+    if (!eintrag.is_object()) return "";
+    // Der Key gilt nur fuer das Ziel, fuer das er gesetzt wurde.
+    if (eintrag.value("ziel", std::string()) != ziel_von(angebot.adresse)) return "";
+    return eintrag.value("key", std::string());
+}
+
+}  // namespace
+
+bool schreibe_atomar(const std::string& pfad, const std::string& inhalt, bool privat) {
+    std::error_code ec;
+    const fs::path ziel(pfad);
+    fs::create_directories(ziel.parent_path(), ec);
+    const fs::path temp = ziel.string() + ".tmp";
+#ifndef _WIN32
+    const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, privat ? 0600 : 0644);
+    if (fd < 0) return false;
+    if (privat) ::fchmod(fd, 0600);
+    std::size_t geschrieben = 0;
+    while (geschrieben < inhalt.size()) {
+        const ssize_t n = ::write(fd, inhalt.data() + geschrieben, inhalt.size() - geschrieben);
+        if (n <= 0) { ::close(fd); fs::remove(temp, ec); return false; }
+        geschrieben += static_cast<std::size_t>(n);
+    }
+    ::fsync(fd);
+    ::close(fd);
+#else
+    (void)privat;
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out << inhalt;
+        if (!out) return false;
+    }
+#endif
+    fs::rename(temp, ziel, ec);
+    if (ec) { fs::remove(temp, ec); return false; }
+    return true;
+}
+
+json einstellungen_vorgabe() {
+    return {
+        {"schema", "tc.ki-einstellungen.v1"},
+        {"modus", "lesen"},
+        {"angebote", json::array({{{"kennung", "anthropic"}, {"umsetzung", "anthropic"}, {"name", "Anthropic"},
+                                   {"adresse", "https://api.anthropic.com"},
+                                   {"modelle", json::array({"claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2"})},
+                                   {"key_noetig", true}, {"bilder", true}, {"effort_feld", ""},
+                                   {"eager_input_streaming", true}}})},
+        {"wahl", {{"angebot", "anthropic"}, {"modell", "claude-sonnet-5-5"}, {"effort", "medium"}}},
+        {"grenzen", {{"max_runden", 12}, {"max_ausgabe_tokens", 16000}, {"zeitlimit_s", 300}}},
+        {"preise", {{"claude-sonnet-5-5", preis(2.0, 10.0)}, {"claude-opus-5-5", preis(4.0, 20.0)},
+                    {"claude-haiku-5-5", preis(0.10, 0.50)}, {"claude-fable-5-2", preis(8.0, 40.0)}}},
+        {"budget", {{"monat_usd", nullptr}}}};
+}
+
+json lade_einstellungen() {
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    const json datei = lies_json(einstellungen_pfad());
+    json out;
+    if (datei.is_object() && normalisiere(datei, einstellungen_vorgabe(), out).empty()) return out;
+    // Eine Datei, die nur den Modus traegt oder beschaedigt ist: Vorgabe, der Modus bleibt.
+    out = einstellungen_vorgabe();
+    if (datei.is_object() && datei.contains("modus") && datei["modus"].is_string())
+        out["modus"] = modus_name(modus_aus_text(datei["modus"].get<std::string>(), KiModus::lesen));
+    return out;
+}
+
+std::string speichere_einstellungen(const json& eingabe, json& gespeichert) {
+    const json basis = lade_einstellungen();
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    json neu;
+    const std::string fehler = normalisiere(eingabe, basis, neu);
+    if (!fehler.empty()) return fehler;
+    if (!schreibe_atomar(einstellungen_pfad().string(), neu.dump(2) + "\n", false))
+        return "Die Einstellungen lassen sich nicht schreiben.";
+    gespeichert = std::move(neu);
+    return "";
+}
+
+std::optional<KiAngebot> angebot_aus(const json& einstellungen, const std::string& kennung) {
+    if (!einstellungen.contains("angebote") || !einstellungen["angebote"].is_array()) return std::nullopt;
+    for (const auto& a : einstellungen["angebote"]) {
+        if (a.value("kennung", std::string()) != kennung) continue;
+        KiAngebot out;
+        out.kennung = kennung;
+        out.umsetzung = a.value("umsetzung", std::string());
+        out.name = a.value("name", kennung);
+        out.adresse = a.value("adresse", std::string());
+        for (const auto& m : a.value("modelle", json::array())) if (m.is_string()) out.modelle.push_back(m.get<std::string>());
+        out.key_noetig = a.value("key_noetig", false);
+        out.bilder = a.value("bilder", false);
+        out.effort_feld = a.value("effort_feld", std::string());
+        out.eager_input_streaming = a.value("eager_input_streaming", true);
+        return out;
+    }
+    return std::nullopt;
+}
+
+KiGrenzen grenzen_aus(const json& einstellungen) {
+    KiGrenzen g;
+    if (einstellungen.contains("grenzen") && einstellungen["grenzen"].is_object()) {
+        const json& o = einstellungen["grenzen"];
+        g.max_runden = o.value("max_runden", g.max_runden);
+        g.max_ausgabe_tokens = o.value("max_ausgabe_tokens", g.max_ausgabe_tokens);
+        g.zeitlimit_s = o.value("zeitlimit_s", g.zeitlimit_s);
+    }
+    return g;
+}
+
+std::string ziel_von(const std::string& adresse) {
+    const std::string text = klein(adresse);
+    std::string schema;
+    if (text.rfind("https://", 0) == 0) schema = "https";
+    else if (text.rfind("http://", 0) == 0) schema = "http";
+    else return "";
+    std::string rest = text.substr(schema.size() + 3);
+    const auto ende = rest.find_first_of("/?#");
+    if (ende != std::string::npos) rest = rest.substr(0, ende);
+    // Benutzerangaben in der Adresse gibt es nicht.
+    if (rest.empty() || rest.find('@') != std::string::npos) return "";
+    std::string host = rest, port;
+    if (rest[0] == '[') {
+        const auto zu = rest.find(']');
+        if (zu == std::string::npos) return "";
+        host = rest.substr(0, zu + 1);
+        if (zu + 1 < rest.size()) {
+            if (rest[zu + 1] != ':') return "";
+            port = rest.substr(zu + 2);
+        }
+    } else {
+        const auto doppelpunkt = rest.rfind(':');
+        if (doppelpunkt != std::string::npos) { host = rest.substr(0, doppelpunkt); port = rest.substr(doppelpunkt + 1); }
+    }
+    if (host.empty()) return "";
+    if (port.empty()) port = schema == "https" ? "443" : "80";
+    if (!std::all_of(port.begin(), port.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; }) || port.size() > 5) return "";
+    return schema + "://" + host + ":" + port;
+}
+
+std::string host_von(const std::string& adresse) {
+    const std::string ziel = ziel_von(adresse);
+    if (ziel.empty()) return "";
+    std::string rest = ziel.substr(ziel.find("://") + 3);
+    rest = rest.substr(0, rest.rfind(':'));
+    if (!rest.empty() && rest.front() == '[' && rest.back() == ']') rest = rest.substr(1, rest.size() - 2);
+    return rest;
+}
+
+std::string key_variable(const std::string& kennung) {
+    std::string name = kennung;
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+    return "TILE_COMPILE_KI_" + name + "_KEY";
+}
+
+std::string key_zustand(const KiAngebot& angebot) {
+    if (!key_aus_umgebung(angebot).empty()) return "umgebung";
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    return key_aus_datei(angebot).empty() ? "fehlt" : "gespeichert";
+}
+
+std::string key_fuer(const KiAngebot& angebot) {
+    const std::string umgebung = key_aus_umgebung(angebot);
+    if (!umgebung.empty()) return umgebung;
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    return key_aus_datei(angebot);
+}
+
+std::string setze_key(const KiAngebot& angebot, const std::string& key) {
+    if (key.empty() || key.size() > 4096) return "Der Key ist leer oder zu lang.";
+    for (unsigned char ch : key)
+        if (ch < 0x21 || ch > 0x7E) return "Der Key enthaelt Leerzeichen oder Sonderzeichen.";
+    const std::string ziel = ziel_von(angebot.adresse);
+    if (ziel.empty()) return "Das Angebot hat keine gueltige Adresse.";
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    json datei = lade_keys();
+    datei["schema"] = "tc.ki-keys.v1";
+    datei["keys"][angebot.kennung] = {{"ziel", ziel}, {"key", key}, {"gesetzt", utc_now_iso()}};
+    if (!schreibe_atomar(keys_pfad().string(), datei.dump(2) + "\n", true)) return "Die Key-Datei laesst sich nicht schreiben.";
+    return "";
+}
+
+void entferne_key(const std::string& kennung) {
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    json datei = lade_keys();
+    if (!datei["keys"].contains(kennung)) return;
+    datei["keys"].erase(kennung);
+    schreibe_atomar(keys_pfad().string(), datei.dump(2) + "\n", true);
+}
+
+std::string entferne_keys(std::string text) {
+    std::vector<std::string> werte;
+    {
+        std::lock_guard<std::mutex> lock(datei_mutex());
+        const json datei = lade_keys();
+        for (auto it = datei["keys"].begin(); it != datei["keys"].end(); ++it)
+            if (it.value().is_object()) werte.push_back(it.value().value("key", std::string()));
+        const json einstellungen = lies_json(einstellungen_pfad());
+        if (einstellungen.is_object() && einstellungen.contains("angebote") && einstellungen["angebote"].is_array())
+            for (const auto& a : einstellungen["angebote"])
+                if (a.is_object()) werte.push_back(env_text(key_variable(a.value("kennung", std::string()))));
+    }
+    werte.push_back(env_text("ANTHROPIC_API_KEY"));
+    werte.push_back(env_text("TILE_COMPILE_KI_ANTHROPIC_KEY"));
+    werte.push_back(env_text("TILE_COMPILE_MCP_TOKEN"));
+    for (const auto& wert : werte) {
+        if (wert.size() < 6) continue;
+        std::size_t pos = 0;
+        while ((pos = text.find(wert, pos)) != std::string::npos) {
+            text.replace(pos, wert.size(), "[entfernt]");
+            pos += 10;
+        }
+    }
+    return text;
+}
+
+}  // namespace tile_compile::ki

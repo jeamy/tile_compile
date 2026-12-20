@@ -59,4 +59,7 @@ services:
       TILE_COMPILE_PUBLIC_PORT: "${HOST_PORT:-8080}"
       TILE_COMPILE_KI_CONFIG_DIR: /data/ki/config
       TILE_COMPILE_KI_DATA_DIR: /data/ki/data
+      # Provider key of the built-in KI; an empty value counts as "no key". Further offerings
+      # use TILE_COMPILE_KI_<NAME>_KEY (add a line here).
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
 #    restart: unless-stopped

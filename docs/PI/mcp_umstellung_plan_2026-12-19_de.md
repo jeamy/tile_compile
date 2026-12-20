@@ -924,6 +924,30 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     ohne Eingabe- oder Ausgabepreis ist bei aktivem Budget gesperrt. Fehlende
     Verbrauchswerte werden als geschätzt gebucht.
   - Echte Anbieter werden in Tests nicht aufgerufen.
+- **Stand 2026-12-20:** umgesetzt, 40 von 41 Backend-Tests grün (rot ist
+  weiter nur `run_start_naming`, siehe M1).
+  - Backend: `services/ki/ki_einstellungen.*` (Einstellungen und Keys),
+    `ki_verbrauch.*`, `ki_anbieter.*`, `ki_gespraech.*`,
+    `routes/ki_routes.cpp`. Tests: `test_ki_gespraech.cpp`,
+    `test_ki_keys.cpp` mit `ki_test_support.hpp` (Fake-Anbieter mit echtem
+    Chunk-Versand, WebSocket-Client).
+  - Oberfläche: Tools → „KI & MCP“ (`web_frontend_v3/js/pages/ki-mcp.js`),
+    Seitentest `tests/ki-mcp.browser.mjs`. Die alte Karte „KI & API“ bleibt
+    bis M5 daneben.
+  - `/ws/ki` beantwortet Fragen mit den Lesewerkzeugen. Bezug, Karten und
+    das Chatfenster selbst folgen in M3 und M4; die Routen für gespeicherte
+    Gespräche in M3.
+  - Zusätzlich zum Plan: `TILE_COMPILE_KI_ZEITLIMIT_S` als Obergrenze für
+    das Zeitlimit (der Test für das Zeitlimit braucht sie); bekannte Key-Werte
+    werden auch aus gespeicherten Gesprächen gefiltert; die Start-Skripte
+    reichen die Keys der Anbieter dem Namen nach in den Container.
+  - Von Hand in Chrome gegen eine Testinstanz mit Fake-Anbieter geprüft:
+    Einstellungen speichern, Key setzen, Verbindung prüfen und eine Frage
+    über `/ws/ki` mit dem Origin der Oberfläche. Dabei fiel auf, dass das
+    Ergebnis der Probe nach dem Neuzeichnen verschwand; behoben, der
+    Seitentest prüft es jetzt.
+  - Nicht geprüft: ein echter Anbieter (kein Aufruf in Tests, keiner von
+    Hand) und `CURLSSLOPT_NATIVE_CA` unter Windows und macOS.
 
 ### M3: Globales Chatfenster und Point&Click
 

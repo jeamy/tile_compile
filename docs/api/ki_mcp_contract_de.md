@@ -42,13 +42,14 @@ struct KiGrenzen {
 };
 
 struct KiAnfrage {
-    std::string angebot;             // Kennung des Angebots
     std::string modell;
     std::string effort;              // "" | low | medium | high | xhigh | max
     std::string systemregeln;
     nlohmann::json verlauf;          // neutrale Form, 2.3
     nlohmann::json werkzeuge;        // [{name, beschreibung, eingabe_schema}]
-    KiGrenzen grenzen;
+    int max_ausgabe_tokens;          // je Runde
+    std::chrono::steady_clock::time_point frist;  // Ende des Zeitlimits der Nachricht
+    std::filesystem::path bild_ordner;            // worauf sich `daten_ref` bezieht
 };
 
 class KiAnbieter {
@@ -58,7 +59,13 @@ public:
     virtual void fuehre(const KiAnfrage&, const std::atomic<bool>& abbruch,
                         const std::function<void(const nlohmann::json&)>& ereignis) = 0;
 };
+
+// Das Angebot (Adresse, Umsetzung) und der Key gehören zum Anbieter, nicht zur Anfrage.
+std::unique_ptr<KiAnbieter> erzeuge_anbieter(const KiAngebot&, std::string key);
 ```
+
+Stand M2: `services/ki/ki_anbieter.*`. Die Rundengrenze und das Zeitlimit
+führt die Gesprächsschicht; der Anbieter bekommt nur die Frist.
 
 Die Werkzeugschleife gehört der Gesprächsschicht, nicht dem Anbieter: Sie ruft
 `fuehre` je Runde, führt die gemeldeten Werkzeuge aus und hängt die Ergebnisse
@@ -91,7 +98,9 @@ Regeln, die jede Umsetzung erfüllt und der Vertragstest prüft:
    Aufruf der Runde ausgeführt, auch kein bereits vollständiger.
 2. Unvollständiges oder ungültiges Argument-JSON ergibt nie ein
    `werkzeug_aufruf`. Ist die Runde sonst regulär beendet, meldet die
-   Gesprächsschicht dem Modell für diesen Aufruf `INVALID_ARGUMENTS`.
+   Gesprächsschicht dem Modell für diesen Aufruf `INVALID_ARGUMENTS`. In
+   `fertig.nachricht` steht ein solcher Aufruf als Teil mit `ungueltig: true`
+   und leerer `eingabe`.
 3. Die Gesprächsschicht prüft jede `eingabe` gegen das Eingabeschema des
    Werkzeugs, bevor sie es ausführt.
 4. `verbrauch` kommt immer. Liefert der Anbieter keine Zahlen, werden sie aus
@@ -242,7 +251,7 @@ zugleich.
 
 | `typ` | Felder | Bedeutung |
 | --- | --- | --- |
-| `frage` | `gespraech_id` (leer = neu), `text`, `bezug_id` (optional), `bereich` (`allgemein` oder `live_editor`), `sitzung` (bei `live_editor`) | eine Nachricht der Person; startet die Werkzeugschleife |
+| `frage` | `gespraech_id` (leer = neu), `text`, `sprache` (`de` oder `en`, Vorgabe `de`), `bezug_id` (optional, ab M3), `bereich` (`allgemein` oder `live_editor`), `sitzung` (bei `live_editor`, ab M3) | eine Nachricht der Person; startet die Werkzeugschleife |
 | `abbruch` | | setzt die Abbruch-Marke der laufenden Nachricht |
 
 Eine `frage` während einer laufenden Antwort ergibt `fehler` mit
@@ -259,12 +268,15 @@ Eine `frage` während einer laufenden Antwort ergibt `fehler` mit
 | `werkzeug_ergebnis` | `aufruf_id`, `ok`, `code`, `kurz` | Gesprächsschicht |
 | `karte` | Karte nach Abschnitt 6.2 | Gesprächsschicht |
 | `verbrauch` | Felder aus 2.2, dazu `kosten` (Zahl oder `null`), `waehrung` | Anbieter, um die Kosten ergänzt |
-| `fertig` | `grund` aus 2.2, dazu `runden_grenze` und `lokal` | Gesprächsschicht, einmal je `frage` |
+| `fertig` | `grund` aus 2.2, dazu `runden_grenze`, `lokal` und `fehler` (nach einer Nachricht `fehler`) | Gesprächsschicht, einmal je `frage`, immer als letzte Nachricht |
 | `fehler` | `code`, `meldung` | Anbieter oder Gesprächsschicht |
 
 Zusätzliche Codes der Gesprächsschicht: `KI_AUS`, `KEIN_ANGEBOT`,
 `BUDGET_ERREICHT`, `PREIS_FEHLT`, `GESPRAECH_BESCHAEFTIGT`,
 `GESPRAECH_UNBEKANNT`, `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`.
+
+Stand M2: Bezug (Schritt 3 in 3.4) und `karte` folgen in M3 und M4. Eine
+`gespraech_id` hat die Form `g_` plus 32 Hex-Zeichen.
 
 ### 3.4 Ablauf einer `frage`
 
@@ -311,6 +323,9 @@ etwa der Bezug, steht in der Nachricht der Person.
 
 Bilder aus Werkzeugergebnissen liegen als Dateien in
 `ki_gespraeche/<gespraech_id>/` und werden mit dem Gespräch gelöscht.
+
+Vor dem Schreiben werden alle bekannten Key-Werte durch `[entfernt]` ersetzt,
+auch wenn das Modell oder die Person sie nennt (5.2, Filter).
 
 ## 4. Werkzeugregister
 
@@ -441,9 +456,13 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
 
 ### 5.2 Keys
 
-- **Reihenfolge:** Umgebungsvariable (`ANTHROPIC_API_KEY` für die Umsetzung
-  `anthropic`, `TILE_COMPILE_KI_<NAME>_KEY` für ein Angebot mit der Kennung
-  `<name>`, in Großbuchstaben), dann `ki_keys.json`.
+- **Reihenfolge:** Umgebungsvariable (`TILE_COMPILE_KI_<NAME>_KEY` für ein
+  Angebot mit der Kennung `<name>`, in Großbuchstaben; für die Umsetzung
+  `anthropic` danach `ANTHROPIC_API_KEY`), dann `ki_keys.json`. Eine leere
+  Variable zählt als nicht gesetzt.
+- **Container:** Die Start-Skripte reichen `ANTHROPIC_API_KEY` und jede
+  gesetzte `TILE_COMPILE_KI_<NAME>_KEY` dem Namen nach durch, nur bei
+  Freigabe auf Loopback.
 - **Datei `ki_keys.json`** im Konfigurationsverzeichnis der KI (10.3),
   Rechte 0600, atomar geschrieben:
 
@@ -459,7 +478,7 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
 - **Filter:** Vor jedem Schreiben in Log, Verbrauchsprotokoll, Audit oder
   Fehlermeldung werden alle bekannten Key-Werte und Kopfzeilen
   `authorization` und `x-api-key` durch `[entfernt]` ersetzt, und zwar vor
-  dem Kürzen.
+  dem Kürzen. Dasselbe gilt für gespeicherte Gespräche (3.6).
 
 ### 5.3 Verbrauch und Budget
 
@@ -497,6 +516,9 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
     Verbrauchsprotokoll.
 - **Preis fehlt:** Mit Budget ist ein Modell ohne Eingabe- oder Ausgabepreis
   gesperrt (`PREIS_FEHLT`). Ohne Budget ist `kosten` `null`.
+- **Wiederholung und Probe:** Jeder Versuch einer Runde wird gebucht, auch
+  der wiederholte. Die Verbindungsprobe wird mit `grund: probe` gebucht,
+  wenn sie Tokens verbraucht hat; sie reserviert nicht.
 
 ## 6. Schreibvertrag
 
@@ -674,12 +696,12 @@ Alle Antworten sind JSON. Fehler haben die Form
 
 | Methode und Pfad | Zweck | Rumpf → Antwort |
 | --- | --- | --- |
-| `GET /api/ki/einstellungen` | Modus, Obergrenze, Angebote, Wahl, Grenzen, Preise, Budget, Key-Zustand je Angebot | → Objekt aus 10.2, ohne Keys |
-| `PUT /api/ki/einstellungen` | dasselbe setzen | Objekt aus 10.2 → gespeicherter Stand |
+| `GET /api/ki/einstellungen` | Modus, Obergrenze, Angebote, Wahl, Grenzen, Preise, Budget, Key-Zustand je Angebot | → Objekt aus 10.2, ohne Keys, dazu `modus_wirksam`, `obergrenze`, `keys: {<angebot>: {zustand, variable}}`, `mcp: {adresse, token_noetig, container}` |
+| `PUT /api/ki/einstellungen` | dasselbe setzen | Objekt aus 10.2, Teile dürfen fehlen → gespeicherter Stand wie bei `GET`; eine Verletzung ergibt 400 `INVALID_ARGUMENTS` |
 | `PUT /api/ki/key/<angebot>` | Key setzen | `{key}` → `{zustand}` |
 | `DELETE /api/ki/key/<angebot>` | gespeicherten Key entfernen | → `{zustand}` |
-| `POST /api/ki/pruefen` | Verbindungsprobe | `{angebot, modell}` → `{ok, code, dauer_ms}` |
-| `GET /api/ki/verbrauch` | Verbrauch | `?monat=JJJJ-MM` → Summen je Modell, Budget, Reservierungen |
+| `POST /api/ki/pruefen` | Verbindungsprobe | `{angebot, modell}` → `{ok, code, meldung, dauer_ms}`; im Modus `aus` 409 `KI_AUS` |
+| `GET /api/ki/verbrauch` | Verbrauch | `?monat=JJJJ-MM` → `{monat, waehrung, kosten, budget_monat_usd, reserviert, runden_ohne_preis, modelle: [{angebot, modell, runden, geschaetzte_runden, runden_ohne_preis, eingabe_tokens, ausgabe_tokens, cache_schreiben_tokens, cache_lesen_tokens, kosten}]}` |
 | `GET /api/ki/gespraeche` | Liste | `?suche=&ab=&anzahl=` → `[{gespraech_id, titel, geaendert, bereich}]` |
 | `GET /api/ki/gespraeche/<id>` | ein Gespräch | → Objekt aus 3.6 |
 | `DELETE /api/ki/gespraeche/<id>` | löschen | → 204 |
@@ -689,6 +711,10 @@ Alle Antworten sind JSON. Fehler haben die Form
 | `POST /api/ki/karten/<id>/verwerfen` | Karte verwerfen | → 204 |
 | `GET /api/ki/ereignisse` | Werkzeug-Protokoll | `?lauf=&weg=&ab=&anzahl=` → Zeilen aus 10.1 |
 | `GET /api/ki/altbestand` | Ergebnis der Bereinigung des letzten Starts | → `{geloescht[], reste[]}` |
+
+Stand M2: `einstellungen`, `key`, `pruefen`, `verbrauch` und `ereignisse`
+gibt es; die übrigen Zeilen folgen in M3 bis M5. `GET` auf
+`/api/ki/key/<angebot>` ergibt 405.
 
 `POST /api/ki/bezug` braucht kein Modell und arbeitet auch ohne nutzbares
 Angebot; das lokale Fenster zeigt dann `aufgeloest`.
@@ -746,7 +772,8 @@ CREATE INDEX ki_werkzeug_ereignisse_run  ON ki_werkzeug_ereignisse(run_uid);
   "angebote": [ { "kennung": "anthropic", "umsetzung": "anthropic", "name": "Anthropic",
                   "adresse": "https://api.anthropic.com",
                   "modelle": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
-                  "key_noetig": true, "bilder": true, "effort_feld": "" } ],
+                  "key_noetig": true, "bilder": true, "effort_feld": "",
+                  "eager_input_streaming": true } ],
   "wahl": { "angebot": "anthropic", "modell": "claude-sonnet-5-5", "effort": "medium" },
   "grenzen": { "max_runden": 12, "max_ausgabe_tokens": 16000, "zeitlimit_s": 300 },
   "preise": { "<modell>": { "eingabe": 2.0, "ausgabe": 10.0, "cache_schreiben": null, "cache_lesen": null } },
@@ -755,7 +782,9 @@ CREATE INDEX ki_werkzeug_ereignisse_run  ON ki_werkzeug_ereignisse(run_uid);
 
 Wertebereiche: `max_runden` 1 bis 40, `max_ausgabe_tokens` 1024 bis 64000,
 `zeitlimit_s` 30 bis 1800. Die Kennung eines Angebots besteht aus `a-z`,
-`0-9` und `_`.
+`0-9` und `_`. Höchstens 20 Angebote. Ein Angebot der Umsetzung `anthropic`
+hat immer `key_noetig: true`. `TILE_COMPILE_KI_ZEITLIMIT_S` ist eine
+Obergrenze für das Zeitlimit, so wie `TILE_COMPILE_KI_MODUS` für den Modus.
 
 ### 10.3 Orte
 

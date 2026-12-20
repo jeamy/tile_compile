@@ -81,7 +81,12 @@ int laeufe(char** argv) {
         expect_equal(harness.get("/api/ki/ereignisse").status_code, 200L, "event log readable");
         expect_equal(harness.get_with_headers("/api/ki/ereignisse", {"Origin: http://localhost:3000"}).status_code, 403L,
                      "event log rejects other loopback port");
-        expect_equal(harness.get("/api/ki/einstellungen").status_code, 404L, "later KI routes do not exist yet");
+        expect_equal(harness.get("/api/ki/einstellungen").status_code, 200L, "settings route answers");
+        expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Origin: http://localhost:3000"}).status_code, 403L,
+                     "settings route refuses a foreign origin");
+        expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Host: example.com"}).status_code, 400L,
+                     "settings route refuses a foreign host");
+        expect_equal(harness.get("/api/ki/gespraeche").status_code, 404L, "later KI routes do not exist yet");
         harness.stop();
     }
     // Token gesetzt.
@@ -116,6 +121,7 @@ int laeufe(char** argv) {
         expect_equal(mcp_post(harness, ping, {"Authorization: Bearer test-token-123"}).status_code, 404L, "/mcp on a LAN listener");
         expect_equal(harness.get("/mcp").status_code, 404L, "GET /mcp on a LAN listener");
         expect_equal(harness.get("/api/ki/ereignisse").status_code, 404L, "/api/ki on a LAN listener");
+        expect_equal(harness.get("/api/ki/einstellungen").status_code, 404L, "settings on a LAN listener");
         expect_equal(harness.get("/api/health").status_code, 200L, "the rest still answers");
         harness.stop();
     }

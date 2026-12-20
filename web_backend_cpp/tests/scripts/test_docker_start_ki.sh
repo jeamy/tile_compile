@@ -31,6 +31,17 @@ token="$(cat "${WORK}/token")"
 [[ ${#token} -ge 32 ]] || fail "token is long enough"
 if grep -q -- "${token}" <<<"${out}"; then fail "token value must not be printed"; fi
 
+# Keys der Anbieter gehen nur dem Namen nach in den Container, und nur, wenn sie gesetzt sind.
+# (Das Skript liest auch die .env des Checkouts; ein Key von dort darf vorkommen, sein Wert nie.)
+if grep -q -- 'TILE_COMPILE_KI_LOKAL_KEY' <<<"${out}"; then fail "no offering key without a value"; fi
+out="$(ANTHROPIC_API_KEY=sk-schein-docker TILE_COMPILE_KI_LOKAL_KEY=sk-schein-zwei TILE_COMPILE_KI_LEER_KEY= run_script)"
+grep -q -- '-e ANTHROPIC_API_KEY ' <<<"${out}" || fail "anthropic key is passed by name"
+grep -q -- '-e TILE_COMPILE_KI_LOKAL_KEY ' <<<"${out}" || fail "offering key is passed by name"
+if grep -q -- 'TILE_COMPILE_KI_LEER_KEY' <<<"${out}"; then fail "an empty key is not passed"; fi
+if grep -q -- 'sk-schein' <<<"${out}"; then fail "key values must not be printed"; fi
+out="$(ANTHROPIC_API_KEY=sk-schein-docker TILE_COMPILE_KI_LOKAL_KEY=sk-schein-zwei run_script --bind 0.0.0.0)"
+if grep -qE -- '-e (ANTHROPIC_API_KEY|TILE_COMPILE_KI_LOKAL_KEY)' <<<"${out}"; then fail "LAN must not pass provider keys"; fi
+
 # Ein zweiter Start behaelt das Token.
 run_script >/dev/null
 [[ "$(cat "${WORK}/token")" == "${token}" ]] || fail "token is kept across starts"

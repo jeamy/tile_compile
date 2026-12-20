@@ -194,6 +194,10 @@ void BackendHarness::start() {
         unsetenv("TILE_COMPILE_KI_CONTAINER");
         unsetenv("TILE_COMPILE_PUBLIC_PORT");
         unsetenv("TILE_COMPILE_DOCKER_BIND");
+        unsetenv("TILE_COMPILE_KI_DATA_DIR");
+        unsetenv("TILE_COMPILE_KI_ZEITLIMIT_S");
+        unsetenv("TILE_COMPILE_KI_ANTHROPIC_KEY");
+        unsetenv("ANTHROPIC_API_KEY");
         for (const auto& [k, v] : _env_overrides) {
             setenv(k.c_str(), v.c_str(), 1);
         }

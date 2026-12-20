@@ -1,5 +1,6 @@
 #include "services/ki/ki_ereignis_speicher.hpp"
 
+#include "services/ki/ki_einstellungen.hpp"
 #include "services/pi/pi_database.hpp"
 #include "time_utils.hpp"
 
@@ -64,6 +65,8 @@ nlohmann::json filtere_geheimnisse(const nlohmann::json& wert) {
 
 std::string eingabe_fuer_protokoll(const nlohmann::json& eingabe, std::size_t max_zeichen) {
     std::string text = filtere_geheimnisse(eingabe).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    // Bekannte Key-Werte verschwinden auch dort, wo kein Feldname sie verraet; vor dem Kuerzen.
+    text = entferne_keys(std::move(text));
     if (text.size() <= max_zeichen) return text;
     // Abgeschnittener Text ist kein gueltiges JSON mehr; er wird deshalb als Text verpackt.
     std::size_t cut = max_zeichen > 64 ? max_zeichen - 64 : 0;

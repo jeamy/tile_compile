@@ -1,5 +1,6 @@
 #include "routes/mcp_routes.hpp"
 
+#include "routes/ki_routes.hpp"
 #include "routes/route_utils.hpp"
 #include "services/ki/ki_ereignis_speicher.hpp"
 #include "services/ki/ki_grenze.hpp"
@@ -113,13 +114,16 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
         }
     });
 
-    // Alles andere unter /api/ki gibt es erst ab M2; die Grenze gilt schon jetzt.
+    // Alles andere unter /api/ki: erst die Grenze, dann die Route (routes/ki_routes.cpp).
     CROW_ROUTE(app, "/api/ki/<path>").methods("GET"_method, "POST"_method, "PUT"_method, "DELETE"_method)
-    ([grenze](const crow::request& req, const std::string&) {
+    ([state, grenze](const crow::request& req, const std::string& pfad) {
         const int status = tile_compile::ki::pruefe_grenze(
             grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"), "", false);
-        return grenz_antwort(status != 0 ? status : 404);
+        if (status != 0) return grenz_antwort(status);
+        return ki_api(state, grenze, req, pfad);
     });
+
+    register_ki_ws(app, state, grenze);
 }
 
 }  // namespace tile_compile::routes

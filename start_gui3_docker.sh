@@ -104,6 +104,11 @@ if [[ "${DOCKER_BIND}" == "127.0.0.1" ]]; then
     # By name only: the value comes from the environment and stays out of the process list.
     -e TILE_COMPILE_MCP_TOKEN
   )
+  # Provider keys from the environment or .env reach the backend by name only:
+  # ANTHROPIC_API_KEY and TILE_COMPILE_KI_<NAME>_KEY (one per offering).
+  while IFS= read -r key_name; do
+    [[ -n "${!key_name}" ]] && KI_FLAGS+=(-e "${key_name}")
+  done < <(compgen -e | grep -E '^(ANTHROPIC_API_KEY|TILE_COMPILE_KI_[A-Z0-9_]+_KEY)$' || true)
   echo "[docker] KI and /mcp enabled (port published on 127.0.0.1 only)"
 else
   echo "[docker] Port published on ${DOCKER_BIND}: built-in KI and /mcp are off"
