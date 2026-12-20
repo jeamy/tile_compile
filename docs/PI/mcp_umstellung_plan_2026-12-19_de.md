@@ -559,8 +559,9 @@ Erst wird das Neue gebaut, dann das Alte entfernt.
       `config-state.js`, `feature-flags.js` und `endpoints.js`.
     - Die verwaisten i18n-Schlüssel löschen.
   - **Repository:**
-    - `agent_service/` und `pi_models/` löschen, sofern nur der Sidecar sie
-      nutzt; das wird vorher geprüft.
+    - `agent_service/` löschen. `pi_models/` bleibt: Es gehört dem lokalen
+      Parametermodell des Backends (`pi_param_model.cpp`, `pi_routes.cpp`,
+      `test_pi_param_model.cpp`), nicht dem Sidecar.
     - Den Sidecar-Start aus `start_backend.sh`/`.bat`,
       `start_gui3_docker.*`, `docker/ubuntu24.04/*` und `packaging/gui3/*`
       entfernen.
