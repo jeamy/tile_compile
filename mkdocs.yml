@@ -5,6 +5,7 @@ exclude_docs: |
   api/cpp/html/
 theme:
   name: material
+  custom_dir: mkdocs_overrides
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
