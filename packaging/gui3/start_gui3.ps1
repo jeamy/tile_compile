@@ -47,14 +47,16 @@ function Start-AgentServiceIfAvailable {
     return $null
   }
   $nodeVersion = & node -e 'console.log(process.versions.node)' 2>$null
+  # agent_service/package.json: "engines": { "node": ">=22.19.0" }
+  $nodeOk = $false
   if ($nodeVersion) {
-    $nodeMajor = [int]($nodeVersion.Split('.')[0])
-  } else {
-    $nodeMajor = 0
+    $parts = $nodeVersion.Split('.')
+    $nodeMajor = [int]$parts[0]; $nodeMinor = [int]$parts[1]
+    $nodeOk = ($nodeMajor -gt 22) -or ($nodeMajor -eq 22 -and $nodeMinor -ge 19)
   }
-  if ($nodeMajor -lt 20) {
-    Write-Info "WARNUNG: Node.js $nodeVersion ist zu alt fuer PI AI sidecar (>= 20 erforderlich, wegen RegExp v-flag in pi-tui)."
-    Write-Info "PI AI sidecar wird nicht gestartet. Bitte Node.js auf >= 20 aktualisieren."
+  if (-not $nodeOk) {
+    Write-Info "WARNUNG: Node.js $nodeVersion ist zu alt fuer PI AI sidecar (>= 22.19 erforderlich, agent_service/package.json)."
+    Write-Info "PI AI sidecar wird nicht gestartet. Bitte Node.js auf >= 22.19 aktualisieren."
     return $null
   }
   $ServerJs = Join-Path $AgentDir "dist\server.js"

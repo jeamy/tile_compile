@@ -130,11 +130,12 @@ start_agent_service() {
     log "WARNUNG: npm nicht gefunden; PI AI sidecar wird nicht gestartet."
     return 0
   fi
-  local node_major
-  node_major=$(node -e 'console.log(process.versions.node.split(".")[0])' 2>/dev/null || echo "0")
-  if [[ "${node_major}" -lt 20 ]]; then
-    log "WARNUNG: Node.js ${node_major} ist zu alt für PI AI sidecar (>= 20 erforderlich, wegen RegExp v-flag in pi-tui)."
-    log "PI AI sidecar wird nicht gestartet. Bitte Node.js auf >= 20 aktualisieren."
+  # agent_service/package.json: "engines": { "node": ">=22.19.0" }
+  local node_version
+  node_version=$(node -e 'console.log(process.versions.node)' 2>/dev/null || echo "0")
+  if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 19) ? 0 : 1)' >/dev/null 2>&1; then
+    log "WARNUNG: Node.js ${node_version} ist zu alt für PI AI sidecar (>= 22.19 erforderlich, agent_service/package.json)."
+    log "PI AI sidecar wird nicht gestartet. Bitte Node.js auf >= 22.19 aktualisieren."
     return 0
   fi
   if [[ ! -f "${agent_dir}/dist/server.js" ]]; then

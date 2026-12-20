@@ -183,10 +183,16 @@ if errorlevel 1 (
   echo [backend] WARNING: node not found; PI AI sidecar will not be started.
   goto start_backend
 )
-for /f "delims=" %%v in ('node -e "console.log(process.versions.node.split('.')[0])" 2^>nul') do set "NODE_MAJOR=%%v"
-if not defined NODE_MAJOR set "NODE_MAJOR=0"
-if !NODE_MAJOR! LSS 20 (
-  echo [backend] WARNING: Node.js !NODE_MAJOR! is too old for PI AI sidecar ^(^>= 20 required^).
+rem agent_service/package.json: "engines": { "node": ">=22.19.0" }
+set "NODE_VERSION=0.0.0"
+for /f "delims=" %%v in ('node -e "console.log(process.versions.node)" 2^>nul') do set "NODE_VERSION=%%v"
+set "NODE_OK=0"
+for /f "tokens=1,2 delims=." %%a in ("!NODE_VERSION!") do (
+  if %%a GTR 22 set "NODE_OK=1"
+  if %%a EQU 22 if %%b GEQ 19 set "NODE_OK=1"
+)
+if "!NODE_OK!"=="0" (
+  echo [backend] WARNING: Node.js !NODE_VERSION! is too old for PI AI sidecar ^(^>= 22.19 required^).
   goto start_backend
 )
 if not exist "%TILE_COMPILE_AGENT_SERVICE_DIR%\node_modules" (

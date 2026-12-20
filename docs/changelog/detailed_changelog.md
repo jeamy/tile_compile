@@ -6,6 +6,8 @@
 
 - **Resume after a CLI start:** a run started outside the GUI has no `run_start` config revision; the GUI saves the original as `resume_previous_config` before writing the resume config, so an HMS/PCC/BGE resume failed with `FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH`. The runner now also accepts a recorded revision whose sha256 equals the run provenance.
 - **Website** [tile-compile.eibrain.org](https://tile-compile.eibrain.org/): every phase on a real M42 run, the GUI, films and 30 raw frames to try; linked from the READMEs and these docs.
+- **Node.js check of the launchers** (`start_backend.sh/.bat`, `packaging/gui3/start_gui3.sh/.ps1`) asks for >= 22.19, as `agent_service/package.json` does (it checked >= 20; an older Node then failed inside the sidecar).
+- **Version:** the CMake projects (runner, CLI, web backend) say 0.5.4 instead of 1.0.0, so `--version` matches the releases.
 - **Docs brought in line with the code:** runner subcommands `reconstruct` / `resume-reconstruction` in the quick start and installation, the short CLI reference rewritten, `migrate-config`, `scan-metrics`, `--version` and the `pcc-run` options in the CLI reference, the GUI guide's parameter categories and phase order, the example config lists, Node.js >= 22.19 for the AI sidecar, a luma denoise section with its defaults in the configuration reference, the Raw Stack pages in the navigation.
 
 **PCC/HMS without abort, dead keys removed, linearity threshold and per-frame cosmetics in the main run (2026-12-19):**
