@@ -357,6 +357,13 @@ int laeufe(char** argv) {
         expect_equal(zustand_schritte(harness, sitzung), 0L, "undone");
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "redo"}})), "OK", "redo");
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", "gibt-es-nicht"}, {"operation", "undo"}})), "SESSION_NOT_FOUND", "unknown session");
+        // befehl: Die Oberflaeche fuehrt einen Befehl ihrer Liste aus. Eine unbekannte Kennung ist ein Fehler; ueber MCP gibt es ihn nicht.
+        expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "befehl"}, {"befehl", "gibt-es-nicht"}})), "INVALID_ARGUMENTS", "unknown command");
+        {
+            const auto b = werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "befehl"}, {"befehl", "levels"}});
+            expect_true(code(b) == "OK" ? b.dump().find("live_befehl") != std::string::npos : code(b) == "INVALID_ARGUMENTS",
+                        "command request for the page, or refused outside the built-in KI: " + b.dump().substr(0, 300));
+        }
 
         const fs::path outputs = live_dir / "outputs";
         const json exp = {{"sitzung", sitzung}, {"operation", "export"}, {"ziel", "png"}};
@@ -381,6 +388,18 @@ int laeufe(char** argv) {
         expect_true(fs::last_write_time(e3["ergebnis"]["pfad"].get<std::string>()) == zeit, "file written once");
         expect_equal(static_cast<long>(exporte(outputs).size()), 1L, "one export file");
 
+        // Bezug live:<sitzung>:bild und :befehl: das Bild mit seinen Schritten, ein Befehl mit seinem Text.
+        {
+            const auto bild = harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":bild"}});
+            expect_equal(bild["_http_status"].get<long>(), 200L, "image reference: " + bild.dump().substr(0, 300));
+            expect_equal(bild["aufgeloest"].value("art", std::string()), "live_sitzung", "image kind");
+            expect_true(bild["aufgeloest"]["schritte"] == 2 && bild["aufgeloest"]["operationen"].size() == 2, "its steps: " + bild["aufgeloest"].dump());
+            expect_true(bild.dump().find("image_base64") == std::string::npos, "no pixels in an image reference");
+            const auto befehl = harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":befehl"}, {"auswahl", "Kurven: Hilfe"}});
+            expect_equal(befehl["aufgeloest"].value("art", std::string()), "live_befehl", "command kind");
+            expect_equal(befehl["aufgeloest"].value("auswahl", std::string()), "Kurven: Hilfe", "the command's text");
+            expect_equal(harness.post_json("/api/ki/bezug", {{"form", "live:gibt-es-nicht:bild"}})["_http_status"].get<long>(), 404L, "no such session");
+        }
         // Bezug live:<sitzung>:<index>: ein Schritt der Sitzung als Stelle (Vertrag 7).
         const auto b = harness.post_json("/api/ki/bezug", {{"form", "live:" + sitzung + ":1"}});
         expect_equal(b["_http_status"].get<long>(), 200L, "live reference: " + b.dump().substr(0, 300));

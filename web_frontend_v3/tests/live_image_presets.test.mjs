@@ -210,3 +210,11 @@ test("an evicted session is told apart from other errors", () => {
   assert.equal(isLiveSessionGone({ status: 409, payload: { code: "NOTHING_TO_UNDO" } }), false);
   assert.equal(isLiveSessionGone({ status: 404, payload: { code: "PRESET_NOT_FOUND" }, message: "preset not found" }), false);
 });
+
+test("the KI tool knows exactly the editor's commands", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cpp = await readFile(new URL("../../web_backend_cpp/src/services/werkzeuge/schreibwerkzeuge.cpp", import.meta.url), "utf8");
+  const block = cpp.slice(cpp.indexOf("kLiveBefehle ="), cpp.indexOf(";", cpp.indexOf("kLiveBefehle =")));
+  const ids = [...block.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
+  assert.deepEqual(ids, PRESET_COMMANDS.map((command) => command.id));
+});

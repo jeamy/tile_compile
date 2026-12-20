@@ -339,9 +339,13 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   zeigenBtn.className = "live-image-viewer__btn live-image-viewer__btn--zeigen";
   zeigenBtn.textContent = `\u2726 ${t("ui.ki.point.button", "Zeigen")}`;
   zeigenBtn.dataset.zeigenFrei = "";
-  zeigenBtn.title = t("liveImage.pointTitle", "Auf einen Schritt zeigen und die KI dazu fragen (Alt+Z)");
+  zeigenBtn.title = t("liveImage.pointTitle", "Auf einen Schritt, einen Befehl oder das Bild zeigen und die KI dazu fragen (Alt+Z)");
   zeigenBtn.hidden = !zeigenMoeglich();
-  zeigenBtn.addEventListener("click", () => umschalteZeigen());
+  zeigenBtn.addEventListener("click", () => {
+    umschalteZeigen();
+    // The commands are only pointable in their list: show it together with the tool.
+    commandsEl.open = true;
+  });
   toolbarBtns.appendChild(zeigenBtn);
 
   const resetBtn = document.createElement("button");
@@ -497,6 +501,42 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   stepsList.className = "live-image-viewer__steps-list";
   stepsEl.append(stepsSummary, stepsList);
   chatPanel.appendChild(stepsEl);
+
+  stepsSummary.dataset.zeigenFrei = "";   // stays usable while the pointing tool is on
+
+  // One list of commands: a click runs the command, with the pointing tool on it asks about it
+  // (a native dropdown offers no place to point).
+  function renderCommandList() {
+    const commands = PRESET_COMMANDS.filter((cmd) => cmd.phase <= FEATURE_PHASE);
+    commandsSummary.textContent = t("liveImage.commands", "Befehle ({n})", { n: commands.length });
+    commandsList.innerHTML = "";
+    let category = "";
+    for (const cmd of commands) {
+      if (cmd.category !== category) {
+        category = cmd.category;
+        const kopf = document.createElement("div");
+        kopf.className = "live-image-viewer__command-group";
+        kopf.textContent = t(`liveImage.category.${category}`, category);
+        commandsList.appendChild(kopf);
+      }
+      const zeile = document.createElement("button");
+      zeile.type = "button";
+      zeile.className = "live-image-viewer__step live-image-viewer__command";
+      const name = t(cmd.label, cmd.id);
+      const help = t(cmd.help, "");
+      zeile.textContent = name;
+      zeile.title = help;
+      zeile.dataset.command = cmd.id;
+      if (state.sessionId && !state.sessionExpired) {
+        zeile.dataset.bezug = `live:${state.sessionId}:befehl`;
+        zeile.dataset.auswahl = help ? `${name}: ${help}` : name;
+      }
+      commandsList.appendChild(zeile);
+    }
+    // The image itself stands for the session with all its steps.
+    if (state.sessionId && !state.sessionExpired) imageWrap.dataset.bezug = `live:${state.sessionId}:bild`;
+    else delete imageWrap.dataset.bezug;
+  }
   let stepsToken = 0;
 
   function renderSteps(operations) {
@@ -523,6 +563,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   /** Liest die Schritte neu; nur die letzte Anfrage zählt. */
   async function refreshSteps() {
     const token = ++stepsToken;
+    renderCommandList();
     if (!state.sessionId || state.sessionExpired) { renderSteps([]); return; }
     try {
       const resp = await api.get(`${API_ENDPOINTS.pi.liveImageChat.state}?session_id=${encodeURIComponent(state.sessionId)}`);
@@ -652,30 +693,15 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   helpBox.style.display = "none";
   chatPanel.appendChild(helpBox);
 
-  // Dropdown
-  const dropdown = document.createElement("select");
-  dropdown.className = "live-image-viewer__dropdown";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = t("liveImage.dropdownPlaceholder", "Select command...");
-  dropdown.appendChild(placeholder);
-
-  const categories = {};
-  for (const cmd of PRESET_COMMANDS) {
-    if (cmd.phase > FEATURE_PHASE) continue;
-    if (!categories[cmd.category]) {
-      const group = document.createElement("optgroup");
-      group.label = t(`liveImage.category.${cmd.category}`, cmd.category);
-      categories[cmd.category] = group;
-      dropdown.appendChild(group);
-    }
-    const opt = document.createElement("option");
-    opt.value = cmd.id;
-    opt.dataset.help = cmd.help;
-    opt.textContent = t(cmd.label, cmd.label);
-    categories[cmd.category].appendChild(opt);
-  }
-  chatPanel.appendChild(dropdown);
+  // Commands
+  const commandsEl = document.createElement("details");
+  commandsEl.className = "live-image-viewer__steps live-image-viewer__commands";
+  const commandsSummary = document.createElement("summary");
+  commandsSummary.dataset.zeigenFrei = "";
+  const commandsList = document.createElement("div");
+  commandsList.className = "live-image-viewer__steps-list";
+  commandsEl.append(commandsSummary, commandsList);
+  chatPanel.appendChild(commandsEl);
 
   // Chat input
   const inputRow = document.createElement("div");
@@ -728,17 +754,49 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   viewer.appendChild(content);
   overlay.appendChild(viewer);
 
-  // Dropdown handler
-  dropdown.addEventListener("change", () => {
-    const selected = dropdown.selectedOptions[0];
-    if (!selected || !selected.value) return;
-    const helpKey = selected.dataset.help;
-    if (helpKey) {
-      helpBox.textContent = t(helpKey, helpKey);
+  // Command handler
+  commandsList.addEventListener("click", (e) => {
+    const zeile = e.target instanceof Element ? e.target.closest("[data-command]") : null;
+    if (zeile) runCommand(zeile.dataset.command);
+  });
+
+  // The KI asks the editor to run one of its commands (tool tc_live_editor, operation befehl):
+  // it runs like a click, after the answer that asked for it has ended.
+  let pendingCommand = "";
+  function runPendingCommand() {
+    if (!pendingCommand || state.isLoading || !state.sessionId) return;
+    const id = pendingCommand;
+    pendingCommand = "";
+    runCommand(id);
+  }
+  function onKiOberflaeche(e) {
+    const auftrag = e.detail || {};
+    if (auftrag.aktion !== "live_befehl" || auftrag.sitzung !== state.sessionId) return;
+    pendingCommand = String(auftrag.befehl || "");
+    runPendingCommand();
+  }
+  window.addEventListener("tc-ki-oberflaeche", onKiOberflaeche, { signal: windowListeners.signal });
+  // After an answer in the global KI chat: the model may have worked on this session.
+  window.addEventListener("tc-ki-antwort-fertig", async () => {
+    const sessionId = state.sessionId;
+    if (!sessionId || state.isLoading || state.sessionExpired) return;
+    const beforeSrc = beginOperation();
+    try {
+      const resp = await api.get(`${API_ENDPOINTS.pi.liveImageChat.state}?session_id=${encodeURIComponent(sessionId)}&image=1`);
+      if (state.sessionId !== sessionId) return;
+      const changed = resp.image_base64 && `data:image/jpeg;base64,${resp.image_base64}` !== beforeSrc;
+      if (changed) commitOperation(resp.image_base64, beforeSrc); else cancelOperation();
+      updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
+    } catch { cancelOperation(); }
+    runPendingCommand();
+  }, { signal: windowListeners.signal });
+
+  function runCommand(id) {
+    const command = PRESET_COMMANDS.find((item) => item.id === id && item.phase <= FEATURE_PHASE);
+    if (command) {
+      helpBox.textContent = t(command.help, command.help);
       helpBox.style.display = "block";
     }
-    const command = PRESET_COMMANDS.find((item) => item.id === selected.value);
-    dropdown.selectedIndex = 0;
     if (!command) return;
     if (command.action === "crop") {
       openCropOverlay();
@@ -749,7 +807,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     } else if (command.operation) {
       sendStructured(presetChatRequest(command, state.sessionId, t, uiLocale()), command.label);
     }
-  });
+  }
 
   // --- Functions ---
 
@@ -1328,7 +1386,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
           if (changed) commitOperation(resp.image_base64, beforeSrc); else cancelOperation();
           updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
         } catch (err) { cancelOperation(); reportError(err); }
-        finally { setLoading(false); }
+        finally { setLoading(false); runPendingCommand(); }
       },
     });
   }

@@ -1148,7 +1148,6 @@
   "liveImage.title": "Live Image Editor",
   "liveImage.loading": "Lade...",
   "liveImage.chatPlaceholder": "Nachricht eingeben...",
-  "liveImage.dropdownPlaceholder": "Befehl auswählen...",
   "liveImage.undo": "Undo",
   "liveImage.redo": "Redo",
   "liveImage.undoNext": "Rückgängig: {operation}",
@@ -1870,7 +1869,7 @@
   "ui.ki.point.info.step": "Schritt",
   "ui.ki.point.info.steps": "Schritte in der Sitzung",
   "ui.ki.point.info.operation": "Operation",
-  "liveImage.pointTitle": "Auf einen Schritt zeigen und die KI dazu fragen (Alt+Z)",
+  "liveImage.pointTitle": "Auf einen Schritt, einen Befehl oder das Bild zeigen und die KI dazu fragen (Alt+Z)",
   "liveImage.steps": "Schritte ({n})",
   "liveImage.stepsEmpty": "Noch kein Schritt angewendet.",
   "ui.ki.point.info.path": "Pfad",
@@ -1883,5 +1882,13 @@
   "ui.history.source.ki": "KI",
   "ui.history.source.mcp": "MCP",
   "ui.history.source.title": "Herkunft: von der eingebauten KI oder über MCP ausgelöst, von dir bestätigt.",
-  "ui.history.ki_actions": "KI-Aktionen"
+  "ui.history.ki_actions": "KI-Aktionen",
+  "ui.ki.ref.liveImage": "Live-Editor-Bild",
+  "ui.ki.ref.liveCommand": "Live-Editor-Befehl",
+  "ui.ki.point.q.liveImage1": "Was würdest du als Nächstes tun?",
+  "ui.ki.point.q.liveImage2": "Welche Schritte sind bisher angewendet?",
+  "ui.ki.point.q.liveCmd1": "Was macht dieser Befehl?",
+  "ui.ki.point.q.liveCmd2": "Wann ist er sinnvoll?",
+  "liveImage.commands": "Befehle ({n})",
+  "ui.ki.point.info.command": "Befehl"
 }

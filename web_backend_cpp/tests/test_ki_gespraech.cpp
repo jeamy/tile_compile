@@ -47,6 +47,9 @@ int laeufe(char** argv) {
             {"preise", {{"modell-a", {{"eingabe", 1.0}, {"ausgabe", 1000.0}}}}},
             {"grenzen", {{"max_runden", 3}, {"max_ausgabe_tokens", 1024}, {"zeitlimit_s", 30}}}});
         expect_equal(r["_http_status"].get<long>(), 200L, "offerings saved: " + r.dump());
+        // The choice never points at an offering that is gone: it moves to the first one and its first model.
+        expect_equal(r["wahl"]["angebot"].get<std::string>(), r["angebote"][0]["kennung"].get<std::string>(), "choice follows the offerings");
+        expect_equal(r["wahl"]["modell"].get<std::string>(), r["angebote"][0]["modelle"][0].get<std::string>(), "choice takes a model of that offering");
         expect_equal(ki_put(harness, "/api/ki/einstellungen", {{"grenzen", {{"max_runden", 99}}}})["_http_status"].get<long>(), 400L,
                      "limit out of range is rejected");
         expect_equal(ki_put(harness, "/api/ki/einstellungen", {{"angebote", json::array({{{"kennung", "Gross"}, {"umsetzung", "anthropic"}, {"adresse", "https://x"}}})}})["_http_status"].get<long>(),

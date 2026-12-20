@@ -746,9 +746,31 @@ WerkzeugErgebnis live_antwort(const InterneAntwort& antwort) {
     return out;
 }
 
+/// Die Befehle der Befehlsliste des Live Editors (PRESET_COMMANDS in live-image-viewer.js; ein Test der Oberflaeche haelt beide gleich).
+const char* const kLiveBefehle =
+    "brightnessUp brightnessDown shadowsUp highlightsDown contrastUp contrastDown blackLevel saturationUp saturationDown rmgreen "
+    "denoise bilateral sharpen invert reset vibrance temperatureWarm unpurple fixbanding starDesaturation dehaze levels "
+    "shadowRecovery highlightRecovery colorBalance localContrast chromaDenoise curves crop";
+
 WerkzeugErgebnis tc_live_editor(const WerkzeugKontext& k, const json& eingabe) {
     const std::string operation = eingabe.value("operation", std::string());
     const std::string sitzung = eingabe.value("sitzung", std::string());
+    if (operation == "befehl") {
+        // Die Oberflaeche fuehrt den Befehl aus wie ein Klick in ihrer Befehlsliste; Dialoge oeffnet nur sie.
+        if (k.weg != "ki") return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "befehl gibt es nur in der eingebauten KI: Er braucht den offenen Live Editor.");
+        const std::string befehl = eingabe.value("befehl", std::string());
+        const std::string alle = std::string(" ") + kLiveBefehle + " ";
+        if (befehl.empty() || befehl.find(' ') != std::string::npos || alle.find(" " + befehl + " ") == std::string::npos)
+            return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", std::string("Eingabe: 'befehl' ist einer von: ") + kLiveBefehle);
+        const auto zustand = rufe_route(*k.app, "GET", "/api/pi/live-image-chat/state", {{"session_id", sitzung}});
+        if (zustand.status != 200) return WerkzeugErgebnis::fehler("SESSION_NOT_FOUND", "Diese Live-Editor-Sitzung gibt es nicht mehr.");
+        WerkzeugErgebnis out;
+        out.ergebnis = {{"oberflaeche", {{"aktion", "live_befehl"}, {"sitzung", sitzung}, {"befehl", befehl}}},
+                        {"hinweis", "Der Live Editor führt den Befehl nach dieser Antwort aus, wie ein Klick in seiner Befehlsliste. Ein Befehl mit "
+                                    "Dialog (etwa blackLevel, levels, colorBalance, curves, crop) öffnet seinen Dialog mit Live-Vorschau; die "
+                                    "Person stellt ein und klickt Anwenden. Das Ergebnis siehst du erst mit zustand in einer späteren Runde."}};
+        return out;
+    }
     if (operation == "export") {
         const std::string format = eingabe.value("ziel", std::string("png"));
         if (format != "png" && format != "fits") return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: Feld 'ziel' ist png oder fits");
@@ -860,10 +882,13 @@ std::vector<Werkzeug> schreibwerkzeuge() {
                   "midtones, shadows, highlights von -1 bis 1, contrast oder saturation mit amount von -1 bis 1, invert ohne Parameter; "
                   "fehlt ein Parameter, nennt ihn der Fehler), undo und redo "
                   "nehmen einen Schritt zurück oder wieder vor, zustand liest die Schritte; das wirkt sofort und lässt sich zurücknehmen. "
+                  "befehl (nur eingebaute KI) lässt den Editor einen Befehl seiner Befehlsliste ausführen wie ein Klick und öffnet so auch "
+                  "dessen Dialog mit Live-Vorschau, wenn die Person selbst einstellen will; Feld befehl ist die Kennung des Befehls. "
                   "export schreibt eine Datei (ziel: png oder fits) in den Ordner outputs des Laufs und braucht die Bestätigung der Person "
                   "(Karte, über MCP REVIEW_REQUIRED und ein zweiter Aufruf).",
                   objekt_schema(mit_bestaetigung({{"sitzung", text_feld("Kennung der Live-Editor-Sitzung", 200)},
-                                                  {"operation", wahl_feld("Was geschehen soll", {"setzen", "undo", "redo", "zustand", "export"})},
+                                                  {"operation", wahl_feld("Was geschehen soll", {"setzen", "undo", "redo", "zustand", "befehl", "export"})},
+                                                  {"befehl", text_feld(std::string("Bei befehl: die Kennung, eine von: ") + kLiveBefehle, 40)},
                                                   {"werte", {{"type", "object"}, {"description", "Bei setzen: die Operation als {type, params}"}}},
                                                   {"ziel", wahl_feld("Bei export: das Dateiformat", {"png", "fits"})}}),
                                 json::array({"sitzung", "operation"})),

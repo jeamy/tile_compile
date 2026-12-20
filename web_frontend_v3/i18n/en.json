@@ -1132,7 +1132,6 @@
   "liveImage.title": "Live Image Editor",
   "liveImage.loading": "Loading...",
   "liveImage.chatPlaceholder": "Type a message...",
-  "liveImage.dropdownPlaceholder": "Select command...",
   "liveImage.undo": "Undo",
   "liveImage.redo": "Redo",
   "liveImage.undoNext": "Undo: {operation}",
@@ -1870,7 +1869,7 @@
   "ui.ki.point.info.step": "Step",
   "ui.ki.point.info.steps": "Steps in the session",
   "ui.ki.point.info.operation": "Operation",
-  "liveImage.pointTitle": "Point at a step and ask the AI about it (Alt+Z)",
+  "liveImage.pointTitle": "Point at a step, a command or the image and ask the AI about it (Alt+Z)",
   "liveImage.steps": "Steps ({n})",
   "liveImage.stepsEmpty": "No step applied yet.",
   "ui.ki.point.info.path": "Path",
@@ -1883,5 +1882,13 @@
   "ui.history.source.ki": "AI",
   "ui.history.source.mcp": "MCP",
   "ui.history.source.title": "Origin: triggered by the built-in AI or over MCP, confirmed by you.",
-  "ui.history.ki_actions": "AI actions"
+  "ui.history.ki_actions": "AI actions",
+  "ui.ki.ref.liveImage": "Live editor image",
+  "ui.ki.ref.liveCommand": "Live editor command",
+  "ui.ki.point.q.liveImage1": "What would you do next?",
+  "ui.ki.point.q.liveImage2": "Which steps have been applied so far?",
+  "ui.ki.point.q.liveCmd1": "What does this command do?",
+  "ui.ki.point.q.liveCmd2": "When is it useful?",
+  "liveImage.commands": "Commands ({n})",
+  "ui.ki.point.info.command": "Command"
 }

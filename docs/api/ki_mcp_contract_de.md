@@ -430,7 +430,7 @@ mit `ab` und `anzahl` geblättert.
 | `tc_lauf_starten` | vorschau | `ki`, `mcp` | `name`, **`eingabe_ordner[]`**, `muster`, `farbmodus` (`OSC`, `MONO`), `yaml`, dazu die Felder aus 6.3 | `lauf`, `run_uid`, `job_id`, `herkunft_vermerkt` | `/api/runs/start` |
 | `tc_lauf_fortsetzen` | vorschau | `ki`, `mcp` | **`lauf`**, **`ab_phase`**, `config_revision`, `yaml`, dazu 6.3 | `lauf`, `ab_phase`, `job_id`, `herkunft_vermerkt` | `/api/runs/<id>/resume` |
 | `tc_lauf_stoppen` | vorschau | `ki`, `mcp` | **`lauf`**, dazu 6.3 | `lauf`, `gestoppt`, `beendete_jobs`, `herkunft_vermerkt` | `/api/runs/<id>/stop` |
-| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `zustand`, `export`), `werte` (bei `setzen`: `{type, params}`), `ziel` (bei `export`: `png` oder `fits`), dazu 6.3 bei `export` | neuer Zustand ohne Bilddaten bzw. `pfad`, `format` | `live-image-chat/*` |
+| `tc_live_editor` | `export`: vorschau; sonst keine | `ki`, `mcp` | **`sitzung`**, **`operation`** (`setzen`, `undo`, `redo`, `zustand`, `befehl`, `export`), `werte` (bei `setzen`: `{type, params}`), `befehl` (bei `befehl`, nur Weg `ki`: die Kennung eines Befehls der Befehlsliste des Editors; der Editor führt ihn nach der Antwort aus wie ein Klick und öffnet so auch dessen Dialog, das Ereignis `werkzeug_ergebnis` trägt dazu `oberflaeche: {aktion: "live_befehl", sitzung, befehl}`), `ziel` (bei `export`: `png` oder `fits`), dazu 6.3 bei `export` | neuer Zustand ohne Bilddaten bzw. `pfad`, `format` | `live-image-chat/*` |
 
 - `tc_config_vorschlag` nimmt nur `pfad`/`wert`-Paare. Die Aktionsarten
   `config.patch`, `config.diff.preview`, `preview.*.plan` und
@@ -701,6 +701,7 @@ Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.
 | Artefakt | `artefakt:<lauf>:<pfad>` | `dateiart`, `groesse`, `geaendert`; ein Bild wird nicht mitgeschickt, das Modell holt es mit `tc_bild` |
 | Scan-Kachel | `scan:<metrik>` | `verteilung` aus den Scan-Metriken oder `wert` aus dem Scan |
 | Live-Editor-Schritt | `live:<session>:<index>` | `art: live_schritt`, `sitzung`, `index` (ab 0), `schritt` (ab 1), `schritte`, `ist_letzter`, `operation`, `werte` (die Operation mit ihren Werten), `bild` (Breite, Höhe); keine Pixel. Gibt es die Sitzung oder den Schritt nicht mehr: `BEZUG_UNBEKANNT`; steht an der Stelle inzwischen ein anderer Schritt: `BEZUG_VERALTET` |
+| Live-Editor-Bild, Live-Editor-Befehl | `live:<session>:bild`, `live:<session>:befehl` | `art: live_sitzung` oder `live_befehl`, `sitzung`, `schritte` (Anzahl), `operationen` (die Arten in Reihenfolge), `bild` (Breite, Höhe); keine Pixel. Beim Befehl steht sein Name mit Hilfetext als `auswahl` (von der Oberfläche mitgegeben). Diese Bezüge veralten nicht; gibt es die Sitzung nicht mehr: `BEZUG_UNBEKANNT`. |
 | Textstelle | Zusatz `auswahl` zu `log:` oder `artefakt:` | der markierte Text, höchstens 4000 Zeichen |
 
 Stand M3:

@@ -570,8 +570,11 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
                 }
             }
             ergebnisse.push_back({{"typ", "werkzeug_ergebnis"}, {"aufruf_id", aufruf_id}, {"ok", ergebnis.ok}, {"inhalt", std::move(inhalt)}});
-            sende({{"typ", "werkzeug_ergebnis"}, {"aufruf_id", aufruf_id}, {"ok", ergebnis.ok},
-                   {"code", ergebnis.ok ? "OK" : ergebnis.code}, {"kurz", ergebnis.ok ? std::string() : entferne_keys(ergebnis.meldung)}});
+            json ereignis = {{"typ", "werkzeug_ergebnis"}, {"aufruf_id", aufruf_id}, {"ok", ergebnis.ok},
+                             {"code", ergebnis.ok ? "OK" : ergebnis.code}, {"kurz", ergebnis.ok ? std::string() : entferne_keys(ergebnis.meldung)}};
+            // Ein Auftrag an die Oberflaeche (etwa einen Befehl des Live Editors ausfuehren) geht mit dem Ergebnis hinaus.
+            if (ergebnis.ok && ergebnis.ergebnis.is_object() && ergebnis.ergebnis.contains("oberflaeche")) ereignis["oberflaeche"] = ergebnis.ergebnis["oberflaeche"];
+            sende(ereignis);
             if (ergebnis.karte.is_object() && !ergebnis.karte.empty()) {
                 // Die Karte geht an die Oberflaeche und bleibt am Gespraech, damit sie nach dem Neuladen wieder da ist.
                 sende(ergebnis.karte);

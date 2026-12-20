@@ -10,6 +10,7 @@ import { bezugChip, neueAntwort, stelleFrage, zeigeGespeichert, zeigePerson } fr
 const SPEICHER = "gui3.ki-chat";
 
 let fenster = null;
+let griff = null;
 let verlauf = null;
 let liste = null;
 let hinweis = null;
@@ -88,9 +89,25 @@ function setzeBeschaeftigt(an) {
   eingabe.disabled = kiAus;
 }
 
-function sende() {
+/** Die Form des offenen Live Editors (`live:<sitzung>:bild`), sonst "". */
+function editorForm() {
+  return document.querySelector(".live-image-viewer__image-wrap[data-bezug]")?.dataset.bezug || "";
+}
+
+async function sende() {
   const text = eingabe.value.trim();
   if (!text || laufend || kiAus) return;
+  // Ist der Live Editor offen und keine andere Stelle gewählt, geht sein Bild als Bezug mit:
+  // So kennt das Modell die Sitzung und kann sie mit seinem Werkzeug lesen und bearbeiten.
+  if (!bezug && editorForm()) {
+    laufend = { abbrechen() {} };
+    try {
+      const angelegt = await api.post("/api/ki/bezug", { form: editorForm(), ...(gespraechId ? { gespraech_id: gespraechId } : {}) });
+      gespraechId = angelegt.gespraech_id || gespraechId;
+      bezug = { bezug_id: angelegt.bezug_id, form: angelegt.form || editorForm() };
+    } catch { /* ohne Bezug: Die Frage geht trotzdem hinaus */ }
+    laufend = null;
+  }
   if (verlauf.querySelector(".tc-ki-leer")) clear(verlauf);
   zeigeListe(false);
   const mitBezug = bezug;
@@ -102,7 +119,13 @@ function sende() {
   laufend = stelleFrage({
     text, gespraechId, bezugId: mitBezug?.bezug_id || "", antwort,
     onGespraech: (id) => { gespraechId = id; merke(); },
-    onFertig: () => { laufend = null; setzeBeschaeftigt(false); eingabe.focus(); },
+    onFertig: () => {
+      laufend = null;
+      setzeBeschaeftigt(false);
+      eingabe.focus();
+      // Der Live Editor liest danach Bild und Schritte neu (das Modell kann sie geändert haben).
+      window.dispatchEvent(new CustomEvent("tc-ki-antwort-fertig"));
+    },
   });
   setzeBeschaeftigt(true);
 }
@@ -222,7 +245,13 @@ export function createKiChat() {
     onclick: () => laufend?.abbrechen(),
   }, t("ui.ki.chat.stop", "Stopp"));
 
-  fenster = el("aside", { class: "tc-ki-chat", id: "ki-chat", hidden: true, "aria-label": t("ui.ki.chat.title", "KI-Chat") },
+  griff = el("button", {
+    class: "tc-ki-griff", id: "ki-chat-griff", type: "button", "aria-pressed": "false", "data-zeigen-frei": "",
+    title: t("ui.ki.chat.open_title", "KI-Chat öffnen oder schließen (Alt+K)"),
+    onclick: () => umschalteChat(),
+  }, "\u2726 " + t("ui.ki.chat.title", "KI-Chat"));
+  document.body.appendChild(griff);
+  fenster = el("aside", { class: "tc-ki-chat", id: "ki-chat", hidden: true, "data-zeigen-frei": "", "aria-label": t("ui.ki.chat.title", "KI-Chat") },
     el("div", { class: "tc-ki-chat-kopf" },
       el("strong", {}, t("ui.ki.chat.title", "KI-Chat")),
       el("div", { class: "tc-flex tc-gap-1" },
@@ -260,6 +289,7 @@ export function oeffneChat(opts = {}) {
   fenster.hidden = false;
   document.body.classList.add("tc-ki-chat-offen");
   document.getElementById("ki-chat-knopf")?.setAttribute("aria-pressed", "true");
+  griff?.setAttribute("aria-pressed", "true");
   if (opts.gespraechId && opts.gespraechId !== gespraechId && !laufend) ladeGespraech(opts.gespraechId);
   if (opts.bezug) { bezug = opts.bezug; zeichneChip(); }
   pruefeZustand();
@@ -272,6 +302,7 @@ export function schliesseChat() {
   fenster.hidden = true;
   document.body.classList.remove("tc-ki-chat-offen");
   document.getElementById("ki-chat-knopf")?.setAttribute("aria-pressed", "false");
+  griff?.setAttribute("aria-pressed", "false");
   merke();
 }
 

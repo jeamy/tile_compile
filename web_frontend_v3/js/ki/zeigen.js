@@ -62,8 +62,8 @@ function lokaleInfo(aufgeloest) {
     if (wert === undefined || wert === null || wert === "" || typeof wert === "object") continue;
     const text = typeof wert === "boolean" ? (wert ? t("ui.ki.point.info.yes", "ja") : t("ui.ki.point.info.no", "nein")) : String(wert);
     zeilen.push(el("div", { class: "tc-ki-lokal-info-zeile" },
-      el("span", { class: "tc-text-muted" }, `${t(schluessel, vorgabe)}: `),
-      el("span", { class: name === "hilfe" || name === "name" || typeof wert === "boolean" ? "" : "tc-mono" }, text.length > 600 ? `${text.slice(0, 600)} …` : text)));
+      el("span", { class: "tc-text-muted" }, `${name === "auswahl" && aufgeloest.art === "live_befehl" ? t("ui.ki.point.info.command", "Befehl") : t(schluessel, vorgabe)}: `),
+      el("span", { class: name === "hilfe" || name === "name" || typeof wert === "boolean" || (name === "auswahl" && aufgeloest.art === "live_befehl") ? "" : "tc-mono" }, text.length > 600 ? `${text.slice(0, 600)} …` : text)));
   }
   if (!zeilen.length) return null;
   // Aufklappbar: Nach der ersten Frage klappt der Block zu und gibt der Antwort den Platz.
@@ -80,6 +80,8 @@ function schnellfragen(art) {
     log: [t("ui.ki.point.q.log1", "Was bedeutet diese Zeile?"), t("ui.ki.point.q.log2", "Ist das ein Problem?")],
     artefakt: [t("ui.ki.point.q.artifact1", "Was ist das für eine Datei?"), t("ui.ki.point.q.artifact2", "Was sagt sie über den Lauf?")],
     live: [t("ui.ki.point.q.live1", "Was macht dieser Schritt?"), t("ui.ki.point.q.live2", "Sind diese Werte sinnvoll?")],
+    live_bild: [t("ui.ki.point.q.liveImage1", "Was würdest du als Nächstes tun?"), t("ui.ki.point.q.liveImage2", "Welche Schritte sind bisher angewendet?")],
+    live_befehl: [t("ui.ki.point.q.liveCmd1", "Was macht dieser Befehl?"), t("ui.ki.point.q.liveCmd2", "Wann ist er sinnvoll?")],
     scan: [t("ui.ki.point.q.scan1", "Was bedeutet diese Kennzahl?"), t("ui.ki.point.q.scan2", "Ist dieser Wert gut?")],
   }[art] || [t("ui.ki.point.q.any", "Was ist das?")];
 }
@@ -101,6 +103,7 @@ function auswahlVon(ziel, form) {
   if (sel && !sel.isCollapsed && sel.rangeCount && sel.containsNode(ziel, true)) {
     return sel.toString().slice(0, MAX_AUSWAHL);
   }
+  if (ziel.dataset.auswahl) return ziel.dataset.auswahl.slice(0, MAX_AUSWAHL);
   if (bezugArt(form) === "log") return (ziel.querySelector(".tc-log-msg") || ziel).textContent.slice(0, MAX_AUSWAHL);
   return "";
 }
@@ -196,7 +199,8 @@ async function oeffneLokal(ziel, form) {
   zustand.bezugId = angelegt.bezug_id;
   fenster.dataset.bezugId = angelegt.bezug_id;
   // Ohne nutzbares Angebot: die lokalen Informationen zum Bezug (Plan 5.6).
-  if (!kiNutzbar) {
+  // Bei einem Befehl des Live Editors immer: sein Hilfetext ist die Auskunft, auch ohne Frage.
+  if (!kiNutzbar || angelegt.aufgeloest?.art === "live_befehl") {
     const info = lokaleInfo(angelegt.aufgeloest);
     if (info) fenster.insertBefore(info, fragen);
   }
@@ -215,7 +219,7 @@ async function oeffneLokal(ziel, form) {
     zustand.gefragt = true;
     eingabe.value = "";
   };
-  for (const text of schnellfragen(bezugArt(form))) {
+  for (const text of schnellfragen(form.startsWith("live:") && /:(bild|befehl)$/.test(form) ? `live_${form.slice(form.lastIndexOf(":") + 1)}` : bezugArt(form))) {
     fragen.appendChild(el("button", { class: "tc-btn tc-btn-sm", type: "button", "data-schnellfrage": "", onclick: () => frage(text) }, text));
   }
   eingabe.disabled = false;

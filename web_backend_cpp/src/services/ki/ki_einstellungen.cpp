@@ -168,6 +168,21 @@ std::string normalisiere(const json& roh, const json& basis, json& out) {
             return "budget.monat_usd ist eine Zahl ab 0 oder leer";
         out["budget"] = {{"monat_usd", wert}};
     }
+    // Die Wahl zeigt auf ein Angebot, das es gibt: Nach dem Loeschen oder Neuanlegen eines Angebots
+    // gilt sonst eine Kennung weiter, die die Seite nicht mehr anzeigt (sie zeigt dann das erste).
+    if (out.contains("angebote") && out["angebote"].is_array() && !out["angebote"].empty()) {
+        const std::string gewaehlt = out["wahl"].value("angebot", std::string());
+        const json* treffer = nullptr;
+        for (const auto& angebot : out["angebote"])
+            if (angebot.value("kennung", std::string()) == gewaehlt) treffer = &angebot;
+        if (!treffer) {
+            treffer = &out["angebote"][0];
+            out["wahl"]["angebot"] = treffer->value("kennung", std::string());
+            out["wahl"]["modell"] = "";
+        }
+        const json modelle = treffer->value("modelle", json::array());
+        if (out["wahl"].value("modell", std::string()).empty() && modelle.is_array() && !modelle.empty()) out["wahl"]["modell"] = modelle[0];
+    }
     return "";
 }
 

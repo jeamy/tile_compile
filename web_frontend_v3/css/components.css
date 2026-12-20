@@ -1089,7 +1089,12 @@
 .live-image-viewer__steps > summary { cursor: pointer; font-weight: 600; }
 .live-image-viewer__steps-list { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-1); max-height: 22vh; overflow-y: auto; }
 .live-image-viewer__step { padding: 2px var(--space-2); border-radius: var(--radius-sm, 4px); overflow-wrap: anywhere; }
-.live-image-viewer__step:last-child { background: var(--surface-2); }
+.live-image-viewer__step:not(.live-image-viewer__command):last-child { background: var(--surface-2); }
+.live-image-viewer__commands { border-bottom: 0; border-top: 1px solid var(--border); }
+.live-image-viewer__commands .live-image-viewer__steps-list { max-height: 34vh; }
+.live-image-viewer__command { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.live-image-viewer__command:hover, .live-image-viewer__command:focus-visible { background: var(--surface-2); }
+.live-image-viewer__command-group { margin-top: var(--space-1); padding: 0 var(--space-2); color: var(--text-muted); font-size: var(--text-xs, 0.75rem); text-transform: uppercase; letter-spacing: 0.04em; }
 .live-image-viewer__steps-empty { color: var(--text-muted); }
 
 .live-image-viewer__chat-history {
@@ -1393,21 +1398,45 @@
 }
 
 /* Built-in KI: global chat window (js/ki/chat.js). */
+/* A column at the left edge that takes its width from the page instead of covering it: the page,
+   the editor and dialogs move right while it is open. */
+:root { --ki-chat-breite: clamp(320px, 28vw, 480px); }
 .tc-ki-chat {
   position: fixed;
-  z-index: calc(var(--z-dock-btn) + 1);
-  top: 68px;
-  bottom: 56px;
-  right: var(--space-3);
-  width: min(440px, calc(100vw - 24px));
+  z-index: calc(var(--z-viewer-edit) - 1);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--ki-chat-breite);
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  border-right: 1px solid var(--border-strong);
   overflow: hidden;
 }
+body.tc-ki-chat-offen { padding-left: var(--ki-chat-breite); }
+body.tc-ki-chat-offen .live-image-viewer-overlay,
+body.tc-ki-chat-offen .tc-modal-overlay { left: var(--ki-chat-breite); }
+body.tc-ki-chat-offen .live-image-viewer { width: calc((100vw - var(--ki-chat-breite)) * 0.95); }
+/* The handle at the left edge opens and closes the column from everywhere. */
+.tc-ki-griff {
+  position: fixed;
+  z-index: calc(var(--z-viewer-edit) - 1);
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: var(--space-3) 3px;
+  writing-mode: vertical-rl;
+  font-size: var(--text-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-left: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  cursor: pointer;
+}
+.tc-ki-griff:hover, .tc-ki-griff[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+body.tc-ki-chat-offen .tc-ki-griff { left: var(--ki-chat-breite); }
 /* Buttons and lists set their own display: `hidden` must still hide them. */
 .tc-ki-chat[hidden], .tc-ki-chat [hidden], .tc-ki-lokal [hidden] { display: none !important; }
 .tc-ki-chat-kopf { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); border-bottom: 1px solid var(--border); }
@@ -1439,8 +1468,14 @@
 .tc-ki-liste-titel:hover { background: var(--surface-2); }
 .tc-header-ki { display: flex; gap: var(--space-1); }
 .tc-header-ki .tc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-@media (max-width: 600px) {
-  .tc-ki-chat { top: 10px; left: 10px; right: 10px; width: auto; z-index: var(--z-modal); }
+/* Too narrow to share: the column covers the page. */
+@media (max-width: 800px) {
+  :root { --ki-chat-breite: 100vw; }
+  body.tc-ki-chat-offen { padding-left: 0; }
+  body.tc-ki-chat-offen .live-image-viewer-overlay,
+  body.tc-ki-chat-offen .tc-modal-overlay { left: 0; }
+  body.tc-ki-chat-offen .live-image-viewer { width: 95vw; }
+  body.tc-ki-chat-offen .tc-ki-griff { left: auto; right: 0; border-left: 1px solid var(--border-strong); border-right: 0; border-radius: var(--radius-md) 0 0 var(--radius-md); }
 }
 
 /* Point-and-click tool (js/ki/zeigen.js). */

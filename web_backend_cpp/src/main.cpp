@@ -285,6 +285,8 @@ int main(int argc, char* argv[]) {
             else if (ext == ".png")  res.set_header("Content-Type", "image/png");
             else if (ext == ".svg")  res.set_header("Content-Type", "image/svg+xml");
             else                     res.set_header("Content-Type", "application/octet-stream");
+            // The page's files change with every update: the browser asks again instead of using a stored copy.
+            res.set_header("Cache-Control", "no-cache");
             return res;
         };
 

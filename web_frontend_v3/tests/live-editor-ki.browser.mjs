@@ -170,8 +170,8 @@ try {
     window.__viewer = m.createLiveImageViewer('run1', '', () => {});
     await window.__viewer.open();
   });
-  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__step").length === 2);
-  assert.deepEqual(await page.$$eval(".live-image-viewer__step", els => els.map(e => e.dataset.bezug)), ["live:s1:0", "live:s1:1"]);
+  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__step:not(.live-image-viewer__command)").length === 2);
+  assert.deepEqual(await page.$$eval(".live-image-viewer__step:not(.live-image-viewer__command)", els => els.map(e => e.dataset.bezug)), ["live:s1:0", "live:s1:1"]);
   assert.match(await page.textContent(".live-image-viewer__steps summary"), /Schritte \(2\)/);
   await page.click(".live-image-viewer__btn--zeigen");
   assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), true, "the button in the editor switches the tool on");
@@ -184,6 +184,28 @@ try {
     const r = document.querySelector(".tc-ki-lokal").getBoundingClientRect();
     return Boolean(document.elementFromPoint(r.left + 20, r.top + 20)?.closest(".tc-ki-lokal"));
   }), true, "the window lies above the editor");
+  await page.click(".tc-ki-lokal [data-lokal-zu]");
+
+  // A command and the image can be pointed at as well, also without any step.
+  const zeigeAn = async () => {
+    if (!(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")))) await page.click(".live-image-viewer__btn--zeigen");
+  };
+  await zeigeAn();
+  await page.evaluate(() => { document.querySelector(".live-image-viewer__commands").open = true; });
+  const befehl = page.locator(".live-image-viewer__command").first();
+  assert.equal(await befehl.getAttribute("data-bezug"), "live:s1:befehl");
+  await befehl.click();
+  await page.waitForSelector(".tc-ki-lokal [data-schnellfrage]");
+  assert.equal(bezuege.at(-1).form, "live:s1:befehl");
+  assert.ok(bezuege.at(-1).auswahl && bezuege.at(-1).auswahl.length > 3, "the command's name and help go along");
+  assert.equal(await page.textContent(".tc-ki-lokal .tc-ki-chip"), "Live-Editor-Befehl");
+  assert.equal(await page.textContent(".tc-ki-lokal [data-schnellfrage]"), "Was macht dieser Befehl?");
+  await page.click(".tc-ki-lokal [data-lokal-zu]");
+  await zeigeAn();
+  assert.equal(await page.getAttribute(".live-image-viewer__image-wrap", "data-bezug"), "live:s1:bild");
+  await page.click(".live-image-viewer__image-wrap", { position: { x: 30, y: 30 } });
+  await page.waitForFunction(() => document.querySelector(".tc-ki-lokal .tc-ki-chip")?.textContent === "Live-Editor-Bild");
+  assert.equal(bezuege.at(-1).form, "live:s1:bild");
   await page.click(".tc-ki-lokal [data-lokal-zu]");
   liste.length = 0;
 

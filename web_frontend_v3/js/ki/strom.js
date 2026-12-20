@@ -39,7 +39,10 @@ export function bezugName(form) {
   }
   if (art === "scan") return t("ui.ki.ref.scan", "Scan-Kennzahl {name}", { name: rest });
   if (art === "live") {
-    const index = Number(rest.slice(rest.lastIndexOf(":") + 1));
+    const ende = rest.slice(rest.lastIndexOf(":") + 1);
+    if (ende === "bild") return t("ui.ki.ref.liveImage", "Live-Editor-Bild");
+    if (ende === "befehl") return t("ui.ki.ref.liveCommand", "Live-Editor-Befehl");
+    const index = Number(ende);
     return t("ui.ki.ref.live", "Live-Editor-Schritt {n}", { n: Number.isInteger(index) ? index + 1 : "?" });
   }
   return text;
@@ -273,7 +276,11 @@ export function stelleFrage({ text, gespraechId = "", bezugId = "", bereich = ""
       onGespraech?.(n.gespraech_id);
     } else if (n.typ === "text") antwort.text(n.text || "");
     else if (n.typ === "werkzeug_aufruf") antwort.aufruf(n);
-    else if (n.typ === "werkzeug_ergebnis") antwort.ergebnis(n);
+    else if (n.typ === "werkzeug_ergebnis") {
+      antwort.ergebnis(n);
+      // Ein Auftrag an die Oberfläche (etwa: der Live Editor führt einen Befehl aus).
+      if (n.oberflaeche && typeof n.oberflaeche === "object") window.dispatchEvent(new CustomEvent("tc-ki-oberflaeche", { detail: n.oberflaeche }));
+    }
     else if (n.typ === "karte") antwort.karte(n);
     else if (n.typ === "verbrauch") antwort.verbrauch(n);
     else if (n.typ === "fehler") antwort.fehler(n);

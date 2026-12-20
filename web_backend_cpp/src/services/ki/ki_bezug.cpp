@@ -291,6 +291,24 @@ Aufloesung loese_scan(CrowApp& app, const std::string& metrik) {
 
 /// Ein Schritt einer Live-Editor-Sitzung: die Operation an der Stelle `index` (ab 0) der angewendeten Schritte.
 Aufloesung loese_live(CrowApp& app, const std::string& sitzung, const std::string& index_text) {
+    // live:<sitzung>:bild ist das Bild mit allen Schritten, live:<sitzung>:befehl ein Befehl des Editors
+    // (sein Name und Hilfetext kommen als Auswahl von der Oberflaeche). Beide veralten nicht.
+    if (index_text == "bild" || index_text == "befehl") {
+        if (sitzung.empty()) return {"INVALID_ARGUMENTS", "Die Form ist live:<sitzung>:" + index_text + ".", json::object(), nullptr};
+        const auto antwort = rufe_route(app, "GET", "/api/pi/live-image-chat/state", {{"session_id", sitzung}});
+        const json zustand = antwort.json();
+        if (antwort.status != 200 || !zustand.is_object()) return unbekannt("Diese Live-Editor-Sitzung gibt es nicht mehr.");
+        const json schritte = zustand.value("operations", json::array());
+        json operationen = json::array();
+        if (schritte.is_array())
+            for (const auto& schritt : schritte) operationen.push_back(schritt.is_object() ? schritt.value("type", std::string()) : std::string());
+        Aufloesung out;
+        out.inhalt = {{"art", index_text == "bild" ? "live_sitzung" : "live_befehl"}, {"sitzung", sitzung},
+                      {"schritte", operationen.size()}, {"operationen", operationen},
+                      {"bild", {{"breite", zustand.value("image_width", 0)}, {"hoehe", zustand.value("image_height", 0)}}},
+                      {"hinweis", "tc_live_editor mit dieser Sitzung liest die Schritte (zustand) und ändert sie im Modus schreiben."}};
+        return out;
+    }
     std::size_t index = 0;
     try {
         std::size_t gelesen = 0;
@@ -345,7 +363,7 @@ Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std
         out = loese_live(app, rest.substr(0, letzter), rest.substr(letzter + 1));
     } else if (art == "scan") out = loese_scan(app, rest);
     else return {"INVALID_ARGUMENTS", "Diese Art von Bezug gibt es nicht: " + art, json::object(), nullptr};
-    if (out.code.empty() && !auswahl.empty() && (art == "log" || art == "artefakt")) out.inhalt["auswahl"] = auswahl;
+    if (out.code.empty() && !auswahl.empty() && (art == "log" || art == "artefakt" || art == "live")) out.inhalt["auswahl"] = auswahl;
     return out;
 }
 
@@ -492,6 +510,13 @@ std::string bezug_als_text(const json& bezug, const std::string& sprache) {
         if (werte.is_object() && werte.contains("params") && werte["params"].is_object())
             for (auto it = werte["params"].begin(); it != werte["params"].end(); ++it)
                 if (!it.value().is_object() && !it.value().is_array()) text += "\n" + it.key() + ": " + wert(it.value());
+    } else if (art == "live_sitzung" || art == "live_befehl") {
+        text = art == "live_befehl" ? w("Live Editor, Befehl", "Live editor, command") : w("Live Editor, Bild", "Live editor, image");
+        if (art == "live_befehl" && a.contains("auswahl")) text += ": " + a.value("auswahl", std::string());
+        text += w("\nSitzung (für tc_live_editor): ", "\nSession (for tc_live_editor): ") + a.value("sitzung", std::string());
+        text += w("\nAngewendete Schritte: ", "\nApplied steps: ") + wert(a.value("schritte", json(nullptr)));
+        const json ops = a.value("operationen", json::array());
+        for (std::size_t i = 0; i < ops.size(); ++i) text += (i ? ", " : " (") + ops[i].get<std::string>() + (i + 1 == ops.size() ? ")" : "");
     } else if (art == "scan") {
         text = w("Scan-Kennzahl ", "Scan metric ") + a.value("metrik", std::string());
         if (a.contains("wert")) text += w("\nWert: ", "\nValue: ") + wert(a["wert"]);
