@@ -19,6 +19,9 @@
 #include "sha256_hex.hpp"
 #include "time_utils.hpp"
 
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -694,8 +697,26 @@ WerkzeugErgebnis bild_vorschau(const WerkzeugKontext& k, const json& eingabe, co
     WerkzeugErgebnis out;
     if (antwort.content_type.rfind("image/", 0) == 0) {
         const json diagnose = json::parse(antwort.diagnose, nullptr, false);
-        out.ergebnis = {{"lauf", lauf}, {"diagnose", diagnose.is_discarded() ? json(nullptr) : diagnose}, {"bild", "liegt bei"}};
-        out.bilder.push_back({antwort.body, antwort.content_type});
+        // Wie tc_bild (Vertrag 12): JPEG, lange Kante hoechstens 1600 Pixel. Breite und Hoehe
+        // stehen im Ergebnis, weil die Gespraechsschicht daraus die Bild-Tokens schaetzt.
+        const std::vector<unsigned char> bytes(antwort.body.begin(), antwort.body.end());
+        cv::Mat bild = cv::imdecode(bytes, cv::IMREAD_COLOR);
+        if (bild.empty()) return WerkzeugErgebnis::fehler("RENDER_FAILED", "Die Vorschau liess sich nicht lesen.");
+        const int quelle_breite = bild.cols, quelle_hoehe = bild.rows;
+        const int kante = 1600;
+        const int lang = std::max(bild.cols, bild.rows);
+        if (lang > kante) {
+            const double faktor = static_cast<double>(kante) / lang;
+            cv::resize(bild, bild, cv::Size(std::max(1, static_cast<int>(bild.cols * faktor)),
+                                            std::max(1, static_cast<int>(bild.rows * faktor))), 0, 0, cv::INTER_AREA);
+        }
+        std::vector<unsigned char> jpeg;
+        if (!cv::imencode(".jpg", bild, jpeg, {cv::IMWRITE_JPEG_QUALITY, 85}))
+            return WerkzeugErgebnis::fehler("RENDER_FAILED", "Das Bild liess sich nicht als JPEG schreiben.");
+        out.ergebnis = {{"lauf", lauf}, {"diagnose", diagnose.is_discarded() ? json(nullptr) : diagnose}, {"bild", "liegt bei"},
+                        {"breite", bild.cols}, {"hoehe", bild.rows}, {"quelle_breite", quelle_breite}, {"quelle_hoehe", quelle_hoehe},
+                        {"medientyp", "image/jpeg"}};
+        out.bilder.push_back({std::string(jpeg.begin(), jpeg.end()), "image/jpeg"});
     } else {
         const json diagnose = antwort.json();
         out.ergebnis = {{"lauf", lauf}, {"diagnose", diagnose.is_discarded() ? json(nullptr) : diagnose}};

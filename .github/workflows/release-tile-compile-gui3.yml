@@ -115,6 +115,9 @@ jobs:
           cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
           chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
           cp -a web_frontend_v3 "${PAYLOAD}/"
+          # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
+          mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
+          cp docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
           cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -476,6 +479,9 @@ jobs:
           cp packaging/gui3/start_gui3.bat "${ROOT}/start_gui3.bat"
           cp packaging/gui3/start_gui3.ps1 "${ROOT}/start_gui3.ps1"
           cp -a web_frontend_v3 "${PAYLOAD}/"
+          # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
+          mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
+          cp docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
           cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -484,6 +490,10 @@ jobs:
           cp tile_compile_cpp/build-gui3-release/tile_compile_cli.exe "${DIST_BIN}/"
           cp web_backend_cpp/build-gui3-release/tile_compile_web_backend.exe "${BACKEND_BIN_DIR}/"
           cp web_backend_cpp/build-gui3-release/tile_compile_mcp.exe "${BACKEND_BIN_DIR}/"
+          # CA-Buendel neben die .exe: find_ca_bundle() sucht dort curl-ca-bundle.crt (HTTPS zu KI-Anbietern und Downloads)
+          for ca in "${MINGW_PREFIX:-/ucrt64}/etc/ssl/certs/ca-bundle.crt" /usr/ssl/certs/ca-bundle.crt; do
+            if [[ -f "${ca}" ]]; then cp "${ca}" "${BACKEND_BIN_DIR}/curl-ca-bundle.crt"; break; fi
+          done
           copy_deps() {
             local exe="$1"
             ntldd -R "$exe" 2>/dev/null \

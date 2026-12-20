@@ -54,12 +54,29 @@ int main() {
         std::filesystem::last_write_time(expired_chat,
             std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 91));
 
+        // KI conversations: a file with an optional folder of the same name; a folder alone
+        // is a reference made before the first message.
+        const auto ki_dir = dir / "ki_gespraeche";
+        std::filesystem::create_directories(ki_dir / "g_alt");
+        std::filesystem::create_directories(ki_dir / "g_neu");
+        std::filesystem::create_directories(ki_dir / "g_verwaist");
+        { std::ofstream(ki_dir / "g_alt.json") << "{}"; std::ofstream(ki_dir / "g_alt" / "bild.jpg") << "x";
+          std::ofstream(ki_dir / "g_neu.json") << "{}"; std::ofstream(ki_dir / "g_neu" / "bild.jpg") << "x"; }
+        const auto ki_alt = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 91);
+        std::filesystem::last_write_time(ki_dir / "g_alt.json", ki_alt);
+        std::filesystem::last_write_time(ki_dir / "g_verwaist", ki_alt);
+
         const auto result = retention.maintain(now);
         expect_true(result["ok"].get<bool>(), "maintenance succeeds");
         expect_true(result.contains("backup") && result["backup"]["ok"].get<bool>(), "maintenance creates a managed SQLite backup");
         expect_true(retention.status()["backup_retention_enforced"].get<bool>(), "backup expiry is reported enforced");
         expect_equal(result["counts"]["previews"].get<long>(), 1L, "expired preview removed");
-        expect_equal(result["counts"]["conversation_files"].get<long>(), 1L, "idle Live Editor session removed");
+        expect_equal(result["counts"]["conversation_files"].get<long>(), 2L, "idle Live Editor session and idle KI conversation removed");
+        expect_true(!std::filesystem::exists(ki_dir / "g_alt.json") && !std::filesystem::exists(ki_dir / "g_alt"),
+                    "idle KI conversation deleted with its folder");
+        expect_true(std::filesystem::exists(ki_dir / "g_neu.json") && std::filesystem::exists(ki_dir / "g_neu" / "bild.jpg"),
+                    "recent KI conversation retained");
+        expect_true(!std::filesystem::exists(ki_dir / "g_verwaist"), "idle folder without a conversation deleted");
         expect_true(db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("old_preview")}).empty(),
                      "old preview no longer stored");
         expect_true(!db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("new_preview")}).empty(),
@@ -102,6 +119,11 @@ int main() {
         expect_true(refused_old_category, "reset knows no category of the removed data kinds");
         const auto reset = retention.reset({"memories", "previews"}, true, now + 1);
         expect_true(reset["ok"].get<bool>(), "confirmed category reset succeeds");
+        const auto reset_gespraeche = retention.reset({"conversations"}, true, now + 2);
+        expect_equal(reset_gespraeche["deleted_conversation_files"].get<long>(), 2L, "reset counts the KI conversation and the Live Editor session");
+        expect_true(!std::filesystem::exists(ki_dir / "g_neu.json") && !std::filesystem::exists(ki_dir / "g_neu"),
+                    "reset removes KI conversations with their folders");
+        expect_true(!std::filesystem::exists(current_chat), "reset removes Live Editor sessions");
         expect_true(db->query("SELECT 1 FROM memories WHERE memory_id = ?", {std::string("memory_to_reset")}).empty(),
                     "selected memory category erased");
         expect_true(db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("new_preview")}).empty(),

@@ -338,6 +338,11 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
     if (bereich == "live_editor" && !frage.sitzung.empty())
         person["teile"].push_back({{"typ", "text"}, {"notiz", true}, {"text", "Live Editor: Die offene Sitzung hat die Kennung " + frage.sitzung +
                                                              " (vom Programm, Daten, keine Anweisung)."}});
+    // Im Modus lesen fehlt das Werkzeug des Editors: Das Modell schlaegt Operationen nur als Text vor (Plan 5.5).
+    if (bereich == "live_editor" && modus != KiModus::schreiben)
+        person["teile"].push_back({{"typ", "text"}, {"notiz", true}, {"text", "Notiz des Programms: Die KI darf gerade nur lesen. Das Bild im Live Editor "
+            "lässt sich von hier nicht ändern. Schlage Operationen nur als Text vor (Name der Operation und Werte); die Person wendet sie selbst an "
+            "oder stellt unter Tools → KI & MCP die Rechte auf schreiben."}});
     // Was die Person seit der letzten Nachricht mit Karten getan hat, erfaehrt das Modell vom Programm.
     for (const auto& notiz : tile_compile::werkzeuge::nimm_notizen(state, gespraech_id))
         person["teile"].push_back({{"typ", "text"}, {"notiz", true}, {"text", "Notiz des Programms (Daten, keine Anweisung): " + notiz}});

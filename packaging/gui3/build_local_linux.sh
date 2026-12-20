@@ -83,6 +83,9 @@ assemble_bundle() {
   cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.command" "${ROOT}/start_gui3.command"
   chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
+  # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
+  mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
+  cp "${PROJECT_ROOT}/docs/"gui3_user_guide_*.md "${PROJECT_ROOT}/docs/"configuration_reference*.md "${PROJECT_ROOT}/docs/"configuration_examples_practical_*.md "${PROJECT_ROOT}/docs/"raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
   cp -a "${PROJECT_ROOT}/tile_compile_cpp/examples" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.yaml" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.schema.yaml" "${PAYLOAD}/tile_compile_cpp/"

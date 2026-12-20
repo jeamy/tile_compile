@@ -206,16 +206,21 @@ export function neueAntwort(ziel) {
   };
 }
 
-/**
- * Ob das Modell für den Bereich `live_editor` arbeiten kann: Die KI darf schreiben (das
- * Werkzeug des Live Editors ist ein Schreibwerkzeug) und das gewählte Angebot ist nutzbar.
- */
-export function kannLiveEditor(einstellungen) {
-  if (einstellungen?.modus_wirksam !== "schreiben") return false;
+/** Ob das gewählte Angebot nutzbar ist: Modell gewählt, Key vorhanden oder nicht nötig. */
+export function angebotNutzbar(einstellungen) {
   const wahl = einstellungen?.wahl || {};
   const angebot = (einstellungen?.angebote || []).find(a => a.kennung === wahl.angebot);
   const key = einstellungen?.keys?.[wahl.angebot]?.zustand;
   return Boolean(angebot && wahl.modell && (angebot.key_noetig === false || (key && key !== "fehlt")));
+}
+
+/**
+ * Ob der Freitext des Live Editors an das Modell geht: Die KI ist nicht aus und das gewählte
+ * Angebot ist nutzbar. Im Modus `lesen` bekommt das Modell das Werkzeug des Editors nicht und
+ * schlägt Operationen nur als Text vor; ohne nutzbares Angebot deutet der Textparser.
+ */
+export function kannLiveEditor(einstellungen) {
+  return Boolean(einstellungen) && einstellungen.modus_wirksam !== "aus" && angebotNutzbar(einstellungen);
 }
 
 /**

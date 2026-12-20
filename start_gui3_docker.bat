@@ -86,8 +86,9 @@ if "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" (
   if not exist "%KI_DIR%" mkdir "%KI_DIR%"
   rem The token is passed by name: its value comes from the environment.
   set "KI_FLAGS=-v "%KI_DIR%:/data/ki" --add-host=host.docker.internal:host-gateway -e TILE_COMPILE_KI_CONTAINER=1 -e TILE_COMPILE_PUBLIC_PORT=%HOST_PORT% -e TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config -e TILE_COMPILE_KI_DATA_DIR=/data/ki/data -e TILE_COMPILE_MCP_TOKEN"
-  rem Provider key by name only; further offerings: TILE_COMPILE_KI_<NAME>_KEY in docker-compose.yml.
+  rem Provider keys by name only: ANTHROPIC_API_KEY and TILE_COMPILE_KI_<NAME>_KEY (one per offering).
   if defined ANTHROPIC_API_KEY set "KI_FLAGS=!KI_FLAGS! -e ANTHROPIC_API_KEY"
+  for /f "tokens=1 delims==" %%V in ('set TILE_COMPILE_KI_ 2^>nul ^| findstr /r /b /c:"TILE_COMPILE_KI_[A-Z0-9_]*_KEY="') do set "KI_FLAGS=!KI_FLAGS! -e %%V"
   echo [docker] KI and /mcp enabled ^(port published on 127.0.0.1 only^)
 ) else (
   echo [docker] Port published on %TILE_COMPILE_DOCKER_BIND%: built-in KI and /mcp are off

@@ -21,8 +21,8 @@ exists.
   with **Dismiss**.
 - **MCP server:** `http://127.0.0.1:8080/mcp` for your own AI client on the same computer, plus
   the stdio bridge `tile_compile_mcp`. An MCP client gets the same tools as the chat window.
-- **Live Image Editor:** free text goes to the AI when it may write and a model is usable;
-  otherwise the built-in text parser interprets it. See
+- **Live Image Editor:** free text goes to the AI when it is not switched off and a model is usable
+  (in read mode it only proposes); otherwise the built-in text parser interprets it. See
   [Live Image Editor](live_image_editor_en.md#ai-use).
 
 ## Keys

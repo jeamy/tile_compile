@@ -117,11 +117,16 @@ export function createKiMcpPage() {
 
   function modusKarte() {
     const begrenzt = stand.modus !== stand.modus_wirksam;
+    const obergrenze = MODI.includes(stand.obergrenze) ? MODI.indexOf(stand.obergrenze) : MODI.length - 1;
     return el("div", { class: "tc-card" },
       el("div", { class: "tc-card-title" }, t("ui.ki.mode.title", "Rechte")),
       feld(t("ui.ki.mode.label", "Was KI und MCP dürfen"),
         el("select", { class: "tc-select", id: "ki-modus", onchange: (e) => { stand.modus = e.target.value; speichere(); } },
-          ...MODI.map((m) => el("option", { value: m, ...(stand.modus === m ? { selected: true } : {}) }, t(`ui.ki.mode.${m}`, m)))),
+          // Was über der Grenze der Umgebung liegt, lässt sich nicht wählen (Plan 5.4).
+          ...MODI.map((m) => el("option", {
+            value: m, ...(stand.modus === m ? { selected: true } : {}),
+            ...(MODI.indexOf(m) > obergrenze && stand.modus !== m ? { disabled: true } : {}),
+          }, t(`ui.ki.mode.${m}`, m)))),
         begrenzt
           ? t("ui.ki.mode.capped", "Die Umgebung (TILE_COMPILE_KI_MODUS) begrenzt auf: {mode}", { mode: stand.modus_wirksam })
           : t("ui.ki.mode.hint", "aus: keine KI, kein MCP. lesen: nur ansehen. schreiben: Änderungen vorschlagen, die du einzeln bestätigst.")),
@@ -303,12 +308,19 @@ export function createKiMcpPage() {
         ? el("div", { class: "tc-text-sm tc-text-muted tc-mt-2" }, t("ui.ki.mcp.token", "Dieser Betrieb verlangt ein Token. Es steht in der Datei .tile_compile_mcp_token neben dem Start-Skript."))
         : null,
       stand.modus_wirksam === "aus" ? el("div", { class: "tc-text-sm tc-text-warning tc-mt-2" }, t("ui.ki.mcp.off", "Im Modus „aus“ ist MCP nicht erreichbar.")) : null,
+      // Ohne Token kann jedes Programm dieses Rechners die Werkzeuge aufrufen (Plan 7, „Lokale Prozesse“).
+      stand.modus_wirksam === "schreiben" && !stand.mcp?.token_noetig
+        ? el("div", { class: "tc-text-sm tc-text-warning tc-mt-2", id: "ki-mcp-warnung" },
+          t("ui.ki.mcp.no_token", "Im Modus „schreiben“ ohne Token kann jedes Programm auf diesem Rechner über MCP Änderungen vorschlagen und nach seiner eigenen Bestätigung ausführen. Mit TILE_COMPILE_MCP_TOKEN verlangt MCP ein Token."))
+        : null,
     );
   }
 
   async function zeichne() {
     let verbrauch = null;
     try { verbrauch = await api.get("/api/ki/verbrauch"); } catch { /* die Karte zeigt dann nichts */ }
+    // Jeder neue Stand (Modus, Wahl, Key) geht an das Zeige-Werkzeug.
+    window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: stand }));
     clear(root);
     root.appendChild(modusKarte());
     root.appendChild(wahlKarte());

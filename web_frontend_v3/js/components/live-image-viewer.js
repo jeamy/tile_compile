@@ -1,6 +1,6 @@
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
-import { kannLiveEditor, neueAntwort, stelleFrage } from "../ki/strom.js";
+import { kannLiveEditor, neueAntwort, stelleFrage, zeigeGespeichert } from "../ki/strom.js";
 import { t } from "../i18n/i18n.js";
 
 const FEATURE_PHASE = 2;
@@ -235,6 +235,35 @@ function warningText(warning) {
   const match = text.match(/^invalid_operation:\s*(.*)$/s);
   if (match) return t("liveImage.warning.invalidOperation", "Operation rejected: {detail}", { detail: match[1] });
   return text;
+}
+
+// Which KI conversation belongs to a run's editor, kept in this browser so the model's answers
+// are there again when the editor is reopened. The conversation itself lives in the backend.
+const KI_GESPRAECHE_KEY = "gui3.live-editor-ki";
+
+function liesKiGespraeche() {
+  try {
+    const roh = JSON.parse(globalThis.localStorage?.getItem(KI_GESPRAECHE_KEY) || "{}");
+    return roh && typeof roh === "object" && !Array.isArray(roh) ? roh : {};
+  } catch { return {}; }
+}
+
+export function merkeKiGespraech(runId, gespraechId) {
+  if (!runId) return;
+  try {
+    const alle = liesKiGespraeche();
+    delete alle[runId];
+    if (gespraechId) alle[runId] = gespraechId;
+    // The newest 50 runs are enough; object keys keep insertion order.
+    const namen = Object.keys(alle);
+    for (const name of namen.slice(0, Math.max(0, namen.length - 50))) delete alle[name];
+    globalThis.localStorage?.setItem(KI_GESPRAECHE_KEY, JSON.stringify(alle));
+  } catch { /* without storage the conversation is simply not restored */ }
+}
+
+export function gemerktesKiGespraech(runId) {
+  const id = liesKiGespraeche()[runId];
+  return typeof id === "string" ? id : "";
 }
 
 export function createLiveImageViewer(runId, runDir, onClose) {
@@ -1132,6 +1161,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
+      await restoreKiGespraech();
 
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       await loadPresets();
@@ -1142,11 +1172,24 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     }
   }
 
+  // The KI conversation of this run's editor, shown below the session's own history.
+  async function restoreKiGespraech() {
+    const id = gemerktesKiGespraech(runId);
+    state.kiGespraechId = "";
+    if (!id) return;
+    try {
+      const gespraech = await api.get(`/api/ki/gespraeche/${encodeURIComponent(id)}`);
+      zeigeGespeichert(chatHistoryEl, gespraech);
+      state.kiGespraechId = id;
+    } catch {
+      merkeKiGespraech(runId, "");   // deleted, expired, or the KI is off
+    }
+  }
+
   function showSessionExpired() {
     if (state.sessionExpired) return;
     state.sessionExpired = true;
     state.sessionId = null;
-    state.kiGespraechId = "";
     closeCropOverlay();
     if (operationEditor.style.display !== "none") clearOperationPreview();
     updateUndoRedo(false, false);
@@ -1191,8 +1234,9 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     finally { setLoading(false); }
   }
 
-  // Free text goes to the built-in KI when it may write and has a usable model
-  // (/ws/ki, area live_editor); otherwise to the backend's text parser.
+  // Free text goes to the built-in KI when it is on and has a usable model (/ws/ki, area
+  // live_editor): in mode "schreiben" it edits through its tool, in mode "lesen" it only
+  // proposes in text. Without a usable model the backend's text parser reads it.
   async function sendChat(msg) {
     if (!state.sessionId || state.isLoading) return;
     let einstellungen = null;
@@ -1218,7 +1262,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       bereich: "live_editor",
       sitzung: sessionId,
       antwort: neueAntwort(chatHistoryEl),
-      onGespraech: (id) => { state.kiGespraechId = id; },
+      onGespraech: (id) => { state.kiGespraechId = id; merkeKiGespraech(runId, id); },
       onFertig: async () => {
         try {
           if (state.sessionId !== sessionId) return;

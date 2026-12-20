@@ -72,6 +72,9 @@ steps:
       cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
       chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
       cp -a web_frontend_v3 "${PAYLOAD}/"
+      # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
+      mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
+      cp docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
       cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
       cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
       cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -79,6 +82,7 @@ steps:
       cp tile_compile_cpp/build-gui3-release/tile_compile_runner "${PAYLOAD}/tile_compile_cpp/build/"
       cp tile_compile_cpp/build-gui3-release/tile_compile_cli "${PAYLOAD}/tile_compile_cpp/build/"
       cp web_backend_cpp/build-gui3-release/tile_compile_web_backend "${PAYLOAD}/web_backend_cpp/build/"
+      cp web_backend_cpp/build-gui3-release/tile_compile_mcp "${PAYLOAD}/web_backend_cpp/build/"
       bundle_linux_libs() {
         local exe="$1"
         ldd "$exe" \
@@ -97,6 +101,7 @@ steps:
       bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_runner"
       bundle_linux_libs "${PAYLOAD}/tile_compile_cpp/build/tile_compile_cli"
       bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_web_backend"
+      bundle_linux_libs "${PAYLOAD}/web_backend_cpp/build/tile_compile_mcp"
       printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
       (
         cd bundle

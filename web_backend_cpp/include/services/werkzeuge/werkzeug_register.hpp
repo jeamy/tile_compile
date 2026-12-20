@@ -10,9 +10,11 @@
 #include "crow_app.hpp"
 #include "services/ki/ki_modus.hpp"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,6 +103,15 @@ public:
 
 /// Die Lesewerkzeuge aus Vertrag 4.4.
 std::vector<Werkzeug> lesewerkzeuge();
+
+/// Ordner der mitgelieferten Doku: TILE_COMPILE_DOCS_DIR, sonst `<projekt>/docs` (Checkout,
+/// Docker-Image), sonst `<projekt>/web_backend_cpp/docs` (Pakete).
+std::filesystem::path doku_verzeichnis(const std::shared_ptr<AppState>& state);
+/// Die vorhandenen Dokumente: `[{kennung, sprache, titel}]`.
+nlohmann::json doku_liste(const std::shared_ptr<AppState>& state);
+/// Markdown eines Dokuments (`benutzer`) oder eines Abschnitts (`benutzer#12`); leer, wenn es
+/// das nicht gibt.
+std::optional<std::string> doku_text(const std::shared_ptr<AppState>& state, const std::string& kennung, const std::string& sprache);
 /// Die Schreibwerkzeuge aus Vertrag 4.5 (schreibwerkzeuge.cpp).
 std::vector<Werkzeug> schreibwerkzeuge();
 

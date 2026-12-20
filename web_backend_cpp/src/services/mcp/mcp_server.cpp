@@ -181,8 +181,16 @@ McpAntwort verarbeite(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         return antwort(200, rpc_fehler(id, -32602, "Unknown prompt: " + name));
     }
     if (methode == "resources/list") {
-        return antwort(200, rpc_ergebnis(id, {{"resources", json::array({
-            {{"uri", "tc://schema/config"}, {"name", "Config-Schema"}, {"mimeType", "application/json"}}})}}));
+        json liste = json::array({{{"uri", "tc://schema/config"}, {"name", "Config-Schema"}, {"mimeType", "application/json"}}});
+        // Die Doku je Dokument; ohne Zusatz deutsch, die englische Fassung mit ?sprache=en.
+        for (const auto& doku : tile_compile::werkzeuge::doku_liste(state)) {
+            const std::string kennung = doku.value("kennung", std::string());
+            const bool en = doku.value("sprache", std::string("de")) == "en";
+            liste.push_back({{"uri", "tc://doku/" + kennung + (en ? "?sprache=en" : "")},
+                             {"name", doku.value("titel", kennung) + (en ? " (en)" : " (de)")},
+                             {"mimeType", "text/markdown"}});
+        }
+        return antwort(200, rpc_ergebnis(id, {{"resources", std::move(liste)}}));
     }
     if (methode == "resources/read") {
         const std::string uri = params.value("uri", std::string());
@@ -191,6 +199,20 @@ McpAntwort verarbeite(const std::shared_ptr<AppState>& state, CrowApp& app, cons
             if (schema.status != 200) return antwort(200, rpc_fehler(id, -32603, "Config schema unavailable"));
             return antwort(200, rpc_ergebnis(id, {{"contents", json::array({
                 {{"uri", uri}, {"mimeType", "application/json"}, {"text", schema.body}}})}}));
+        }
+        // tc://doku/<kennung>: ein Dokument (benutzer) oder ein Abschnitt aus tc_doku (benutzer#12).
+        const std::string doku_anfang = "tc://doku/";
+        if (uri.rfind(doku_anfang, 0) == 0) {
+            std::string kennung = uri.substr(doku_anfang.size());
+            std::string sprache = "de";
+            if (const auto frage = kennung.find('?'); frage != std::string::npos) {
+                if (kennung.substr(frage + 1) == "sprache=en") sprache = "en";
+                else if (kennung.substr(frage + 1) != "sprache=de") return antwort(200, rpc_fehler(id, -32002, "Resource not found: " + uri));
+                kennung.resize(frage);
+            }
+            if (const auto text = tile_compile::werkzeuge::doku_text(state, kennung, sprache))
+                return antwort(200, rpc_ergebnis(id, {{"contents", json::array({
+                    {{"uri", uri}, {"mimeType", "text/markdown"}, {"text", *text}}})}}));
         }
         return antwort(200, rpc_fehler(id, -32002, "Resource not found: " + uri));
     }

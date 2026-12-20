@@ -111,6 +111,24 @@ int main(int argc, char** argv) {
             const auto schema = mcp_json(harness, rpc("resources/read", {{"uri", "tc://schema/config"}}));
             expect_true(nlohmann::json::parse(schema["result"]["contents"][0]["text"].get<std::string>()).contains("properties"),
                         "schema resource content");
+            // Doku: je Dokument eine Ressource, deutsch ohne Zusatz, englisch mit ?sprache=en.
+            bool de = false, en = false;
+            for (const auto& r : resources["result"]["resources"]) {
+                de = de || r.value("uri", std::string()) == "tc://doku/benutzer";
+                en = en || r.value("uri", std::string()) == "tc://doku/benutzer?sprache=en";
+            }
+            expect_true(de && en, "doc resources are listed in both languages");
+            const auto handbuch = mcp_json(harness, rpc("resources/read", {{"uri", "tc://doku/benutzer"}}));
+            expect_equal(handbuch["result"]["contents"][0]["mimeType"].get<std::string>(), "text/markdown", "doc resource type");
+            expect_true(handbuch["result"]["contents"][0]["text"].get<std::string>().size() > 2000, "doc resource carries the document");
+            const auto abschnitt = mcp_json(harness, rpc("resources/read", {{"uri", "tc://doku/benutzer#1?sprache=en"}}));
+            const std::string teil = abschnitt["result"]["contents"][0]["text"].get<std::string>();
+            expect_true(!teil.empty() && teil.size() < handbuch["result"]["contents"][0]["text"].get<std::string>().size(),
+                        "doc resource carries one section");
+            expect_equal(mcp_json(harness, rpc("resources/read", {{"uri", "tc://doku/gibtesnicht"}}))["error"]["code"].get<long>(), -32002L,
+                         "unknown doc resource");
+            expect_equal(mcp_json(harness, rpc("resources/read", {{"uri", "tc://doku/benutzer#99999"}}))["error"]["code"].get<long>(), -32002L,
+                         "unknown doc section");
         }
         harness.stop();
     } catch (const std::exception& e) {

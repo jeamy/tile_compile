@@ -121,9 +121,9 @@ and `/ws/ki` answer 404:
 `TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config` and `TILE_COMPILE_KI_DATA_DIR=/data/ki/data` point there.
 
 **Keys.** Enter a key on the page **AI & MCP** (it is stored in the volume), or set `ANTHROPIC_API_KEY` or
-`TILE_COMPILE_KI_<NAME>_KEY` in `.env` or in the environment. `start_gui3_docker.sh` passes every such
-variable that is set; `start_gui3_docker.bat` and the compose file pass `ANTHROPIC_API_KEY` (for further
-offerings add a line to `docker-compose.yml`).
+`TILE_COMPILE_KI_<NAME>_KEY` in `.env` or in the environment. `start_gui3_docker.sh` and
+`start_gui3_docker.bat` pass every such variable that is set; the compose file passes `ANTHROPIC_API_KEY` (for
+further offerings add a line to `docker-compose.yml`).
 
 **Connecting an MCP client on the host.** Over HTTP, with the token in the header:
 

@@ -1336,6 +1336,47 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     Browser und alles, was ein laufendes Backend braucht (die Bedienwege im
     Handbuch sind gegen den Code und die Texte in `i18n/` gelesen, nicht
     durchgeklickt).
+- Stand Nacharbeit nach Code-Prüfung (20.12.2026):
+  - Behoben:
+    - Aufbewahrung: `conversations` (Reset und 90-Tage-Wartung) erfasst
+      `ki_gespraeche/` samt den Ordnern je Gespräch, auch unter
+      `TILE_COMPILE_KI_DATA_DIR`.
+    - `tc_doku` außerhalb des Checkouts: Docker-Image und Pakete enthalten
+      die acht Doku-Dateien; das Backend sucht sie in
+      `TILE_COMPILE_DOCS_DIR`, `<projekt>/docs`,
+      `<projekt>/web_backend_cpp/docs`.
+    - MCP-Ressource `tc://doku/<kennung>` (Dokument oder Abschnitt,
+      `?sprache=en`).
+    - Pakete: `.tangled/workflows/release-linux.yml` legt `tile_compile_mcp`
+      ab; die Windows-Pakete legen das CA-Bündel aus MSYS2 als
+      `curl-ca-bundle.crt` neben das Backend.
+    - Zeigen: im Modus `aus` ausgeblendet (Knopf und Alt+Z); ohne nutzbares
+      Angebot zeigt das lokale Fenster die aufgelösten Werte des Bezugs.
+    - Live Editor: Freitext geht an die KI, sobald sie nicht aus und ein
+      Angebot nutzbar ist; im Modus `lesen` schlägt das Modell nur als Text
+      vor. Das Gespräch je Lauf steht nach dem erneuten Öffnen wieder da.
+    - `tc_hms_vorschau`/`tc_bge_vorschau`: Bild höchstens 1600 Pixel, JPEG,
+      mit Breite und Höhe für die Token-Schätzung.
+    - Lauf-Historie: Marke „KI“/„MCP“ am Lauf und Liste der Aktionen
+      (`ki_herkunft` in Lauf-Liste und Status).
+    - Seite „KI & MCP“: Modi über der Grenze der Umgebung sind gesperrt;
+      Warnung bei `schreiben` ohne MCP-Token.
+    - `start_gui3_docker.bat` reicht jede `TILE_COMPILE_KI_<NAME>_KEY`
+      durch.
+  - Weiter offen:
+    - Bezug `live:<session>:<index>` (Backend und Oberfläche; der Editor
+      liegt über dem Zeige-Werkzeug).
+    - `effort_feld`, `eager_input_streaming` und Cache-Preise sind nur in
+      der Einstellungsdatei setzbar, nicht in der Oberfläche.
+    - `tc_parameter_erklaeren` liefert die Beschreibung aus dem Schema,
+      nicht die Hilfetexte aus `i18n/`.
+    - Reste im Code: `pi_assistant.*` (`/api/pi/assistant/*`),
+      `PiToolRegistry` (`/api/pi/tools*`, von drei Lesewerkzeugen benutzt),
+      `/api/pi/memories*` ohne Oberfläche, die vier lokalen Regelmodule,
+      rund 650 unbenutzte Texte, alte Doku-Pfade in `config/pi_decisions/`.
+    - Nicht geprüft bleiben: ein echter Anbieter, Claude Code über
+      `tile_compile_mcp`, das Löschen auf den echten Daten, der Bau von
+      Docker-Image und Paketen (die Skripte sind nur auf Syntax geprüft).
 
 ## 7. Risiken
 

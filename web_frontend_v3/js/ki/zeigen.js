@@ -6,7 +6,7 @@ import { el } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { getConfigState } from "../state/config-state.js";
 import { oeffneChat } from "./chat.js";
-import { bezugArt, bezugChip, neueAntwort, stelleFrage, zeigePerson } from "./strom.js";
+import { angebotNutzbar, bezugArt, bezugChip, neueAntwort, stelleFrage, zeigePerson } from "./strom.js";
 
 const MAX_AUSWAHL = 4000;
 const FREI = "[data-zeigen-frei]";   // bleibt bedienbar, waehrend das Werkzeug an ist
@@ -16,6 +16,47 @@ let leiste = null;
 let rahmen = null;
 let lokal = null;       // das offene lokale Fenster
 let eingerichtet = false;
+let kiAus = false;       // Modus `aus`: Das Werkzeug ist ausgeblendet (Plan 5.4)
+let kiNutzbar = true;    // ohne nutzbares Angebot zeigt das lokale Fenster, was das Programm zur Stelle weiss
+
+/** Übernimmt die Einstellungen der KI: blendet das Werkzeug im Modus `aus` aus. */
+function uebernimmKi(einstellungen) {
+  if (!einstellungen) return;
+  kiAus = einstellungen.modus_wirksam === "aus";
+  kiNutzbar = angebotNutzbar(einstellungen);
+  const knopf = document.getElementById("ki-zeigen-knopf");
+  if (knopf) knopf.hidden = kiAus;
+  if (kiAus) {
+    if (an) umschalteZeigen(false);
+    schliesseLokal();
+  }
+}
+
+async function pruefeKi() {
+  try { uebernimmKi(await api.get("/api/ki/einstellungen")); } catch { /* ein altes Backend: Das Werkzeug bleibt, die Antwort meldet, was fehlt */ }
+}
+
+const WERT_NAMEN = {
+  pfad: ["ui.ki.point.info.path", "Pfad"], gespeichert: ["ui.ki.point.info.saved", "Gespeichert"],
+  entwurf: ["ui.ki.point.info.draft", "Im Formular"], vorgabe: ["ui.ki.point.info.default", "Vorgabe"],
+  hilfe: ["ui.ki.point.info.help", "Hilfe"], status: ["ui.ki.point.info.status", "Status"],
+};
+
+/** Was das Programm zur Stelle weiss, ohne Modell: die einfachen Werte des aufgelösten Bezugs. */
+function lokaleInfo(aufgeloest) {
+  const zeilen = [];
+  for (const [name, wert] of Object.entries(aufgeloest || {})) {
+    if (name === "art" || wert === null || wert === "" || typeof wert === "object") continue;
+    const titel = WERT_NAMEN[name] ? t(...WERT_NAMEN[name]) : name;
+    const text = String(wert);
+    zeilen.push(el("div", { class: "tc-ki-lokal-info-zeile" },
+      el("span", { class: "tc-text-muted" }, `${titel}: `),
+      el("span", { class: name === "hilfe" ? "" : "tc-mono" }, text.length > 600 ? `${text.slice(0, 600)} …` : text)));
+    if (zeilen.length >= 10) break;
+  }
+  if (!zeilen.length) return null;
+  return el("div", { class: "tc-ki-lokal-info tc-text-sm", "data-lokal-info": "" }, ...zeilen);
+}
 
 function schnellfragen(art) {
   return {
@@ -121,6 +162,11 @@ async function oeffneLokal(ziel, form) {
   zustand.gespraechId = angelegt.gespraech_id;
   zustand.bezugId = angelegt.bezug_id;
   fenster.dataset.bezugId = angelegt.bezug_id;
+  // Ohne nutzbares Angebot: die lokalen Informationen zum Bezug (Plan 5.6).
+  if (!kiNutzbar) {
+    const info = lokaleInfo(angelegt.aufgeloest);
+    if (info) fenster.insertBefore(info, fragen);
+  }
 
   const frage = (text) => {
     if (!text || zustand.laufend) return;
@@ -220,11 +266,12 @@ function einrichten() {
 export function umschalteZeigen(soll) {
   einrichten();
   const neu = soll === undefined ? !an : Boolean(soll);
-  if (neu === an) return;
+  if (neu === an || (neu && kiAus)) return;
   an = neu;
   document.body.classList.toggle("tc-zeigen-an", an);
   document.getElementById("ki-zeigen-knopf")?.setAttribute("aria-pressed", an ? "true" : "false");
   if (an) {
+    pruefeKi();   // der Modus kann sich seit dem Laden geändert haben
     schliesseLokal();
     rahmen = rahmen || document.body.appendChild(el("div", { class: "tc-zeigen-rahmen", hidden: true }));
     leiste = document.body.appendChild(el("div", { class: "tc-zeigen-leiste", role: "status", "data-zeigen-frei": "" },
@@ -245,4 +292,7 @@ export function zeigenAn() {
 /** Richtet die Taste Alt+Z ein; main.js ruft das einmal beim Start. */
 export function initZeigen() {
   einrichten();
+  pruefeKi();
+  // Die Seite „KI & MCP“ meldet jede gespeicherte Änderung.
+  window.addEventListener("tc-ki-einstellungen", (e) => uebernimmKi(e.detail));
 }

@@ -2432,5 +2432,16 @@
   "ui.ki.storage.placeholder": "e.g. /media/tc_500/.pi_memory",
   "ui.ki.storage.configured": "set permanently",
   "ui.ki.storage.default": "Default",
-  "ui.ki.storage.required": "The PI storage location is missing."
+  "ui.ki.storage.required": "The PI storage location is missing.",
+  "ui.ki.point.info.path": "Path",
+  "ui.ki.point.info.saved": "Saved",
+  "ui.ki.point.info.draft": "In the form",
+  "ui.ki.point.info.default": "Default",
+  "ui.ki.point.info.help": "Help",
+  "ui.ki.point.info.status": "Status",
+  "ui.ki.mcp.no_token": "In mode “write” without a token, any program on this computer can propose changes over MCP and carry them out after its own confirmation. With TILE_COMPILE_MCP_TOKEN, MCP requires a token.",
+  "ui.history.source.ki": "AI",
+  "ui.history.source.mcp": "MCP",
+  "ui.history.source.title": "Origin: triggered by the built-in AI or over MCP, confirmed by you.",
+  "ui.history.ki_actions": "AI actions"
 }

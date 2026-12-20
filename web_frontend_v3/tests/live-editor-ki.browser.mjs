@@ -1,4 +1,4 @@
-// Free text of the Live Editor (plan M5): with a KI that may write and a usable model it goes
+// Free text of the Live Editor (plan M5): with a KI that is on and a usable model it goes
 // to /ws/ki with `bereich: live_editor` and the session, and the viewer reloads image and undo
 // state afterwards; otherwise it goes to the text parser route. No backend, no provider.
 import assert from "node:assert/strict";
@@ -13,6 +13,7 @@ const BILD_A = "QUFBQQ==", BILD_B = "QkJCQg==";
 const fragen = [];           // `frage` messages on /ws/ki
 const posts = [];            // bodies posted to the text parser route
 let bild = BILD_A, schritte = 0;
+let gespraechDa = true;
 const einstellungen = {
   modus: "schreiben", modus_wirksam: "schreiben",
   angebote: [{ kennung: "anthropic", name: "Anthropic", key_noetig: true }],
@@ -27,8 +28,8 @@ const FIXTURE = `<!doctype html><html lang="de"><head>${["tokens", "base", "layo
 import { loadLocale } from '/ui/js/i18n/i18n.js';
 import { createLiveImageViewer } from '/ui/js/components/live-image-viewer.js';
 await loadLocale('de');
-const viewer = createLiveImageViewer('run1', '', () => {});
-await viewer.open();
+window.__viewer = createLiveImageViewer('run1', '', () => {});
+await window.__viewer.open();
 window.__bereit = true;
 </script></body></html>`;
 
@@ -63,6 +64,14 @@ try {
     }
     if (p.startsWith("/i18n/")) return route.fulfill({ contentType: "application/json", body: await fs.readFile(path.join(root, p)) });
     if (p === "/api/ki/einstellungen") return json(einstellungen);
+    if (p === `/api/ki/gespraeche/${G}`) {
+      return gespraechDa
+        ? json({ gespraech_id: G, titel: "Nebel", nachrichten: [
+          { rolle: "person", quelle: "lokal", teile: [{ typ: "text", text: "Mach den Nebel heller" }] },
+          { rolle: "modell", quelle: "modell", teile: [{ typ: "text", text: "Gespeicherte Antwort des Modells." }] }], karten: [] })
+        : json({ error: { code: "GESPRAECH_UNBEKANNT", message: "Dieses Gespräch gibt es nicht." } }, 404);
+    }
+    if (p === "/api/pi/live-image-chat/close") return json({ ok: true });
     if (p === "/api/pi/live-image-chat/create") return json({ session_id: "s1", run_id: "run1", resumed: false, image_base64: bild, image_width: 4, image_height: 4, ...zustand() });
     if (p === "/api/pi/live-image-chat/presets") return json({ presets: [] });
     if (p === "/api/pi/live-image-chat/state") {
@@ -107,8 +116,18 @@ try {
   assert.equal(fragen[1].gespraech_id, G);
   assert.equal(fragen[1].sitzung, "s1");
 
-  // A KI that may only read, or has no key, cannot use the editor's tool: the text parser answers.
-  for (const aendern of [() => { einstellungen.modus_wirksam = "lesen"; }, () => { einstellungen.modus_wirksam = "schreiben"; einstellungen.keys.anthropic.zustand = "fehlt"; }]) {
+  // A KI that may only read still gets the question; the backend then offers no tool and the
+  // model proposes in text (the mock answers as before).
+  einstellungen.modus_wirksam = "lesen";
+  await frage("Was würdest du tun?");
+  await page.waitForFunction(() => document.querySelectorAll(".live-image-viewer__chat-history .tc-ki-antwort[data-fertig]").length === 3);
+  assert.equal(fragen.length, 3);
+  assert.equal(fragen[2].bereich, "live_editor");
+  assert.equal(posts.length, 0);
+
+  // Without a usable offering, and with the KI off, the text parser reads the text.
+  for (const aendern of [() => { einstellungen.modus_wirksam = "schreiben"; einstellungen.keys.anthropic.zustand = "fehlt"; },
+    () => { einstellungen.modus_wirksam = "aus"; einstellungen.keys.anthropic.zustand = "gespeichert"; }]) {
     aendern();
     const vorher = posts.length;
     await frage("stretch");
@@ -117,7 +136,33 @@ try {
     assert.equal(posts[vorher].session_id, "s1");
     assert.equal(posts[vorher].message, "stretch");
   }
-  assert.equal(fragen.length, 2);
+  assert.equal(fragen.length, 3);
+
+  // The conversation is remembered for the run: a reopened editor shows it again and continues it.
+  einstellungen.modus_wirksam = "schreiben";
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("gui3.live-editor-ki"))["run1"]), G);
+  await page.evaluate(async () => {
+    await window.__viewer.doClose();
+    const m = await import('/ui/js/components/live-image-viewer.js');
+    window.__viewer = m.createLiveImageViewer('run1', '', () => {});
+    await window.__viewer.open();
+  });
+  await page.waitForFunction(() => /Gespeicherte Antwort des Modells\./.test(document.querySelector(".live-image-viewer__chat-history")?.textContent || ""));
+  await frage("Und weiter?");
+  for (let i = 0; i < 200 && fragen.length < 4; i += 1) await page.waitForTimeout(50);
+  await page.waitForFunction(() => !document.querySelector(".live-image-viewer__input")?.disabled);
+  await page.waitForTimeout(300);
+  assert.equal(fragen[3].gespraech_id, G);
+
+  // A conversation that no longer exists is forgotten.
+  gespraechDa = false;
+  await page.evaluate(async () => {
+    await window.__viewer.doClose();
+    const m = await import('/ui/js/components/live-image-viewer.js');
+    window.__viewer = m.createLiveImageViewer('run1', '', () => {});
+    await window.__viewer.open();
+  });
+  await page.waitForFunction(() => !(JSON.parse(localStorage.getItem("gui3.live-editor-ki") || "{}").run1));
 
   assert.deepEqual(errors, []);
   console.log("live-editor-ki page: ok");

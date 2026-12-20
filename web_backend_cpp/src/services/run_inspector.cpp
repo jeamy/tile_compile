@@ -585,6 +585,34 @@ void apply_runtime_liveness_to_run_status(nlohmann::json& status,
     mark_active_phase_aborted(status);
 }
 
+/// What the built-in KI or an MCP client did to this run (docs/api/ki_mcp_contract_de.md 6.4):
+/// `source` of the start and the noted actions, from `pi_run_provenance.json` or, for a run
+/// without that provenance, from `ki_aktionen.json`. Null when nothing is noted.
+nlohmann::json read_run_ki_origin(const fs::path& run_dir) {
+    // The run list passes the folder of the event file, which is often `artifacts` itself.
+    const fs::path artifacts = run_dir.filename() == "artifacts" ? run_dir : run_dir / "artifacts";
+    for (const char* name : {"pi_run_provenance.json", "ki_aktionen.json"}) {
+        std::ifstream in(artifacts / name);
+        if (!in) continue;
+        const auto parsed = nlohmann::json::parse(in, nullptr, false);
+        if (!parsed.is_object()) continue;
+        const std::string source = parsed.value("source", std::string());
+        nlohmann::json actions = nlohmann::json::array();
+        if (parsed.contains("ki_aktionen") && parsed["ki_aktionen"].is_array()) {
+            for (const auto& entry : parsed["ki_aktionen"]) {
+                if (!entry.is_object()) continue;
+                actions.push_back({{"aktion", entry.value("aktion", std::string())},
+                                   {"source", entry.value("source", std::string())},
+                                   {"zeit", entry.value("zeit", std::string())}});
+            }
+        }
+        const bool from_ki = source == "ki" || source == "mcp";
+        if (!from_ki && actions.empty()) continue;
+        return {{"source", from_ki ? source : std::string()}, {"aktionen", std::move(actions)}};
+    }
+    return nullptr;
+}
+
 /// @brief Reads run status.
 /// @details This implementation derives run status, progress, logs, and artifacts from run directories; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
@@ -597,6 +625,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
         {"status", "unknown"},
         {"method", "cfa_forward_drizzle_multiband"},
         {"color_mode", read_run_color_mode(run_dir)},
+        {"ki_herkunft", read_run_ki_origin(run_dir)},
         {"current_phase", nullptr},
         {"progress", 0.0},
         {"phases", nlohmann::json::array()},
@@ -858,6 +887,7 @@ std::vector<nlohmann::json> discover_runs(const fs::path& runs_dir, int limit) {
             {"modified", iso_utc_from_file_time(modified_time)},
             {"status", status.value("status", "unknown")},
             {"method", "cfa_forward_drizzle_multiband"},
+            {"ki_herkunft", status.contains("ki_herkunft") ? status["ki_herkunft"] : nlohmann::json(nullptr)},
         });
     }
     // Sort once after collecting all entries (newest first).

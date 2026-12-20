@@ -452,7 +452,7 @@ WerkzeugErgebnis tc_doku(const WerkzeugKontext& k, const json& eingabe) {
     const std::string sprache = eingabe.value("sprache", std::string("de"));
     const std::string abschnitt = eingabe.value("abschnitt", std::string());
     const std::string thema = klein(eingabe.value("thema", std::string()));
-    const fs::path docs = k.state->runtime.project_root / "docs";
+    const fs::path docs = doku_verzeichnis(k.state);
     WerkzeugErgebnis out;
     json treffer = json::array();
     for (const auto& doku : kDoku) {
@@ -475,6 +475,46 @@ WerkzeugErgebnis tc_doku(const WerkzeugKontext& k, const json& eingabe) {
 }
 
 }  // namespace
+
+fs::path doku_verzeichnis(const std::shared_ptr<AppState>& state) {
+    if (const char* dir = std::getenv("TILE_COMPILE_DOCS_DIR"); dir && *dir) return fs::path(dir);
+    const fs::path& projekt = state->runtime.project_root;
+    std::error_code ec;
+    // Im Checkout und im Docker-Image liegt die Doku unter docs/, in den Paketen neben dem Backend.
+    for (const auto& ordner : {projekt / "docs", projekt / "web_backend_cpp" / "docs"})
+        if (fs::exists(ordner / kDoku[0].datei, ec)) return ordner;
+    return projekt / "docs";
+}
+
+json doku_liste(const std::shared_ptr<AppState>& state) {
+    const fs::path docs = doku_verzeichnis(state);
+    json out = json::array();
+    for (const auto& doku : kDoku) {
+        const auto teile = doku_abschnitte(docs / doku.datei, doku.kennung);
+        if (teile.empty()) continue;
+        out.push_back({{"kennung", doku.kennung}, {"sprache", doku.sprache}, {"titel", teile.front().titel}});
+    }
+    return out;
+}
+
+std::optional<std::string> doku_text(const std::shared_ptr<AppState>& state, const std::string& kennung, const std::string& sprache) {
+    const fs::path docs = doku_verzeichnis(state);
+    const std::string dokument = kennung.substr(0, kennung.find('#'));
+    for (const auto& doku : kDoku) {
+        if (dokument != doku.kennung || sprache != doku.sprache) continue;
+        const auto teile = doku_abschnitte(docs / doku.datei, doku.kennung);
+        if (teile.empty()) return std::nullopt;
+        if (kennung == dokument) {
+            std::string ganz;
+            for (const auto& teil : teile) ganz += teil.text;
+            return ganz;
+        }
+        for (const auto& teil : teile)
+            if (teil.kennung == kennung) return teil.text;
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
 
 std::vector<Werkzeug> lesewerkzeuge() {
     const json lauf = text_feld("Lauf-Kennung oder run_uid", 400);

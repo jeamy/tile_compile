@@ -2432,5 +2432,16 @@
   "ui.ki.storage.placeholder": "z. B. /media/tc_500/.pi_memory",
   "ui.ki.storage.configured": "fest eingestellt",
   "ui.ki.storage.default": "Vorgabe",
-  "ui.ki.storage.required": "Der PI-Speicherort fehlt."
+  "ui.ki.storage.required": "Der PI-Speicherort fehlt.",
+  "ui.ki.point.info.path": "Pfad",
+  "ui.ki.point.info.saved": "Gespeichert",
+  "ui.ki.point.info.draft": "Im Formular",
+  "ui.ki.point.info.default": "Vorgabe",
+  "ui.ki.point.info.help": "Hilfe",
+  "ui.ki.point.info.status": "Status",
+  "ui.ki.mcp.no_token": "Im Modus „schreiben“ ohne Token kann jedes Programm auf diesem Rechner über MCP Änderungen vorschlagen und nach seiner eigenen Bestätigung ausführen. Mit TILE_COMPILE_MCP_TOKEN verlangt MCP ein Token.",
+  "ui.history.source.ki": "KI",
+  "ui.history.source.mcp": "MCP",
+  "ui.history.source.title": "Herkunft: von der eingebauten KI oder über MCP ausgelöst, von dir bestätigt.",
+  "ui.history.ki_actions": "KI-Aktionen"
 }

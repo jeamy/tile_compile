@@ -133,10 +133,42 @@ function runItem(run) {
     el("span", { class: `tc-badge ${badgeClass}` }, status),
     el("span", { class: "tc-mono tc-text-sm" }, runId),
     el("span", { class: "tc-text-sm" }, run.run_name || run.name || ""),
+    kiHerkunftBadge(run.ki_herkunft),
   );
 
   if (runId === getSelectedRunId()) item.classList.add("selected");
   return item;
+}
+
+/** Wer einen Lauf ausgelöst oder angefasst hat, wenn es die KI oder ein MCP-Client war (Plan 5.8). */
+function kiHerkunftQuellen(herkunft) {
+  if (!herkunft || typeof herkunft !== "object") return [];
+  const quellen = new Set();
+  if (herkunft.source === "ki" || herkunft.source === "mcp") quellen.add(herkunft.source);
+  for (const a of Array.isArray(herkunft.aktionen) ? herkunft.aktionen : []) {
+    if (a?.source === "ki" || a?.source === "mcp") quellen.add(a.source);
+  }
+  return [...quellen];
+}
+
+function kiHerkunftBadge(herkunft) {
+  const quellen = kiHerkunftQuellen(herkunft);
+  if (!quellen.length) return null;
+  return el("span", {
+    class: "tc-badge tc-badge-info", "data-ki-herkunft": quellen.join(","),
+    title: t("ui.history.source.title", "Herkunft: von der eingebauten KI oder über MCP ausgelöst, von dir bestätigt."),
+  }, quellen.map(q => t(`ui.history.source.${q}`, q.toUpperCase())).join(" · "));
+}
+
+function kiHerkunftZeilen(herkunft) {
+  const aktionen = Array.isArray(herkunft?.aktionen) ? herkunft.aktionen.filter(a => a && a.aktion) : [];
+  if (!aktionen.length) return null;
+  return el("div", { class: "tc-mt-3", "data-ki-aktionen": "" },
+    el("div", { class: "tc-label" }, t("ui.history.ki_actions", "KI-Aktionen")),
+    el("div", { class: "tc-flex-col tc-gap-1" },
+      ...aktionen.map(a => el("div", { class: "tc-text-sm tc-mono" },
+        `${a.zeit || "\u2014"}  ${a.aktion}  ${t(`ui.history.source.${a.source}`, a.source || "")}`))),
+  );
 }
 
 async function selectRun(runId, runDirHint = "") {
@@ -175,6 +207,9 @@ async function selectRun(runId, runDirHint = "") {
         statItem(t("ui.label.elapsed", "Elapsed"), status.elapsed || "\u2014"),
       ));
     }
+
+    const kiZeilen = kiHerkunftZeilen(status?.ki_herkunft);
+    if (kiZeilen) body.appendChild(kiZeilen);
 
     if (stats) {
       body.appendChild(el("div", { class: "tc-mt-3 tc-label" }, t("ui.title.stats", "Stats")));

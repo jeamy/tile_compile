@@ -277,6 +277,13 @@ int laeufe(char** argv) {
         expect_equal(code(ok), "OK", "start: " + ok.dump());
         gestartet = ok["ergebnis"]["lauf"].get<std::string>();
         expect_true(ok["ergebnis"].value("herkunft_vermerkt", false), "origin recorded");
+        {
+            // Status und Liste nennen die Herkunft, damit die Lauf-Historie sie zeigen kann.
+            const json status = harness.get_json("/api/runs/" + gestartet + "/status");
+            expect_equal(status["ki_herkunft"].value("source", std::string()), "mcp", "run status carries the origin");
+            expect_equal(status["ki_herkunft"]["aktionen"][0].value("aktion", std::string()), "start", "run status lists the start");
+            expect_true(harness.get_json("/api/runs/fertig/status")["ki_herkunft"].is_null(), "a run without KI action has no origin");
+        }
         const json provenienz = json::parse(slurp_file(harness.fixture_root() / "runs" / gestartet / "artifacts" / "pi_run_provenance.json"));
         expect_equal(provenienz.value("source", std::string()), "mcp", "run provenance carries the source");
         expect_equal(provenienz.value("preview_id", std::string()), erste["details"]["preview_id"].get<std::string>(), "run provenance carries the preview");
@@ -304,6 +311,19 @@ int laeufe(char** argv) {
         expect_true(r2["ergebnis"].value("herkunft_vermerkt", false), "resume origin recorded");
         const json aktionen = json::parse(slurp_file(harness.fixture_root() / "runs" / "fertig" / "artifacts" / "ki_aktionen.json"));
         expect_equal(aktionen["ki_aktionen"].back()["source"].get<std::string>(), "mcp", "resume action carries the source");
+        {
+            // Die Lauf-Liste nennt die Herkunft auch fuer einen Lauf ohne eigene Provenienz (ki_aktionen.json).
+            const json liste = harness.get_json("/api/runs");
+            bool in_liste = false;
+            for (const auto& lauf : liste["items"]) {
+                if (lauf.value("run_id", std::string()) != "fertig" || !lauf.contains("ki_herkunft") || !lauf["ki_herkunft"].is_object()) continue;
+                const json& herkunft = lauf["ki_herkunft"];
+                in_liste = herkunft.value("source", std::string()).empty() && !herkunft["aktionen"].empty() &&
+                           herkunft["aktionen"].back().value("aktion", std::string()) == "resume" &&
+                           herkunft["aktionen"].back().value("source", std::string()) == "mcp";
+            }
+            expect_true(in_liste, "run list carries the origin of the resumed run: " + liste.dump());
+        }
         expect_equal(aktionen["ki_aktionen"].back()["preview_id"].get<std::string>(), r1["details"]["preview_id"].get<std::string>(), "resume action carries the preview");
         expect_true(bestaetige(harness, "tc_lauf_fortsetzen", resume, r1["details"], "einmal-resume-1")["ergebnis"].value("wiederholt", false), "resume replay");
 

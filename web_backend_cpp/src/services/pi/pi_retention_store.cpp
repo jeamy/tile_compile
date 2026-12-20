@@ -4,6 +4,9 @@
 
 #include <openssl/evp.h>
 #include <algorithm>
+#include <cstdlib>
+#include <optional>
+#include <vector>
 #include <functional>
 
 #include <chrono>
@@ -183,8 +186,69 @@ nlohmann::json read_deletion_journal(const std::filesystem::path& dir) {
     return entries;
 }
 
-int remove_central_conversations(const std::filesystem::path& storage_dir) {
+// Conversations of the built-in KI: ki_gespraeche/<id>.json with an optional folder
+// ki_gespraeche/<id>/ (images, references). The folder lives in TILE_COMPILE_KI_DATA_DIR when
+// that is set, else in the PI storage (same rule as ki_daten_dir; repeated here so the store
+// does not depend on the KI layer).
+std::filesystem::path ki_conversations_dir(const std::filesystem::path& storage_dir) {
+    const char* dir = std::getenv("TILE_COMPILE_KI_DATA_DIR");
+    return (dir && *dir ? std::filesystem::path(dir) : storage_dir) / "ki_gespraeche";
+}
+
+// Removes KI conversations; with `cutoff` only those without activity since then. A folder
+// without its file (a reference made before the first message) counts by its own time.
+// Never follows symlinks.
+int remove_ki_conversations(const std::filesystem::path& storage_dir,
+                            const std::optional<std::filesystem::file_time_type>& cutoff) {
+    const auto dir = ki_conversations_dir(storage_dir);
+    std::error_code ec;
+    const bool present = std::filesystem::exists(dir, ec);
+    if (ec) throw std::runtime_error("cannot inspect KI conversation directory during retention operation");
+    if (!present) return 0;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(dir, ec)) || ec)
+        throw std::runtime_error("unsafe KI conversation directory during retention operation");
+    std::vector<std::filesystem::path> files;
+    std::vector<std::filesystem::path> folders;
+    for (std::filesystem::directory_iterator it(dir, ec), end; it != end; it.increment(ec)) {
+        if (ec) throw std::runtime_error("cannot enumerate KI conversations during retention operation");
+        const auto st = it->symlink_status(ec);
+        if (ec) throw std::runtime_error("cannot inspect KI conversation during retention operation");
+        if (std::filesystem::is_regular_file(st) && it->path().extension() == ".json") files.push_back(it->path());
+        else if (std::filesystem::is_directory(st)) folders.push_back(it->path());
+    }
+    if (ec) throw std::runtime_error("cannot enumerate KI conversations during retention operation");
+    const auto expired = [&](const std::filesystem::path& path) {
+        if (!cutoff) return true;
+        std::error_code time_ec;
+        const auto modified = std::filesystem::last_write_time(path, time_ec);
+        if (time_ec) throw std::runtime_error("cannot read KI conversation activity time: " + time_ec.message());
+        return modified <= *cutoff;
+    };
     int removed = 0;
+    for (const auto& file : files) {
+        if (!expired(file)) continue;
+        if (!std::filesystem::remove(file, ec) || ec) throw std::runtime_error("cannot remove KI conversation during retention operation");
+        ++removed;
+        auto folder = file;
+        folder.replace_extension();
+        if (std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec))) {
+            std::filesystem::remove_all(folder, ec);
+            if (ec) throw std::runtime_error("cannot remove KI conversation folder during retention operation");
+        }
+    }
+    for (const auto& folder : folders) {
+        auto file = folder;
+        file += ".json";
+        // A folder left without its conversation goes by its own time.
+        if (!std::filesystem::exists(folder, ec) || std::filesystem::exists(file, ec) || !expired(folder)) continue;
+        std::filesystem::remove_all(folder, ec);
+        if (ec) throw std::runtime_error("cannot remove KI conversation folder during retention operation");
+    }
+    return removed;
+}
+
+int remove_central_conversations(const std::filesystem::path& storage_dir) {
+    int removed = remove_ki_conversations(storage_dir, std::nullopt);
     for (const char* name : {"live_image_chat"}) {
         const auto dir = storage_dir / name;
         std::error_code ec;
@@ -561,6 +625,8 @@ nlohmann::json PiRetentionStore::maintain(std::int64_t now) const {
                 }
             }
         }
+
+        counts["conversation_files"] = counts["conversation_files"].get<int>() + remove_ki_conversations(_storage_dir, file_cutoff);
 
         _db->meta_set("pi.retention.last_maintenance_at", now_iso);
         _db->meta_set("pi.retention.last_maintenance_status", "success");

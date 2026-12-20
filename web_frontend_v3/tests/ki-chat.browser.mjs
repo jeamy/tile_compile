@@ -101,7 +101,7 @@ try {
       if (p === "/api/ki/bezug" && req.method() === "POST") {
         if (einstellungen.modus_wirksam === "aus") return json({ error: { code: "KI_AUS", message: "Die KI ist ausgeschaltet." } }, 409);
         bezugZaehler += 1;
-        return json({ bezug_id: `b_${"3".repeat(32)}_${String(bezugZaehler).padStart(16, "0")}`, gespraech_id: "g_" + "3".repeat(32), form: body.form, aufgeloest: { art: "parameter" } });
+        return json({ bezug_id: `b_${"3".repeat(32)}_${String(bezugZaehler).padStart(16, "0")}`, gespraech_id: "g_" + "3".repeat(32), form: body.form, aufgeloest: { art: "parameter", pfad: "data.color_mode", gespeichert: "OSC", vorgabe: "OSC", hilfe: "Farbmodus der Rohdaten", schema: { type: "string" } } });
       }
       if (/^\/api\/ki\/bezug\/[^/]+\/freigabe$/.test(p)) return json({ bezug_id: decodeURIComponent(p.split("/")[4]), laeuft_ab: "2026-12-20T12:15:00Z" });
       if (p === "/api/ki/gespraeche") {
@@ -386,10 +386,36 @@ try {
   assert.match(await page.textContent('#ki-chat [data-zustand="aus"]'), /Die KI ist ausgeschaltet/);
   assert.equal(await page.isDisabled("#ki-chat [data-ki-senden]"), true);
   assert.equal(await page.isDisabled("#ki-chat textarea"), true);
+  // The pointing tool is hidden while the KI is off (plan 5.4): it switches itself off again.
+  await page.keyboard.press("Alt+KeyZ");
+  await page.waitForFunction(() => document.getElementById("ki-zeigen-knopf").hidden && !document.body.classList.contains("tc-zeigen-an"));
+  await page.keyboard.press("Alt+KeyZ");
+  assert.equal(await page.evaluate(() => document.body.classList.contains("tc-zeigen-an")), false);
+  await page.click("#param");
+  assert.equal(await page.locator(".tc-ki-lokal").count(), 0);
+  // The settings page reports a new state: the tool is back.
+  einstellungen.modus_wirksam = "lesen";
+  await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
+  assert.equal(await page.evaluate(() => document.getElementById("ki-zeigen-knopf").hidden), false);
+  // Without a usable offering the local window shows what the program knows about the place (plan 5.6).
+  einstellungen.keys.anthropic.zustand = "fehlt";
+  await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
   await page.keyboard.press("Alt+KeyZ");
   await page.click("#param");
-  await page.waitForSelector(".tc-ki-lokal .tc-ki-fehler");
-  assert.match(await page.textContent(".tc-ki-lokal .tc-ki-fehler"), /ausgeschaltet/);
+  await page.waitForSelector(".tc-ki-lokal [data-lokal-info]");
+  const info = await page.textContent(".tc-ki-lokal [data-lokal-info]");
+  assert.match(info, /Vorgabe: OSC/);
+  assert.match(info, /Hilfe: Farbmodus der Rohdaten/);
+  assert.doesNotMatch(info, /parameter/);
+  await page.click(".tc-ki-lokal [data-lokal-zu]");
+  // With a usable offering the window keeps to the question.
+  einstellungen.keys.anthropic.zustand = "gespeichert";
+  await page.evaluate(e => window.dispatchEvent(new CustomEvent("tc-ki-einstellungen", { detail: e })), einstellungen);
+  await page.keyboard.press("Alt+KeyZ");
+  await page.click("#param");
+  await page.waitForSelector(".tc-ki-lokal [data-lokal-chat]");
+  assert.equal(await page.locator(".tc-ki-lokal [data-lokal-info]").count(), 0);
+  await page.click(".tc-ki-lokal [data-lokal-zu]");
   await page.keyboard.press("Escape");
 
   // A refused connection ends the answer with a message instead of hanging.

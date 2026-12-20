@@ -71,6 +71,10 @@ try {
 
   // What is shown.
   assert.equal(await page.inputValue("#ki-modus"), "lesen");
+  // Nothing above the environment's limit can be chosen; the warning about MCP without a token
+  // appears only in write mode.
+  assert.equal(await page.locator('#ki-modus option[disabled]').count(), 0);
+  assert.equal(await page.locator("#ki-mcp-warnung").count(), 0);
   assert.equal(await page.inputValue("#ki-wahl-modell"), "claude-sonnet-5-5");
   assert.match(await page.textContent("#ki-mcp-adresse"), /127\.0\.0\.1:8080\/mcp/);
   assert.match(await page.textContent("#ki-verbrauch"), /3 \(1 geschätzt\)/);
@@ -102,9 +106,16 @@ try {
   await page.click("#ki-speichern");
   await page.waitForFunction(() => document.getElementById("ki-budget")?.value === "12.5");
   assert.equal(state.budget.monat_usd, 12.5);
+  await page.selectOption("#ki-modus", "schreiben");
+  await page.waitForSelector("#ki-mcp-warnung");
+  assert.match(await page.textContent("#ki-mcp-warnung"), /TILE_COMPILE_MCP_TOKEN/);
+  state.obergrenze = "lesen";
   await page.selectOption("#ki-modus", "aus");
   await page.waitForSelector("text=Im Modus „aus“ ist MCP nicht erreichbar.");
   assert.equal(state.modus, "aus");
+  assert.equal(await page.locator("#ki-mcp-warnung").count(), 0);
+  assert.deepEqual(await page.locator("#ki-modus option[disabled]").evaluateAll(n => n.map(o => o.value)), ["schreiben"]);
+  state.obergrenze = "schreiben";
 
   // A second offering gets its own id and no key field before it is saved.
   await page.click('button:has-text("+ OpenAI-kompatibel")');

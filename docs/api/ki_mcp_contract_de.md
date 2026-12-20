@@ -463,14 +463,18 @@ mit `ab` und `anzahl` geblättert.
     bekommt das Modell nur `tc_live_editor` angeboten; ein anderer Aufruf
     ergibt `UNKNOWN_TOOL`.
   - Stand M5: Der Freitext des Live Editors geht an `/ws/ki` mit
-    `bereich: live_editor` und `sitzung`, wenn der geltende Modus
-    `schreiben` ist und das gewählte Angebot nutzbar ist (`tc_live_editor`
-    ist ein Schreibwerkzeug). Ein geöffneter Editor führt ein Gespräch;
-    die Antwort steht in seinem Verlauf. Nach `fertig` lädt er Bild und
+    `bereich: live_editor` und `sitzung`, wenn der geltende Modus nicht
+    `aus` ist und das gewählte Angebot nutzbar ist. Im Modus `lesen` bekommt
+    das Modell `tc_live_editor` nicht angeboten (es ist ein Schreibwerkzeug)
+    und eine Notiz des Programms, Operationen nur als Text vorzuschlagen.
+    Ein geöffneter Editor führt ein Gespräch; die Antwort steht in seinem
+    Verlauf. Die Oberfläche merkt sich die Kennung des Gesprächs je Lauf im
+    Browser (`localStorage`, `gui3.live-editor-ki`) und zeigt es beim
+    erneuten Öffnen wieder. Nach `fertig` lädt er Bild und
     Undo-Stand der Sitzung neu: `GET /api/pi/live-image-chat/state` liefert
     mit `image=1` zusätzlich `image_base64` und `image_mime`. In jedem
-    anderen Fall geht der Freitext wie bisher an
-    `POST /api/pi/live-image-chat`; dort deutet ihn nur noch der Textparser
+    anderen Fall (Modus `aus` oder kein nutzbares Angebot) geht der
+    Freitext wie bisher an `POST /api/pi/live-image-chat`; dort deutet ihn nur noch der Textparser
     des Programms (`mode: local_fallback`), kein Modell. Den Bezug `live:`
     gibt es noch nicht.
 
@@ -673,6 +677,16 @@ in `artifacts/ki_aktionen.json`; eine Provenienz wird nicht nachträglich
 erfunden. Das Ergebnis des Werkzeugs sagt mit `herkunft_vermerkt`, ob der
 Vermerk geschrieben wurde.
 
+`GET /api/runs` (je Eintrag) und `GET /api/runs/<id>/status` nennen den Vermerk
+als `ki_herkunft`: `{source, aktionen: [{aktion, source, zeit}]}` oder `null`.
+`source` ist die Herkunft des Starts (`ki`, `mcp` oder leer). Die Lauf-Historie
+zeigt daraus eine Marke am Lauf und die Liste der Aktionen im Detail.
+
+Aufbewahrung: Die Kategorie `conversations` von `POST /api/pi/retention/reset`
+und die Wartung (90 Tage ohne Aktivität) erfassen neben `live_image_chat/`
+auch `ki_gespraeche/<id>.json` mit dem Ordner `ki_gespraeche/<id>/`; ein
+Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.
+
 ## 7. Bezug
 
 ### 7.1 Arten
@@ -781,7 +795,14 @@ Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
   `fehler_erklaeren` (Argument `lauf`), `parameter_erklaeren` (Argument
   `pfad`).
 - **`resources`:** `tc://schema/config` (Config-Schema, JSON) und
-  `tc://doku/<kennung>` (Abschnitte der Doku, Markdown).
+  `tc://doku/<kennung>` (Doku, Markdown). `resources/list` nennt je
+  vorhandenem Dokument `tc://doku/<dokument>` (deutsch) und
+  `tc://doku/<dokument>?sprache=en`; `resources/read` nimmt außerdem die
+  Kennung eines Abschnitts aus `tc_doku` (`tc://doku/benutzer#12`). Was es
+  nicht gibt, ergibt `-32002`. Die Doku liegt in `TILE_COMPILE_DOCS_DIR`,
+  sonst in `<projekt>/docs` (Checkout, Docker-Image), sonst in
+  `<projekt>/web_backend_cpp/docs` (Pakete); `tc_doku` liest dieselbe
+  Stelle.
 - **JSON-RPC-Fehler:** `-32700` unlesbar, `-32600` ungültige Anfrage,
   `-32601` unbekannte Methode, `-32602` ungültige Parameter, `-32603`
   interner Fehler.
@@ -1060,7 +1081,7 @@ Jev-Routen, `PRESET_NOT_FOUND` der KI-Routen) verschwinden mit M5.
 | KI-Analyse nach dem Lauf (`/api/runs/<id>/completion-analysis`, `post-run-advice.js`) | entfällt als Seite. Ersatz: Frage im Chatfenster (über MCP der Prompt `lauf_analysieren`), Werkzeuge `tc_lauf_status`, `tc_lauf_log`, `tc_lauf_report`, `tc_lauf_artefakte`, `tc_bild` |
 | Run-Chat, Modellteil (`/api/pi/run-chat`, `assistant/dock.js`) | Gesprächsschicht über `/ws/ki` mit Bezug `lauf:<run_uid>`; die Route entfällt |
 | Run-Chat, lokale Regelantworten | bleiben als lokale Antwort der Gesprächsschicht (`quelle: lokal`) |
-| Live-Editor-Freitext (`/api/pi/live-image-chat`) | `/ws/ki` mit `bereich: live_editor` und dem Werkzeug `tc_live_editor`, wenn die KI schreiben darf und ein Modell nutzbar ist; sonst der Textparser der Route. Die strukturierten Routen des Live Editors bleiben |
+| Live-Editor-Freitext (`/api/pi/live-image-chat`) | `/ws/ki` mit `bereich: live_editor`, wenn die KI nicht aus und ein Modell nutzbar ist (das Werkzeug `tc_live_editor` nur im Modus `schreiben`); sonst der Textparser der Route. Die strukturierten Routen des Live Editors bleiben |
 | Jev (`pi_decision_routes.cpp`, `/api/scan/decisions`, `/api/pi/decisions/*`, `pages/jev-empfehlung.js`) | entfällt ersatzlos (Entscheidung 1) |
 | Modellwahl, Keys, Traffic (`/api/ai/*`, `services/ai_service.cpp`, KI-Karte, `ai-traffic.js`, `jev-traffic.js`) | `/api/ki/einstellungen`, `/api/ki/key`, `/api/ki/pruefen`; statt der Traffic-Ansichten `/api/ki/verbrauch` und `/api/ki/ereignisse`. Rohe Anfragen und Antworten an den Anbieter werden nicht mehr mitgeschrieben |
 | Node-Sidecar `agent_service` (Port 3001) | entfällt ganz |

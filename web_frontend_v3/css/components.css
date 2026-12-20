@@ -1447,4 +1447,5 @@
 .tc-ki-lokal-verlauf { padding: 0; }
 .tc-ki-lokal > :not(.tc-ki-verlauf) { flex-shrink: 0; }
 .tc-ki-lokal-verlauf:empty, .tc-ki-lokal-freigabe:empty { display: none; }
+.tc-ki-lokal-info { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); max-height: 180px; overflow: auto; overflow-wrap: anywhere; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .tc-ki-lokal-fragen { display: flex; flex-wrap: wrap; gap: var(--space-1); }
