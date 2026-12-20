@@ -6,7 +6,7 @@
   [Review vom 20.12.2026](#9-review-vom-20122026) und der
   [Code-Abgleich vom 20.12.2026](#10-code-abgleich-vom-20122026) sind
   eingearbeitet; 9.6 und 10.6 sagen, wo. Wo 10.7 und 10.8 davon abweichen,
-  gelten sie.
+  gelten sie; für das Löschen der alten Daten gilt 10.11.
 - Vorbilder in `../W1_SYSTEM`:
   - `@werk1/w1-system-ki`: neutrale Anbieterschicht mit einem Vertrag. Die
     App reicht die Keys hinein.
@@ -64,21 +64,24 @@ Die Bildverarbeitung ändert sich nicht. Sie nutzt schon heute kein Modell.
 
 1. **Jev wird entfernt.** Das betrifft Aufrufe, Einstellungen, Seite, Key,
    Traffic-Log und die Entscheidungsdatensätze samt Export.
-2. **Alte KI-Daten werden sofort und ohne Nachfrage entfernt; die neue
-   KI startet mit einer bereinigten Basis.** Das Backend löscht beim ersten
-   Start nach dem Update alles, was aus der alten KI stammt, endgültig und
-   ohne Papierkorb. Anfragen nimmt es erst nach diesem Durchlauf an. Es gibt keine Probe-Liste
-   und keinen Klick. Was gelöscht wird, steht in 5.9.
-   - Bleiben: das, was nie ein Modell erzeugt hat. Das sind `run-learning`,
-     `pre_rules`, `post_run`, das Parametermodell, die übrigen `memories`,
-     Audit sowie die Bildoperationen der Live-Editor-Sitzungen und die
-     Vorgaben.
+2. **Alte PI- und KI-Daten werden sofort und ohne Nachfrage gelöscht; die
+   neue KI startet mit einer leeren Basis.** Erkennt das Backend beim Start
+   eine alte PI-Datenbank oder alte PI-, KI- oder Jev-Daten in seinen
+   Verzeichnissen, löscht es sie endgültig und legt die Datenbank neu an.
+   Anfragen nimmt es erst danach an. Was gelöscht wird, steht in 5.9.
+   - Das betrifft alle PI-Memory-Daten und alle Jev-Daten, auch die lokal
+     entstandenen: Lern-Archiv, `memories`, Bewertungen, Lauf-Kennungen,
+     Vorschauen, Chats, Live-Editor-Sitzungen und Backups.
+   - Bleiben: die Lauf-Ordner mit Bildern, Caches und Artefakten, die
+     Configs, die gespeicherten Vorgaben des Live Editors, das
+     Parametermodell in `pi_models/` und die Regeldateien in
+     `config/pi_decisions/`.
 3. **Zugang nur lokal.** stdio sowie HTTP und WebSocket auf `127.0.0.1` bzw.
    `::1` mit strenger Host- und Eigen-Origin-Prüfung.
-   - Im Docker-Betrieb (`TILE_COMPILE_HOST=0.0.0.0`, `start_gui3_docker.*`)
-     kommen Host-Anfragen über die Container-Bridge (`172.x.x.x`) statt über
-     Loopback herein; eingebaute KI, Point&Click und `/mcp` bleiben dort
-     bewusst ausgeschaltet (5.4).
+   - Auch im Docker-Betrieb gibt es die KI (Entscheidung vom 2026-12-20).
+     Dort veröffentlicht Docker den Port nur auf `127.0.0.1` des Hosts, und
+     das Backend läuft im Container-Modus mit Pflicht-Token für `/mcp`
+     (5.4 „Container-Modus“).
 4. **Schreibrechte werden in den Einstellungen umgeschaltet**: `aus | lesen |
    schreiben`, Vorgabe `lesen`. Bei `lesen` ändert die KI nichts, weder über
    MCP noch eingebaut (5.4).
@@ -429,16 +432,57 @@ die vorhandene Route:
     Bezug, Karten bestätigen, Bereinigung) und `/ws/ki` aktiv und prüfen
     zusätzlich, dass die tatsächliche Peer-IP der Verbindung eine
     Loopback-Adresse ist (kein Header).
-  - Lauscht das Backend auf Nicht-Loopback (`TILE_COMPILE_HOST=0.0.0.0`, LAN,
-    Docker), sind diese Routen und `/ws/ki` auf diesem Listener abgeschaltet
-    (404). Ein Token ändert daran nichts.
+  - Lauscht das Backend auf Nicht-Loopback (`TILE_COMPILE_HOST=0.0.0.0`,
+    LAN), sind diese Routen und `/ws/ki` auf diesem Listener abgeschaltet
+    (404). Ein Token ändert daran nichts. Die einzige Ausnahme ist der
+    Container-Modus unten.
   - Einen zweiten Listener nur für die KI gibt es nicht. Die GUI käme dann
     von der anderen Adresse, und die Prüfung auf die eigene Origin würde jede
     ihrer Anfragen abweisen.
-  - Im Container (`start_gui3_docker.*`, `docker-compose.yml`), wo
-    Host-Zugriffe über die Docker-Bridge (`172.x.x.x`) eintreffen, bleiben KI,
-    Point&Click und `/mcp` ganz aus. Der Start protokolliert das, und
-    `docs/reference/docker.md` benennt diese Einschränkung.
+- **Container-Modus (Docker):**
+  - **Warum ein eigener Modus:** Im Container muss das Backend auf `0.0.0.0`
+    lauschen, und Anfragen vom Host kommen über die Docker-Bridge
+    (`172.x.x.x`) an. Die Peer-Adresse sagt dort nicht, ob eine Anfrage vom
+    Host selbst oder aus dem LAN stammt. Die lokale Grenze zieht deshalb
+    Docker, nicht das Backend.
+  - **Portfreigabe nur auf Loopback des Hosts:** `start_gui3_docker.sh`/`.bat`
+    und `docker-compose.yml` veröffentlichen mit
+    `127.0.0.1:${HOST_PORT}:8080` statt `${HOST_PORT}:8080`. Das schließt
+    zugleich die heutige Lücke, dass das Backend ohne Anmeldung im LAN
+    erreichbar ist. Wer den Zugriff aus dem LAN braucht, setzt ausdrücklich
+    `TILE_COMPILE_DOCKER_BIND=0.0.0.0`; dann startet der Container ohne
+    Container-Modus, also ohne KI und `/mcp`.
+  - **Einschalten:** Die Start-Skripte und die Compose-Datei setzen
+    `TILE_COMPILE_KI_CONTAINER=1` und `TILE_COMPILE_PUBLIC_PORT=${HOST_PORT}`,
+    und nur, wenn sie auf `127.0.0.1` veröffentlichen. Ohne diese Variable
+    bleibt es bei der Regel oben.
+  - **Was das Backend im Container-Modus prüft:**
+    - Die Peer-Adresse muss eine private Adresse sein (die Bridge), sonst 404.
+    - `Host` und `Origin` werden gegen `127.0.0.1`, `localhost` und `[::1]`
+      mit dem **veröffentlichten** Port geprüft (`TILE_COMPILE_PUBLIC_PORT`),
+      nicht gegen 8080.
+    - `/mcp` verlangt immer ein Token. Ist `TILE_COMPILE_MCP_TOKEN` nicht
+      gesetzt, erzeugt das Start-Skript eines, legt es mit Rechten 0600 neben
+      die `.env` und reicht es in den Container. Die Ausgabe des Skripts
+      nennt die Datei, nicht den Wert.
+  - **Brücke:** `tile_compile_mcp` läuft auf dem Host, nicht im Container. Sie
+    verbindet sich mit `127.0.0.1:${HOST_PORT}` und liest das Token aus der
+    Umgebung.
+  - **Keys:** Sie kommen über die vorhandene `.env` als Umgebungsvariablen
+    in den Container (`ANTHROPIC_API_KEY`, `TILE_COMPILE_KI_<NAME>_KEY`). Für
+    Keys aus der GUI, Einstellungen, Verbrauch und `ki_gespraeche/` bekommt
+    der Container ein eigenes Volume für das Konfigurations- und
+    Datenverzeichnis der KI. Ohne Volume wären sie nach jedem
+    `docker rm` weg.
+  - **Lokale Modelle:** Ein Server auf dem Host (Ollama, LM Studio) ist aus
+    dem Container unter `host.docker.internal` erreichbar; die Start-Skripte
+    setzen dafür `--add-host=host.docker.internal:host-gateway`. Die Regel
+    „Key über `http://` nur an Loopback“ gilt weiter. Ein Angebot ohne Key
+    darf `http://host.docker.internal` nutzen.
+  - **Grenze der Zusicherung:** Startet jemand den Container von Hand mit
+    einer offenen Portfreigabe und setzt trotzdem
+    `TILE_COMPILE_KI_CONTAINER=1`, kann das Backend das nicht erkennen. Die
+    Doku sagt das, und `/mcp` bleibt auch dann hinter dem Token.
 - **Prüfreihenfolge wie in `w1-system-mcp/src/handler.ts` (gilt ebenso im
   `onaccept` von `/ws/ki`, da Crow für WebSockets keine HTTP-Middlewares
   ausführt):**
@@ -639,91 +683,115 @@ Nach dem Vorbild von `useZeigen` und `ZeigenKnopf` in `w1-system-editorial`:
   `source: "mcp"` in Revision und Provenienz. Die Lauf-Historie zeigt das
   an.
 
-### 5.9 Alte KI-Daten sofort entfernen (Entscheidung 2)
+### 5.9 Alte PI- und KI-Daten löschen (Entscheidung 2)
 
-Die Bereinigung läuft einmal, automatisch und ohne Nachfrage beim ersten
-Start nach dem Update. Ziel ist eine **bereinigte Basis**: Es bleibt nichts
-übrig, was die alte KI geschrieben oder aus einer ihrer Antworten abgeleitet
-hat. Gemischte Bestände werden nicht Eintrag für Eintrag sortiert, sondern als
-Ganzes entfernt, wenn sie zur alten KI gehören. Lokale Daten werden nur dort
-angefasst, wo sie mit alten KI-Daten in derselben Datei liegen.
+Die Datenbank `pi_store_v2.sqlite` enthält nicht nur KI-Daten, sondern den
+ganzen PI-Bestand: Jev, Analysen und Entscheidungen, das Lern-Archiv der
+Läufe, die `memories` mit Bewertungen, die Lauf-Kennungen, die
+Config-Vorschauen und die Verwaltung. Die Person hat entschieden, dass alles
+davon geht. Damit entfällt jede Auswahl innerhalb der Datenbank: Sie wird
+gelöscht und leer neu angelegt.
 
-Ein pauschaler Reset der Retention-Kategorie `conversations` kommt nicht in
-Frage: `remove_central_conversations` löscht auch die Dateien in
-`live_image_chat/`, und dort liegen neben dem Chat die Bildoperationen, Redo
-und der Bearbeitungsverlauf der Live-Editor-Sitzungen.
+**Erkennung, bei jedem Start:**
 
-**Was weg ist:**
+- **Alte Datenbank:** `pi_store_v2.sqlite` mit einer Schema-Version unter
+  der neuen (siehe „Schema“ unten), oder eine Datei, die sich nicht öffnen
+  lässt.
+- **Alte Daten in Verzeichnissen:** ein Eintrag ist vorhanden, den es nur in
+  der alten Version gab: `context_chat/`, `run_chat/`, `pi_decisions/`,
+  `memories.jsonl`, `shadow_predictions.jsonl`, die KI-Analysen,
+  `ai_scan_config.json`, die Jev-Dateien oder eine der zwei Dateien in einem
+  Lauf-Ordner.
+- **Nur zusammen mit einer alten Datenbank** werden `live_image_chat/`,
+  `pi_backups/` und die übrigen Dateien des PI-Speicherordners gelöscht. Die
+  neue Version legt diese Ordner wieder an und nutzt sie weiter; ohne alte
+  Datenbank bleiben sie deshalb stehen.
 
-| Speicherort | Was weg ist | Was bleibt |
-| --- | --- | --- |
-| `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`), gespeicherte Scan-Empfehlungen, die alten Traffic-Logs | die ganzen Dateien | – |
-| Jev und Alt-Analyse in Datei und SQLite (`pi_store_v2.sqlite`): `jev_decisions_settings.json` (mit Key), Jev-Traffic-Log, `jev_documents`, `jev_events`, `decision_records`, `decision_reasons`, `decision_links`, `analysis_contexts`, `analysis_revisions`, `analysis_proposals`, `assistant_thread_events` | die Dateien; die Tabellen samt ihren Triggern per `DROP TABLE` in der Migration auf v9 (ein `DELETE` scheitert an den `no_delete`-Triggern von `decision_records` und `decision_links`) | lokale Tabellen (`memories*`, `run_index`, `run_aliases`, `run_learning_*`, `action_previews`, `ki_werkzeug_ereignisse`) |
-| Run-Chat an allen drei Orten: `context_chat/`, `run_chat/` und `artifacts/pi_run_chat_history.json` in den Lauf-Ordnern | die ganzen Dateien, auch mit rein lokalen Antworten | – (Gespräche entstehen neu in `ki_gespraeche/`) |
-| `live_image_chat/` | das Feld `chat_history` jeder Sitzung | `operation_history`, Redo und Bearbeitungsverlauf; die Datei wird atomar ohne `chat_history` neu geschrieben |
-| `memories` | Einträge mit dem Feld `source` gleich `scan_ai_apply` (angewendete Scan-Empfehlung) oder `pi.run-chat.negative-learning` (Rückmeldung zu Vorschlägen des alten Run-Chats) | alle übrigen `memories` |
-| `action_previews` | alle Vorschauen im Zustand `pending` (die Tabelle hat keine Quellen-Spalte; offene Vorschauen laufen ohnehin ab) | angewendete und verworfene Vorschauen |
-| PI-Backups `pi_backup_*.sqlite` von vor der Bereinigung | die ganzen Dateien | ein neues Backup, das direkt nach der Bereinigung angelegt wird |
-| App-Einstellungen, localStorage | alte KI-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`), Jev- und KI-Zustände der GUI | alles andere |
+Trifft nichts zu, tut der Start nichts. Eine eigene Abschlussmarke gibt es
+nicht; der Zustand der Verzeichnisse ist die Marke. Die Prüfung ist dadurch
+wiederholbar und holt nach, was ein früherer Start nicht löschen konnte.
 
-- **Warum ganze Run-Chat-Dateien:** Bei `mode == "provider"` hat die
-  Modellantwort die lokale überschrieben (`merge_provider_run_chat_answer`).
-  Die lokalen Antworten der übrigen Einträge hängen an denselben Verläufen.
-  Ein Aussortieren ließe Bruchstücke stehen, die die neue KI nicht braucht.
-- **`pi.run-chat.negative-learning`:** Diese Einträge halten fest, dass ein
-  Vorschlag des alten Run-Chats nicht geholfen hat. Sie stammen aus einer
-  Rückmeldung der Person, beziehen sich aber auf Vorschläge des alten Chats,
-  auch auf lokale. Für die bereinigte Basis gehen sie mit.
-- **Nicht geprüft:** ob `run-learning` Einträge zu Läufen enthält, deren
-  Config aus einer KI-Empfehlung stammt. Solche Einträge beschreiben
-  gemessene Ergebnisse eines Laufs und bleiben.
-- **Warum die alten Backups gehen:** Sie enthalten die alten Jev-, Analyse-
-  und Decision-Daten. Ein Restore würde die bereinigte Basis wieder
-  verschmutzen. Statt die alten Backups beim Restore nachträglich zu
-  bereinigen (Schema-Migration v8→v9 im Staging, Abspielen einer
-  Journal-Operation), werden sie gelöscht, und direkt nach der Bereinigung
-  entsteht ein frisches Backup. Damit entfallen die Journal-Operation
-  `ki_altbestand_bereinigen` und die v8→v9-Migration im Restore.
-- **Bleibt unberührt:** Bilder, Caches, kalibrierte Frames,
-  Drizzle-Artefakte und alle anderen Dateien in Lauf-Ordnern. In einem
-  Lauf-Ordner wird nur `artifacts/pi_run_chat_history.json` gelöscht. Die
-  Lauf-Wurzeln kommen aus der Lauf-Liste des Backends; es wird kein
-  Dateisystem durchsucht.
+**Was gelöscht wird:**
+
+| Ort | Was weg ist |
+| --- | --- |
+| PI-Speicherordner: `<runs>/.pi_memory/` und, falls gesetzt, der Ordner aus `TILE_COMPILE_PI_STORAGE_DIR` bzw. aus `ui_state.json` | die Datenbank `pi_store_v2.sqlite` mit `-wal` und `-shm`; die Ordner `context_chat/`, `run_chat/`, `live_image_chat/`, `pi_decisions/`, `pi_backups/`; die Dateien `memories.jsonl`, `shadow_predictions.jsonl`, `pi_retention_deletion_journal.jsonl`, `pi_restore.in_progress.json`; jede weitere Datei und jeder weitere Ordner dort, außer `presets/` |
+| Laufzeitverzeichnis des Backends | `ai_scan_config.json`, der Ordner der KI-Analysen (`run_completion_*.json`, `*.status.json`, gespeicherte Scan-Empfehlungen) |
+| Datenverzeichnis des alten Sidecars | `jev_decisions_settings.json` (mit dem Jev-Key), die Jev- und KI-Traffic-Logs, der Modell-Cache des Sidecars |
+| Jeder Lauf-Ordner aus der Lauf-Liste | `artifacts/pi_run_chat_history.json` und `artifacts/pi_outcome_recorded.json` |
+| App-Einstellungen (`ui_state.json`) und localStorage der GUI | alte KI- und Jev-Einstellungen (Angebot, Modell, `aiEnabled`, `jevEnabled`) und die PI-Zustände der GUI (angeheftete Läufe und Analysen, Entwürfe) |
+
+**Was bleibt:**
+
+- **`presets/` im PI-Speicherordner:** die gespeicherten Vorgaben des Live
+  Editors. Sie sind von der Person angelegte Einstellungen, keine
+  Memory-Daten.
+- **Lauf-Ordner:** Bilder, Caches, kalibrierte Frames, Drizzle-Artefakte und
+  alle übrigen Dateien. Dazu gehören `artifacts/pi_run_provenance.json`
+  (trägt die `run_uid` des Laufs), `pi_run_quality.json` und
+  `pi_post_run_star_shape.json`; das sind Messwerte des Laufs. Ein Feld
+  `jev_proposal_id` in einer alten Provenienz-Datei bleibt stehen. Nach M5
+  liest es kein Code mehr.
+- **Im Repository:** `pi_models/` und `config/pi_decisions/` (Regeln für
+  `pre_rules` und `post_run`).
+- **`~/.pi/agent/auth.json`:** Die Datei gehört dem Pi-CLI. Der Changelog
+  sagt, dass dort und in `.env` gespeicherte alte Keys von Hand entfernt
+  werden können.
+
+**Folgen, die gewollt sind:**
+
+- Das Lern-Archiv ist leer. Es füllt sich mit neuen Läufen und beim
+  Fortsetzen alter Läufe wieder; alte Läufe werden nicht von selbst neu
+  erfasst.
+- Alle `memories` und Bewertungen sind weg und nicht wiederherstellbar.
+- Die Bearbeitungsschritte alter Live-Editor-Sitzungen sind weg. Exportierte
+  Bilder sind davon nicht betroffen.
+- Ein alter Lauf behält seine `run_uid`, weil sie in seiner Provenienz-Datei
+  steht. Wird er wieder erfasst, trägt ihn das Backend mit derselben
+  Kennung neu ein.
+- Alte PI-Backups sind weg. Ein Restore auf einen Stand vor dem Update ist
+  nicht möglich.
+
+**Schema:**
+
+- M1 fügt `ki_werkzeug_ereignisse` per Migration hinzu (v9); die alten
+  Tabellen bestehen bis M5 weiter.
+- M5 hebt die Version auf v10. Jede Datenbank darunter gilt als alt und wird
+  gelöscht, nicht migriert. Der Migrationscode für die Versionen 2 bis 9
+  entfällt.
+- Die neue Datenbank enthält nur noch: `memories`, `memory_outcomes`,
+  `memory_reviews`, `memory_shadow`, `run_index`, `run_aliases`,
+  `run_learning_*`, `action_previews`, `ki_werkzeug_ereignisse`, `meta` und
+  `retention_deletion_journal`. Die Tabellen `jev_*`, `analysis_*`,
+  `decision_*` und `assistant_thread_events` gibt es nicht mehr.
+- Die Werkzeug-Ereignisse aus der Zeit zwischen M1 und M5 gehen dabei mit.
 
 **Ablauf:**
 
-1. **Zeitpunkt:** Beim Start, vor dem Öffnen des HTTP-Listeners und vor dem
-   ersten Lauf des 24h-Retention-Threads aus `main.cpp`. Damit verändert kein
-   anderer Teil des Backends die Daten gleichzeitig, und keine Anfrage sieht
-   einen halben Zustand. Eine Retention-Pause und eine Probe-Liste sind nicht
-   nötig.
+1. **Zeitpunkt:** Beim Start, vor dem Öffnen der Datenbank, vor dem
+   HTTP-Listener und vor dem Retention-Thread aus `main.cpp`.
 2. **Ausführung:**
-   - Jede JSON-Datei wird atomar umgeschrieben oder gelöscht.
-   - Die Alt-Tabellen werden in der Migration auf v9 gelöscht (`DROP
-     TABLE`), die `memories` und `action_previews` in einer Transaktion
-     bereinigt. Danach folgt `VACUUM`, damit gelöschte Inhalte nicht in
-     freien Seiten der Datei liegen bleiben.
-   - Ein Lauf-Ordner, der nicht erreichbar ist (Platte nicht eingehängt,
-     Ordner gelöscht), wird übersprungen und gemeldet. Er zählt nicht als
-     offenes Ziel: Die Datei dort liest nach M5 kein Code mehr.
-   - Symlinks und verlinkte Verzeichnisse werden nicht verfolgt, sondern
-     ausgelassen und gemeldet.
-3. **Abschluss:**
-   - Die Marke „erledigt“ im Datenverzeichnis wird erst gesetzt, wenn alle
-     Ziele bearbeitet sind und das neue Backup steht.
-   - Nach einem Abbruch oder Schreibfehler bleibt eine Liste der offenen
-     Ziele. Der nächste Start bearbeitet gezielt diese.
-   - Das Backend nimmt Anfragen erst an, wenn der Durchlauf beendet ist. Sind
-     danach Ziele offen, startet es trotzdem; die GUI zeigt einen Hinweis, bis
-     die Bereinigung vollständig ist.
-   - Das Ergebnis mit Anzahl und Größe je Speicherort geht ins Backend-Log und
-     ins Audit.
-4. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
-   ersten Laden der neuen Version, unabhängig von der Marke des Backends.
-
-`~/.pi/agent/auth.json` gehört dem Pi-CLI und wird nicht angefasst. Der
-Changelog sagt, dass dort und in `.env` gespeicherte alte Keys von Hand
-entfernt werden können.
+   - Es wird nur an den festen Orten der Tabelle gelöscht. Es gibt keine
+     Suche im Dateisystem.
+   - Der PI-Speicherordner wird nur geleert, wenn er als solcher erkennbar
+     ist: Er enthält `pi_store_v2.sqlite` oder einen der genannten Ordner.
+     Zeigt die Einstellung auf einen Ordner ohne diese Merkmale, etwa auf
+     ein falsch gesetztes Verzeichnis, wird dort nichts gelöscht, und der
+     Start meldet das.
+   - Symlinks werden nicht verfolgt: Ein Symlink wird als Eintrag entfernt,
+     sein Ziel bleibt.
+   - Ein Lauf-Ordner, der nicht erreichbar ist, wird übersprungen und
+     gemeldet. Beim nächsten Start mit eingehängter Platte holt die Prüfung
+     ihn nach.
+3. **Danach:** Das Backend legt die Datenbank in v10 leer an und nimmt
+   Anfragen an. Ließ sich etwas nicht löschen, startet es trotzdem, meldet
+   die Reste im Log und in der GUI und versucht es beim nächsten Start
+   wieder. Lässt sich die alte Datenbank selbst nicht löschen, bleibt der
+   PI-Teil aus, bis es gelingt.
+4. **Protokoll:** Anzahl und Größe je Ort gehen ins Backend-Log. Das Audit
+   der neuen Datenbank bekommt einen Eintrag „Altbestand gelöscht“.
+5. **GUI:** Sie bereinigt ihren eigenen localStorage je Browserprofil beim
+   ersten Laden der neuen Version.
 
 ## 6. Phasen
 
@@ -731,7 +799,7 @@ Erst wird das Neue gebaut, dann das Alte entfernt. Bis M5 bleibt die alte KI
 benutzbar. Mit M5 fallen zwei Funktionen als eigene Seiten weg: die
 KI-Empfehlung nach dem Scan und die KI-Analyse nach dem Lauf. An ihre Stelle
 treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
-`lauf_analysieren`. Im Docker-Betrieb gibt es nach M5 keine KI (7).
+`lauf_analysieren`.
 
 ### M0: Vertrag
 
@@ -743,8 +811,10 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - die Fehlercodes,
   - Rechte-Modus, Keys, Grenzen, Budget-Reservierung (Eingabe + Ausgabe) und
     Bezugs-Arten,
-  - das Schema von `ki_werkzeug_ereignisse` mit der SQLite-Migration v8 → v9
-    und die feste Liste der Speicherorte der Bereinigung (5.9),
+  - das Schema von `ki_werkzeug_ereignisse` (v9), das Schema der neuen
+    Datenbank (v10) und die feste Liste der Orte, an denen der Start alte
+    Daten löscht (5.9); dazu gehört, wo der alte Sidecar seine Dateien
+    abgelegt hat,
   - die Routen `/ws/ki`, `/api/ki/*` und `/mcp`.
 - **Prüfung:** Jede Zeile aus 3.1 ist abgedeckt oder als entfallen
   begründet.
@@ -759,7 +829,10 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     optionaler `run_uid`).
   - `services/mcp/` und `routes/mcp_routes.cpp`.
   - Der Rechte-Modus und der Schutz aus 5.4 (eigener strenger Origin- und
-    Host-Vergleich unabhängig von `origin_guard.hpp`).
+    Host-Vergleich unabhängig von `origin_guard.hpp`), einschließlich des
+    Container-Modus: Portfreigabe auf `127.0.0.1`, `TILE_COMPILE_KI_CONTAINER`,
+    `TILE_COMPILE_PUBLIC_PORT`, Token und Volume in `start_gui3_docker.*` und
+    `docker-compose.yml`.
 - **Prüfung (`web_backend_cpp/tests/test_werkzeuge_*.cpp`, `test_mcp_*.cpp`):**
   - **Protokoll** über HTTP:
     - `initialize` mit beiden Versionen ergibt dieselbe Version.
@@ -785,7 +858,12 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
       `GET`, `POST` und `DELETE` auf `/mcp` 404.
     - Bei Bindung an alle Interfaces sind `/mcp`, `/api/ki/*` und `/ws/ki` von
       einer Nicht-Loopback-Adresse aus nicht erreichbar, auch mit Token.
-    - Die Docker-Portfreigabe wird gesondert geprüft.
+    - Container-Modus: Mit `TILE_COMPILE_KI_CONTAINER=1` sind die Routen von
+      einer privaten Peer-Adresse aus erreichbar; `Host` und `Origin` mit dem
+      veröffentlichten Port gehen durch, mit Port 8080 nicht; `/mcp` ohne
+      Token ergibt 401, und ohne gesetztes Token startet der Modus nicht.
+    - Die Start-Skripte und die Compose-Datei veröffentlichen auf `127.0.0.1`
+      und setzen den Modus nur dann (Skript-Test ohne Docker-Start).
   - Kürzen und Blättern.
   - Jeder Werkzeugaufruf – auch ohne `run_uid` – steht in
     `ki_werkzeug_ereignisse`.
@@ -934,8 +1012,9 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
       `test_pi_decision_service.cpp`, `test_pi_decision_outcome.cpp`,
       `test_pi_decision_record_store.cpp`, `test_pi_analysis_context_store.cpp`
       und `test_pi_assistant_event_store.cpp` entfernen.
-    - Die automatische einmalige Bereinigung aus 5.9 beim Start, vor
-      Listener und Retention-Thread, mit frischem Backup danach.
+    - Die Erkennung und das Löschen aus 5.9 beim Start, vor Datenbank,
+      Listener und Retention-Thread; Schema v10 ohne die Alt-Tabellen und
+      ohne Migrationscode für ältere Versionen.
   - **GUI:**
     - Entfernen: `pages/ai-empfehlung.js`, `pages/jev-empfehlung.js`,
       `components/ai-traffic.js`, `components/jev-traffic.js`,
@@ -949,7 +1028,7 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
       `test_pi_param_model.cpp`), nicht dem Sidecar.
     - Den Sidecar-Start aus `start_backend.sh`/`.bat`,
       `start_gui3_docker.*`, `docker/ubuntu24.04/*` und `packaging/gui3/*`
-      entfernen; `tile_compile_mcp` und ggf. das CA-Bundle für libcurl in
+      entfernen; Node fällt aus dem Docker-Image; `tile_compile_mcp` und ggf. das CA-Bundle für libcurl in
       `packaging/gui3/*` aufnehmen.
     - `docs/env.example`: die alten KI-Variablen raus, `ANTHROPIC_API_KEY`,
       `TILE_COMPILE_KI_<NAME>_KEY`, `TILE_COMPILE_KI_MODUS` und
@@ -961,37 +1040,41 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     `sidecar_url`, `/api/ai/`, `completion-analysis`, `scan/analysis` und
     `jev`. Ausgenommen sind die Bereinigung selbst und ihre Tests.
     `openrouter` ist kein Suchbegriff, denn es bleibt ein gültiger Anbieter.
-  - Ein Test der Bereinigung auf einem Fixture-Datenverzeichnis:
-    - Run-Chat-Verläufe an allen drei Orten, mit lokalen und Modell-Antworten,
-    - befüllte Alt-Tabellen in `pi_store_v2.sqlite` (`jev_*`, `decision_*`,
-      `analysis_*`, `assistant_thread_events`),
-    - `memories` aus der Scan-KI und dem Run-Chat neben lokalen `memories`,
-    - eine Live-Sitzung mit Chat, Undo und Redo,
-    - ein altes PI-Backup,
-    - ein Symlink im Datenverzeichnis,
-    - ein Schreibfehler mitten im Lauf und ein Neustart danach.
+  - Ein Test des Löschens auf einem Fixture-Datenverzeichnis:
+    - eine v8-Datenbank mit Zeilen in allen Tabellen, mit `-wal`-Datei,
+    - die Ordner `context_chat/`, `run_chat/`, `live_image_chat/`,
+      `pi_decisions/`, `pi_backups/` und `presets/` mit Inhalt,
+    - die KI-Analysen und `ai_scan_config.json` im Laufzeitverzeichnis,
+    - die Jev-Einstellungen mit einem Schein-Key,
+    - zwei Lauf-Ordner mit `pi_run_chat_history.json`,
+      `pi_outcome_recorded.json`, Provenienz, Bildern und Cache; einer davon
+      nicht erreichbar,
+    - ein Symlink im PI-Speicherordner,
+    - ein konfigurierter PI-Speicherordner an anderer Stelle und einer, der
+      auf ein fremdes Verzeichnis ohne PI-Merkmale zeigt,
+    - eine Datei, die sich nicht löschen lässt.
 
     Danach gilt:
-    - Von der alten KI ist nichts mehr lesbar: keine Run-Chat-Datei, keine
-      Alt-Tabelle und keiner ihrer Trigger, keine KI-`memories`, keine offene
-      Vorschau, kein altes Backup, kein `chat_history` in Live-Sitzungen.
-    - Eine lokale Antwort nach der Bereinigung legt weder `context_chat/`
-      noch `run_chat/` neu an.
-    - Ein nicht erreichbarer Lauf-Ordner ist gemeldet und hält die Marke
-      nicht auf. In der SQLite-Datei finden sich die
-      Texte der Fixture-Antworten auch roh nicht mehr (nach `VACUUM`).
-    - Erhalten sind `run-learning`, `pre_rules`, `post_run`, die lokalen
-      `memories`, Audit, die Bildoperationen und der Redo-Stand der
-      Live-Sitzung sowie das Parametermodell.
-    - Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert, ebenso das
-      Ziel des Symlinks.
-    - Die Marke und das neue Backup stehen erst nach vollem Erfolg; nach dem
-      Schreibfehler bearbeitet der Neustart nur die offenen Ziele, und ein
-      weiterer Start ändert nichts.
+    - Die Datenbank ist eine leere v10 ohne die Alt-Tabellen. Der Schein-Key
+      und die Texte der Fixture-Antworten stehen in keiner Datei der
+      geprüften Orte mehr.
+    - `presets/` ist unverändert.
+    - In den Lauf-Ordnern fehlen nur die zwei genannten Dateien. Bilder,
+      Cache, Provenienz und Messwerte sind unverändert.
+    - Das Ziel des Symlinks und das fremde Verzeichnis sind unverändert.
+    - Der nicht erreichbare Lauf-Ordner und die nicht löschbare Datei sind
+      gemeldet; ein zweiter Start mit erreichbarem Ordner holt sie nach.
+    - Ein Start ohne alte Daten löscht nichts und ändert die v10-Datenbank
+      nicht. Neue Live-Editor-Sitzungen und neue Backups neben einer
+      v10-Datenbank überstehen den Start.
+    - Ein alter Lauf wird beim erneuten Erfassen mit seiner bisherigen
+      `run_uid` eingetragen.
     - Das Backend nimmt keine Anfrage an, bevor der Durchlauf beendet ist.
+    - Eine lokale Antwort danach legt weder `context_chat/` noch `run_chat/`
+      neu an.
   - C++-, Backend- und Frontend-Tests sind grün.
-  - Auf den echten Daten läuft die Bereinigung, wenn die Person ihr Backend
-    nach dem Update neu startet. Der Agent startet dafür kein Backend.
+  - Auf den echten Daten läuft das Löschen, wenn die Person ihr Backend nach
+    dem Update neu startet. Der Agent startet dafür kein Backend.
 
 ### M6: Doku und Changelog
 
@@ -999,7 +1082,8 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - KI-bezogene Pläne in `docs/PI/*` als abgelöst markieren oder nach
     `docs/attic/` verschieben.
   - `pi_workflow_gui3*.md`, `gui3_user_guide_*` und `docs/reference/docker.md`
-    (Hinweis auf deaktivierte KI/MCP im Container-Modus) nachziehen.
+    (Container-Modus: Portfreigabe auf `127.0.0.1`, Token, Volume, Brücke auf
+    dem Host, lokale Modelle) nachziehen.
   - Ein Changelog-Eintrag. Er nennt die gelöschten alten Daten, die neue
     Key-Quelle und die alten Keys, die man von Hand löschen kann.
 - **Prüfung:** `param_texts.test.mjs` und der Link-Check der Doku sind grün.
@@ -1030,24 +1114,34 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
 - **Key-Datei:** Sie liegt im Klartext mit Benutzerrechten, wie
   `~/.pi/agent/auth.json` heute. Wer das nicht will, nutzt die
   Umgebungsvariable.
-- **Endgültiges Löschen ohne Nachfrage:** Die alten KI-Daten und die alten
-  PI-Backups sind danach nicht mehr zurückzuholen. Das ist gewollt
-  (Entscheidung 2). Ein Restore auf einen Stand vor dem Update ist damit
-  nicht mehr möglich. Dass dabei nichts Lokales verloren geht, sichern:
-  - eine feste Liste der Speicherorte statt einer Suche,
-  - genau eine Datei je Lauf-Ordner, die Lauf-Wurzeln nur aus der
+- **Endgültiges Löschen ohne Nachfrage:** Der ganze PI-Bestand ist danach
+  nicht mehr zurückzuholen, auch nicht das Lern-Archiv, die `memories` und
+  die Live-Editor-Sitzungen. Das ist gewollt (Entscheidung 2). Dass nichts
+  außerhalb davon verloren geht, sichern:
+  - feste Orte statt einer Suche,
+  - die Merkmalsprüfung vor dem Leeren eines konfigurierten
+    PI-Speicherordners,
+  - genau zwei Dateien je Lauf-Ordner, die Lauf-Wurzeln nur aus der
     Lauf-Liste, keine verfolgten Symlinks,
-  - das Ausführen vor Listener und Retention-Thread,
-  - der Fixture-Test aus M5 mit lokalen Daten neben den alten.
+  - das Ausführen vor Datenbank, Listener und Retention-Thread,
+  - der Fixture-Test aus M5.
+- **Wer noch eine alte Version startet:** Sie fände eine v10-Datenbank vor,
+  die sie nicht kennt, und verweigert den PI-Teil. Ein Zurück auf die alte
+  Version mit den alten Daten gibt es nicht.
 - **Funktionsverlust:**
   - Die Seiten „KI-Empfehlung“ und „KI-Analyse“ gibt es nach M5 nicht mehr;
     Ersatz sind Chat und Schnellfragen.
-  - Im Docker-Betrieb gibt es keine KI. **Offen:** ob Docker stattdessen den
-    Port nur auf `127.0.0.1` des Hosts veröffentlicht und das Backend die
-    Bridge-Adresse mit Host-, Origin-Prüfung und Pflicht-Token zulässt.
-  - Unabhängig davon veröffentlicht `start_gui3_docker.sh` den Port heute mit
-    `-p "${HOST_PORT}:8080"` auf allen Interfaces des Hosts, und das Backend
-    hat keine Anmeldung. Auch das ist offen.
+  - Wer den Docker-Port bewusst ins LAN öffnet
+    (`TILE_COMPILE_DOCKER_BIND=0.0.0.0`), hat dort keine KI.
+- **Container-Modus:** Die lokale Grenze hängt dort an der Portfreigabe von
+  Docker, die das Backend nicht nachprüfen kann. Dagegen stehen die
+  Start-Skripte, die den Modus nur zusammen mit `127.0.0.1` setzen, die
+  Host- und Origin-Prüfung gegen den veröffentlichten Port und das
+  Pflicht-Token für `/mcp`.
+- **Geänderte Docker-Vorgabe:** Der Port ist nach dem Update nur noch vom
+  Host selbst erreichbar. Wer die GUI bisher von einem anderen Rechner im LAN
+  geöffnet hat, muss `TILE_COMPILE_DOCKER_BIND=0.0.0.0` setzen. Der Changelog
+  nennt das.
 - **Lokale Prozesse:** Jedes Programm desselben Benutzers kann `/mcp` ohne
   `Origin` aufrufen, so wie die Brücke. Im Modus `schreiben` schützt davor
   nur das optionale Token. Wer `schreiben` einschaltet, sollte es setzen; die
@@ -1071,17 +1165,16 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     Karte „KI & MCP“.
   - Doku: `docs/api/ki_mcp_contract_de.md`.
 - **Geändert:**
-  - `main.cpp` (Routen, CORS je Route, Bereinigung vor Listener und
-    Retention-Thread),
+  - `main.cpp` (Routen, CORS je Route, Erkennen und Löschen alter Daten
+    vor Datenbank, Listener und Retention-Thread),
     `CMakeLists.txt`.
   - `pi_routes.cpp`, `runs_routes.cpp`, `config_routes.cpp` und
     `scan_routes.cpp` für die gemeinsamen Funktionen sowie das Entfernen der
     Jev-/Decision-Record-Zweige.
-  - `pi_database.*` (Schema v9: `ki_werkzeug_ereignisse` neu, die
-    Alt-Tabellen und ihre Trigger per `DROP TABLE` entfernt) und
+  - `pi_database.*` (v9 mit `ki_werkzeug_ereignisse`; v10 als neue Basis
+    ohne Alt-Tabellen und ohne Migrationscode für ältere Versionen) und
     `pi_retention_store.*` (die Kategorien `jev` und `decision_records`
-    entfallen, `conversations` neu belegt, frisches Backup nach der
-    Bereinigung).
+    entfallen, `conversations` neu belegt).
   - `pi_decision_policy.*` (nur lokale Regeln für `pre_rules`/`post_run`
     behalten).
   - Die GUI-Seiten mit `data-bezug`.
@@ -1097,7 +1190,7 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     -Fixtures),
   - die alten KI-Seiten und -Komponenten,
   - `test_ai_routes.cpp`, `fake_sidecar.hpp` und die Jev-/Decision-Record-Tests,
-  - die alten KI-Daten nach 5.9.
+  - die alten PI-, KI- und Jev-Daten nach 5.9.
 
 ## 9. Review vom 20.12.2026
 
@@ -1361,3 +1454,45 @@ wurde:
 | `karte` stand im Anbieter-Vertrag | gehört zur Gesprächsschicht | 5.1 |
 | fehlender `MCP-Protocol-Version`-Header | als bewusste Abweichung von der Spezifikation benannt | 5.7 |
 | lokale Prozesse ohne `Origin` | als Risiko benannt | 7 |
+
+### 10.9 Nachtrag: KI im Docker-Betrieb (Entscheidung vom 20.12.2026)
+
+Die Person hat entschieden, dass die KI auch im Docker-Betrieb verfügbar
+ist. Damit ist die Aussage aus 10.3 überholt, dass KI, Point&Click und `/mcp`
+im Container aus bleiben. Stattdessen gilt der Container-Modus aus 5.4:
+Portfreigabe nur auf `127.0.0.1` des Hosts, Prüfung von `Host` und `Origin`
+gegen den veröffentlichten Port, Pflicht-Token für `/mcp`, ein Volume für
+Keys und Gespräche, die Brücke auf dem Host. Umgesetzt in 2, 5.4, M1, M5,
+M6 und 7.
+
+### 10.10 Nachtrag: `run-learning` von Läufen mit KI-Config (20.12.2026)
+
+Geprüft am Code (`pi_run_learning_store.cpp`, `runs_routes.cpp`,
+`ai_routes.cpp`, `pi_decision_outcome.cpp`): `run-learning` enthält Einträge
+zu Läufen mit KI-Config, und sie sind über die Provenienz im Snapshot
+zuordenbar. Die Person hat entschieden, dass auch sie entfernt werden.
+Umgesetzt in 2, 5.9 (Erkennung, Ausschlussliste, Reihenfolge), M5 und 8.
+
+### 10.11 Nachtrag: alte Datenbank ganz löschen (Entscheidung vom 20.12.2026)
+
+Die Person hat entschieden: Wird eine alte PI-Datenbank erkannt, wird sie
+gelöscht und neu angelegt, und alte PI-, KI- und Jev-Daten in den
+Verzeichnissen werden ebenfalls gelöscht. Das betrifft alle PI-Memory-Daten,
+auch die lokal entstandenen.
+
+Damit sind überholt:
+
+- aus 9.1, 10.5 und 10.7: jede Auswahl innerhalb der Datenbank, die
+  Abschlussmarke, die Liste offener Ziele und das frische Backup,
+- aus 10.8: `DROP TABLE` in einer Migration, die Löschlisten für `memories`
+  und `action_previews`,
+- aus 10.10: die Zuordnung der Läufe mit KI-Config und die Ausschlussliste
+  `run_learning_ausschluss`. Das Lern-Archiv geht ganz.
+
+Es gilt 5.9 in der jetzigen Fassung: Erkennung bei jedem Start, feste Orte,
+Schema v10 ohne Migration älterer Versionen. Erhalten bleiben nur die
+Lauf-Ordner bis auf zwei Dateien, die Vorgaben des Live Editors in
+`presets/` und die Dateien im Repository.
+
+Nicht am Code bestätigt und in M0 zu klären: der genaue Ablageort der
+Dateien des alten Sidecars (Jev-Einstellungen, Traffic-Logs, Modell-Cache).
