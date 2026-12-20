@@ -135,6 +135,8 @@ ol.callouts li::before { content: counter(c); flex: none; width: 22px; height: 2
 .film.tall video { width: auto; height: min(80vh, 900px); }
 .editsteps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .editsteps figure { margin: 0; } .editsteps img { width: 100%; display: block; }
 .gallery { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; } .quick .fig__body img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; } .quick figcaption { font-size: 13px; }
+@media (max-width: 640px) { .quick { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .editsteps { grid-template-columns: 1fr; } }
 /* hms curve */
 .hmsfig { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0; align-items: center; background: var(--code-bg); }
@@ -517,6 +519,22 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
       <figure><div class="tabs gtabs" role="tablist"><button aria-selected="true" data-src="img/ic434-final.jpg"><span lang="de">Bild</span><span lang="en">Picture</span></button><button aria-selected="false" data-src="img/ic434-annotated.jpg"><span lang="de">beschriftet</span><span lang="en">annotated</span></button></div>
         <div class="fig__body"><img src="img/ic434-final.jpg" alt="IC 434" style="width:100%;display:block"></div>
         <figcaption><b>IC 434 · <span lang="de">Pferdekopfnebel und Flammennebel</span><span lang="en">Horsehead and Flame Nebula</span></b> · <span lang="de">359 Bilder × 15 s, Gain 80, Laufzeit 26:29, 2 847 Sterne gegen Gaia bestätigt, FWHM 5,48 px. Mit NGC 2023, NGC 2024 und IC 435.</span><span lang="en">359 frames × 15 s, gain 80, run time 26:29, 2 847 stars confirmed against Gaia, FWHM 5.48 px. With NGC 2023, NGC 2024 and IC 435.</span></figcaption></figure>
+    </div>
+    <h3><span lang="de">M31 im Schnelldurchlauf</span><span lang="en">M31 in four steps</span></h3>
+    <p><span lang="de">Dieselben Phasen wie oben bei M42, hier mit den Daten des M31-Laufs.</span><span lang="en">The same phases as for M42 above, here with the data of the M31 run.</span></p>
+    <div class="quick">
+      <figure><div class="tabs gtabs" role="tablist"><button aria-selected="true" data-src="img/m31-raw.jpg"><span lang="de">Bild 0</span><span lang="en">frame 0</span></button></div>
+        <div class="fig__body"><img src="img/m31-raw.jpg" alt="M31" loading="lazy"></div>
+        <figcaption><b><span lang="de">1 · Ein Rohbild</span><span lang="en">1 · One raw frame</span></b> · <span lang="de">Bild 0 von 645, 10 s, Grünkanal. Die Galaxie ist kaum vom Rauschen zu trennen.</span><span lang="en">Frame 0 of 645, 10 s, green channel. The galaxy barely stands out from the noise.</span></figcaption></figure>
+      <figure><div class="tabs gtabs" role="tablist"><button aria-selected="true" data-src="img/m31-stack-1.jpg">1</button><button aria-selected="false" data-src="img/m31-stack-4.jpg">4</button><button aria-selected="false" data-src="img/m31-stack-16.jpg">16</button><button aria-selected="false" data-src="img/m31-stack-64.jpg">64</button></div>
+        <div class="fig__body"><img src="img/m31-stack-1.jpg" alt="M31" loading="lazy"></div>
+        <figcaption><b><span lang="de">2 · Der Stapel wächst</span><span lang="en">2 · The stack grows</span></b> · <span lang="de">Ausschnitt 480 × 300 Pixel um den Kern, gleiche Streckung: 1, 4, 16 und 64 ausgerichtete Bilder.</span><span lang="en">Crop of 480 × 300 pixels around the core, same stretch: 1, 4, 16 and 64 aligned frames.</span></figcaption></figure>
+      <figure><div class="tabs gtabs" role="tablist"><button aria-selected="true" data-src="img/m31-pcc-before.jpg"><span lang="de">vorher</span><span lang="en">before</span></button><button aria-selected="false" data-src="img/m31-pcc-after.jpg"><span lang="de">nachher</span><span lang="en">after</span></button></div>
+        <div class="fig__body"><img src="img/m31-pcc-before.jpg" alt="M31" loading="lazy"></div>
+        <figcaption><b><span lang="de">3 · Farbkalibrierung (PCC)</span><span lang="en">3 · Colour calibration (PCC)</span></b> · <span lang="de">Unkalibriert ist alles grün. PCC misst 671 Sterne, vergleicht sie mit dem Katalog und setzt Rot und Blau.</span><span lang="en">Uncalibrated, everything is green. PCC measures 671 stars, compares them with the catalogue and sets red and blue.</span></figcaption></figure>
+      <figure><div class="tabs gtabs" role="tablist"><button aria-selected="true" data-src="img/m31-hms-linear.jpg"><span lang="de">linear</span><span lang="en">linear</span></button><button aria-selected="false" data-src="img/m31-hms.jpg"><span lang="de">gestreckt</span><span lang="en">stretched</span></button></div>
+        <div class="fig__body"><img src="img/m31-hms-linear.jpg" alt="M31" loading="lazy"></div>
+        <figcaption><b><span lang="de">4 · HyperMetric Stretch</span><span lang="en">4 · HyperMetric Stretch</span></b> · <span lang="de">Linear wirkt das Bild fast schwarz; nach dem Stretch liegt der Himmel bei 0,12, Kern und Sterne brennen nicht aus.</span><span lang="en">Linear, the picture looks almost black; after the stretch the sky sits at 0.12, core and stars do not burn out.</span></figcaption></figure>
     </div>
   </section>
 

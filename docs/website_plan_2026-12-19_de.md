@@ -6,7 +6,8 @@ Bildern, Zahlen und, wo sich etwas bewegt, einer Animation aus den echten Daten.
 19. Dezember der M42-Lauf `m42_web/20261219_205317_bea87a5c` (610 × 10 s, DWARF II, Sony IMX415, Dark-Master, Sensormuster
 an; BGE erzwungen, HMS 0,16, im Editor bearbeitet); M31 (`m31_sp/20261219_172734_32687d69`) und IC 434
 (`ic434_sp/20261219_202532_ec3195c2`) stehen als weitere Beispiele am Ende (Wunsch des Eigentümers: „m42 als beispiel,
-m31 und ic434 als zusatz“).
+m31 und ic434 als zusatz“). Darunter „M31 im Schnelldurchlauf“: Rohbild, wachsender Stapel, PCC und HMS mit den Bildern
+der ersten Fassung der Seite (`img/m31-*.jpg`, aus Commit 8db6b4ff), Wunsch vom 20. Dezember.
 
 Seite: `website/www/index.html`, online auf `tile-compile.eibrain.org` (`website/deploy/publish.sh`). Bilder und Daten
 erzeugen lesend aus den Läufen:

@@ -75,6 +75,7 @@ extra:
 
 nav:
   - Home: index.md
+  - Website: https://tile-compile.eibrain.org/
   - Start Here:
     - Quick Start (EN): getting_started/quickstart.md
     - Schnellstart (DE): getting_started/quickstart_de.md

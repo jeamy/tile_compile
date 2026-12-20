@@ -6,6 +6,8 @@ Es gibt genau eine Methode. AQMH und Classic Tile-Compile wurden entfernt; ein `
 
 > **Hinweis:** Dies ist experimentelle Software, die primär für die Verarbeitung von Bildern von Smart-Teleskopen entwickelt wurde (z.B. DWARF, Seestar, ZWO SeeStar, usw.). Obwohl sie für die allgemeine astronomische Bildverarbeitung konzipiert ist, wurde sie für die spezifischen Eigenschaften und Herausforderungen von Smart-Teleskop-Daten optimiert.
 
+**Website:** [tile-compile.eibrain.org](https://tile-compile.eibrain.org/?lang=de) zeigt jede Phase der Pipeline an einem echten M42-Lauf, mit Animationen aus den Daten des Laufs, der GUI, kurzen Filmen und zehn Rohbildern zum Ausprobieren (Deutsch und Englisch).
+
 ## Schnellstart
 
 ### GUI3
