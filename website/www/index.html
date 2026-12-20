@@ -751,11 +751,13 @@ regDraw();
     }
     draw(last); }
   function reset() { acc.fill(0); frame = 0; site = 0; cur = prep(0); }
+  // the still picture before and after playing: all 24 frames dropped, so the grid is never shown empty
+  function fillAll() { reset(); for (let k = 0; k < D.frames.length; k++) { cur = prep(k); cur.out.forEach(splat); } frame = D.frames.length - 1; site = cur.out.length; $('#drizPlay').textContent = '↺'; }
   $('#drizPlay').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('#drizPlay').textContent = '▶'; return; }
     if ($('#drizPlay').textContent === '↺') reset();
     $('#drizPlay').textContent = '❚❚'; timer = setInterval(tick, 30); };
-  $('#drizPf').oninput = e => { $('#drizOut').textContent = (+e.target.value).toFixed(2); reset(); draw(); };
-  window.drizDraw = draw; draw();
+  $('#drizPf').oninput = e => { $('#drizOut').textContent = (+e.target.value).toFixed(2); if (timer) { clearInterval(timer); timer = null; } fillAll(); draw(); };
+  window.drizDraw = draw; fillAll(); draw();
 })();
 
 // gallery: picture or annotated preview
@@ -771,7 +773,7 @@ for (const c of document.querySelectorAll('.cmp')) { const a = c.querySelector('
 function drawHist() { const H = M.stretch_hist, svg = $('#histChart'), W = 800, h = 150, p = { l: 44, r: 20, t: 10, b: 24 }, n = H.linear.length, bw = (W - p.l - p.r) / n;
   let o = '';
   for (const [k, c] of [['linear', 'var(--color-c)'], ['hms', 'var(--color-a)']]) H[k].forEach((v, i) => { const y = Math.sqrt(v) * (h - p.t - p.b); o += `<rect x="${p.l + i * bw}" y="${h - p.b - y}" width="${bw - 1}" height="${y}" fill="${c}" opacity="${k === 'linear' ? .9 : .55}"/>`; });
-  for (const t of [0, .12, .5, 1]) o += `<text x="${p.l + t * (W - p.l - p.r)}" y="${h - 6}" text-anchor="middle">${t}</text>`;
+  for (const t of [0, M.hms_curve.target_bg, .5, 1]) o += `<text x="${p.l + t * (W - p.l - p.r)}" y="${h - 6}" text-anchor="middle">${t}</text>`;
   o += `<text x="4" y="20" style="fill:var(--color-c)">linear</text><text x="4" y="34" style="fill:var(--color-a)">HMS</text>`;
   svg.innerHTML = o; }
 drawHist();
