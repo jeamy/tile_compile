@@ -1,5 +1,17 @@
 # Release Notes
 
+## v0.6.0 (2026-12-20)
+
+**Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, GUI texts for every parameter:**
+
+- New `calibration.sensor_pattern` (off by default): measures the fixed sensor pattern from the session's own lights and subtracts it before registration, against walking noise; `min_gain` 5 skips sessions where it would not pay off.
+- An OSC run no longer aborts when HMS is on but PCC or astrometry is off or fails: `hypermetric_stretch.require_successful_pcc` decides whether HMS is skipped or stretches the uncalibrated colours.
+- `stacking.per_frame_cosmetic_correction` now also acts in the main run (hot pixels of every frame, before normalization), and `linearity.min_overall_linearity` warns when too few frames are linear.
+- Configuration checked against the code: stricter validation (`bayer_pattern`, ranges), darks fall back to the dark master, OSC with GBRG and no colour hint runs as OSC, the CLI's schema is embedded at build time. Breaking: `registration.max_blind_chain_depth`, `registration.blind_chain_strong_anchor_cc`, `pcc.apply_attenuation` and `hypermetric_stretch.color_strategy` had no effect and are removed (migrated with a warning).
+- GUI: label, tooltip and explanation for every parameter in German and English, a run monitor that follows the backend status, and live editor presets (bilateral, SCNR) without a model.
+- Resume of a run started from the CLI works from HMS, PCC and BGE; launchers ask for Node.js >= 22.19 for the PI sidecar; `--version` reports the release version.
+- Website [tile-compile.eibrain.org](https://tile-compile.eibrain.org/) with every phase on a real M42 run, and documentation brought in line with the code (commands, CLI options, example configs, luma denoise defaults).
+
 ## v0.5.4 (2026-12-18)
 
 **Annotated preview with verified stars, PCC highlight protection for single-channel plateaus:**

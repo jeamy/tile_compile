@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(tile_compile VERSION 0.5.4 LANGUAGES CXX)
+project(tile_compile VERSION 0.6.0 LANGUAGES CXX)
 
 include(CheckIncludeFileCXX)
 

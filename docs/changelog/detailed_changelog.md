@@ -1,13 +1,15 @@
 ## Changelog
 
-### (unreleased)
+### (2026-12-20)
+
+**v0.6.0 — Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, per-frame cosmetics in the main run, GUI texts for every parameter, website and docs:**
 
 **Resume of a CLI-started run, website and docs (2026-12-19/20):**
 
 - **Resume after a CLI start:** a run started outside the GUI has no `run_start` config revision; the GUI saves the original as `resume_previous_config` before writing the resume config, so an HMS/PCC/BGE resume failed with `FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH`. The runner now also accepts a recorded revision whose sha256 equals the run provenance.
 - **Website** [tile-compile.eibrain.org](https://tile-compile.eibrain.org/): every phase on a real M42 run, the GUI, films and 30 raw frames to try; linked from the READMEs and these docs.
 - **Node.js check of the launchers** (`start_backend.sh/.bat`, `packaging/gui3/start_gui3.sh/.ps1`) asks for >= 22.19, as `agent_service/package.json` does (it checked >= 20; an older Node then failed inside the sidecar).
-- **Version:** the CMake projects (runner, CLI, web backend) say 0.5.4 instead of 1.0.0, so `--version` matches the releases.
+- **Version:** the CMake projects (runner, CLI, web backend) carry the release version (0.6.0) instead of 1.0.0, so `--version` matches the releases.
 - **Docs brought in line with the code:** runner subcommands `reconstruct` / `resume-reconstruction` in the quick start and installation, the short CLI reference rewritten, `migrate-config`, `scan-metrics`, `--version` and the `pcc-run` options in the CLI reference, the GUI guide's parameter categories and phase order, the example config lists, Node.js >= 22.19 for the AI sidecar, a luma denoise section with its defaults in the configuration reference, the Raw Stack pages in the navigation.
 
 **PCC/HMS without abort, dead keys removed, linearity threshold and per-frame cosmetics in the main run (2026-12-19):**
@@ -17,6 +19,12 @@
 - **`linearity.min_overall_linearity`** is evaluated: when the sampled share of linear frames (`overall_linearity`) is below it, the run warns (no abort; flagged frames are still rejected one by one) and writes `below_min_overall_linearity` to the linearity artifact.
 - **`stacking.per_frame_cosmetic_correction`** (and `_sigma`) now also acts in the main run: a sigma-based hot-pixel correction of every frame in NORMALIZATION, after the static defect map and before normalization (CFA-aware for OSC), so it reaches the normalized-frame cache. It is part of the sampling plan's defect identity; a resume with a changed value (or a changed sigma while it is on) is refused with `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION`.
 - **`bge.autobge.*` range checks** run for every `bge.method`, not only for `autobge`/`auto`; an out-of-range value fails when it is written.
+
+**GUI and live editor (2026-12-19):**
+
+- **Texts for every parameter:** all 323 schema parameters have a label, tooltip and explain text in German and English (380 keys added); every existing text was checked against the code and 726 were corrected (stated defaults, the old registration cascade, switches without effect).
+- **Run monitor status:** the monitor follows the backend status; a resume ends on `run_end`, a stale browser state can no longer pin a run at "running", and runs outside the runs folder report their directory and status.
+- **Live editor:** structured preset commands without a model, edge-preserving bilateral filter, SCNR (green removal), message keys for backend summaries, a banner for an expired session, localized strings.
 
 **Sensor pattern from the lights (walking noise):**
 
