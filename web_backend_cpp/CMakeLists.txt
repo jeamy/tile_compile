@@ -203,6 +203,7 @@ set(BACKEND_SOURCES
     src/services/ki/ki_verbrauch.cpp
     src/services/ki/ki_anbieter.cpp
     src/services/ki/ki_gespraech.cpp
+    src/services/ki/ki_bezug.cpp
     src/services/ki/ki_ereignis_speicher.cpp
     src/services/werkzeuge/werkzeug_register.cpp
     src/services/werkzeuge/lesewerkzeuge.cpp
@@ -423,6 +424,7 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_werkzeuge_lesen tests/test_werkzeuge_lesen.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_gespraech tests/test_ki_gespraech.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_keys tests/test_ki_keys.cpp)
+    add_backend_cpp_test(web_backend_cpp_ki_bezug tests/test_ki_bezug.cpp)
     if(UNIX)
         add_test(NAME web_backend_cpp_docker_start_ki
                  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/test_docker_start_ki.sh)

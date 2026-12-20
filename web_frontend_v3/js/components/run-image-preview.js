@@ -149,6 +149,7 @@ export async function loadRunImagePreview(runId, runDir = "", artifactsPayload =
     body.appendChild(pathRow);
     body.appendChild(el("img", {
       src,
+      ...(runId && path ? { "data-bezug": `artefakt:${runId}:${path}` } : {}),
       alt: t("ui.title.latest_image_preview", "Letztes Bild"),
       style: {
         width: "100%",

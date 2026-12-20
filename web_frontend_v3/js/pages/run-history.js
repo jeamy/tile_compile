@@ -126,6 +126,7 @@ function runItem(run) {
   const item = el("div", {
     class: "tc-run-item",
     "data-run-id": runId,
+    ...(runId ? { "data-bezug": `lauf:${runId}` } : {}),
     onclick: () => selectRun(runId, run.path || run.run_dir || ""),
   },
     el("span", { class: "tc-badge" }, methodLabel(run.method)),
@@ -191,7 +192,7 @@ async function selectRun(runId, runDirHint = "") {
       const artList = el("div", { class: "tc-flex-col tc-gap-1" });
       for (const art of items) {
         const name = art.name || art.path || art.filename || String(art);
-        artList.appendChild(el("div", { class: "tc-text-sm tc-mono" },
+        artList.appendChild(el("div", { class: "tc-text-sm tc-mono", "data-bezug": `artefakt:${runId}:${art.path || name}` },
           el("a", {
             href: "#",
             onclick: (e) => { e.preventDefault(); viewArtifact(runId, art.path || name, status?.run_dir); },

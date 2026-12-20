@@ -418,12 +418,13 @@ inline json ki_put(const BackendHarness& h, const std::string& pfad, const json&
 }
 
 /// Stellt eine Frage auf einer neuen Verbindung und liefert alles bis `fertig`.
-inline std::vector<json> frage(const BackendHarness& h, const std::string& text, const std::string& gespraech_id = "") {
+inline std::vector<json> frage(const BackendHarness& h, const std::string& text, const std::string& gespraech_id = "",
+                               const std::string& bezug_id = "") {
     WsClient ws(h.port());
     if (!ws.offen()) throw TestFailure("/ws/ki refused: " + ws.status_zeile());
     const auto bereit = ws.lies();
     if (!bereit || bereit->value("typ", std::string()) != "bereit") throw TestFailure("no `bereit` from /ws/ki");
-    ws.sende({{"typ", "frage"}, {"text", text}, {"gespraech_id", gespraech_id}});
+    ws.sende({{"typ", "frage"}, {"text", text}, {"gespraech_id", gespraech_id}, {"bezug_id", bezug_id}});
     return ws.bis_fertig();
 }
 

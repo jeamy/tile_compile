@@ -497,7 +497,7 @@ function editableParamRow(path, value, fieldSchema) {
     onclick: () => showExplainForPath(path, fieldSchema),
   }, path);
 
-  return el("div", { class: "tc-grid-2" },
+  return el("div", { class: "tc-grid-2", "data-bezug": `config:${path}` },
     label,
     control,
   );

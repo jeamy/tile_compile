@@ -19,6 +19,7 @@ struct KiFrage {
     std::string text;
     std::string bereich = "allgemein";
     std::string sprache = "de";
+    std::string bezug_id;       // "" = ohne Bezug (Vertrag Abschnitt 7)
 };
 
 /// Nachricht `bereit` fuer eine neue Verbindung.
@@ -38,5 +39,14 @@ std::string systemregeln(const std::string& modus, const std::string& sprache);
 
 /// Laedt ein gespeichertes Gespraech; null, wenn es fehlt oder die Kennung ungueltig ist.
 nlohmann::json lade_gespraech(const std::shared_ptr<AppState>& state, const std::string& gespraech_id);
+
+/// Liste der gespeicherten Gespraeche, neueste zuerst: `{items: [{gespraech_id, titel, geaendert,
+/// bereich}], weiter}`. `suche` trifft Titel und Texte, ohne Gross-/Kleinschreibung.
+nlohmann::json liste_gespraeche(const std::shared_ptr<AppState>& state, const std::string& suche,
+                                std::size_t ab, std::size_t anzahl);
+
+/// Loescht ein Gespraech mit seinen Bildern. "" = geloescht, sonst der Fehlercode
+/// (GESPRAECH_UNBEKANNT, GESPRAECH_BESCHAEFTIGT).
+std::string loesche_gespraech(const std::shared_ptr<AppState>& state, const std::string& gespraech_id);
 
 }  // namespace tile_compile::ki

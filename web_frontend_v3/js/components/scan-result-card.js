@@ -3,6 +3,13 @@
 import { el, statItem } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 
+/** A scan value the point-and-click tool can take (`scan:<field of /api/scan/latest>`). */
+function kachel(feld, label, value) {
+  const node = statItem(label, value);
+  node.setAttribute("data-bezug", `scan:${feld}`);
+  return node;
+}
+
 export function createScanResultCard(result) {
   if (!result) {
     return el("div", { class: "tc-card" },
@@ -14,12 +21,12 @@ export function createScanResultCard(result) {
   const card = el("div", { class: "tc-card" },
     el("div", { class: "tc-card-title" }, t("ui.title.scan_results", "Scan-Ergebnis")),
     el("div", { class: "tc-grid-2" },
-      statItem(t("ui.label.frame_count", "Frames"), result.frames_detected ?? result.frame_count ?? result.total ?? 0),
-      statItem(t("ui.label.color_mode", "Farbmodus"), result.color_mode || result.colour_mode || "\u2014"),
-      statItem(t("ui.label.bayer_pattern", "Bayer"), result.bayer_pattern || "\u2014"),
-      statItem(t("ui.label.dimensions", "Dimension"), result.image_width && result.image_height ? `${result.image_width}\u00d7${result.image_height}` : (result.dimensions || result.size || "\u2014")),
-      statItem(t("ui.label.bit_depth", "Bittiefe"), result.bit_depth || "\u2014"),
-      statItem(t("ui.label.filter", "Filter"), result.filter || "\u2014"),
+      kachel("frames_detected", t("ui.label.frame_count", "Frames"), result.frames_detected ?? result.frame_count ?? result.total ?? 0),
+      kachel("color_mode", t("ui.label.color_mode", "Farbmodus"), result.color_mode || result.colour_mode || "\u2014"),
+      kachel("bayer_pattern", t("ui.label.bayer_pattern", "Bayer"), result.bayer_pattern || "\u2014"),
+      kachel("image_width", t("ui.label.dimensions", "Dimension"), result.image_width && result.image_height ? `${result.image_width}\u00d7${result.image_height}` : (result.dimensions || result.size || "\u2014")),
+      kachel("bit_depth", t("ui.label.bit_depth", "Bittiefe"), result.bit_depth || "\u2014"),
+      kachel("filter", t("ui.label.filter", "Filter"), result.filter || "\u2014"),
     ),
   );
 

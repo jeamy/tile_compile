@@ -2,6 +2,7 @@
 
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
+import { getRunState } from "../state/run-state.js";
 
 // Single-method CFA forward-drizzle + multiband pipeline (`runner reconstruct`,
 // the only pipeline). Exact event order emitted by runner_pipeline.cpp:
@@ -190,9 +191,11 @@ function createPhaseItem(name, state, pct = 0, label = name) {
   const pctLabel = pct > 0 ? `${Math.round(pct)}%` : "";
   const barWidth = Math.min(100, Math.round(pct || 0));
   const resumable = isResumePhase(name);
+  const runId = getRunState().currentRunId;
   const item = el("div", {
     class: `tc-phase-item ${state}${resumable ? " tc-phase-clickable" : ""}`,
     "data-phase": name,
+    ...(runId ? { "data-bezug": `phase:${runId}:${name}` } : {}),
     ...(resumable ? { onclick: () => onPhaseClick(name) } : {}),
   },
     el("span", { class: "tc-phase-dot" }),

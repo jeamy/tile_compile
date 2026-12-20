@@ -86,7 +86,8 @@ int laeufe(char** argv) {
                      "settings route refuses a foreign origin");
         expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Host: example.com"}).status_code, 400L,
                      "settings route refuses a foreign host");
-        expect_equal(harness.get("/api/ki/gespraeche").status_code, 404L, "later KI routes do not exist yet");
+        expect_equal(harness.get("/api/ki/gespraeche").status_code, 200L, "the conversation list answers");
+        expect_equal(harness.get("/api/ki/karten").status_code, 404L, "later KI routes do not exist yet");
         harness.stop();
     }
     // Token gesetzt.

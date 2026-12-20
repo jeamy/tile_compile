@@ -1,12 +1,14 @@
 #include "routes/ki_routes.hpp"
 
 #include "routes/route_utils.hpp"
+#include "services/ki/ki_bezug.hpp"
 #include "services/ki/ki_einstellungen.hpp"
 #include "services/ki/ki_gespraech.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <iostream>
 #include <mutex>
@@ -71,9 +73,18 @@ std::shared_ptr<KiWsContext> ki_ctx(crow::websocket::connection& conn) {
     return holder ? *holder : nullptr;
 }
 
+/// HTTP-Status zu einem Fehlercode des Bezugs.
+int bezug_status(const std::string& code) {
+    if (code == "INVALID_ARGUMENTS") return 400;
+    if (code == "BEZUG_VERALTET") return 409;
+    if (code == "BEZUG_ABGELAUFEN") return 410;
+    if (code == "INTERNAL") return 500;
+    return 404;
+}
+
 }  // namespace
 
-crow::response ki_api(const std::shared_ptr<AppState>& state, const tile_compile::ki::GrenzKonfig& grenze,
+crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, const tile_compile::ki::GrenzKonfig& grenze,
                       const crow::request& req, const std::string& pfad) {
     namespace ki = tile_compile::ki;
     const bool get = req.method == crow::HTTPMethod::Get;
@@ -136,6 +147,62 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, const tile_compile
         return json_resp(verbrauch.uebersicht(ki::lade_einstellungen(), monat));
     }
 
+    if (pfad == "gespraeche") {
+        if (!get) return methode_falsch("GET");
+        std::size_t ab = 0, anzahl = 50;
+        try { if (req.url_params.get("ab")) ab = static_cast<std::size_t>(std::stoul(req.url_params.get("ab"))); } catch (...) {}
+        try { if (req.url_params.get("anzahl")) anzahl = static_cast<std::size_t>(std::stoul(req.url_params.get("anzahl"))); } catch (...) {}
+        anzahl = std::min<std::size_t>(std::max<std::size_t>(anzahl, 1), 200);
+        return json_resp(ki::liste_gespraeche(state, req.url_params.get("suche") ? req.url_params.get("suche") : "", ab, anzahl));
+    }
+
+    if (pfad.rfind("gespraeche/", 0) == 0) {
+        const std::string id = pfad.substr(11);
+        if (get) {
+            const json gespraech = ki::lade_gespraech(state, id);
+            if (gespraech.is_null()) return fehler(404, "GESPRAECH_UNBEKANNT", "Dieses Gespräch gibt es nicht.");
+            return json_resp(gespraech);
+        }
+        if (!del) return methode_falsch("GET, DELETE");
+        const std::string code = ki::loesche_gespraech(state, id);
+        if (code == "GESPRAECH_BESCHAEFTIGT") return fehler(409, code, "Dieses Gespräch antwortet gerade.");
+        if (!code.empty()) return fehler(404, code, "Dieses Gespräch gibt es nicht.");
+        return crow::response(204);
+    }
+
+    if (pfad == "bezug") {
+        if (!post) return methode_falsch("POST");
+        // Der Bezug braucht kein Modell, aber er gehoert zur KI: Im Modus `aus` gibt es ihn nicht.
+        if (ki::aktueller_modus() == ki::KiModus::aus) return fehler(409, "KI_AUS", "Die KI ist ausgeschaltet.");
+        const json eingabe = json::parse(req.body, nullptr, false);
+        if (!eingabe.is_object() || !eingabe.contains("form") || !eingabe["form"].is_string())
+            return fehler(400, "INVALID_ARGUMENTS", "Erwartet wird {\"form\": \"<art>:<ziel>\"}.");
+        auto text = [&](const char* feld) {
+            return eingabe.contains(feld) && eingabe[feld].is_string() ? eingabe[feld].get<std::string>() : std::string();
+        };
+        try {
+            const auto ergebnis = ki::lege_bezug_an(state, app, text("gespraech_id"), text("form"),
+                                                    eingabe.contains("entwurf") ? eingabe["entwurf"] : json(nullptr), text("auswahl"));
+            if (!ergebnis.ok()) return fehler(bezug_status(ergebnis.code), ergebnis.code, ergebnis.meldung);
+            return json_resp(ergebnis.daten);
+        } catch (const std::exception& e) {
+            std::cerr << "[ki] Bezug fehlgeschlagen: " << ki::entferne_keys(e.what()) << std::endl;
+            return fehler(500, "INTERNAL", "Der Bezug lässt sich nicht auflösen.");
+        }
+    }
+
+    if (pfad.rfind("bezug/", 0) == 0) {
+        const std::string rest = pfad.substr(6);
+        const std::string ende = "/freigabe";
+        if (rest.size() <= ende.size() || rest.compare(rest.size() - ende.size(), ende.size(), ende) != 0)
+            return fehler(404, "NOT_FOUND", "Not Found");
+        if (!post) return methode_falsch("POST");
+        if (ki::aktueller_modus() == ki::KiModus::aus) return fehler(409, "KI_AUS", "Die KI ist ausgeschaltet.");
+        const auto ergebnis = ki::gib_bezug_frei(state, rest.substr(0, rest.size() - ende.size()));
+        if (!ergebnis.ok()) return fehler(bezug_status(ergebnis.code), ergebnis.code, ergebnis.meldung);
+        return json_resp(ergebnis.daten);
+    }
+
     return fehler(404, "NOT_FOUND", "Not Found");
 }
 
@@ -182,6 +249,7 @@ void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_co
         };
         frage.gespraech_id = text("gespraech_id");
         frage.text = text("text");
+        frage.bezug_id = text("bezug_id");
         if (!text("bereich").empty()) frage.bereich = text("bereich");
         if (text("sprache") == "en") frage.sprache = "en";
         ctx->abbruch.store(false);

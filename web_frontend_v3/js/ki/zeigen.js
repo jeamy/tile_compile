@@ -1,0 +1,248 @@
+// js/ki/zeigen.js – „KI an einer Stelle fragen“ (Plan 5.6): Werkzeug an, auf eine Stelle mit
+// `data-bezug` zeigen, klicken. Der Klick wird abgefangen; das Backend loest den Bezug auf.
+
+import { api } from "../api/client.js";
+import { el } from "../utils/dom.js";
+import { t } from "../i18n/i18n.js";
+import { getConfigState } from "../state/config-state.js";
+import { oeffneChat } from "./chat.js";
+import { bezugArt, bezugChip, neueAntwort, stelleFrage, zeigePerson } from "./strom.js";
+
+const MAX_AUSWAHL = 4000;
+const FREI = "[data-zeigen-frei]";   // bleibt bedienbar, waehrend das Werkzeug an ist
+
+let an = false;
+let leiste = null;
+let rahmen = null;
+let lokal = null;       // das offene lokale Fenster
+let eingerichtet = false;
+
+function schnellfragen(art) {
+  return {
+    config: [t("ui.ki.point.q.config1", "Was bewirkt das?"), t("ui.ki.point.q.config2", "Welcher Wert passt zu meinen Daten?")],
+    lauf: [t("ui.ki.point.q.run1", "Wie ist der Stand?"), t("ui.ki.point.q.run2", "Was ist schiefgegangen?")],
+    phase: [t("ui.ki.point.q.phase1", "Was macht diese Phase?"), t("ui.ki.point.q.phase2", "Warum ist das so?")],
+    log: [t("ui.ki.point.q.log1", "Was bedeutet diese Zeile?"), t("ui.ki.point.q.log2", "Ist das ein Problem?")],
+    artefakt: [t("ui.ki.point.q.artifact1", "Was ist das für eine Datei?"), t("ui.ki.point.q.artifact2", "Was sagt sie über den Lauf?")],
+    scan: [t("ui.ki.point.q.scan1", "Was bedeutet diese Kennzahl?"), t("ui.ki.point.q.scan2", "Ist dieser Wert gut?")],
+  }[art] || [t("ui.ki.point.q.any", "Was ist das?")];
+}
+
+/** Der ungespeicherte Wert eines Parameters aus dem Formular; undefined, wenn es keinen gibt. */
+function entwurfVon(form) {
+  if (bezugArt(form) !== "config") return undefined;
+  let knoten = getConfigState()?.draft;
+  for (const teil of form.slice("config:".length).split(".")) {
+    if (knoten === null || typeof knoten !== "object") return undefined;
+    knoten = knoten[teil];
+  }
+  return knoten === null || ["string", "number", "boolean"].includes(typeof knoten) ? knoten : undefined;
+}
+
+/** Markierter Text in der Stelle, sonst bei einer Logzeile ihr Text. */
+function auswahlVon(ziel, form) {
+  const sel = window.getSelection?.();
+  if (sel && !sel.isCollapsed && sel.rangeCount && sel.containsNode(ziel, true)) {
+    return sel.toString().slice(0, MAX_AUSWAHL);
+  }
+  if (bezugArt(form) === "log") return (ziel.querySelector(".tc-log-msg") || ziel).textContent.slice(0, MAX_AUSWAHL);
+  return "";
+}
+
+function setzeRahmen(ziel) {
+  if (!ziel) { rahmen.hidden = true; return; }
+  const r = ziel.getBoundingClientRect();
+  Object.assign(rahmen.style, { left: `${r.left - 3}px`, top: `${r.top - 3}px`, width: `${r.width + 6}px`, height: `${r.height + 6}px` });
+  rahmen.hidden = false;
+}
+
+function schliesseLokal() {
+  lokal?.laufend?.abbrechen();
+  lokal?.el.remove();
+  lokal = null;
+}
+
+/** Das kleine Fenster an der Stelle: Chip, Schnellfragen, Eingabe, Antwort. */
+async function oeffneLokal(ziel, form) {
+  schliesseLokal();
+  const stelle = ziel.getBoundingClientRect();
+  const verlauf = el("div", { class: "tc-ki-verlauf tc-ki-lokal-verlauf" });
+  const fragen = el("div", { class: "tc-ki-lokal-fragen" });
+  const eingabe = el("textarea", {
+    class: "tc-input tc-ki-eingabe", rows: "2", disabled: true,
+    placeholder: t("ui.ki.point.placeholder", "Frage zu dieser Stelle"),
+    "aria-label": t("ui.ki.point.placeholder", "Frage zu dieser Stelle"),
+  });
+  const freigabe = el("div", { class: "tc-text-sm tc-ki-lokal-freigabe", role: "status" });
+  const fenster = el("div", { class: "tc-ki-lokal", role: "dialog", "aria-label": t("ui.ki.point.title", "KI zu dieser Stelle") },
+    el("div", { class: "tc-flex tc-justify-between tc-items-center tc-gap-2" },
+      bezugChip(form),
+      el("button", {
+        class: "tc-btn tc-btn-sm", type: "button", "data-lokal-zu": "",
+        title: t("ui.ki.chat.close", "Schließen"), "aria-label": t("ui.ki.chat.close", "Schließen"),
+        onclick: schliesseLokal,
+      }, "×"),
+    ),
+    fragen, verlauf, eingabe, freigabe,
+  );
+  document.body.appendChild(fenster);
+  // Dort, wo mehr Platz ist: unter der Stelle oder ueber ihr. Das Fenster waechst mit der Antwort,
+  // bleibt aber im Bild; der Verlauf darin rollt.
+  const links = Math.max(8, Math.min(stelle.left, window.innerWidth - fenster.offsetWidth - 8));
+  const platzUnten = window.innerHeight - stelle.bottom - 16;
+  const platzOben = stelle.top - 16;
+  fenster.style.left = `${links}px`;
+  if (platzUnten >= 360 || platzUnten >= platzOben) {
+    fenster.style.top = `${stelle.bottom + 8}px`;
+    fenster.style.maxHeight = `${Math.max(200, Math.min(560, platzUnten))}px`;
+  } else {
+    fenster.style.bottom = `${window.innerHeight - stelle.top + 8}px`;
+    fenster.style.maxHeight = `${Math.max(200, Math.min(560, platzOben))}px`;
+  }
+
+  const zustand = { el: fenster, laufend: null, gespraechId: "", bezugId: "", gefragt: false };
+  lokal = zustand;
+
+  let angelegt;
+  try {
+    const rumpf = { form };
+    const entwurf = entwurfVon(form);
+    if (entwurf !== undefined) rumpf.entwurf = entwurf;
+    const auswahl = auswahlVon(ziel, form);
+    if (auswahl) rumpf.auswahl = auswahl;
+    angelegt = await api.post("/api/ki/bezug", rumpf);
+  } catch (e) {
+    if (lokal !== zustand) return;
+    verlauf.appendChild(el("div", { class: "tc-ki-fehler", role: "alert" },
+      e.status === 409 ? t("ui.ki.chat.off", "Die KI ist ausgeschaltet.") : (e.message || String(e))));
+    return;
+  }
+  if (lokal !== zustand) return;   // inzwischen geschlossen
+  zustand.gespraechId = angelegt.gespraech_id;
+  zustand.bezugId = angelegt.bezug_id;
+  fenster.dataset.bezugId = angelegt.bezug_id;
+
+  const frage = (text) => {
+    if (!text || zustand.laufend) return;
+    // Der Bezug steht in der ersten Nachricht; danach kennt ihn das Gespraech.
+    zeigePerson(verlauf, text, zustand.gefragt ? "" : form);
+    const antwort = neueAntwort(verlauf);
+    zustand.laufend = stelleFrage({
+      text, gespraechId: zustand.gespraechId, bezugId: zustand.gefragt ? "" : zustand.bezugId, antwort,
+      onGespraech: (id) => { zustand.gespraechId = id; },
+      onFertig: () => { zustand.laufend = null; },
+    });
+    zustand.gefragt = true;
+    eingabe.value = "";
+  };
+  for (const text of schnellfragen(bezugArt(form))) {
+    fragen.appendChild(el("button", { class: "tc-btn tc-btn-sm", type: "button", "data-schnellfrage": "", onclick: () => frage(text) }, text));
+  }
+  eingabe.disabled = false;
+  eingabe.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); frage(eingabe.value.trim()); }
+  });
+  fenster.appendChild(el("div", { class: "tc-flex tc-gap-2 tc-mt-2 tc-ki-lokal-knoepfe" },
+    el("button", {
+      class: "tc-btn tc-btn-sm tc-btn-primary", type: "button", "data-lokal-chat": "",
+      onclick: () => {
+        // Das Gespraech geht ins globale Fenster; ohne gestellte Frage wartet dort der Bezug als Chip.
+        const uebergabe = { gespraechId: zustand.gespraechId, bezug: zustand.gefragt ? null : { bezug_id: zustand.bezugId, form } };
+        lokal = null;
+        fenster.remove();
+        oeffneChat(uebergabe);
+      },
+    }, t("ui.ki.point.to_chat", "Im Chat fortsetzen")),
+    el("button", {
+      class: "tc-btn tc-btn-sm", type: "button", "data-lokal-freigabe": "",
+      title: t("ui.ki.point.share_title", "Ein MCP-Client darf diese Stelle 15 Minuten lang mit tc_kontext lesen."),
+      onclick: async () => {
+        try {
+          const r = await api.post(`/api/ki/bezug/${encodeURIComponent(zustand.bezugId)}/freigabe`, {});
+          const bis = new Date(r.laeuft_ab);
+          freigabe.replaceChildren(
+            t("ui.ki.point.shared", "Für MCP freigegeben bis {time}. Kennung:", { time: bis.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }),
+            " ", el("code", { class: "tc-mono", "data-freigabe-id": "" }, r.bezug_id),
+          );
+        } catch (e) {
+          freigabe.textContent = e.message || String(e);
+        }
+      },
+    }, t("ui.ki.point.share", "Für MCP freigeben")),
+  ));
+  eingabe.focus();
+}
+
+function nimm(ziel) {
+  const form = ziel.getAttribute("data-bezug");
+  umschalteZeigen(false);
+  if (form) oeffneLokal(ziel, form);
+}
+
+/** Faengt Maus-Ereignisse ab, solange das Werkzeug an ist: kein Feld wird bearbeitet, kein Link geoeffnet. */
+function abfangen(e) {
+  if (!an) return;
+  if (e.target instanceof Element && e.target.closest(FREI)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type !== "click") return;
+  const ziel = e.target instanceof Element ? e.target.closest("[data-bezug]") : null;
+  if (ziel) nimm(ziel);
+}
+
+function einrichten() {
+  if (eingerichtet) return;
+  eingerichtet = true;
+  for (const typ of ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "contextmenu"]) {
+    document.addEventListener(typ, abfangen, true);
+  }
+  document.addEventListener("mousemove", (e) => {
+    if (!an) return;
+    setzeRahmen(e.target instanceof Element && !e.target.closest(FREI) ? e.target.closest("[data-bezug]") : null);
+  }, true);
+  document.addEventListener("scroll", () => { if (an) setzeRahmen(null); }, true);
+  document.addEventListener("keydown", (e) => {
+    // Alt+Z ueber die Taste, nicht das Zeichen: Am Mac ergibt ⌥Z ein anderes Zeichen.
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyZ") {
+      e.preventDefault();
+      umschalteZeigen();
+    } else if (e.key === "Escape" && an) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      umschalteZeigen(false);
+    } else if (e.key === "Escape" && lokal) {
+      schliesseLokal();
+    }
+  }, true);
+}
+
+/** Schaltet das Werkzeug; ohne Argument wechselt es. */
+export function umschalteZeigen(soll) {
+  einrichten();
+  const neu = soll === undefined ? !an : Boolean(soll);
+  if (neu === an) return;
+  an = neu;
+  document.body.classList.toggle("tc-zeigen-an", an);
+  document.getElementById("ki-zeigen-knopf")?.setAttribute("aria-pressed", an ? "true" : "false");
+  if (an) {
+    schliesseLokal();
+    rahmen = rahmen || document.body.appendChild(el("div", { class: "tc-zeigen-rahmen", hidden: true }));
+    leiste = document.body.appendChild(el("div", { class: "tc-zeigen-leiste", role: "status", "data-zeigen-frei": "" },
+      el("span", {}, t("ui.ki.point.hint", "Zeige auf eine Stelle und klicke: Parameter, Lauf, Phase, Logzeile, Artefakt oder Scan-Wert. Escape beendet.")),
+      el("button", { class: "tc-btn tc-btn-sm", type: "button", onclick: () => umschalteZeigen(false) }, t("ui.ki.point.end", "Beenden")),
+    ));
+  } else {
+    leiste?.remove();
+    leiste = null;
+    if (rahmen) rahmen.hidden = true;
+  }
+}
+
+export function zeigenAn() {
+  return an;
+}
+
+/** Richtet die Taste Alt+Z ein; main.js ruft das einmal beim Start. */
+export function initZeigen() {
+  einrichten();
+}

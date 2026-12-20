@@ -980,6 +980,39 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - Eine Prüfung im Browser übernimmt die Person mit ihrem eigenen Key, nach
     dem Neustart ihres Backends. Der Agent startet dafür kein Backend und
     keinen Lauf.
+- **Stand 2026-12-20:** umgesetzt bis auf die unten genannten Punkte, 41 von
+  42 Backend-Tests grün (rot ist weiter nur `run_start_naming`, siehe M1).
+  - Backend: `services/ki/ki_bezug.*` (anlegen, auflösen je Art, veraltet,
+    Freigabe für MCP), `tc_kontext`, `frage` mit `bezug_id`, lokale Antworten
+    mit dem Bezug und festen Hinweisen zu Stichworten, die Routen
+    `/api/ki/gespraeche` und `/api/ki/bezug`. Test: `test_ki_bezug.cpp`.
+  - Oberfläche: `web_frontend_v3/js/ki/` mit `chat.js` (Chatfenster, Knopf
+    „KI“ in der Kopfzeile, Alt+K), `zeigen.js` (Werkzeug, Knopf „Zeigen“,
+    Alt+Z, Escape, lokales Fenster) und `strom.js` (Stream und Anzeige einer
+    Antwort). `data-bezug` an Parameterfeldern, Läufen, Phasen, Logzeilen,
+    Artefakten, dem Lauf-Bild und den Scan-Werten. Seitentest
+    `tests/ki-chat.browser.mjs` mit nachgebildetem `/ws/ki`.
+  - Anders als oben geplant:
+    - `assistant/dock.js` bleibt bis M5 neben dem neuen Chatfenster stehen;
+      es wird dort mit Jev und dem Run-Chat entfernt. Das Ereignis
+      `tc-assistant-context` setzt deshalb noch keinen Chip im neuen Fenster.
+    - Der Bezug `live:` und der Live-Editor-Freitext über die Schicht folgen
+      in M4: Beide brauchen `tc_live_editor` und den Zugriff der Schicht auf
+      die Live-Editor-Sitzungen.
+    - Die Oberfläche kennt keine Zeilennummern und keine `run_uid`. Eine
+      Logzeile wird über ihren Text gesucht, ein Lauf über seine Kennung
+      (Vertrag 7.1).
+    - Von den lokalen Regeln des Run-Chats sind die Stichwort-Hinweise
+      übernommen (Ursache und was zu prüfen ist), nicht die Parameter-
+      Vorschläge mit Aktionsplan: Vorschläge sind Karten und folgen in M4.
+    - Die Karte ist in der Oberfläche fertig und mit nachgebildeten Routen
+      geprüft; die Routen `/api/ki/karten/...` selbst folgen in M4.
+  - Der Seitentest fand zwei Fehler, die behoben sind: Versteckte Knöpfe
+    blieben sichtbar, und das lokale Fenster ragte bei einer Stelle weit
+    unten aus dem Bild.
+  - Nicht geprüft: ein Bezug `scan:` mit einem echten Scan (der Test prüft
+    nur den Fall ohne Scan), die Oberfläche gegen ein laufendes Backend, ein
+    echter Anbieter.
 
 ### M4: Schreibwerkzeuge, stdio-Brücke, Prompts
 

@@ -5,6 +5,7 @@
 // kuerzen, ein Bild verkleinern.
 
 #include "routes/route_utils.hpp"
+#include "services/ki/ki_bezug.hpp"
 #include "services/werkzeuge/werkzeug_register.hpp"
 
 #include <opencv2/imgcodecs.hpp>
@@ -189,10 +190,17 @@ WerkzeugErgebnis tc_status(const WerkzeugKontext& k, const json&) {
 // ---- tc_kontext --------------------------------------------------------------------------------
 
 WerkzeugErgebnis tc_kontext(const WerkzeugKontext& k, const json& eingabe) {
-    // Der Bezug entsteht in M3 (Point&Click). Bis dahin kennt das Backend keinen.
-    if (k.weg == "mcp" && eingabe.value("bezug_id", std::string()).empty())
-        return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: Feld 'bezug_id' fehlt");
-    return WerkzeugErgebnis::fehler("BEZUG_UNBEKANNT", "Zu dieser Kennung gibt es keinen freigegebenen Bezug.");
+    const std::string bezug_id = eingabe.value("bezug_id", std::string());
+    // Weg `mcp`: nur ein ausdruecklich freigegebener Bezug. Weg `ki`: nur der des eigenen Gespraechs.
+    if (k.weg == "mcp" && bezug_id.empty()) return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: Feld 'bezug_id' fehlt");
+    const auto bezug = k.weg == "mcp" ? tile_compile::ki::lies_freigegebenen_bezug(k.state, *k.app, bezug_id)
+                                      : tile_compile::ki::lies_bezug(k.state, *k.app, k.gespraech_id, bezug_id);
+    if (!bezug.ok()) return WerkzeugErgebnis::fehler(bezug.code, bezug.meldung);
+    WerkzeugErgebnis out;
+    out.ergebnis = bezug.daten;
+    // Die Kennung des Gespraechs geht nicht an einen fremden Client.
+    if (k.weg == "mcp") out.ergebnis.erase("gespraech_id");
+    return out;
 }
 
 // ---- tc_scan -----------------------------------------------------------------------------------

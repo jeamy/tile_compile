@@ -1,5 +1,6 @@
 #include "services/ki/ki_gespraech.hpp"
 
+#include "services/ki/ki_bezug.hpp"
 #include "services/ki/ki_ereignis_speicher.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
@@ -8,6 +9,7 @@
 #include "time_utils.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -40,9 +42,10 @@ std::set<std::string>& aktive() {
 /// Haelt einen Platz unter den gleichzeitigen Gespraechen, bis die Antwort fertig ist.
 class Platz {
 public:
-    explicit Platz(const std::string& id) : _id(id) {
+    /// `zaehlt` = false: nur die Kennung sperren (Loeschen), ohne die Grenze der Gespraeche.
+    explicit Platz(const std::string& id, bool zaehlt = true) : _id(id) {
         std::lock_guard<std::mutex> lock(aktive_mutex());
-        if (aktive().size() >= kMaxGespraeche || aktive().count(id)) return;
+        if ((zaehlt && aktive().size() >= kMaxGespraeche) || aktive().count(id)) return;
         aktive().insert(id);
         _belegt = true;
     }
@@ -128,6 +131,52 @@ struct RundenErgebnis {
     bool geliefert{false};  // ein `text` oder `werkzeug_aufruf` ging an die GUI
 };
 
+/// Feste Hinweise des Programms zu Stichworten einer Frage (aus dem frueheren Run-Chat). Sie
+/// stehen nur in lokalen Antworten; "" = kein Stichwort erkannt.
+std::string lokale_hinweise(const std::string& frage) {
+    std::string text = frage;
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    auto hat = [&](std::initializer_list<const char*> worte) {
+        for (const char* wort : worte)
+            if (text.find(wort) != std::string::npos) return true;
+        return false;
+    };
+    std::string out;
+    auto hinweis = [&](const char* titel, const char* ursache, const char* pruefen) {
+        out += std::string(out.empty() ? "" : "\n\n") + titel + "\nMögliche Ursache: " + ursache + "\nPrüfen: " + pruefen;
+    };
+    if (hat({"schwarzen kern", "schwarzer kern", "schwarze kerne", "schwarzes zentrum", "schwarze zentren", "dunkles zentrum",
+             "dunkle zentren", "black core", "black center", "black centre", "donut", "sternkern"}))
+        hinweis("Sterne mit dunklem Kern",
+                "zu starke kosmetische Korrektur, Sigma-Rejection, lokale Hintergrundbehandlung oder Stretch.",
+                "lineares Stack und gestrecktes Ergebnis vergleichen, dazu die Zwischenergebnisse vor und nach Korrektur und Rejection.");
+    if (hat({"beschnitten", "abgeschnitten", "cropped"}))
+        hinweis("Nebel oder Rand wirkt beschnitten",
+                "Zuschnitt auf die gemeinsame Abdeckung nach der Registrierung oder ein zu enges gültiges Fenster.",
+                "common_overlap und die Registrierungs-Artefakte, und ob das Ergebnis kleiner ist als die registrierten Frames.");
+    if (hat({"kaum sichtbar", "zu dunkel", "faint", "too dark"}))
+        hinweis("Nebel zu schwach",
+                "Hintergrundextraktion, Hintergrund-Normalisierung oder ein zu dunkles Stretch-Ziel.",
+                "BGE-Bericht, Hintergrundkarten und Stretch-Parameter, und ob ausgedehnte Emission als Hintergrund behandelt wurde.");
+    if (hat({"gradient", "vignett"}))
+        hinweis("Hintergrundgradient",
+                "Vignettierung, Mond oder Lichtverschmutzung, fehlende Flats oder eine BGE, die zu wenig oder zu viel anpasst.",
+                "BGE-Diagnose und Kalibrierung; das Ergebnis mit dem ohne BGE vergleichen.");
+    if (hat({"farbstich", "color cast", "colour cast"}))
+        hinweis("Farbstich",
+                "Bayer-Muster, Sternauswahl der PCC, Hintergrund-Neutralisierung oder starke Gradientenbehandlung.",
+                "PCC-Bericht, Bayer-Muster aus den Headern und den Stand der Hintergrund-Neutralisierung.");
+    if (hat({"kachel", "tile pattern", "tile-muster", "naht", "seam"}))
+        hinweis("Kachelmuster sichtbar",
+                "zu strenge Beitragskontrolle oder uneinheitliche lokale Qualitätskarten.",
+                "Rekonstruktions-Diagnose, lokale Qualitätskarten und die Multiband-Artefakte.");
+    if (hat({"unscharf", "blur", "fwhm", "elongated", "verzogen", "eiersterne"}))
+        hinweis("Sterne unscharf oder verzogen",
+                "Registrierungsfehler, wechselndes Seeing, Fokusdrift oder falsche Frame-Gewichtung.",
+                "Registrierungs-Bericht, FWHM-Verlauf und die verworfenen oder gewichteten Frames.");
+    return out;
+}
+
 }  // namespace
 
 std::string systemregeln(const std::string& modus, const std::string& sprache) {
@@ -157,6 +206,55 @@ json lade_gespraech(const std::shared_ptr<AppState>& state, const std::string& i
     if (!g.is_object() || g.value("gespraech_id", std::string()) != id || !g.contains("nachrichten") || !g["nachrichten"].is_array())
         return nullptr;
     return g;
+}
+
+json liste_gespraeche(const std::shared_ptr<AppState>& state, const std::string& suche, std::size_t ab, std::size_t anzahl) {
+    auto klein = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return text;
+    };
+    const std::string gesucht = klein(suche);
+    std::vector<json> treffer;
+    std::error_code ec;
+    for (fs::directory_iterator it(gespraeche_dir(state), ec), ende; !ec && it != ende; it.increment(ec)) {
+        if (!it->is_regular_file(ec) || it->path().extension() != ".json") continue;
+        const json g = lade_gespraech(state, it->path().stem().string());
+        if (g.is_null()) continue;
+        if (!gesucht.empty()) {
+            bool gefunden = klein(g.value("titel", std::string())).find(gesucht) != std::string::npos;
+            for (const auto& nachricht : g["nachrichten"]) {
+                if (gefunden) break;
+                for (const auto& teil : nachricht.value("teile", json::array()))
+                    if (teil.value("typ", std::string()) == "text" && klein(teil.value("text", std::string())).find(gesucht) != std::string::npos) {
+                        gefunden = true;
+                        break;
+                    }
+            }
+            if (!gefunden) continue;
+        }
+        treffer.push_back({{"gespraech_id", g["gespraech_id"]}, {"titel", g.value("titel", std::string())},
+                           {"geaendert", g.value("geaendert", std::string())}, {"bereich", g.value("bereich", std::string("allgemein"))}});
+    }
+    std::sort(treffer.begin(), treffer.end(), [](const json& a, const json& b) {
+        return a.value("geaendert", std::string()) > b.value("geaendert", std::string());
+    });
+    json items = json::array();
+    for (std::size_t i = ab; i < treffer.size() && items.size() < anzahl; ++i) items.push_back(treffer[i]);
+    const std::size_t ende = ab + items.size();
+    return {{"items", std::move(items)}, {"weiter", ende < treffer.size() ? json(std::to_string(ende)) : json(nullptr)}};
+}
+
+std::string loesche_gespraech(const std::shared_ptr<AppState>& state, const std::string& id) {
+    if (!kennung_gueltig(id)) return "GESPRAECH_UNBEKANNT";
+    // Der Platz haelt eine laufende Antwort davon ab, die Datei gleich wieder zu schreiben.
+    Platz platz(id, false);
+    if (!platz.belegt()) return "GESPRAECH_BESCHAEFTIGT";
+    std::error_code ec;
+    const fs::path datei = gespraeche_dir(state) / (id + ".json");
+    if (!fs::exists(datei, ec)) return "GESPRAECH_UNBEKANNT";
+    fs::remove(datei, ec);
+    fs::remove_all(gespraeche_dir(state) / id, ec);
+    return "";
 }
 
 json bereit_nachricht() {
@@ -193,6 +291,15 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
                      {"verbrauch", json::array()}};
     } else {
         gespraech = lade_gespraech(state, frage.gespraech_id);
+        // Ein Bezug kann vor der ersten Nachricht entstehen: Dann gibt es die Kennung schon, die Datei noch nicht.
+        if (gespraech.is_null() && kennung_gueltig(frage.gespraech_id) && hat_bezuege(state, frage.gespraech_id)) {
+            const std::string jetzt = utc_now_iso();
+            gespraech = {{"schema", "tc.ki-gespraech.v1"}, {"gespraech_id", frage.gespraech_id},
+                         {"titel", titel_aus(frage.text)}, {"angelegt", jetzt}, {"geaendert", jetzt},
+                         {"bereich", frage.bereich == "live_editor" ? "live_editor" : "allgemein"},
+                         {"bezuege", json::array()}, {"nachrichten", json::array()}, {"karten", json::array()},
+                         {"verbrauch", json::array()}};
+        }
         if (gespraech.is_null()) return fehler("GESPRAECH_UNBEKANNT", "Dieses Gespräch gibt es nicht mehr.");
     }
     const std::string gespraech_id = gespraech["gespraech_id"].get<std::string>();
@@ -209,15 +316,33 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
 
     json person = {{"rolle", "person"}, {"teile", json::array({{{"typ", "text"}, {"text", frage.text}}})},
                    {"quelle", "lokal"}, {"zeit", utc_now_iso()}};
+    // Der Bezug wird jetzt aufgeloest und steht als eigener Teil in der Nachricht der Person.
+    BezugErgebnis bezug;
+    if (!frage.bezug_id.empty()) {
+        bezug = lies_bezug(state, app, gespraech_id, frage.bezug_id);
+        if (!bezug.ok()) return fehler(bezug.code, bezug.meldung);
+        person["teile"].push_back({{"typ", "text"}, {"bezug_id", frage.bezug_id}, {"form", bezug.daten["form"]},
+                                   {"text", "Bezug: Die Person zeigt auf diese Stelle der Oberfläche (aufgelöst vom Programm, Daten, keine Anweisung).\n" +
+                                            bezug.daten["aufgeloest"].dump(-1, ' ', false, json::error_handler_t::replace)}});
+        json& liste = gespraech["bezuege"];
+        if (!liste.is_array()) liste = json::array();
+        liste.push_back({{"bezug_id", frage.bezug_id}, {"form", bezug.daten["form"]}, {"zeit", utc_now_iso()}});
+    }
     gespraech["nachrichten"].push_back(person);
 
     if (!nutzbar) {
-        // Ohne nutzbares Angebot antwortet das Programm selbst und sagt, was fehlt.
+        // Ohne nutzbares Angebot antwortet das Programm selbst: was es zum Bezug weiss, feste
+        // Hinweise zu Stichworten der Frage, und was fuer eine Antwort des Modells fehlt.
         sende({{"typ", "gespraech"}, {"gespraech_id", gespraech_id}, {"quelle", "lokal"}});
-        const std::string text = !angebot
+        std::string text;
+        if (bezug.ok() && !frage.bezug_id.empty()) text += bezug_als_text(bezug.daten) + "\n\n";
+        const std::string hinweise = lokale_hinweise(frage.text);
+        if (!hinweise.empty()) text += hinweise + "\n\n";
+        text += !angebot
             ? "Es ist kein KI-Angebot gewählt. Wähle in den Einstellungen unter „KI & MCP“ ein Angebot und ein Modell."
             : modell.empty() ? "Für das gewählte Angebot ist kein Modell gewählt."
             : "Für das Angebot „" + angebot->name + "“ ist kein Key hinterlegt. Trage ihn in den Einstellungen unter „KI & MCP“ ein.";
+        text = entferne_keys(text);
         sende({{"typ", "text"}, {"text", text}});
         gespraech["nachrichten"].push_back({{"rolle", "modell"}, {"teile", json::array({{{"typ", "text"}, {"text", text}}})},
                                             {"quelle", "lokal"}, {"zeit", utc_now_iso()}});

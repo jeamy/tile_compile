@@ -116,11 +116,11 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
 
     // Alles andere unter /api/ki: erst die Grenze, dann die Route (routes/ki_routes.cpp).
     CROW_ROUTE(app, "/api/ki/<path>").methods("GET"_method, "POST"_method, "PUT"_method, "DELETE"_method)
-    ([state, grenze](const crow::request& req, const std::string& pfad) {
+    ([state, grenze, &app](const crow::request& req, const std::string& pfad) {
         const int status = tile_compile::ki::pruefe_grenze(
             grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"), "", false);
         if (status != 0) return grenz_antwort(status);
-        return ki_api(state, grenze, req, pfad);
+        return ki_api(state, app, grenze, req, pfad);
     });
 
     register_ki_ws(app, state, grenze);

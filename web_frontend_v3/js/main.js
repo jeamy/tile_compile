@@ -10,6 +10,8 @@ import { toast } from "./components/toast.js";
 import { el, clear } from "./utils/dom.js";
 import { onAiChange } from "./state/ai-state.js";
 import { createAssistantDock } from "./assistant/dock.js";
+import { createKiChat, umschalteChat } from "./ki/chat.js";
+import { initZeigen } from "./ki/zeigen.js";
 import { runPageUnmount } from "./utils/page-lifecycle.js";
 
 import { createProcessingPage } from "./pages/processing.js";
@@ -72,6 +74,8 @@ async function init() {
   contentRoot = el("div", { class: "tc-content", id: "content" });
   appRoot.appendChild(contentRoot);
   appRoot.appendChild(createAssistantDock());
+  appRoot.appendChild(createKiChat());
+  initZeigen();
 
   const footer = el("footer", { class: "tc-footer" },
     el("span", {}, t("ui.footer.default", "Bereit")),
@@ -161,6 +165,12 @@ window.addEventListener("tc-subtab-change", () => {
 
 function setupKeyboardShortcuts() {
   document.addEventListener("keydown", (e) => {
+    // Alt+K: KI chat, also while typing. (Alt+Z, the point-and-click tool, is handled in ki/zeigen.js.)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyK") {
+      e.preventDefault();
+      umschalteChat();
+      return;
+    }
     // Skip if typing in input/textarea/select
     const tag = (e.target.tagName || "").toLowerCase();
     if (["input", "textarea", "select"].includes(tag)) return;
@@ -185,7 +195,7 @@ function setupKeyboardShortcuts() {
     }
 
     // 1/2/3: Switch main tabs
-    if (e.key === "1" && !e.ctrlKey && !e.metaKey) {
+    if (e.key === "1" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       navigateToTab("processing");
     } else if (e.key === "2" && !e.ctrlKey && !e.metaKey) {
       navigateToTab("tools");

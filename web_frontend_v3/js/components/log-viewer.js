@@ -3,6 +3,7 @@
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { LOG_LEVELS, normalizeLogLevel } from "../utils/log.js";
+import { getRunState } from "../state/run-state.js";
 
 const MAX_LINES = 10000;
 const SEARCH_DEBOUNCE_MS = 150;
@@ -178,7 +179,9 @@ export function createLogViewer() {
 }
 
 function logLineEl(line) {
-  return el("div", { class: "tc-log-line" },
+  // The GUI has no line numbers: the backend finds the place by the line's text (form log:<run>:0).
+  const runId = getRunState().currentRunId;
+  return el("div", { class: "tc-log-line", ...(runId ? { "data-bezug": `log:${runId}:0` } : {}) },
     el("span", { class: "tc-log-time" }, line.time),
     el("span", { class: `tc-log-level tc-log-level-${line.level}` }, line.level),
     el("span", { class: "tc-log-msg" }, line.text),

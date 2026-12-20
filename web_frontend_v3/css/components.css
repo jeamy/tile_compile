@@ -1561,3 +1561,67 @@
   z-index: 4;
 }
 }
+
+/* Built-in KI: global chat window (js/ki/chat.js). It sits above the old assistant dock until that is removed. */
+.tc-ki-chat {
+  position: fixed;
+  z-index: calc(var(--z-dock-btn) + 1);
+  top: 68px;
+  bottom: 56px;
+  right: var(--space-3);
+  width: min(440px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+/* Buttons and lists set their own display: `hidden` must still hide them. */
+.tc-ki-chat[hidden], .tc-ki-chat [hidden], .tc-ki-lokal [hidden] { display: none !important; }
+.tc-ki-chat-kopf { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.tc-ki-hinweis-text { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.tc-ki-verlauf { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.tc-ki-nachricht { min-width: 0; overflow-wrap: anywhere; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border); }
+.tc-ki-person { align-self: flex-end; max-width: 90%; background: var(--surface-2); }
+.tc-ki-antwort { align-self: stretch; }
+.tc-ki-text { white-space: pre-wrap; }
+.tc-ki-kopf:empty { display: none; }
+.tc-ki-kopf { margin-bottom: var(--space-1); }
+.tc-ki-aufruf { margin-block: var(--space-1); font-size: var(--text-sm); border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2); }
+.tc-ki-aufruf summary { cursor: pointer; }
+.tc-ki-aufruf-inhalt { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
+.tc-ki-aufruf-fehler summary, .tc-ki-fehler { color: var(--error, #b42318); }
+.tc-ki-karte { margin-block: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
+.tc-ki-karte-titel { font-weight: 600; }
+.tc-ki-karte-diff { margin: var(--space-2) 0 0; max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: var(--text-sm); }
+.tc-ki-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: var(--text-sm); background: var(--surface); overflow-wrap: anywhere; }
+.tc-ki-chip-x { border: 0; background: none; cursor: pointer; color: inherit; padding: 0 2px; font-size: 1.1em; line-height: 1; }
+.tc-ki-chips:empty { display: none; }
+.tc-ki-chips { margin-bottom: var(--space-1); }
+.tc-ki-chat-fuss { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-1); }
+.tc-ki-eingabe { width: 100%; resize: vertical; }
+.tc-ki-liste { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.tc-ki-liste-eintraege { display: flex; flex-direction: column; gap: var(--space-1); }
+.tc-ki-liste-eintrag { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.tc-ki-liste-titel { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); background: var(--surface); color: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.tc-ki-liste-titel:hover { background: var(--surface-2); }
+.tc-header-ki { display: flex; gap: var(--space-1); }
+.tc-header-ki .tc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 600px) {
+  .tc-ki-chat { top: 10px; left: 10px; right: 10px; width: auto; z-index: var(--z-modal); }
+}
+
+/* Point-and-click tool (js/ki/zeigen.js). */
+.tc-zeigen-an, .tc-zeigen-an * { cursor: crosshair !important; }
+.tc-zeigen-an [data-bezug] { outline: 1px dashed var(--border-strong); outline-offset: 2px; }
+.tc-zeigen-an [data-zeigen-frei], .tc-zeigen-an [data-zeigen-frei] * { cursor: pointer !important; }
+.tc-zeigen-rahmen { position: fixed; z-index: var(--z-toast); pointer-events: none; border: 2px solid var(--accent); border-radius: var(--radius-sm, 4px); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tc-zeigen-rahmen[hidden] { display: none; }
+.tc-zeigen-leiste { position: fixed; z-index: var(--z-toast); top: 8px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: var(--text-sm); }
+.tc-ki-lokal { position: fixed; z-index: var(--z-modal); width: min(420px, calc(100vw - 16px)); max-height: 560px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+.tc-ki-lokal-verlauf { padding: 0; }
+.tc-ki-lokal > :not(.tc-ki-verlauf) { flex-shrink: 0; }
+.tc-ki-lokal-verlauf:empty, .tc-ki-lokal-freigabe:empty { display: none; }
+.tc-ki-lokal-fragen { display: flex; flex-wrap: wrap; gap: var(--space-1); }

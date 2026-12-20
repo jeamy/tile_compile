@@ -1,6 +1,6 @@
 # Vertrag: eingebaute KI-Schicht und MCP-Server
 
-Stand: 2026-12-20, Phase M0 des Plans
+Stand: 2026-12-20, umgesetzt bis Phase M3 des Plans
 [`docs/PI/mcp_umstellung_plan_2026-12-19_de.md`](../PI/mcp_umstellung_plan_2026-12-19_de.md).
 
 Dieser Vertrag legt fest, was die Phasen M1 bis M5 bauen: Namen, Felder,
@@ -275,8 +275,11 @@ Zusätzliche Codes der Gesprächsschicht: `KI_AUS`, `KEIN_ANGEBOT`,
 `BUDGET_ERREICHT`, `PREIS_FEHLT`, `GESPRAECH_BESCHAEFTIGT`,
 `GESPRAECH_UNBEKANNT`, `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`.
 
-Stand M2: Bezug (Schritt 3 in 3.4) und `karte` folgen in M3 und M4. Eine
-`gespraech_id` hat die Form `g_` plus 32 Hex-Zeichen.
+Stand M3: `frage` trägt `bezug_id`; `karte` folgt in M4, `sitzung` mit dem
+Live Editor ebenfalls. Eine `gespraech_id` hat die Form `g_` plus 32
+Hex-Zeichen. Ein Bezug kann vor der ersten Nachricht entstehen: `frage` nimmt
+deshalb auch eine `gespraech_id` an, zu der es erst einen Bezug und noch keine
+Gesprächsdatei gibt.
 
 ### 3.4 Ablauf einer `frage`
 
@@ -284,7 +287,11 @@ Stand M2: Bezug (Schritt 3 in 3.4) und `karte` folgen in M3 und M4. Eine
 2. Kein nutzbares Angebot → lokale Regelantwort (`quelle: lokal`), `fertig`
    mit `grund: lokal`.
 3. Bezug auflösen (Abschnitt 7) und als eigenen Teil der Nachricht der Person
-   in den Verlauf schreiben.
+   in den Verlauf schreiben: ein Teil `text` mit `bezug_id` und `form`. Ein
+   unbekannter oder veralteter Bezug beendet die Nachricht mit `fehler`, ohne
+   Aufruf eines Anbieters. Dieser Schritt steht vor Schritt 2: Auch die lokale
+   Antwort nennt, was das Programm zum Bezug weiß, danach feste Hinweise zu
+   Stichworten der Frage und zuletzt, was für eine Antwort des Modells fehlt.
 4. Je Runde: Budget reservieren (5.3), `fuehre`, Verbrauch buchen. Bei
    `werkzeuge` die Aufrufe ausführen, jeden in `ki_werkzeug_ereignisse`
    protokollieren und `werkzeug_ergebnis` senden.
@@ -396,7 +403,7 @@ mit `ab` und `anzahl` geblättert.
 | Werkzeug | Eingabe (Pflicht **fett**) | Ergebnis | Eigene Fehler | Quelle |
 | --- | --- | --- | --- | --- |
 | `tc_status` | | `modus`, `app` (Antwort von `/api/app/state`), `guardrails` (Antwort der Route oder `null`) | | `/api/app/state`, `/api/guardrails` |
-| `tc_kontext` | `bezug_id` (nur Weg `mcp`, dort Pflicht) | aufgelöster Bezug nach Abschnitt 7; bis M3 immer `BEZUG_UNBEKANNT` | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | neu |
+| `tc_kontext` | `bezug_id` (nur Weg `mcp`, dort Pflicht) | `{bezug_id, form, angelegt, aufgeloest}` nach Abschnitt 7, auf dem Weg `ki` dazu `gespraech_id`; ohne `bezug_id` der jüngste Bezug des Gesprächs | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | neu |
 | `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Antwort der jeweiligen Route; ihre Listen geblättert | `NO_SCAN` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
 | `tc_config_lesen` | `quelle` (`aktuell`, `vorgabe`; Vorgabe `aktuell`), `pfad` | `quelle`, `config_sha256`, dazu `yaml` (ohne `pfad`) oder `pfad` und `wert` | `CONFIG_PATH_UNKNOWN` | `/api/config/current`, `/defaults` |
 | `tc_config_pruefen` | **`yaml`** | `gueltig`, `fehler[]`, `warnungen[]`, `pfad_hinweise[]` | | `/api/config/validate` |
@@ -604,25 +611,46 @@ Config-Revisionen und Lauf-Provenienz tragen `source: "ki"` oder
 | Art | Form | Aufgelöster Inhalt |
 | --- | --- | --- |
 | Parameter | `config:<pfad>` | `gespeichert`, `entwurf` (falls die GUI einen ungespeicherten Wert hat), `vorgabe`, Schema, Hilfetext |
-| Lauf | `lauf:<run_uid>` | Name, Status, Zeiten, Phase |
-| Phase | `phase:<run_uid>:<phase>` | Status und Kennzahlen der Phase |
-| Logzeile | `log:<run_uid>:<zeile>` | die Zeile mit 20 Zeilen davor und danach, `datei`, `groesse`, `geaendert` |
-| Artefakt | `artefakt:<run_uid>:<pfad>` | Art, Größe, Änderungszeit; ein Bild wird nicht mitgeschickt, das Modell holt es mit `tc_bild` |
-| Scan-Kachel | `scan:<metrik>` | Wert, Verteilung, Schwellen |
-| Live-Editor-Schritt | `live:<session>:<index>` | die Operation mit ihren Werten |
+| Lauf | `lauf:<lauf>` | `lauf`, `name`, `status`, `aktuelle_phase`, `fortschritt`, `farbmodus`, `phasen`, `geaendert` |
+| Phase | `phase:<lauf>:<phase>` | `status`, `fortschritt`, `dauer_s` der Phase, dazu `lauf_status` |
+| Logzeile | `log:<lauf>:<zeile>` | `zeile` mit je 20 Zeilen `davor` und `danach`, `datei`, `groesse`, `geaendert`, `im_log_gefunden` |
+| Artefakt | `artefakt:<lauf>:<pfad>` | `dateiart`, `groesse`, `geaendert`; ein Bild wird nicht mitgeschickt, das Modell holt es mit `tc_bild` |
+| Scan-Kachel | `scan:<metrik>` | `verteilung` aus den Scan-Metriken oder `wert` aus dem Scan |
+| Live-Editor-Schritt | `live:<session>:<index>` | die Operation mit ihren Werten (folgt in M4 mit `tc_live_editor`) |
 | Textstelle | Zusatz `auswahl` zu `log:` oder `artefakt:` | der markierte Text, höchstens 4000 Zeichen |
+
+Stand M3:
+
+- `<lauf>` ist die Lauf-Kennung, wie sie die Oberfläche führt, oder eine
+  `run_uid`.
+- Die Oberfläche kennt keine Zeilennummern. Sie sendet `log:<lauf>:0` und den
+  Text der Zeile als `auswahl`; das Backend sucht ihn in den letzten 5000
+  Zeilen. Steht er dort nicht wörtlich (die Oberfläche zeigt Ereignisse
+  aufbereitet), enthält der Bezug `im_log_gefunden: false`, den angezeigten
+  Text als `angezeigt` und die letzten 20 Zeilen als `log_ende`, aber keine
+  `zeile`. Mit einer Zeilennummer größer 0 zählt die Nummer vom Anfang.
+- Ein Scan hat keine Schwellen; die Zeile nennt deshalb nur Wert oder
+  Verteilung.
+- Ein Parameter trägt außerdem `in_config_gesetzt` und, wenn ein Entwurf
+  mitkam, `entwurf_weicht_ab`.
 
 ### 7.2 Regeln
 
 - Das Frontend sendet nur die Form (und bei `config:` den Entwurf); das
-  Backend löst auf.
+  Backend löst auf. Es löst bei jedem Lesen neu auf.
+- Die Bezüge eines Gesprächs liegen in
+  `ki_gespraeche/<gespraech_id>/bezuege.json`, höchstens 200 je Gespräch; sie
+  gehen mit dem Gespräch beim Löschen. Eine `bezug_id` hat die Form `b_`,
+  die 32 Hex-Zeichen des Gesprächs, `_` und 16 Hex-Zeichen.
 - Ein Bezug bekommt eine `bezug_id` und gehört zu genau einem Gespräch.
   `tc_kontext` auf dem Weg `ki` liefert nur Bezüge des eigenen Gesprächs.
 - `log:` und `artefakt:` tragen Größe und Änderungszeit der Datei. Weichen
   sie beim Auflösen ab → `BEZUG_VERALTET`.
 - **Freigabe für MCP:** `POST /api/ki/bezug/<bezug_id>/freigabe` macht den
   Bezug für `tc_kontext` auf dem Weg `mcp` lesbar, 15 Minuten lang. Danach →
-  `BEZUG_ABGELAUFEN`. Ohne Freigabe → `BEZUG_UNBEKANNT`.
+  `BEZUG_ABGELAUFEN`. Ohne Freigabe → `BEZUG_UNBEKANNT`. Die Freigabe gilt
+  für diesen einen Bezug; die Antwort an den MCP-Client enthält keine
+  `gespraech_id`.
 
 ## 8. Lokale Grenze
 
@@ -702,22 +730,22 @@ Alle Antworten sind JSON. Fehler haben die Form
 | `DELETE /api/ki/key/<angebot>` | gespeicherten Key entfernen | → `{zustand}` |
 | `POST /api/ki/pruefen` | Verbindungsprobe | `{angebot, modell}` → `{ok, code, meldung, dauer_ms}`; im Modus `aus` 409 `KI_AUS` |
 | `GET /api/ki/verbrauch` | Verbrauch | `?monat=JJJJ-MM` → `{monat, waehrung, kosten, budget_monat_usd, reserviert, runden_ohne_preis, modelle: [{angebot, modell, runden, geschaetzte_runden, runden_ohne_preis, eingabe_tokens, ausgabe_tokens, cache_schreiben_tokens, cache_lesen_tokens, kosten}]}` |
-| `GET /api/ki/gespraeche` | Liste | `?suche=&ab=&anzahl=` → `[{gespraech_id, titel, geaendert, bereich}]` |
+| `GET /api/ki/gespraeche` | Liste, neueste zuerst | `?suche=&ab=&anzahl=` (`anzahl` ≤ 200, Vorgabe 50; `suche` trifft Titel und Texte ohne Groß-/Kleinschreibung) → `{items: [{gespraech_id, titel, geaendert, bereich}], weiter}` |
 | `GET /api/ki/gespraeche/<id>` | ein Gespräch | → Objekt aus 3.6 |
-| `DELETE /api/ki/gespraeche/<id>` | löschen | → 204 |
-| `POST /api/ki/bezug` | Bezug anlegen | `{gespraech_id, form, entwurf, auswahl}` → `{bezug_id, aufgeloest}` |
-| `POST /api/ki/bezug/<id>/freigabe` | für MCP freigeben | → `{bezug_id, laeuft_ab}` |
+| `DELETE /api/ki/gespraeche/<id>` | löschen, samt Bildern und Bezügen | → 204; 404 `GESPRAECH_UNBEKANNT`, 409 `GESPRAECH_BESCHAEFTIGT` während einer Antwort |
+| `POST /api/ki/bezug` | Bezug anlegen | `{gespraech_id, form, entwurf, auswahl}`, nur `form` ist Pflicht; ohne `gespraech_id` entsteht eine neue → `{bezug_id, gespraech_id, form, aufgeloest}`; 400 `INVALID_ARGUMENTS`, 404 `BEZUG_UNBEKANNT` oder `GESPRAECH_UNBEKANNT`, 409 `KI_AUS` |
+| `POST /api/ki/bezug/<id>/freigabe` | für MCP freigeben | → `{bezug_id, laeuft_ab}`; 404 `BEZUG_UNBEKANNT`, 409 `KI_AUS` |
 | `POST /api/ki/karten/<id>/anwenden` | Karte bestätigen | `{einmal_id}` → Ergebnis oder Fehler aus 6.1 |
 | `POST /api/ki/karten/<id>/verwerfen` | Karte verwerfen | → 204 |
 | `GET /api/ki/ereignisse` | Werkzeug-Protokoll | `?lauf=&weg=&ab=&anzahl=` → Zeilen aus 10.1 |
 | `GET /api/ki/altbestand` | Ergebnis der Bereinigung des letzten Starts | → `{geloescht[], reste[]}` |
 
-Stand M2: `einstellungen`, `key`, `pruefen`, `verbrauch` und `ereignisse`
-gibt es; die übrigen Zeilen folgen in M3 bis M5. `GET` auf
-`/api/ki/key/<angebot>` ergibt 405.
+Stand M3: `einstellungen`, `key`, `pruefen`, `verbrauch`, `ereignisse`,
+`gespraeche` und `bezug` gibt es; `karten` folgt in M4, `altbestand` in M5.
+`GET` auf `/api/ki/key/<angebot>` ergibt 405.
 
 `POST /api/ki/bezug` braucht kein Modell und arbeitet auch ohne nutzbares
-Angebot; das lokale Fenster zeigt dann `aufgeloest`.
+Angebot; die lokale Antwort nennt dann, was das Programm zum Bezug weiß.
 
 ### 9.3 Brücke `tile_compile_mcp`
 
