@@ -119,7 +119,7 @@ std::string zeilen_diff(const std::string& alt, const std::string& neu) {
     std::size_t i = 0, j = 0;
     while (i < a.size() || j < b.size()) {
         if (i < a.size() && j < b.size() && a[i] == b[j]) { ++i; ++j; }
-        else if (j < b.size() && (i == a.size() || l[i][j + 1] >= l[i + 1][j])) out += "+ " + b[j++] + "\n";
+        else if (j < b.size() && (i == a.size() || l[i][j + 1] > l[i + 1][j])) out += "+ " + b[j++] + "\n";   // bei Gleichstand erst die alte Zeile
         else out += "- " + a[i++] + "\n";
     }
     if (out.size() > 8000) out = out.substr(0, 8000) + "…\n";
