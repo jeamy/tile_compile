@@ -23,4 +23,8 @@ KiModus modus_obergrenze();
 /// durch die Obergrenze. Wird bei jedem Aufruf neu gelesen.
 KiModus aktueller_modus();
 
+/// Sperre des Prozesses: Solange sie gesetzt ist, ist der geltende Modus "aus"
+/// (eine alte PI-Datenbank liess sich beim Start nicht entfernen, Abschnitt 10.5).
+void modus_sperren(bool gesperrt);
+
 }  // namespace tile_compile::ki

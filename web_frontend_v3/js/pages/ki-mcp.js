@@ -5,6 +5,7 @@ import { api } from "../api/client.js";
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { toastError, toastSuccess } from "../components/toast.js";
+import { API_ENDPOINTS } from "../api/endpoints.js";
 
 const EFFORTS = ["", "low", "medium", "high", "xhigh", "max"];
 const MODI = ["aus", "lesen", "schreiben"];
@@ -27,6 +28,52 @@ function zahl(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Card for the PI storage directory (memories, run learning data and other PI data). It does not
+ * depend on the KI settings: it is built once and stays the last card of the page across redraws.
+ */
+function speicherKarte() {
+  const eingabe = el("input", { type: "text", class: "tc-input tc-mono", id: "ki-speicher-ordner", style: { flex: "1 1 auto", minWidth: "0" },
+    placeholder: t("ui.ki.storage.placeholder", "z. B. /media/tc_500/.pi_memory"), "aria-label": t("ui.ki.storage.title", "PI-Speicherort") });
+  const zustand = el("div", { class: "tc-text-sm tc-text-muted tc-mt-2", id: "ki-speicher-zustand", role: "status" }, "");
+  const zeige = (antwort) => {
+    eingabe.value = antwort?.storage_dir || "";
+    zustand.textContent = `${antwort?.configured ? t("ui.ki.storage.configured", "fest eingestellt") : t("ui.ki.storage.default", "Vorgabe")}: ${antwort?.storage_dir || ""}`;
+  };
+  async function lade() {
+    zustand.textContent = t("ui.state.loading", "Lädt...");
+    try {
+      zeige(await api.get(API_ENDPOINTS.pi.storage));
+    } catch (e) {
+      zustand.textContent = String(e.message || e);
+    }
+  }
+  async function speichere() {
+    const ordner = eingabe.value.trim();
+    if (!ordner) {
+      toastError(t("ui.ki.save_failed", "Nicht gespeichert"), t("ui.ki.storage.required", "Der PI-Speicherort fehlt."));
+      return;
+    }
+    try {
+      const antwort = await api.post(API_ENDPOINTS.pi.storage, { storage_dir: ordner });
+      zeige({ configured: true, ...antwort, storage_dir: antwort?.storage_dir || ordner });
+      toastSuccess(t("ui.ki.saved", "Gespeichert"), "");
+    } catch (e) {
+      toastError(t("ui.ki.save_failed", "Nicht gespeichert"), String(e.message || e));
+    }
+  }
+  lade();
+  return el("div", { class: "tc-card", id: "ki-speicher" },
+    el("div", { class: "tc-card-title" }, t("ui.ki.storage.title", "PI-Speicherort")),
+    el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.storage.hint", "Ordner für PI-Memories, Run-Lerndaten und weitere PI-Daten.")),
+    el("div", { class: "tc-flex tc-items-center tc-gap-2 tc-mt-2" },
+      eingabe,
+      el("button", { class: "tc-btn", id: "ki-speicher-speichern", style: { flexShrink: "0" }, onclick: speichere }, t("ui.button.save", "Speichern")),
+      el("button", { class: "tc-btn", style: { flexShrink: "0" }, onclick: lade }, t("ui.button.refresh", "Aktualisieren"))),
+    zustand,
+  );
+}
+
 function geld(n) {
   return n === null || n === undefined ? "–" : `${Number(n).toFixed(4)} USD`;
 }
@@ -34,6 +81,8 @@ function geld(n) {
 export function createKiMcpPage() {
   const root = el("div", { class: "tc-flex-col tc-gap-4", id: "ki-mcp-page" },
     el("div", { class: "tc-card" }, el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.loading", "Einstellungen werden geladen …"))));
+  const speicher = speicherKarte();
+  root.appendChild(speicher);
   let stand = null;   // Antwort von GET /api/ki/einstellungen, wird beim Bearbeiten veraendert
 
   async function lade() {
@@ -48,6 +97,7 @@ export function createKiMcpPage() {
           e.status === 404
             ? t("ui.ki.unreachable", "KI und MCP sind in diesem Betrieb nicht erreichbar. Sie laufen nur, wenn das Programm auf diesem Rechner lauscht (127.0.0.1) und im Browser über 127.0.0.1 oder localhost geöffnet ist.")
             : String(e.message || e))));
+      root.appendChild(speicher);
     }
   }
 
@@ -270,6 +320,7 @@ export function createKiMcpPage() {
     root.appendChild(kostenKarte(verbrauch));
     root.appendChild(el("div", {}, el("button", { class: "tc-btn tc-btn-primary", id: "ki-speichern", onclick: () => speichere() }, t("ui.ki.save", "Einstellungen speichern"))));
     root.appendChild(mcpKarte());
+    root.appendChild(speicher);
   }
 
   lade();

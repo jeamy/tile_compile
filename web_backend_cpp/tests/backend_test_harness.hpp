@@ -30,6 +30,11 @@ public:
     void set_env(const std::string& name, const std::string& value) { _env_overrides.emplace_back(name, value); }
     void start();
     void stop();
+    void stop_process();
+    /// Ends the backend process and starts it again on the same fixture directory and port.
+    void restart();
+    /// Ends the backend process and keeps the fixture directory; restart() starts it again.
+    void halt() { stop_process(); }
 
     HttpResponse get(const std::string& path) const;
     HttpResponse post(const std::string& path, const nlohmann::json& payload) const;
@@ -60,6 +65,8 @@ public:
     const std::filesystem::path& log_path() const { return _log_path; }
 
 private:
+    void launch();
+
     std::string _backend_path;
     std::string _cli_path;
     std::string _runner_path;

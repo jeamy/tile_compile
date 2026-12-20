@@ -108,10 +108,6 @@ Vollständige Dokumentation: **[https://jeamy.github.io/tile_compile/](https://j
 
 Dieses Projekt wurde mit Unterstützung von Windsurf-Devin, Kiro, Antigravity, GPT, Claude, Codex, *** erstellt. Babysitting by a human in a virtual environment.
 
-Das PI (Parameter Intelligence) Modul verwendet:
-
-- **[@earendil-works/pi-coding-agent](https://github.com/earendil-works/pi/tree/main/packages/coding-agent)** — KI-Agent-Framework (v1.6.x)
-
 Die HyperMetric Stretch (HMS) Phase basiert auf dem VeraLux HyperMetric Stretch Siril-Skript:
 
 - (c) 2025 Riccardo Paterniti — VeraLux - HyperMetric Stretch — GPL-3.0-or-later — Version 1.5.2

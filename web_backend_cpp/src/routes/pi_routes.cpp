@@ -2,20 +2,14 @@
 
 #include "app_state.hpp"
 #include "routes/route_utils.hpp"
-#include "services/ai_service.hpp"
 #include "services/pi/pi_assistant.hpp"
-#include "services/pi/pi_assistant_event_store.hpp"
-#include "services/pi/pi_ai_request_builder.hpp"
 #include "services/pi/pi_context_builder.hpp"
-#include "services/pi/pi_context_v2.hpp"
 #include "services/pi/pi_action_validator.hpp"
 #include "services/pi/pi_memory_store.hpp"
 #include "services/pi/pi_param_model.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 #include "services/pi/pi_user_reason_catalog.hpp"
 #include "services/pi/pi_preview_store.hpp"
-#include "services/pi/pi_decision_record_store.hpp"
-#include "services/pi/pi_decision_writes.hpp"
 #include "services/pi/pi_run_index.hpp"
 #include "services/pi/pi_decision_state.hpp"
 #include "services/pi/pi_run_learning_store.hpp"
@@ -363,76 +357,6 @@ unsigned char linear_float_to_u8(float value) {
     return cv::saturate_cast<unsigned char>(std::clamp(value, 0.0f, 1.0f) * 255.0f);
 }
 
-std::vector<unsigned char> render_fits_preview_png_for_pi(const fs::path& path, int max_edge = 1024) {
-    long w = 0, h = 0, p = 0;
-    auto rv = read_fits_plane(path, 1, w, h, p);
-    cv::Mat r = plane_to_mat(rv, w, h);
-    cv::Mat g = r;
-    cv::Mat b = r;
-    if (p >= 3) {
-        long wg = 0, hg = 0, pg = 0;
-        auto gv = read_fits_plane(path, 2, wg, hg, pg);
-        g = plane_to_mat(gv, wg, hg);
-        long wb = 0, hb = 0, pb = 0;
-        auto bv = read_fits_plane(path, 3, wb, hb, pb);
-        b = plane_to_mat(bv, wb, hb);
-    }
-    const int edge = std::max(r.rows, r.cols);
-    if (edge > max_edge) {
-        const double scale = static_cast<double>(max_edge) / static_cast<double>(edge);
-        const cv::Size size(std::max(1, static_cast<int>(std::lround(r.cols * scale))),
-                            std::max(1, static_cast<int>(std::lround(r.rows * scale))));
-        cv::resize(r, r, size, 0, 0, cv::INTER_AREA);
-        cv::resize(g, g, size, 0, 0, cv::INTER_AREA);
-        cv::resize(b, b, size, 0, 0, cv::INTER_AREA);
-    }
-    cv::Mat out(r.rows, r.cols, CV_8UC3);
-    for (int y = 0; y < r.rows; ++y) {
-        for (int x = 0; x < r.cols; ++x) {
-            auto& px = out.at<cv::Vec3b>(y, x);
-            px[2] = linear_float_to_u8(r.at<float>(y, x));
-            px[1] = linear_float_to_u8(g.at<float>(y, x));
-            px[0] = linear_float_to_u8(b.at<float>(y, x));
-        }
-    }
-    std::vector<unsigned char> png;
-    if (!cv::imencode(".png", out, png)) throw std::runtime_error("PNG encoding failed");
-    return png;
-}
-
-std::vector<unsigned char> render_fits_full_jpeg(const fs::path& path, int quality = 92) {
-    long w = 0, h = 0, p = 0;
-    auto rv = read_fits_plane(path, 1, w, h, p);
-    cv::Mat r = plane_to_mat(rv, w, h);
-    cv::Mat g = r;
-    cv::Mat b = r;
-    if (p >= 3) {
-        long wg = 0, hg = 0, pg = 0;
-        auto gv = read_fits_plane(path, 2, wg, hg, pg);
-        g = plane_to_mat(gv, wg, hg);
-        long wb = 0, hb = 0, pb = 0;
-        auto bv = read_fits_plane(path, 3, wb, hb, pb);
-        b = plane_to_mat(bv, wb, hb);
-    }
-    // No downscale — 1:1 resolution
-    cv::Mat out(r.rows, r.cols, CV_8UC3);
-    for (int y = 0; y < r.rows; ++y) {
-        for (int x = 0; x < r.cols; ++x) {
-            auto& px = out.at<cv::Vec3b>(y, x);
-            px[2] = linear_float_to_u8(r.at<float>(y, x));
-            px[1] = linear_float_to_u8(g.at<float>(y, x));
-            px[0] = linear_float_to_u8(b.at<float>(y, x));
-        }
-    }
-    int effective_quality = quality;
-    if (std::max(r.rows, r.cols) > 4000) effective_quality = 85;
-    std::vector<unsigned char> jpeg;
-    std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY, effective_quality};
-    if (!cv::imencode(".jpg", out, jpeg, params))
-        throw std::runtime_error("JPEG encoding failed");
-    return jpeg;
-}
-
 cv::Mat render_float_planes_to_bgr8(const cv::Mat& r, const cv::Mat& g, const cv::Mat& b) {
     cv::Mat out(r.rows, r.cols, CV_8UC3);
     for (int y = 0; y < r.rows; ++y) {
@@ -571,21 +495,6 @@ std::string mat_to_jpeg_base64(const cv::Mat& img, int quality = 85) {
     return base64_encode(jpeg);
 }
 
-std::string mat_to_vision_jpeg_base64(const cv::Mat& img, int max_dim = 1568, int quality = 85) {
-    cv::Mat display = (img.depth() == CV_32F) ? render_float_bgr_to_bgr8(img) : img;
-    cv::Mat resized = display;
-    int longest = std::max(display.rows, display.cols);
-    if (longest > max_dim) {
-        double scale = static_cast<double>(max_dim) / longest;
-        cv::resize(display, resized, cv::Size(), scale, scale, cv::INTER_AREA);
-    }
-    std::vector<unsigned char> jpeg;
-    std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY, quality};
-    if (!cv::imencode(".jpg", resized, jpeg, params))
-        throw std::runtime_error("JPEG encoding failed (vision)");
-    return base64_encode(jpeg);
-}
-
 nlohmann::json fallback_parse_message(const std::string& msg, const cv::Mat& image) {
     std::string lower = msg;
     std::transform(lower.begin(), lower.end(), lower.begin(),
@@ -601,9 +510,8 @@ nlohmann::json fallback_parse_message(const std::string& msg, const cv::Mat& ima
     bool repeatable = false;
     nlohmann::json adjust_step;
 
-    // Derive conservative local parameters from the current image when the
-    // AI sidecar is unavailable. The command text still selects the
-    // operation; these statistics only determine its strength.
+    // Derive conservative local parameters from the current image. The command
+    // text selects the operation; these statistics only determine its strength.
     const auto stats = tile_compile::pi::compute_live_image_stats(image);
     const double median_luma = stats.median_luma;
     const double p10_luma = stats.p10_luma;
@@ -802,52 +710,7 @@ void trim_json_array_to_latest(nlohmann::json& items, int limit) {
     while (static_cast<int>(items.size()) > limit) items.erase(items.begin());
 }
 
-nlohmann::json read_pi_ai_config_file(const std::shared_ptr<AppState>& state) {
-    const fs::path path = state->runtime.runtime_dir / "ai_scan_config.json";
-    std::ifstream in(path);
-    if (!in) return nlohmann::json::object();
-    auto parsed = nlohmann::json::parse(in, nullptr, false);
-    if (parsed.is_discarded() || !parsed.is_object()) return nlohmann::json::object();
-    return parsed;
-}
-
-tile_compile::ai::AiConfig current_pi_ai_config(const std::shared_ptr<AppState>& state) {
-    nlohmann::json memory_config = nlohmann::json::object();
-    {
-        std::lock_guard<std::mutex> lk(state->state_mutex);
-        if (state->ui_state.contains("ai") && state->ui_state["ai"].contains("scan_analysis") &&
-            state->ui_state["ai"]["scan_analysis"].is_object()) {
-            memory_config = state->ui_state["ai"]["scan_analysis"];
-        }
-    }
-    nlohmann::json merged = tile_compile::ai::merge_ai_config_json(
-        tile_compile::ai::ai_config_to_json(tile_compile::ai::default_ai_config()),
-        read_pi_ai_config_file(state));
-    return tile_compile::ai::ai_config_from_json(
-        tile_compile::ai::merge_ai_config_json(merged, memory_config));
-}
-
-std::filesystem::path legacy_central_run_chat_path(const std::shared_ptr<AppState>& state,
-                                               const std::string& run_id) {
-    std::string safe;
-    safe.reserve(run_id.size());
-    for (unsigned char ch : run_id) {
-        if (std::isalnum(ch) || ch == '-' || ch == '_' || ch == '.') safe.push_back(static_cast<char>(ch));
-        else safe.push_back('_');
-    }
-    if (safe.empty()) safe = "run";
-    const auto hash = std::hash<std::string>{}(run_id);
-    return tile_compile::pi::pi_storage_dir(state) / "run_chat" /
-        (safe + "_" + std::to_string(static_cast<unsigned long long>(hash)) + ".json");
-}
-
-std::filesystem::path legacy_pi_run_chat_history_path(const std::shared_ptr<AppState>& state,
-                                                      const std::string& run_id) {
-    const auto run_dir = state->runtime.resolve_run_dir(run_id);
-    return run_dir / "artifacts" / "pi_run_chat_history.json";
-}
-
-nlohmann::json run_chat_identity(const std::shared_ptr<AppState>& state, const std::string& run_id,
+nlohmann::json run_identity(const std::shared_ptr<AppState>& state, const std::string& run_id,
                                  const std::string& expected_uid = "") {
     tile_compile::pi::PiRunIndex index(tile_compile::pi::pi_storage_dir(state));
     if (run_id.empty()) {
@@ -861,85 +724,6 @@ nlohmann::json run_chat_identity(const std::shared_ptr<AppState>& state, const s
     if (!expected_uid.empty() && identity["run_uid"] != expected_uid)
         throw tile_compile::pi::PiRunIdentityConflict("Run path does not match requested context UID");
     return identity;
-}
-
-std::shared_ptr<std::recursive_mutex> run_chat_mutex(const std::shared_ptr<AppState>& state, const std::string& uid) {
-    static std::mutex registry_mutex;
-    static std::map<std::string, std::weak_ptr<std::recursive_mutex>> registry;
-    std::lock_guard<std::mutex> lock(registry_mutex);
-    for (auto it = registry.begin(); it != registry.end();) {
-        if (it->second.expired()) it = registry.erase(it); else ++it;
-    }
-    const auto key = tile_compile::pi::pi_storage_dir(state).string() + ":" + uid;
-    auto mutex = registry[key].lock();
-    if (!mutex) { mutex = std::make_shared<std::recursive_mutex>(); registry[key] = mutex; }
-    return mutex;
-}
-
-std::filesystem::path pi_run_chat_uid_path(const std::shared_ptr<AppState>& state, const std::string& uid) {
-    return tile_compile::pi::pi_storage_dir(state) / "context_chat" / (tile_compile::pi::sha256_prefixed("run:" + uid).substr(7) + ".json");
-}
-
-nlohmann::json read_pi_run_chat_history(const std::shared_ptr<AppState>& state,
-                                        const std::string& run_id, const std::string& expected_uid = "") {
-    const auto identity = run_chat_identity(state, run_id, expected_uid);
-    const std::string uid = identity["run_uid"];
-    auto mutex = run_chat_mutex(state, uid);
-    std::lock_guard<std::recursive_mutex> lock(*mutex);
-    auto path = pi_run_chat_uid_path(state, uid);
-    if (!std::filesystem::exists(path) && run_id.empty()) {
-        for (const auto& alias : identity["run_keys"]) {
-            const auto central = legacy_central_run_chat_path(state, alias.get<std::string>());
-            const auto artifact = fs::path(alias.get<std::string>()) / "artifacts/pi_run_chat_history.json";
-            if (fs::exists(central)) { path = central; break; }
-            if (fs::exists(artifact)) { path = artifact; break; }
-        }
-    }
-    if (!std::filesystem::exists(path) && !run_id.empty()) {
-        const auto central = legacy_central_run_chat_path(state, run_id);
-        if (std::filesystem::exists(central)) path = central;
-        else {
-            const auto legacy = legacy_pi_run_chat_history_path(state, run_id);
-            if (std::filesystem::exists(legacy)) path = legacy;
-        }
-    }
-    if (!std::filesystem::exists(path)) {
-        return {
-            {"schema_version", "pi.run-chat-history.v1"},
-            {"run_id", run_id}, {"run_uid", uid}, {"context_id", "run:" + uid},
-            {"messages", nlohmann::json::array()},
-            {"turns", nlohmann::json::array()}
-        };
-    }
-    std::ifstream in(path);
-    nlohmann::json parsed = nlohmann::json::parse(in, nullptr, false);
-    if (parsed.is_discarded() || !parsed.is_object()) {
-        throw std::runtime_error("invalid run chat history");
-    }
-    parsed["schema_version"] = "pi.run-chat-history.v1";
-    if (!run_id.empty()) parsed["run_id"] = run_id;
-    parsed["run_uid"] = uid; parsed["context_id"] = "run:" + uid;
-    if (!parsed.contains("messages") || !parsed["messages"].is_array()) parsed["messages"] = nlohmann::json::array();
-    if (!parsed.contains("turns") || !parsed["turns"].is_array()) parsed["turns"] = nlohmann::json::array();
-    return parsed;
-}
-
-void write_pi_run_chat_history(const std::shared_ptr<AppState>& state,
-                               const std::string& run_id,
-                               nlohmann::json history, const std::string& expected_uid = "") {
-    const std::string uid = run_chat_identity(state, run_id, expected_uid)["run_uid"];
-    auto mutex = run_chat_mutex(state, uid);
-    std::lock_guard<std::recursive_mutex> lock(*mutex);
-    auto path = pi_run_chat_uid_path(state, uid);
-    std::filesystem::create_directories(path.parent_path());
-    history["schema_version"] = "pi.run-chat-history.v1";
-    if (!run_id.empty()) history["run_id"] = run_id;
-    history["run_uid"] = uid; history["context_id"] = "run:" + uid;
-    if (!history.contains("messages") || !history["messages"].is_array()) history["messages"] = nlohmann::json::array();
-    if (!history.contains("turns") || !history["turns"].is_array()) history["turns"] = nlohmann::json::array();
-    trim_json_array_to_latest(history["messages"], 24);
-    trim_json_array_to_latest(history["turns"], 24);
-    tile_compile::pi::write_json_file_atomic(path, history);
 }
 
 std::filesystem::path pi_live_image_chat_history_path(const std::shared_ptr<AppState>& state,
@@ -1234,139 +1018,6 @@ void persist_live_edit_fits(const std::shared_ptr<AppState>& state,
     }
 }
 
-std::string chat_message_key(const nlohmann::json& item) {
-    if (!item.is_object()) return "";
-    return item.value("role", std::string()) + "\n" + item.value("content", std::string());
-}
-
-void append_chat_message_unique(nlohmann::json& messages,
-                                const std::string& role,
-                                const std::string& content) {
-    if (content.empty()) return;
-    nlohmann::json item = {{"role", role}, {"content", content}};
-    const std::string key = chat_message_key(item);
-    for (const auto& existing : messages) {
-        if (chat_message_key(existing) == key) return;
-    }
-    messages.push_back(std::move(item));
-}
-
-nlohmann::json compact_run_chat_history_messages(const nlohmann::json& server_history,
-                                                 const nlohmann::json& body,
-                                                 const std::string& message) {
-    nlohmann::json messages = nlohmann::json::array();
-
-    if (server_history.contains("messages") && server_history["messages"].is_array()) {
-        for (const auto& item : server_history["messages"]) {
-            if (!item.is_object()) continue;
-            append_chat_message_unique(messages,
-                                       item.value("role", std::string()),
-                                       item.value("content", std::string()));
-        }
-    }
-
-    if (body.contains("messages") && body["messages"].is_array()) {
-        for (const auto& item : body["messages"]) {
-            if (!item.is_object()) continue;
-            append_chat_message_unique(messages,
-                                       item.value("role", std::string()),
-                                       item.value("content", std::string()));
-        }
-    }
-
-    append_chat_message_unique(messages, "user", message);
-    trim_json_array_to_latest(messages, 24);
-    return messages;
-}
-
-std::string run_chat_analysis_message_from_messages(const nlohmann::json& messages,
-                                                    const std::string& message) {
-    std::string combined;
-    int count = 0;
-    for (const auto& item : messages) {
-        if (!item.is_object()) continue;
-        const std::string content = item.value("content", std::string());
-        if (content.empty()) continue;
-        if (!combined.empty()) combined += "\n";
-        combined += content;
-        if (++count >= 12) break;
-    }
-    if (combined.find(message) == std::string::npos) {
-        if (!combined.empty()) combined += "\n";
-        combined += message;
-    }
-    return combined;
-}
-
-nlohmann::json run_chat_previous_turns_context(const nlohmann::json& history, int limit = 4) {
-    nlohmann::json out = nlohmann::json::array();
-    if (!history.contains("turns") || !history["turns"].is_array()) return out;
-    const auto& turns = history["turns"];
-    const size_t start = turns.size() > static_cast<size_t>(limit)
-        ? turns.size() - static_cast<size_t>(limit)
-        : 0;
-    for (size_t i = start; i < turns.size(); ++i) {
-        const auto& turn = turns[i];
-        if (!turn.is_object()) continue;
-        out.push_back({
-            {"message", turn.value("message", std::string())},
-            {"summary", turn.contains("result") && turn["result"].is_object()
-                ? turn["result"].value("summary", std::string())
-                : std::string()},
-            {"resume_recommendation", turn.contains("result") && turn["result"].is_object() && turn["result"].contains("resume_recommendation")
-                ? turn["result"]["resume_recommendation"]
-                : nlohmann::json(nullptr)},
-            {"action_plan", turn.contains("result") && turn["result"].is_object() && turn["result"].contains("action_plan")
-                ? turn["result"]["action_plan"]
-                : nlohmann::json(nullptr)}
-        });
-    }
-    return out;
-}
-
-std::string chat_turn_key(const nlohmann::json& turn) {
-    if (!turn.is_object()) return "";
-    std::string summary;
-    if (turn.contains("result") && turn["result"].is_object()) {
-        summary = turn["result"].value("summary", std::string());
-    }
-    return turn.value("message", std::string()) + "\n" + summary;
-}
-
-nlohmann::json merge_run_chat_history(nlohmann::json existing, const nlohmann::json& incoming) {
-    if (!existing.is_object()) existing = nlohmann::json::object();
-    if (!existing.contains("messages") || !existing["messages"].is_array()) existing["messages"] = nlohmann::json::array();
-    if (!existing.contains("turns") || !existing["turns"].is_array()) existing["turns"] = nlohmann::json::array();
-
-    if (incoming.contains("messages") && incoming["messages"].is_array()) {
-        for (const auto& item : incoming["messages"]) {
-            if (!item.is_object()) continue;
-            append_chat_message_unique(existing["messages"],
-                                       item.value("role", std::string()),
-                                       item.value("content", std::string()));
-        }
-    }
-
-    if (incoming.contains("turns") && incoming["turns"].is_array()) {
-        for (const auto& turn : incoming["turns"]) {
-            const std::string key = chat_turn_key(turn);
-            if (key.empty()) continue;
-            bool exists = false;
-            for (const auto& existing_turn : existing["turns"]) {
-                if (chat_turn_key(existing_turn) == key) {
-                    exists = true;
-                    break;
-                }
-            }
-            if (!exists) existing["turns"].push_back(turn);
-        }
-    }
-
-    trim_json_array_to_latest(existing["messages"], 24);
-    trim_json_array_to_latest(existing["turns"], 24);
-    return existing;
-}
-
 std::string lower_ext(const fs::path& path) {
     std::string ext = path.extension().string();
     std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char ch) {
@@ -1422,700 +1073,11 @@ std::optional<fs::path> find_output_fits(const fs::path& run_dir) {
     return resolve_run_relative_artifact(run_dir, best_rel);
 }
 
-nlohmann::json build_run_chat_preview_image(const fs::path& run_dir) {
-    const auto artifacts = list_run_artifacts(run_dir);
-    std::string best_rel;
-    int best_score = -1;
-    for (const auto& item : artifacts) {
-        if (!item.is_object()) continue;
-        const std::string rel = item.value("path", item.value("relative_path", std::string()));
-        const std::string ext = lower_ext(rel);
-        if (ext != ".png" && ext != ".fits" && ext != ".fit" && ext != ".fts") continue;
-        const int score = pi_preview_artifact_score(rel);
-        if (score > best_score) {
-            best_score = score;
-            best_rel = rel;
-        }
-    }
-    if (best_rel.empty()) return nlohmann::json{{"available", false}};
-    auto full = resolve_run_relative_artifact(run_dir, best_rel);
-    if (!full) return nlohmann::json{{"available", false}, {"path", best_rel}};
-    try {
-        std::vector<unsigned char> png;
-        const std::string ext = lower_ext(*full);
-        if (ext == ".png") {
-            std::ifstream in(*full, std::ios::binary);
-            png.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        } else {
-            png = render_fits_preview_png_for_pi(*full, 1024);
-        }
-        return {
-            {"available", true},
-            {"path", best_rel},
-            {"mime", "image/png"},
-            {"base64", base64_encode(png)},
-            {"bytes", png.size()}
-        };
-    } catch (const std::exception& e) {
-        return {{"available", false}, {"path", best_rel}, {"error", e.what()}};
-    }
-}
-
-std::string build_provider_run_chat_prompt(const std::string& run_id,
-                                           const std::string& message,
-                                           const nlohmann::json& local_answer,
-                                           const nlohmann::json& conversation_messages,
-                                           const nlohmann::json& previous_turns,
-                                           const nlohmann::json& status,
-                                           const nlohmann::json& artifacts,
-                                           const nlohmann::json& image_info,
-                                           const nlohmann::json& target_context = nlohmann::json::object()) {
-    std::ostringstream prompt;
-    prompt
-        << "You are PI for tile_compile, an astrophotography stacking/configuration assistant.\n"
-        << "Answer the user's run-specific question using the attached preview image when available, plus the structured run context.\n"
-        << "Do not invent visual facts. If the image is unavailable or insufficient, say that explicitly.\n"
-        << "Do not repeat identical parameter changes that previous turns already tried or suggested; propose a new diagnostic or a different parameter group instead.\n"
-        << "Return exactly one JSON object, no markdown.\n\n"
-        << "Schema:\n"
-        << "{\n"
-        << "  \"schema_version\":\"pi.run-chat-answer.v1\",\n"
-        << "  \"summary\": string,\n"
-        << "  \"likely_causes\": [{\"text\":string,\"evidence_ref\":string}],\n"
-        << "  \"checks\": [{\"text\":string,\"evidence_ref\":string}],\n"
-        << "  \"recommendations\": [{\"text\":string,\"evidence_ref\":string}],\n"
-        << "  \"resume_recommendation\": {\"from_phase\":string,\"confidence\":string,\"reason\":string},\n"
-        << "  \"action_plan\": {\"schema_version\":\"pi.action-plan.v1\",\"source\":\"pi.run-chat.provider\",\"run_id\":string,\"mutation_free\":true,\"actions\":[{\"id\":string,\"type\":\"config.set\",\"path\":string,\"value\":any,\"rationale\":string}]},\n"
-        << "  \"image_observations\": string[],\n"
-        << "  \"warnings\": string[]\n"
-        << "}\n\n"
-        << "ACTION PLAN RULES:\n"
-        << "- Put every concrete parameter recommendation with an exact config path and exact value into action_plan.actions.\n"
-        << "- Do not put vague changes into action_plan. Keep those only in recommendations.\n"
-        << "- If you recommend disabling/enabling a config path, encode it as false/true in action_plan.\n"
-        << "- If you recommend a numeric range or alternatives, choose one conservative primary value for action_plan and mention alternatives in rationale.\n"
-        << "- Use only config.set actions unless multiple values are inseparable.\n"
-        << "- Do not repeat identical parameter/value pairs already present in PREVIOUS TURNS.\n\n"
-        << "USER QUESTION:\n" << message << "\n\n"
-        << "RUN ID:\n" << run_id << "\n\n"
-        << "TARGET CONTEXT:\n" << target_context.dump(2) << "\n\n"
-        << "IMAGE CONTEXT:\n" << image_info.dump(2) << "\n\n"
-        << "CONVERSATION MESSAGES:\n" << conversation_messages.dump(2) << "\n\n"
-        << "PREVIOUS TURNS:\n" << previous_turns.dump(2) << "\n\n"
-        << "RUN STATUS:\n" << status.dump(2).substr(0, 20000) << "\n\n"
-        << "ARTIFACT SUMMARY:\n" << artifacts.dump(2).substr(0, 20000) << "\n\n"
-        << "LOCAL PI STRUCTURED CONTEXT (use as hints only, verify against image/context):\n"
-        << local_answer.dump(2).substr(0, 30000) << "\n";
-    return prompt.str();
-}
-
-nlohmann::json merge_provider_run_chat_answer(nlohmann::json local_answer, const nlohmann::json& provider_answer) {
-    if (!provider_answer.is_object()) return local_answer;
-    for (const auto* key : {"summary", "likely_causes", "checks", "recommendations", "resume_recommendation"}) {
-        if (provider_answer.contains(key)) local_answer[key] = provider_answer[key];
-    }
-    local_answer["mode"] = "provider";
-    local_answer["provider_meta"] = provider_answer.value("_meta", nlohmann::json::object());
-    if (provider_answer.contains("action_plan") && provider_answer["action_plan"].is_object()) {
-        nlohmann::json provider_plan = provider_answer["action_plan"];
-        provider_plan["schema_version"] = provider_plan.value("schema_version", "pi.action-plan.v1");
-        provider_plan["source"] = provider_plan.value("source", "pi.run-chat.provider");
-        provider_plan["mutation_free"] = provider_plan.value("mutation_free", true);
-        if (!provider_plan.contains("run_id") && local_answer.contains("run_id")) provider_plan["run_id"] = local_answer["run_id"];
-        const auto validation = tile_compile::pi::validate_action_plan_shape(provider_plan);
-        if (validation.value("valid", false)) {
-            nlohmann::json merged_plan = local_answer.value("action_plan", nlohmann::json::object());
-            if (!merged_plan.is_object()) merged_plan = nlohmann::json::object();
-            merged_plan["schema_version"] = merged_plan.value("schema_version", "pi.action-plan.v1");
-            merged_plan["source"] = "pi.run-chat.merged";
-            merged_plan["mutation_free"] = merged_plan.value("mutation_free", true);
-            if (!merged_plan.contains("run_id") && local_answer.contains("run_id")) merged_plan["run_id"] = local_answer["run_id"];
-            if (!merged_plan.contains("actions") || !merged_plan["actions"].is_array()) merged_plan["actions"] = nlohmann::json::array();
-
-            std::set<std::string> seen;
-            auto update_key = [](const nlohmann::json& action) {
-                if (action.value("type", std::string()) != "config.set" ||
-                    !action.contains("path") || !action["path"].is_string() ||
-                    !action.contains("value")) {
-                    return std::string();
-                }
-                return action["path"].get<std::string>() + "=" + action["value"].dump();
-            };
-            for (const auto& action : merged_plan["actions"]) {
-                const auto key = update_key(action);
-                if (!key.empty()) seen.insert(key);
-            }
-            for (const auto& action : provider_plan.value("actions", nlohmann::json::array())) {
-                const auto key = update_key(action);
-                if (!key.empty() && seen.find(key) == seen.end()) {
-                    merged_plan["actions"].push_back(action);
-                    seen.insert(key);
-                }
-            }
-            const auto merged_validation = tile_compile::pi::validate_action_plan_shape(merged_plan);
-            local_answer["action_plan"] = merged_plan;
-            local_answer["action_plan_validation"] = merged_validation;
-            local_answer["provider_action_plan_validation"] = validation;
-        } else {
-            local_answer["provider_action_plan_rejected"] = validation;
-        }
-    }
-    if (provider_answer.contains("image_observations")) local_answer["image_observations"] = provider_answer["image_observations"];
-    if (provider_answer.contains("warnings")) local_answer["warnings"] = provider_answer["warnings"];
-    return local_answer;
-}
-
-std::string lower_copy(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-    });
-    return value;
-}
-
-bool contains_any(const std::string& haystack, std::initializer_list<const char*> needles) {
-    for (const char* needle : needles) {
-        if (haystack.find(needle) != std::string::npos) return true;
-    }
-    return false;
-}
-
-nlohmann::json detect_run_chat_problem_hints(const std::string& message) {
-    const std::string text = lower_copy(message);
-    nlohmann::json hints = nlohmann::json::array();
-    auto add = [&](const std::string& id, const std::string& label, const std::string& confidence) {
-        hints.push_back({{"id", id}, {"label", label}, {"confidence", confidence}});
-    };
-    if (contains_any(text, {
-            "schwarzen kern", "schwarzer kern", "schwarze kerne", "schwarzen kernen",
-            "schwarzes zentrum", "schwarzen zentrum", "schwarze zentren", "schwarzen zentren",
-            "dunkles zentrum", "dunkle zentren", "dunklen zentren",
-            "black core", "black cores", "black center", "black centers", "black centre", "black centres",
-            "donut", "sternkern", "sternkerne"
-        })) {
-        add("black_star_cores", "Sterne mit dunklem/schwarzem Kern", "high");
-    }
-    if (contains_any(text, {"beschnitten", "abgeschnitten", "cropped", "crop", "nicht einbezogen", "outside", "rand"})) {
-        add("cropped_nebula", "Nebel oder Randstruktur wirkt beschnitten", "high");
-    }
-    if (contains_any(text, {"kaum sichtbar", "zu dunkel", "dunkel", "faint", "too dark", "nebula not visible", "nebel"})) {
-        add("faint_nebula", "Nebelanteile sind zu schwach sichtbar", "medium");
-    }
-    if (contains_any(text, {"gradient", "hintergrund", "background", "vignette", "vignett"})) {
-        add("background_gradient", "Hintergrundgradient oder Vignettierung", "medium");
-    }
-    if (contains_any(text, {"farbstich", "gruen", "magenta", "color cast", "colour cast", "farbe"})) {
-        add("color_cast", "Farbstich oder unausgewogene Farbe", "medium");
-    }
-    if (contains_any(text, {"tile", "kachel", "muster", "pattern", "seam", "naht"})) {
-        add("tile_pattern", "Tile-/Kachelmuster sichtbar", "medium");
-    }
-    if (contains_any(text, {"unscharf", "blur", "soft", "fwhm", "elongated", "eier", "verzogen"})) {
-        add("soft_or_elongated_stars", "Sterne unscharf oder verzogen", "medium");
-    }
-    if (hints.empty()) {
-        add("general_quality_issue", "Allgemeines sichtbares Qualitaetsproblem", "low");
-    }
-    return hints;
-}
-
-nlohmann::json append_text_item(const std::string& text, const std::string& evidence = "") {
-    nlohmann::json item = {{"text", text}};
-    if (!evidence.empty()) item["evidence_ref"] = evidence;
-    return item;
-}
-
-bool hints_contain(const nlohmann::json& hints, const std::string& id) {
-    if (!hints.is_array()) return false;
-    for (const auto& hint : hints) {
-        if (hint.is_object() && hint.value("id", std::string()) == id) return true;
-    }
-    return false;
-}
-
-void add_hint_once(nlohmann::json& hints,
-                   const std::string& id,
-                   const std::string& label,
-                   const std::string& confidence,
-                   const std::string& source = "") {
-    if (!hints.is_array() || hints_contain(hints, id)) return;
-    nlohmann::json hint = {{"id", id}, {"label", label}, {"confidence", confidence}};
-    if (!source.empty()) hint["source"] = source;
-    hints.push_back(hint);
-}
-
-nlohmann::json augment_run_chat_hints_from_context(nlohmann::json hints,
-                                                   const nlohmann::json& report,
-                                                   const nlohmann::json& artifacts,
-                                                   const std::string& run_log_tail = "") {
-    const std::string context = lower_copy(report.dump() + "\n" + artifacts.dump() + "\n" + run_log_tail);
-    if (context.find("empty_valid_crop") != std::string::npos ||
-        context.find("crop_to_nonzero_bbox produced empty valid canvas") != std::string::npos) {
-        add_hint_once(hints, "empty_valid_crop",
-                      "Stacking bricht wegen leerem Crop-Fenster ab",
-                      "high", "artifacts");
-        add_hint_once(hints, "cropped_nebula",
-                      "Nebel oder Randstruktur wirkt beschnitten",
-                      "high", "artifacts");
-    }
-    return hints;
-}
-
-std::string run_chat_log_tail(const std::shared_ptr<AppState>& state, const std::string& run_id, int tail = 120) {
-    try {
-        const fs::path run_dir = state->runtime.resolve_run_dir(run_id);
-        return read_run_logs(run_dir, tail);
-    } catch (...) {
-        return {};
-    }
-}
-
-std::string action_update_key(const std::string& path, const nlohmann::json& value) {
-    return path + "\n" + value.dump();
-}
-
-std::set<std::string> previous_run_chat_action_updates(const nlohmann::json& previous_turns) {
-    std::set<std::string> out;
-    if (!previous_turns.is_array()) return out;
-    for (const auto& turn : previous_turns) {
-        if (!turn.is_object()) continue;
-        const nlohmann::json* plan_ptr = nullptr;
-        if (turn.contains("action_plan") && turn["action_plan"].is_object()) {
-            plan_ptr = &turn["action_plan"];
-        } else if (turn.contains("result") && turn["result"].is_object() &&
-                   turn["result"].contains("action_plan") && turn["result"]["action_plan"].is_object()) {
-            plan_ptr = &turn["result"]["action_plan"];
-        }
-        if (!plan_ptr) continue;
-        const auto& plan = *plan_ptr;
-        if (!plan.contains("actions") || !plan["actions"].is_array()) continue;
-        for (const auto& action : plan["actions"]) {
-            if (!action.is_object()) continue;
-            const std::string type = action.value("type", std::string());
-            if (type == "config.set" && action.contains("path") && action["path"].is_string() && action.contains("value")) {
-                out.insert(action_update_key(action["path"].get<std::string>(), action["value"]));
-            } else if (type == "config.patch" && action.contains("updates") && action["updates"].is_array()) {
-                for (const auto& update : action["updates"]) {
-                    if (!update.is_object() || !update.contains("path") || !update["path"].is_string() || !update.contains("value")) continue;
-                    out.insert(action_update_key(update["path"].get<std::string>(), update["value"]));
-                }
-            }
-        }
-    }
-    return out;
-}
-
-bool message_reports_ineffective_result(const std::string& message) {
-    std::string text = message;
-    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-    });
-    for (const std::string marker : {
-             "gleich", "keine verbesserung", "nicht besser", "unveraendert",
-             "unverändert", "same result", "no improvement", "unchanged", "not better"
-         }) {
-        if (text.find(marker) != std::string::npos) return true;
-    }
-    return false;
-}
-
-nlohmann::json suppressed_actions_as_updates(const nlohmann::json& action_plan) {
-    nlohmann::json updates = nlohmann::json::array();
-    if (!action_plan.is_object()) return updates;
-    const nlohmann::json actions = action_plan.contains("suppressed_repeated_actions") &&
-        action_plan["suppressed_repeated_actions"].is_array()
-        ? action_plan["suppressed_repeated_actions"]
-        : (action_plan.contains("actions") && action_plan["actions"].is_array()
-            ? action_plan["actions"]
-            : nlohmann::json::array());
-    if (!actions.is_array()) {
-        return updates;
-    }
-    for (const auto& action : actions) {
-        if (!action.is_object() || !action.contains("path") || !action["path"].is_string() || !action.contains("value")) continue;
-        updates.push_back({
-            {"path", action["path"]},
-            {"value", action["value"]},
-            {"reason", action.value("reason", std::string("ineffective_repeated_suggestion"))}
-        });
-    }
-    return updates;
-}
-
-nlohmann::json maybe_record_negative_run_chat_memory(const std::shared_ptr<AppState>& state,
-                                                     const std::string& run_id,
-                                                     const std::string& message,
-                                                     const nlohmann::json& answer) {
-    if (!message_reports_ineffective_result(message)) return nlohmann::json(nullptr);
-    nlohmann::json updates = suppressed_actions_as_updates(answer.value("action_plan", nlohmann::json::object()));
-    if (updates.empty() && answer.contains("context") && answer["context"].is_object() &&
-        answer["context"].contains("conversation") && answer["context"]["conversation"].is_object() &&
-        answer["context"]["conversation"].contains("previous_turns") &&
-        answer["context"]["conversation"]["previous_turns"].is_array()) {
-        for (auto it = answer["context"]["conversation"]["previous_turns"].rbegin();
-             it != answer["context"]["conversation"]["previous_turns"].rend(); ++it) {
-            if (!it->is_object() || !it->contains("result") || !(*it)["result"].is_object()) continue;
-            updates = suppressed_actions_as_updates((*it)["result"].value("action_plan", nlohmann::json::object()));
-            if (updates.is_array() && !updates.empty()) break;
-        }
-    }
-    if (!updates.is_array() || updates.empty()) return nlohmann::json(nullptr);
-
-    nlohmann::json affected_paths = nlohmann::json::array();
-    for (const auto& update : updates) {
-        if (update.is_object() && update.contains("path") && update["path"].is_string()) {
-            affected_paths.push_back(update["path"]);
-        }
-    }
-    nlohmann::json problem_ids = nlohmann::json::array();
-    if (answer.contains("context") && answer["context"].is_object() &&
-        answer["context"].contains("problem_hints") && answer["context"]["problem_hints"].is_array()) {
-        for (const auto& hint : answer["context"]["problem_hints"]) {
-            if (hint.is_object() && hint.contains("id") && hint["id"].is_string()) problem_ids.push_back(hint["id"]);
-        }
-    }
-
-    tile_compile::pi::PiMemoryStore store(tile_compile::pi::pi_storage_dir(state));
-    nlohmann::json memory = store.append_candidate({
-        {"type", "config_optimization"},
-        {"status", "candidate"},
-        {"privacy_class", "metadata_only"},
-        {"source", "pi.run-chat.negative-learning"},
-        {"summary", "Run-Chat feedback reported no improvement for repeated parameter suggestions."},
-        {"context_signature", {
-            {"schema_version", "pi.context_signature.v1"},
-            {"target", nlohmann::json::object()},
-            {"acquisition", nlohmann::json::object()},
-            {"pipeline", {{"affected_paths", affected_paths}}},
-            {"problem", {{"classes", problem_ids}, {"hints", problem_ids}}}
-        }},
-        {"scope", {
-            {"applies_when", nlohmann::json::array({"same_run_chat_problem_context_and_same_parameter_values"})},
-            {"does_not_apply_when", nlohmann::json::array({"new evidence or materially different acquisition context"})},
-            {"confidence", 0.7}
-        }},
-        {"config_updates", updates},
-        {"recommendation", {
-            {"avoid_repeating", updates},
-            {"explanation", "User feedback indicated the same recommendation did not improve the result."}
-        }},
-        {"evidence", {
-            {"run_id", run_id},
-            {"human_feedback", message},
-            {"source", "run_chat_followup"}
-        }},
-        {"outcome", {
-            {"schema_version", "pi.memory-outcome.v1"},
-            {"verdict", "unchanged"},
-            {"verified", true},
-            {"human_feedback", message},
-            {"applied_count", updates.size()},
-            {"applied_paths", affected_paths}
-        }},
-        {"retrieval", {
-            {"keywords", affected_paths},
-            {"negative", true}
-        }}
-    });
-    const std::string memory_id = memory.value("memory_id", std::string());
-    if (!memory_id.empty() && memory.value("created", true)) {
-        store.review(memory_id, "rejected", "pi_negative_learning",
-                     "User reported no improvement for repeated run-chat suggestion.",
-                     memory["outcome"], memory["scope"]);
-    }
-    return memory;
-}
-
-nlohmann::json build_run_chat_action_plan(const std::string& run_id,
-                                          const nlohmann::json& hints,
-                                          const nlohmann::json& previous_turns = nlohmann::json::array()) {
-    nlohmann::json actions = nlohmann::json::array();
-    nlohmann::json suppressed = nlohmann::json::array();
-    const auto previous_updates = previous_run_chat_action_updates(previous_turns);
-    int index = 1;
-    auto add_set = [&](const std::string& path, const nlohmann::json& value, const std::string& rationale, bool force_repeat = false) {
-        const std::string key = action_update_key(path, value);
-        if (!force_repeat && previous_updates.find(key) != previous_updates.end()) {
-            suppressed.push_back({
-                {"type", "config.set"},
-                {"path", path},
-                {"value", value},
-                {"reason", "same_parameter_value_was_already_suggested_in_this_run_chat"}
-            });
-            return;
-        }
-        actions.push_back({
-            {"id", "run_chat_" + std::to_string(index++)},
-            {"type", "config.set"},
-            {"path", path},
-            {"value", value},
-            {"rationale", rationale}
-        });
-    };
-
-    for (const auto& hint : hints) {
-        const std::string id = hint.value("id", std::string());
-        if (id == "faint_nebula") {
-            add_set("bge.method", "none",
-                    "Bei ausgedehntem Nebel kann Hintergrundextraktion echte schwache Nebelanteile abschwaechen.");
-            add_set("normalization.mode", "median",
-                    "Median-Normalisierung ist fuer ausgedehnte Nebel oft konservativer als Hintergrund-Normalisierung.");
-        } else if (id == "black_star_cores") {
-            add_set("stacking.cosmetic_correction", false,
-                    "Dunkle Sternkerne koennen durch zu aggressive kosmetische Korrektur/Rejection entstehen; als A/B-Test deaktivieren.");
-        } else if (id == "tile_pattern") {
-            add_set("tile.overlap_fraction", 0.35,
-                    "Mehr Tile-Overlap kann sichtbare Kacheluebergaenge reduzieren.");
-        }
-    }
-
-    return {
-        {"schema_version", "pi.action-plan.v1"},
-        {"source", "pi.run-chat"},
-        {"run_id", run_id},
-        {"mutation_free", true},
-        {"actions", actions},
-        {"suppressed_repeated_actions", suppressed}
-    };
-}
-
-nlohmann::json build_resume_recommendation(const nlohmann::json& hints) {
-    std::string phase = "HYPERMETRIC_STRETCH";
-    std::string reason = "Nur Darstellung/Stretch neu bewerten, wenn keine fruehere Pipeline-Ursache klar ist.";
-    std::string execution_note;
-    int priority = 90;
-    auto choose = [&](int candidate_priority, const std::string& candidate_phase,
-                      const std::string& candidate_reason,
-                      const std::string& candidate_execution_note = "") {
-        if (candidate_priority >= priority) return;
-        priority = candidate_priority;
-        phase = candidate_phase;
-        reason = candidate_reason;
-        execution_note = candidate_execution_note;
-    };
-    for (const auto& hint : hints) {
-        const std::string id = hint.value("id", std::string());
-        if (id == "empty_valid_crop") {
-            choose(1, "STACKING",
-                   "Der letzte Resume brach in STACKING mit empty_valid_crop ab; Resume ab STACKING reicht, sobald Common-Overlap und Registrierung geprueft sind.");
-        } else if (id == "soft_or_elongated_stars") {
-            choose(5, "REGISTRATION", "Sternform und Schaerfe haengen oft an Registrierung, Frame-Gewichtung oder fruehen Geometrieschritten.");
-        }
-        if (id == "cropped_nebula") {
-            choose(10, "COMMON_OVERLAP",
-                   "Beschnitt und gueltiger Bildbereich entstehen vor Stack/Stretch; daher ab Common-Overlap neu testen.",
-                   "COMMON_OVERLAP ist im Runner ein In-place-Full-Rerun; im Log koennen deshalb fruehere Pipeline-Phasen auftauchen.");
-        } else if (id == "tile_pattern") {
-            choose(20, "TILE_RECONSTRUCTION", "Tile-Muster entstehen in lokaler Rekonstruktion; ab Tile-Reconstruction neu rechnen.");
-        } else if (id == "black_star_cores") {
-            choose(30, "STACKING", "Dunkle Sternkerne koennen durch Rejection/Kosmetik/Stacking entstehen; ab Stacking ist der kleinste sinnvolle A/B-Test.");
-        } else if (id == "background_gradient" || id == "faint_nebula") {
-            choose(50, "BGE", "Hintergrundextraktion und Nebelsichtbarkeit werden ab BGE/Stretch entschieden; ab BGE neu testen.");
-        } else if (id == "color_cast") {
-            choose(60, "PCC", "Farbstich sollte zuerst ab PCC/Farbkalibrierung neu bewertet werden.");
-        }
-    }
-    nlohmann::json out = {{"from_phase", phase}, {"confidence", "medium"}, {"reason", reason}};
-    if (!execution_note.empty()) out["execution_note"] = execution_note;
-    return out;
-}
-
-nlohmann::json build_run_chat_answer(const std::shared_ptr<AppState>& state,
-                                     const std::string& run_id,
-                                     const std::string& message,
-                                     const std::string& analysis_message,
-                                     const nlohmann::json& conversation_messages = nlohmann::json::array(),
-                                     const nlohmann::json& previous_turns = nlohmann::json::array(),
-                                     const nlohmann::json& target_context = nlohmann::json::object()) {
-    tile_compile::pi::PiToolRegistry tools(state);
-    nlohmann::json report = tools.call_tool("run.report.summary", {{"run_id", run_id}});
-    nlohmann::json artifacts = tools.call_tool("run.artifacts.summary", {{"run_id", run_id}});
-    const std::string log_tail = run_chat_log_tail(state, run_id);
-    const nlohmann::json hints = augment_run_chat_hints_from_context(
-        detect_run_chat_problem_hints(analysis_message.empty() ? message : analysis_message),
-        report,
-        artifacts,
-        log_tail);
-
-    tile_compile::pi::PiMemoryStore store(tile_compile::pi::pi_storage_dir(state));
-    nlohmann::json memories = store.retrieve({{"type", "config_optimization"}}, 5);
-
-    nlohmann::json evidence = nlohmann::json::array({
-        {{"id", "report"}, {"tool", "run.report.summary"}, {"available", report.value("ok", false)}, {"result", report.value("result", nlohmann::json::object())}},
-        {{"id", "artifacts"}, {"tool", "run.artifacts.summary"}, {"available", artifacts.value("ok", false)}, {"result", artifacts.value("result", nlohmann::json::object())}},
-        {{"id", "run_log_tail"}, {"tool", "run.logs.tail"}, {"available", !log_tail.empty()}, {"result", log_tail.substr(0, 20000)}},
-        {{"id", "memories"}, {"tool", "pi.memory.retrieve"}, {"available", !memories.empty()}, {"result", memories}}
-    });
-    if (previous_turns.is_array() && !previous_turns.empty()) {
-        evidence.push_back({
-            {"id", "conversation"},
-            {"tool", "pi.run-chat.history"},
-            {"available", true},
-            {"result", previous_turns}
-        });
-    }
-
-    nlohmann::json likely_causes = nlohmann::json::array();
-    nlohmann::json checks = nlohmann::json::array();
-    nlohmann::json recommendations = nlohmann::json::array();
-
-    for (const auto& hint : hints) {
-        const std::string id = hint.value("id", std::string());
-        if (id == "empty_valid_crop") {
-            likely_causes.push_back(append_text_item(
-                "Der letzte Lauf scheiterte nach MULTIBAND, weil kein gueltiges Nicht-Null-Fenster mehr gefunden wurde.",
-                "artifacts"));
-            checks.push_back(append_text_item(
-                "Pruefe FORWARD_DRIZZLE/MULTIBAND phase_end-Warnungen: empty_valid_crop, unsupported_pixels und post-clipping numerical guard zeigen, dass die Abdeckung hier nicht belastbar ist.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Vor dem naechsten Lauf Common-Overlap und Registrierungsdiagnostik pruefen und neu rechnen.",
-                "artifacts"));
-        } else if (id == "black_star_cores") {
-            likely_causes.push_back(append_text_item(
-                "Dunkle Sternkerne passen zu zu aggressiver kosmetischer Korrektur, Sigma-Rejection, lokaler Hintergrundbehandlung oder Stretch/Star-Protect-Artefakten.",
-                "report"));
-            checks.push_back(append_text_item(
-                "Vergleiche lineares Stack, gestretchtes Ergebnis und ggf. Zwischenergebnisse vor/nach kosmetischer Korrektur und Rejection.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Als A/B-Test kosmetische Korrektur oder Rejection weniger aggressiv setzen und nur ab betroffener Phase neu rechnen.",
-                "report"));
-        } else if (id == "cropped_nebula") {
-            likely_causes.push_back(append_text_item(
-                "Beschnittener Nebel deutet auf Crop-to-nonzero-BBox, Common-Overlap nach Registrierung oder ein zu enges gueltiges Rekonstruktionsfenster hin.",
-                "artifacts"));
-            checks.push_back(append_text_item(
-                "Pruefe common_overlap, Registration-Artefakte und ob das finale Output kleiner als die registrierten Frames ist.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Common-Overlap- und Registrierungsdiagnostik pruefen.",
-                "report"));
-        } else if (id == "faint_nebula") {
-            likely_causes.push_back(append_text_item(
-                "Schwacher Nebel kann durch Hintergrundextraktion, Hintergrund-Normalisierung oder zu dunklen Stretch-Zielhintergrund entstehen.",
-                "report"));
-            checks.push_back(append_text_item(
-                "Pruefe BGE-Report, Hintergrundkarten, Histogramm/Stretch-Parameter und ob ausgedehnte Emission als Hintergrund behandelt wurde.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Bei M42/ausgedehnten Nebeln konservativ testen: BGE aus, Median-Normalisierung, danach Stretch neu bewerten.",
-                "memories"));
-        } else if (id == "background_gradient") {
-            likely_causes.push_back(append_text_item(
-                "Gradienten koennen aus Vignettierung, Mond/Light-Pollution, fehlenden Flats oder BGE-Unter-/Ueberfit stammen.",
-                "report"));
-            checks.push_back(append_text_item(
-                "BGE-Diagnostik und Flat-/Kalibrierstatus pruefen; nicht automatisch Nebel als Gradient wegfitten.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "BGE nur mit konservativen Masken/Validierung verwenden und Ergebnis gegen BGE-off vergleichen.",
-                "report"));
-        } else if (id == "color_cast") {
-            likely_causes.push_back(append_text_item(
-                "Farbstich passt zu Bayer-Pattern, PCC-Sternauswahl, Hintergrundneutralisierung oder starker Gradientenbehandlung.",
-                "report"));
-            checks.push_back(append_text_item(
-                "PCC-Report, Bayer-Pattern und Background-Neutralization-Status pruefen.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "PCC-Parameter und Bayer-Pattern erst anhand Report/Headers bestaetigen, dann gezielt neu rechnen.",
-                "report"));
-        } else if (id == "tile_pattern") {
-            likely_causes.push_back(append_text_item(
-                "Flaechenartefakte sprechen fuer zu aggressive Beitragskontrolle oder inkonsistente lokale Qualitaetskarten.",
-                "report"));
-            checks.push_back(append_text_item(
-                "Rekonstruktionsdiagnostik, lokale Qualitaetskarten und Multiband-Artefakte pruefen.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Clipping-/Quality-Pyramid-Parameter und Multiband-Schwellen gegenpruefen.",
-                "report"));
-        } else if (id == "soft_or_elongated_stars") {
-            likely_causes.push_back(append_text_item(
-                "Weiche oder verzogene Sterne passen zu Registrierungsfehlern, Seeing-Streuung, Fokusdrift oder falscher Frame-Gewichtung.",
-                "report"));
-            checks.push_back(append_text_item(
-                "Registration-Report, FWHM-Verlauf und verworfene/gewichtete Frames pruefen.",
-                "artifacts"));
-            recommendations.push_back(append_text_item(
-                "Registration und Qualitätsgewichtung vor Stretch/Color-Fixes validieren.",
-                "report"));
-        }
-    }
-
-    if (recommendations.empty()) {
-        recommendations.push_back(append_text_item(
-            "Zuerst Report und Artefakte pruefen, dann nur eine Parametergruppe als A/B-Test aendern.",
-            "report"));
-    }
-
-    const nlohmann::json action_plan = build_run_chat_action_plan(run_id, hints, previous_turns);
-    if (action_plan.contains("suppressed_repeated_actions") &&
-        action_plan["suppressed_repeated_actions"].is_array() &&
-        !action_plan["suppressed_repeated_actions"].empty()) {
-        recommendations.push_back(append_text_item(
-            "Ich schlage dieselben Parameterwerte nicht erneut vor, weil sie in diesem Run-Chat bereits empfohlen wurden. Wenn das Ergebnis gleich geblieben ist, sollten stattdessen Report/Artefakte verglichen und eine andere Ursache oder Parametergruppe getestet werden.",
-            "conversation"));
-    }
-    const long previous_turn_count = previous_turns.is_array() ? static_cast<long>(previous_turns.size()) : 0L;
-    const std::string summary = previous_turn_count > 0
-        ? "Ich behandle das als Folgefrage im bisherigen Run-Chat und beziehe die vorherigen Hinweise, Empfehlungen und Resume-Phase mit ein."
-        : "Ich behandle die Beschreibung als Hinweis, nicht als bewiesene Ursache. Die naechsten Schritte sollten Report, Artefakte und gezielte A/B-Tests verbinden.";
-    return {
-        {"schema_version", "pi.run-chat-answer.v1"},
-        {"mode", "local_read_only"},
-        {"question", message},
-        {"run_id", run_id},
-        {"context", {
-            {"schema_version", "pi.run-chat-context.v1"},
-            {"run_id", run_id},
-            {"target", target_context},
-            {"problem_hints", hints},
-            {"report_available", report.value("ok", false)},
-            {"artifacts_available", artifacts.value("ok", false)},
-            {"memory_count", memories.size()},
-            {"conversation", {
-                {"message_count", conversation_messages.is_array() ? conversation_messages.size() : 0},
-                {"previous_turn_count", previous_turn_count},
-                {"previous_turns", previous_turns}
-            }}
-        }},
-        {"summary", summary},
-        {"likely_causes", likely_causes},
-        {"checks", checks},
-        {"recommendations", recommendations},
-        {"evidence", evidence},
-        {"resume_recommendation", build_resume_recommendation(hints)},
-        {"action_plan", action_plan},
-        {"action_plan_validation", tile_compile::pi::validate_action_plan_shape(action_plan)}
-    };
-}
-
-std::string run_chat_analysis_message(const nlohmann::json& body, const std::string& message) {
-    std::string combined;
-    if (body.contains("messages") && body["messages"].is_array()) {
-        int count = 0;
-        for (const auto& item : body["messages"]) {
-            if (!item.is_object()) continue;
-            const std::string content = item.value("content", std::string());
-            if (content.empty()) continue;
-            if (!combined.empty()) combined += "\n";
-            combined += content;
-            if (++count >= 12) break;
-        }
-    }
-    if (combined.find(message) == std::string::npos) {
-        if (!combined.empty()) combined += "\n";
-        combined += message;
-    }
-    return combined;
-}
-
 nlohmann::json pi_audit_log(const std::shared_ptr<AppState>& state, int limit) {
     nlohmann::json items = nlohmann::json::array();
     const int event_scan_limit = std::max(limit, std::min(10000, limit * 10));
     for (const auto& event : state->ui_event_store.list(0, std::max(1, event_scan_limit))) {
-        if (event.event.rfind("pi.", 0) != 0 && event.event.rfind("config.ai.", 0) != 0) continue;
+        if (event.event.rfind("pi.", 0) != 0) continue;
         nlohmann::json item = ui_event_to_json(event);
         item["audit_type"] = event.event.rfind("pi.", 0) == 0 ? "pi_event" : "config_ai_event";
         items.push_back(std::move(item));
@@ -2304,31 +1266,6 @@ nlohmann::json build_validated_preview(const nlohmann::json& plan,
     return preview;
 }
 
-// Decision record for a completed config apply (plan §2.4). Best effort: the config is already saved, so a write
-// failure is reported in the response instead of turning a saved apply into an error. The idempotency key makes
-// retries of the same preview produce one record.
-bool record_config_apply(const std::shared_ptr<AppState>& state, const nlohmann::json& preview,
-                         const std::string& preview_id, const std::string& action_plan_id,
-                         const std::string& revision_id, std::string& error) {
-    try {
-        tile_compile::pi::ConfigApplyEvent event;
-        event.action_plan_id = action_plan_id;
-        event.preview_id = preview_id;
-        event.revision_id = revision_id;
-        event.config_sha256 = preview.value("config_sha256", std::string());
-        event.idempotency_key = preview_id.empty() ? std::string() : "config_apply:" + preview_id;
-        event.parent_decision_id = preview.value("proposal_decision_id", std::string());
-        for (const auto& update : preview.value("config_updates", nlohmann::json::array()))
-            event.paths.push_back(update.value("path", std::string()));
-        tile_compile::pi::PiDecisionRecordStore(tile_compile::pi::pi_storage_dir(state))
-            .append(tile_compile::pi::build_config_apply_record(event));
-        return true;
-    } catch (const std::exception& e) {
-        error = e.what();
-        return false;
-    }
-}
-
 std::string read_file_bytes(const fs::path& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) throw std::runtime_error("cannot read config: " + path.string());
@@ -2383,10 +1320,6 @@ std::pair<ApplyRecovery, nlohmann::json> reconcile_apply_intent(const nlohmann::
         {"action_plan_id", object.value("action_plan_id", std::string())}, {"already_applied", false},
         {"recovered", true}, {"revision_id", rev_id}, {"path", saved_path.string()}, {"saved", true}
     };
-    std::string record_error;
-    result["decision_record_written"] = record_config_apply(state, intent["preview"], preview_id, result["action_plan_id"],
-                                                            rev_id, record_error);
-    if (!record_error.empty()) result["decision_record_error"] = record_error;
     if (!store.complete(preview_id, result)) return {ApplyRecovery::Required, {}};
     return {ApplyRecovery::Completed, result};
 }
@@ -2439,39 +1372,6 @@ nlohmann::json apply_validated_preview(const nlohmann::json& preview,
 }
 
 } // namespace
-
-nlohmann::json tile_compile::routes::build_run_completion_preview_image(const fs::path& run_dir) {
-    static const std::string source_rel = "outputs/stacked_rgb.fits";
-    auto source = resolve_run_relative_artifact(run_dir, source_rel);
-    if (!source) {
-        return {
-            {"available", false},
-            {"path", source_rel},
-            {"reason", "stacked_rgb_missing"}
-        };
-    }
-    try {
-        const auto png = render_fits_preview_png_for_pi(*source, 1568);
-        std::error_code ec;
-        const auto source_bytes = fs::file_size(*source, ec);
-        return {
-            {"available", true},
-            {"path", source_rel},
-            {"mime", "image/png"},
-            {"base64", base64_encode(png)},
-            {"preview_bytes", png.size()},
-            {"source_bytes", ec ? 0 : source_bytes},
-            {"source_kind", "immutable_pre_bge_pre_hms"}
-        };
-    } catch (const std::exception& e) {
-        return {
-            {"available", false},
-            {"path", source_rel},
-            {"reason", "preview_failed"},
-            {"error", e.what()}
-        };
-    }
-}
 
 void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     CROW_ROUTE(app, "/api/pi/context").methods("GET"_method)
@@ -2643,54 +1543,15 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     CROW_ROUTE(app, "/api/pi/assistant/capabilities").methods("GET"_method)
     ([]() { return json_resp({{"schema_version", "pi.assistant-capabilities.v1"}, {"run_uid_threads", true},
                              {"analysis_chat", false}, {"image_chat", false}, {"decision_writes", false},
-                             {"thread_history", true}, {"durable_jev_post_run", true},
-                             {"durable_post_run_dismissals", true}, {"analysis_contexts", true},
-                             {"durable_scan_jev", true}}); });
+                             {"thread_history", false}}); });
 
-    CROW_ROUTE(app, "/api/pi/assistant/thread").methods("GET"_method)
-    ([state](const crow::request& req) {
-        const std::string uid = req.url_params.get("run_uid") ? req.url_params.get("run_uid") : "";
-        if (uid.empty()) return err_resp("BAD_REQUEST", "run_uid is required", 400);
-        const bool include_pi = !req.url_params.get("include_pi") || std::string(req.url_params.get("include_pi")) != "0";
-        const bool include_jev = !req.url_params.get("include_jev") || std::string(req.url_params.get("include_jev")) != "0";
-        try {
-            if (!tile_compile::pi::PiRunIndex(tile_compile::pi::pi_storage_dir(state)).get(uid))
-                return err_resp("NOT_FOUND", "Unknown run UID", 404);
-            nlohmann::json items = nlohmann::json::array();
-            if (include_pi) {
-                const auto history = read_pi_run_chat_history(state, "", uid);
-                const auto turns = history.value("turns", nlohmann::json::array());
-                const size_t begin = turns.size() > 24 ? turns.size() - 24 : 0;
-                for (size_t i = begin; i < turns.size(); ++i) {
-                    const auto& turn = turns[i];
-                    items.push_back({{"event_id", turn.value("event_id", "pi_" + tile_compile::pi::sha256_prefixed(uid + ":" + std::to_string(i) + ":" + turn.dump()).substr(7))},
-                        {"run_uid", uid}, {"context_id", "run:" + uid}, {"provider", "pi"}, {"kind", "pi_turn"},
-                        {"created_at", turn.value("created_at", std::string())},
-                        {"created_at_epoch_ms", turn.value("created_at_epoch_ms", std::int64_t(0))},
-                        {"message", turn.value("message", std::string())},
-                        {"result", turn.value("result", nlohmann::json{{"summary", turn.value("error", std::string())}})}});
-                }
-            }
-            if (include_jev) for (const auto& event : tile_compile::pi::PiAssistantEventStore(tile_compile::pi::pi_storage_dir(state)).list(uid))
-                items.push_back(event);
-            std::stable_sort(items.begin(), items.end(), [](const auto& a, const auto& b) {
-                if (a["created_at"] != b["created_at"]) return a["created_at"] < b["created_at"];
-                return a["created_at_epoch_ms"] < b["created_at_epoch_ms"];
-            });
-            const nlohmann::json response = {{"schema_version", "pi.assistant-thread.v1"}, {"run_uid", uid},
-                {"context_id", "run:" + uid}, {"items", items}, {"window", {{"pi_turn_limit", 24}, {"jev_event_limit", 100}, {"jev_byte_limit", 8388608}}}};
-            if (response.dump().size() > 16 * 1024 * 1024)
-                return err_resp("THREAD_TOO_LARGE", "Thread exceeds bounded response size", 413);
-            return json_resp(response);
-        } catch (const std::exception& e) { return err_resp("ASSISTANT_THREAD_UNAVAILABLE", e.what(), 503); }
-    });
 
     CROW_ROUTE(app, "/api/pi/assistant/run-context").methods("GET"_method)
     ([state](const crow::request& req) {
         const std::string ref = req.url_params.get("run_id") ? req.url_params.get("run_id") : "";
         if (ref.empty()) return err_resp("BAD_REQUEST", "run_id is required", 400);
         try {
-            auto identity = run_chat_identity(state, ref);
+            auto identity = run_identity(state, ref);
             identity["kind"] = "run"; identity["run_id"] = ref;
             identity["context_id"] = "run:" + identity["run_uid"].get<std::string>();
             return json_resp(identity);
@@ -2717,216 +1578,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!tile_compile::pi::set_pi_active_context(state, context))
             return err_resp("CONTEXT_SAVE_FAILED", "Active context could not be persisted", 503);
         return json_resp(context);
-    });
-
-    CROW_ROUTE(app, "/api/pi/run-chat").methods("POST"_method)
-    ([state](const crow::request& req) {
-        auto body = parse_body(req);
-        if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
-        const std::string run_id = body->value("run_id", std::string());
-        const std::string message = body->value("message", std::string());
-        const std::string object_name = body->value("object_name", body->value("target", std::string()));
-        if (run_id.empty()) return err_resp("BAD_REQUEST", "run_id is required", 400);
-        if (message.empty()) return err_resp("BAD_REQUEST", "message is required", 400);
-        // Register an explicit run_dir hint first so the helpers below resolve
-        // runs located outside runs_dir via the alias.
-        const std::string run_dir_hint = body->contains("run_dir") && (*body)["run_dir"].is_string()
-            ? (*body)["run_dir"].get<std::string>() : std::string();
-        if (!run_dir_hint.empty()) {
-            fs::path hinted;
-            if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, hinted)) return std::move(*err);
-        }
-        try {
-            const auto identity = run_chat_identity(state, run_id, body->value("run_uid", std::string()));
-            const std::string uid = identity["run_uid"];
-            auto mutex = run_chat_mutex(state, uid);
-            std::lock_guard<std::recursive_mutex> chat_lock(*mutex);
-            nlohmann::json target_context = {
-                {"object_name", object_name.empty() ? nlohmann::json(nullptr) : nlohmann::json(object_name)}
-            };
-            nlohmann::json history = read_pi_run_chat_history(state, run_id, uid);
-            history["target"] = target_context;
-            nlohmann::json messages = compact_run_chat_history_messages(history, *body, message);
-            const nlohmann::json previous_turns = run_chat_previous_turns_context(history);
-            nlohmann::json local_answer = build_run_chat_answer(
-                state,
-                run_id,
-                message,
-                run_chat_analysis_message_from_messages(messages, message),
-                messages,
-                previous_turns,
-                target_context);
-
-            nlohmann::json answer = local_answer;
-            auto ai_config = current_pi_ai_config(state);
-            if (!ai_config.model.empty()) {
-                const fs::path run_dir = state->runtime.resolve_run_dir(run_id);
-                const nlohmann::json status = read_run_status(run_dir);
-                const nlohmann::json artifacts = list_run_artifacts(run_dir);
-                nlohmann::json image = build_run_chat_preview_image(run_dir);
-                nlohmann::json image_info = image;
-                image_info.erase("base64");
-                nlohmann::json problem_ids = nlohmann::json::array();
-                if (local_answer.contains("context") && local_answer["context"].is_object() &&
-                    local_answer["context"].contains("problem_hints") &&
-                    local_answer["context"]["problem_hints"].is_array()) {
-                    for (const auto& hint : local_answer["context"]["problem_hints"]) {
-                        if (hint.is_object() && hint.contains("id") && hint["id"].is_string()) {
-                            problem_ids.push_back(hint["id"]);
-                        }
-                    }
-                }
-                nlohmann::json resume_phases = nlohmann::json::array();
-                if (local_answer.contains("resume_recommendation") &&
-                    local_answer["resume_recommendation"].is_object() &&
-                    local_answer["resume_recommendation"].contains("from_phase")) {
-                    resume_phases.push_back(local_answer["resume_recommendation"]["from_phase"]);
-                }
-                nlohmann::json positive_memories = nlohmann::json::array();
-                if (local_answer.contains("evidence") && local_answer["evidence"].is_array()) {
-                    for (const auto& item : local_answer["evidence"]) {
-                        if (item.is_object() && item.value("id", std::string()) == "memories" &&
-                            item.contains("result") && item["result"].is_array()) {
-                            positive_memories = item["result"];
-                            break;
-                        }
-                    }
-                }
-                const nlohmann::json pi_context = tile_compile::pi::build_run_chat_pi_context(
-                    run_id, run_dir, status, artifacts, problem_ids);
-                const nlohmann::json ai_request = tile_compile::pi::build_ai_request_v2({
-                    {"task", "run_chat"},
-                    {"user_message", message},
-                    {"context_signature", {
-                        {"schema_version", "pi.context_signature.v1"},
-                        {"problem", {
-                            {"classes", problem_ids},
-                            {"hints", problem_ids}
-                        }},
-                        {"pipeline", {
-                            {"affected_paths", nlohmann::json::array()},
-                            {"phases", resume_phases}
-                        }}
-                    }},
-                    {"run_context", {
-                        {"run_id", run_id},
-                        {"target", target_context},
-                        {"status", status},
-                        {"local_answer_context", local_answer.value("context", nlohmann::json::object())},
-                        {"previous_turns", previous_turns}
-                    }},
-                    {"artifacts", artifacts},
-                    {"image_context", image_info},
-                    {"pi_context", pi_context},
-                    {"positive_memories", positive_memories},
-                    {"conversation", messages},
-                    {"expected_response", "pi.run-chat-answer.v1 with diagnosis, checks, recommendations, resume phase and action plan candidates"},
-                    {"provider", ai_config.provider},
-                    {"model", ai_config.model},
-                    {"source_request_schema", "pi.run-chat.request.v1"}
-                });
-                const std::string prompt = build_provider_run_chat_prompt(
-                    run_id, message, local_answer, messages, previous_turns, status, artifacts, image_info, target_context);
-                tile_compile::ai::AiSidecarClient client(ai_config);
-                nlohmann::json payload = {
-                    {"model", ai_config.model},
-                    {"prompt", prompt},
-                    {"ai_request", ai_request},
-                    {"pi_context", pi_context},
-                    {"run_id", uid},
-                    {"context_id", "run:" + uid},
-                    {"object_name", object_name},
-                    {"image_available", image.value("available", false)},
-                    {"image_path", image.value("path", std::string())}
-                };
-                if (image.value("available", false) && image.contains("base64") && image["base64"].is_string()) {
-                    payload["image_base64"] = image["base64"];
-                    payload["image_mime"] = image.value("mime", std::string("image/png"));
-                }
-                const nlohmann::json provider_answer = client.post("/run-chat", payload);
-                answer = merge_provider_run_chat_answer(local_answer, provider_answer);
-                answer["context"]["image"] = image_info;
-            } else {
-                answer["mode"] = "local_fallback_no_model_configured";
-                answer["warnings"] = nlohmann::json::array({
-                    "No AI model is configured; this is a local structured fallback without visual/provider reasoning."
-                });
-            }
-            nlohmann::json negative_learning = maybe_record_negative_run_chat_memory(state, run_id, message, answer);
-            if (!negative_learning.is_null()) {
-                answer["negative_learning"] = {
-                    {"created", negative_learning.value("created", false)},
-                    {"duplicate", negative_learning.value("duplicate", false)},
-                    {"memory_id", negative_learning.value("memory_id", std::string())}
-                };
-            }
-
-            append_chat_message_unique(messages, "assistant", answer.value("summary", std::string()));
-            history["messages"] = messages;
-            if (!history.contains("turns") || !history["turns"].is_array()) history["turns"] = nlohmann::json::array();
-            history["turns"].push_back({
-                {"event_id", "pi_" + tile_compile::pi::PiRunIndex::generate_uid()},
-                {"created_at_epoch_ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()},
-                {"message", message},
-                {"result", answer},
-                {"target", target_context},
-                {"created_at", utc_now_iso()}
-            });
-            answer["run_uid"] = uid; answer["context_id"] = "run:" + uid;
-            history["turns"].back()["result"] = answer;
-            write_pi_run_chat_history(state, run_id, history, uid);
-
-            return json_resp(answer);
-        } catch (const tile_compile::pi::PiRunIdentityConflict& e) {
-            return err_resp("RUN_IDENTITY_CONFLICT", e.what(), 409);
-        } catch (const std::exception& e) {
-            return err_resp("RUN_CONTEXT_UNAVAILABLE", e.what(), 400);
-        }
-    });
-
-    CROW_ROUTE(app, "/api/pi/run-chat/history").methods("GET"_method)
-    ([state](const crow::request& req) {
-        const std::string run_id = req.url_params.get("run_id") ? std::string(req.url_params.get("run_id")) : "";
-        const std::string uid = req.url_params.get("run_uid") ? std::string(req.url_params.get("run_uid")) : "";
-        const std::string run_dir_hint = req.url_params.get("run_dir") ? std::string(req.url_params.get("run_dir")) : "";
-        if (run_id.empty() && uid.empty()) return err_resp("BAD_REQUEST", "run_id or run_uid is required", 400);
-        if (!run_dir_hint.empty()) {
-            fs::path hinted;
-            if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, hinted)) return std::move(*err);
-        }
-        try {
-            return json_resp(read_pi_run_chat_history(state, run_id, uid));
-        } catch (const std::exception& e) {
-            return err_resp("RUN_CHAT_HISTORY_UNAVAILABLE", e.what(), 400);
-        }
-    });
-
-    CROW_ROUTE(app, "/api/pi/run-chat/history").methods("POST"_method)
-    ([state](const crow::request& req) {
-        auto body = parse_body(req);
-        if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
-        const std::string run_id = body->value("run_id", std::string());
-        const std::string uid = body->value("run_uid", std::string());
-        if (run_id.empty() && uid.empty()) return err_resp("BAD_REQUEST", "run_id or run_uid is required", 400);
-        const std::string run_dir_hint = body->contains("run_dir") && (*body)["run_dir"].is_string()
-            ? (*body)["run_dir"].get<std::string>() : std::string();
-        if (!run_dir_hint.empty()) {
-            fs::path hinted;
-            if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, hinted)) return std::move(*err);
-        }
-        try {
-            const std::string resolved_uid = run_chat_identity(state, run_id, uid)["run_uid"];
-            auto mutex = run_chat_mutex(state, resolved_uid);
-            std::lock_guard<std::recursive_mutex> chat_lock(*mutex);
-            nlohmann::json incoming = body->contains("history") && (*body)["history"].is_object()
-                ? (*body)["history"]
-                : nlohmann::json::object();
-            nlohmann::json history = merge_run_chat_history(read_pi_run_chat_history(state, run_id, resolved_uid), incoming);
-            write_pi_run_chat_history(state, run_id, history, resolved_uid);
-            return json_resp(read_pi_run_chat_history(state, run_id, resolved_uid));
-        } catch (const std::exception& e) {
-            return err_resp("RUN_CHAT_HISTORY_SAVE_FAILED", e.what(), 400);
-        }
     });
 
     CROW_ROUTE(app, "/api/pi/memories").methods("GET"_method)
@@ -3069,42 +1720,9 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (status.empty()) return err_resp("BAD_REQUEST", "status is required", 400);
         try {
             const auto user = review_user_rationale(state, *body);
-            std::string request_id;
-            if (body->contains("request_id")) {
-                if (!(*body)["request_id"].is_string() ||
-                    (*body)["request_id"].get<std::string>().empty() ||
-                    (*body)["request_id"].get<std::string>().size() > 128) {
-                    return err_resp("BAD_REQUEST", "request_id must be a non-empty string up to 128 characters", 400);
-                }
-                request_id = (*body)["request_id"].get<std::string>();
-            }
-            const auto storage_dir = tile_compile::pi::pi_storage_dir(state);
-            auto database = tile_compile::pi::PiDatabase::open(storage_dir);
-            tile_compile::pi::PiDatabase::Tx tx(*database);
-            tile_compile::pi::PiDecisionRecordStore decisions(storage_dir);
-            const std::string key = request_id.empty() ? "" : "memory_review:" + memory_id + ":" + request_id;
-            if (!key.empty()) {
-                const auto rows = database->query("SELECT decision_id FROM decision_records WHERE idempotency_key = ?", {key});
-                if (!rows.empty()) {
-                    auto decision = decisions.get(tile_compile::pi::pi_sql_text(rows[0][0]));
-                    decision["duplicate"] = true;
-                    return json_resp({{"ok", true}, {"review", nullptr}, {"decision", decision}});
-                }
-            }
-            tile_compile::pi::PiMemoryStore store(storage_dir);
+            tile_compile::pi::PiMemoryStore store(tile_compile::pi::pi_storage_dir(state));
             const auto review = store.review(memory_id, status, reviewer, note, outcome, scope);
-            nlohmann::json record = {
-                {"kind", "memory_review"}, {"actor", "user"}, {"origin", "live"},
-                {"idempotency_key", key}, {"context_ref", nlohmann::json::object()},
-                {"subject", {{"op", "memory_review"}, {"review_status", status},
-                             {"paths", nlohmann::json::array()}}},
-                {"rationale", {{"user", user}, {"basis", nlohmann::json::array()}}}
-            };
-            auto decision = decisions.append(std::move(record));
-            decisions.add_link(decision.value("decision_id", std::string()), "memory", {{"memory_id", memory_id}});
-            tx.commit();
-            decision = decisions.get(decision.value("decision_id", std::string()));
-            return json_resp({{"ok", true}, {"review", review}, {"decision", decision}});
+            return json_resp({{"ok", true}, {"review", review}, {"user", user}});
         } catch (const std::invalid_argument& e) {
             return err_resp("BAD_REQUEST", e.what(), 400);
         } catch (const std::exception& e) {
@@ -3607,59 +2225,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                           {"context", tile_compile::pi::pi_active_context(state)}});
     });
 
-    CROW_ROUTE(app, "/api/pi/decision-records").methods("GET"_method)
-    ([state](const crow::request& req) {
-        nlohmann::json filter = nlohmann::json::object();
-        for (const char* key : {"kind", "actor", "reason_code", "context_id", "run_uid", "parent_decision_id", "since"})
-            if (const char* value = req.url_params.get(key)) filter[key] = value;
-        tile_compile::pi::PiDecisionRecordStore store(tile_compile::pi::pi_storage_dir(state));
-        const auto items = store.list(filter, std::clamp(int_query_param(req, "limit", 200), 1, 1000));
-        return json_resp({{"schema_version", "pi.decision-records-list.v1"}, {"items", items}, {"count", items.size()}});
-    });
-
-    CROW_ROUTE(app, "/api/pi/decision-records/export").methods("GET"_method)
-    ([state](const crow::request&) {
-        try {
-            tile_compile::pi::PiDecisionRecordStore store(tile_compile::pi::pi_storage_dir(state));
-            const auto stored_records = store.list(nlohmann::json::object(), 0);
-            nlohmann::json records = nlohmann::json::array();
-            static const std::vector<std::string> metadata_fields = {
-                "decision_id", "created_at", "kind", "actor", "origin", "parent_decision_id",
-                "memory_id", "outcome_refs", "supersedes", "run_deleted", "redacted"};
-            for (const auto& source : stored_records) {
-                nlohmann::json record = {{"schema_version", source.value("schema_version", std::string("pi.decision-record.v1"))},
-                                         {"privacy_class", "metadata_only"}};
-                for (const auto& key : metadata_fields) if (source.contains(key)) record[key] = source[key];
-                if (source.contains("context_ref") && source["context_ref"].is_object()) {
-                    record["context_ref"] = nlohmann::json::object();
-                    for (const char* key : {"context_id", "run_uid", "image_id"})
-                        if (source["context_ref"].contains(key) && source["context_ref"][key].is_string())
-                            record["context_ref"][key] = source["context_ref"][key];
-                }
-                const auto user = source.value("rationale", nlohmann::json::object())
-                    .value("user", nlohmann::json::object());
-                record["rationale"] = {{"user", {{"reason_codes", user.value("reason_codes", nlohmann::json::array())},
-                                                  {"catalog_version", user.value("catalog_version", std::string())},
-                                                  {"no_reason_given", user.value("no_reason_given", false)},
-                                                  {"text_omitted_in_export", true}}}};
-                records.push_back(std::move(record));
-            }
-            return json_resp({{"schema_version", "pi.decision-records-export.v1"},
-                              {"privacy_class", "metadata_only"}, {"items", records},
-                              {"count", records.size()}, {"user_text_included", false}});
-        } catch (const std::exception& e) {
-            return err_resp("DECISION_EXPORT_FAILED", e.what(), 503);
-        }
-    });
-
-    CROW_ROUTE(app, "/api/pi/decision-records/<string>").methods("GET"_method)
-    ([state](const std::string& id) {
-        tile_compile::pi::PiDecisionRecordStore store(tile_compile::pi::pi_storage_dir(state));
-        const auto record = store.get(id);
-        if (record.is_null()) return err_resp("NOT_FOUND", "Decision record not found", 404);
-        return json_resp(record);
-    });
-
     CROW_ROUTE(app, "/api/pi/reason-codes").methods("GET"_method)
     ([state]() {
         try {
@@ -3726,61 +2291,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         return json_resp({{"ok", true}, {"preview_id", id}, {"state", "dismissed"}});
     });
 
-    // Explicit rejection of an LLM proposal (plan §2.4 config_reject). Reasons are optional and validated against the
-    // config domain of the user reason catalog; an empty reason is recorded as no_reason_given, never guessed.
-    CROW_ROUTE(app, "/api/pi/proposals/<string>/reject").methods("POST"_method)
-    ([state](const crow::request& req, const std::string& proposal_id) {
-        auto body = parse_body(req);
-        if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
-        tile_compile::pi::PiDecisionRecordStore records(tile_compile::pi::pi_storage_dir(state));
-        const auto proposal = records.get(proposal_id);
-        if (proposal.is_null()) return err_resp("NOT_FOUND", "Proposal not found", 404);
-        if (proposal.value("kind", std::string()) != "llm_proposal")
-            return err_resp("BAD_REQUEST", "Only llm_proposal records can be rejected", 400);
-        if (!records.list({{"kind", "config_apply"}, {"parent_decision_id", proposal_id}}, 1).empty())
-            return err_resp("PROPOSAL_APPLIED", "Proposal was already applied", 409);
-
-        const nlohmann::json codes = body->value("reason_codes", nlohmann::json::array());
-        const std::string text = body->value("reason_text", std::string());
-        if (!codes.is_array() || (body->contains("reason_text") && !(*body)["reason_text"].is_string()))
-            return err_resp("BAD_REQUEST", "reason_codes must be an array and reason_text a string", 400);
-        nlohmann::json user = {{"reason_codes", codes}, {"catalog_version", ""}, {"text", text},
-                               {"no_reason_given", codes.empty() && text.empty()}};
-        if (!codes.empty()) {
-            nlohmann::json catalog;
-            try {
-                catalog = tile_compile::pi::load_user_reason_catalog(
-                    state->runtime.project_root / "web_backend_cpp" / "config" / "pi_user_reason_codes_v1.json");
-            } catch (const std::exception&) {
-                return err_resp("CATALOG_UNAVAILABLE", "User reason catalog unavailable", 503);
-            }
-            const auto version = catalog.value("catalog_version", std::string());
-            if (!tile_compile::pi::user_reason_codes_valid(catalog, version, "config", codes))
-                return err_resp("BAD_REQUEST", "reason_codes are not valid for the config domain", 400);
-            user["catalog_version"] = version;
-        }
-
-        nlohmann::json paths = nlohmann::json::array();
-        for (const auto& alternative : proposal.value("alternatives", nlohmann::json::array()))
-            for (const auto& path : alternative.value("subject", nlohmann::json::object()).value("paths", nlohmann::json::array()))
-                paths.push_back(path);
-        nlohmann::json record = {
-            {"schema_version", tile_compile::pi::kDecisionRecordSchemaVersion},
-            {"kind", "config_reject"}, {"actor", "user"}, {"origin", "live"},
-            {"idempotency_key", "config_reject:" + proposal_id},
-            {"parent_decision_id", proposal_id},
-            {"context_ref", {{"context_id", proposal["context_ref"].value("context_id", std::string())}}},
-            {"subject", {{"paths", paths}, {"op", nullptr}}},
-            {"rationale", {{"user", user}, {"basis", nlohmann::json::array()}}}
-        };
-        try {
-            const auto stored = records.append(record);
-            return json_resp({{"ok", true}, {"decision_id", stored["decision_id"]}, {"duplicate", stored.value("duplicate", false)}});
-        } catch (const std::invalid_argument& e) {
-            return err_resp("BAD_REQUEST", e.what(), 400);
-        }
-    });
-
     CROW_ROUTE(app, "/api/pi/action-plans/apply").methods("POST"_method)
     ([state](const crow::request& req) {
         auto body = parse_body(req);
@@ -3802,19 +2312,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (body->contains("preview_id") && (!(*body)["preview_id"].is_string() || (*body)["preview_id"].get<std::string>().empty()))
             return err_resp("BAD_REQUEST", "preview_id must be a nonempty string", 400);
         const std::string preview_id = body->value("preview_id", std::string());
-        std::string proposal_id;
-        if (body->contains("proposal_decision_id")) {
-            if (!(*body)["proposal_decision_id"].is_string() || (*body)["proposal_decision_id"].get<std::string>().empty())
-                return err_resp("BAD_REQUEST", "proposal_decision_id must be a nonempty string", 400);
-            proposal_id = (*body)["proposal_decision_id"].get<std::string>();
-            // Fail closed: an apply may only be linked to a recorded llm_proposal, never to an arbitrary decision.
-            tile_compile::pi::PiDecisionRecordStore proposal_store(tile_compile::pi::pi_storage_dir(state));
-            const auto proposal = proposal_store.get(proposal_id);
-            if (proposal.is_null() || proposal.value("kind", std::string()) != "llm_proposal")
-                return err_resp("PROPOSAL_NOT_FOUND", "proposal_decision_id must reference a recorded llm_proposal", 400);
-            if (!proposal_store.list({{"kind", "config_reject"}, {"parent_decision_id", proposal_id}}, 1).empty())
-                return err_resp("PROPOSAL_REJECTED", "proposal_decision_id references a rejected proposal", 409);
-        }
         const auto action_plan_id = tile_compile::pi::PiPreviewStore::action_plan_id(plan);
         std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
         tile_compile::pi::PiPreviewStore store(tile_compile::pi::pi_storage_dir(state));
@@ -3858,8 +2355,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         auto preview = build_validated_preview(plan, apply_body, state);
         preview["action_plan_id"] = action_plan_id;
         if (!preview_id.empty()) preview["preview_id"] = preview_id;
-        // Carried in the preview so an interrupted apply keeps its proposal link through reconciliation.
-        if (!proposal_id.empty()) preview["proposal_decision_id"] = proposal_id;
         if (!preview.value("config_valid", false)) {
             return json_resp({
                 {"ok", false},
@@ -3903,10 +2398,6 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             {"action_plan_id", action_plan_id}, {"already_applied", false},
             {"revision_id", applied["revision_id"]}, {"path", applied["path"]}, {"saved", applied["saved"]}
         };
-        std::string record_error;
-        result["decision_record_written"] = record_config_apply(state, preview, preview_id, action_plan_id,
-                                                                applied["revision_id"].get<std::string>(), record_error);
-        if (!record_error.empty()) result["decision_record_error"] = record_error;
         if (!preview_id.empty()) {
             result["preview_id"] = preview_id;
             if (!store.complete(preview_id, result))
@@ -4042,34 +2533,17 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         // A structured request (a GUI command from the dropdown or the crop
-        // tool) carries the operation itself. It never goes to the AI model
-        // or the text parser, so it behaves the same with and without a model.
+        // tool) carries the operation itself and bypasses the text parser.
         const bool structured = body->contains("operation") && (*body)["operation"].is_object();
         const std::string label_key = body->value("label_key", std::string());
         std::string message = body->value("message", std::string());
         if (!structured && message.empty()) return err_resp("BAD_REQUEST", "message is required", 400);
         if (structured && message.empty()) message = label_key.empty()
             ? (*body)["operation"].value("type", std::string("operation")) : label_key;
-        // UI language for the model's summary ("de", "en", ...).
-        std::string locale = body->value("locale", std::string());
-        if (locale.size() > 16) locale.clear();
 
-        // Count user messages to decide whether to send image
-        int user_msg_count = 0;
-        std::string vision_b64;
-        nlohmann::json op_history;
         cv::Mat analysis_image;
         bool found = live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
             analysis_image = s.current_fits.clone();
-            for (const auto& entry : s.chat_history) {
-                if (entry.value("role", "") == "user") user_msg_count++;
-            }
-            op_history = s.operation_history;
-            // Send image every 3rd user message (1st, 4th, 7th, ...)
-            // to limit vision API costs while keeping analysis fresh
-            if (!structured && user_msg_count % 3 == 0) {
-                vision_b64 = mat_to_vision_jpeg_base64(s.current_fits, 1568, 85);
-            }
         });
         if (!found) return live_session_not_found();
 
@@ -4078,31 +2552,14 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (structured && !label_key.empty())
             tag_last_live_chat_entry(live_store, session_id, {{"label_key", label_key}});
 
-        // Crop is a deterministic geometry operation and must never require
-        // or invoke the AI sidecar. Handle it through the local parser.
+
         const std::string lower_message = [&]() {
             std::string value = message;
             std::transform(value.begin(), value.end(), value.begin(),
                            [](unsigned char c) { return std::tolower(c); });
             return value;
         }();
-        const bool local_crop_request = lower_message.find("crop") != std::string::npos ||
-            lower_message.find("zuschneid") != std::string::npos ||
-            lower_message.find("beschneid") != std::string::npos ||
-            lower_message.find("schneide") != std::string::npos ||
-            lower_message.find("rand abschneiden") != std::string::npos ||
-            lower_message.find("rand ab") != std::string::npos;
-
-        // Try AI sidecar unless this is a local-only crop request.
         nlohmann::json ai_result;
-        bool sidecar_ok = false;
-        bool ai_model_configured = false;
-        std::string sidecar_error;
-        nlohmann::json prompt_history = nlohmann::json::array();
-        if (op_history.is_array()) {
-            const size_t begin = op_history.size() > 10 ? op_history.size() - 10 : 0;
-            for (size_t i = begin; i < op_history.size(); ++i) prompt_history.push_back(op_history[i]);
-        }
         if (structured) {
             nlohmann::json op = (*body)["operation"];
             const std::string op_type = op.value("type", std::string());
@@ -4128,60 +2585,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                 {"warnings", nlohmann::json::array()},
                 {"mode", "structured"}
             };
-            sidecar_ok = true;  // nothing to fall back to
         }
-        try {
-            if (structured) throw std::runtime_error("structured request");
-            if (local_crop_request) throw std::runtime_error("crop is local-only");
-            auto ai_config = current_pi_ai_config(state);
-            if (!ai_config.model.empty()) {
-                ai_model_configured = true;
-                tile_compile::ai::AiSidecarClient client(ai_config);
-                nlohmann::json payload = {
-                    {"model", ai_config.model},
-                    {"prompt", message},
-                    {"image_base64", vision_b64},
-                    {"image_mime", "image/jpeg"},
-                    {"image_width", analysis_image.cols},
-                    {"image_height", analysis_image.rows},
-                    {"operation_history", prompt_history}
-                };
-                if (!locale.empty()) payload["locale"] = locale;
-                auto response = client.post("/live-image-chat", payload);
-                if (response.contains("operations")) {
-                    ai_result = response;
-                    sidecar_ok = true;
-                }
-            }
-        } catch (const std::exception& e) {
-            if (!structured) sidecar_error = e.what();
-            // Sidecar not available, fall through to local
-        }
-
-        if (!sidecar_ok) {
-            ai_result = fallback_parse_message(message, analysis_image);
-            const auto fallback_operations = ai_result.value("operations", nlohmann::json::array());
-            if (fallback_operations.is_array() && fallback_operations.empty() && !local_crop_request) {
-                if (!ai_model_configured) {
-                    ai_result["summary"] = "PI: Kein KI-Provider/Modell ausgewählt. Bitte unter Tools > KI & API einen Provider und ein Modell auswählen.";
-                    ai_result["summary_key"] = "liveImage.summary.noModel";
-                } else {
-                    std::string error_lower = sidecar_error;
-                    std::transform(error_lower.begin(), error_lower.end(), error_lower.begin(),
-                                   [](unsigned char c) { return std::tolower(c); });
-                    const bool missing_api_key = error_lower.find("api key") != std::string::npos ||
-                        error_lower.find("api_key") != std::string::npos ||
-                        error_lower.find("authentication") != std::string::npos ||
-                        error_lower.find("unauthorized") != std::string::npos ||
-                        error_lower.find("401") != std::string::npos;
-                    ai_result["summary"] = missing_api_key
-                        ? "PI: Für den ausgewählten Provider wird ein API-Key benötigt. Bitte unter Tools > KI & API eingeben und speichern."
-                        : "PI: Der ausgewählte KI-Provider/Modell ist nicht verbunden. Bitte die Verbindung unter Tools > KI & API prüfen.";
-                    ai_result["summary_key"] = missing_api_key
-                        ? "liveImage.summary.missingApiKey" : "liveImage.summary.notConnected";
-                }
-            }
-        }
+        if (!structured) ai_result = fallback_parse_message(message, analysis_image);
 
         // Commands backed by a parameter dialog must resolve to their
         // dedicated operation type. Older model prompts may still answer
@@ -4341,7 +2746,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             {"requires_confirmation", requires_confirmation && !proposed_ops.empty()},
             {"adjustable", adjustable},
             {"repeatable", repeatable},
-            {"mode", ai_result.value("mode", sidecar_ok ? "sidecar" : "local_fallback")}
+            {"mode", ai_result.value("mode", "local_fallback")}
         };
         add_live_image_state(resp, snapshot, true);
         resp["warnings"] = warnings;
@@ -4721,19 +3126,28 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
 
     // GET /api/pi/live-image-chat/state: what a session holds, without the image. The KI write
     // tools read the step count from here (docs/api/ki_mcp_contract_de.md, 4.5 and 6.1).
+    // With image=1 the preview comes along: the Live Editor reloads it after the KI worked on
+    // the session.
     CROW_ROUTE(app, "/api/pi/live-image-chat/state").methods("GET"_method)
     ([live_store](const crow::request& req) {
         const std::string session_id = req.url_params.get("session_id") ? std::string(req.url_params.get("session_id")) : "";
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         if (!live_session_exists(live_store, session_id)) return live_session_not_found();
-        const auto snapshot = live_image_state_snapshot(live_store, session_id, false);
+        const char* image_param = req.url_params.get("image");
+        const bool with_image = image_param && std::string(image_param) == "1";
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, with_image);
         const nlohmann::json operations = live_store->get_operation_history(session_id);
-        return json_resp({{"session_id", session_id},
+        nlohmann::json resp = {{"session_id", session_id},
                           {"operation_count", operations.is_array() ? operations.size() : 0},
                           {"operations", operations},
                           {"can_undo", snapshot.can_undo}, {"can_redo", snapshot.can_redo},
                           {"next_undo", snapshot.next_undo}, {"next_redo", snapshot.next_redo},
-                          {"image_width", snapshot.width}, {"image_height", snapshot.height}});
+                          {"image_width", snapshot.width}, {"image_height", snapshot.height}};
+        if (with_image) {
+            resp["image_base64"] = snapshot.image_base64;
+            resp["image_mime"] = "image/jpeg";
+        }
+        return json_resp(resp);
     });
 
     // 9. POST /api/pi/live-image-chat/close

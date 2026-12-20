@@ -47,21 +47,8 @@ int main() {
         fs::create_symlink(root / "external.json", run / "artifacts" / "pcc.json");
         std::string uid;
         {
-            auto db = PiDatabase::open(root / "store");
-            db->meta_set("new_v4_data", "preserved");
-            db->execute("DROP TABLE analysis_proposals");
-            db->execute("DROP TABLE analysis_revisions");
-            db->execute("DROP TABLE analysis_contexts");
-            db->execute("DROP TABLE assistant_thread_events");
-            db->execute("DROP TABLE run_learning_previews");
-            db->execute("DROP TABLE run_learning_state");
-            db->execute("DROP TABLE run_learning_snapshots");
-            db->execute("PRAGMA user_version = 4");
-        }
-        {
             PiRunLearningStore store(root / "store");
-            check(PiDatabase::open(root / "store")->schema_version() == kPiDatabaseSchemaVersion, "schema v4 upgrade");
-            check(PiDatabase::open(root / "store")->meta_get("new_v4_data") == "preserved", "new SQLite data preserved during upgrade");
+            check(PiDatabase::open(root / "store")->schema_version() == kPiDatabaseSchemaVersion, "fresh current schema");
             const auto first = store.capture(run, "original", "completion", "completed");
             uid = first["run_uid"];
             check(first["config"]["effective"]["calibration"]["use_dark"] == true, "effective config retained");
@@ -137,22 +124,13 @@ int main() {
             check(reopened.get(uid)->at("artifacts_state") == "deleted", "archive survives reopen");
         }
         {
-            auto db = PiDatabase::open(root / "v5_store");
-            db->meta_set("v5_archive_marker", "keep");
-            db->execute("DROP TABLE analysis_proposals");
-            db->execute("DROP TABLE analysis_revisions");
-            db->execute("DROP TABLE analysis_contexts");
-            db->execute("DROP TABLE assistant_thread_events");
-            db->execute("DROP TABLE run_learning_previews");
-            db->execute("CREATE TABLE run_learning_previews(run_uid TEXT PRIMARY KEY REFERENCES run_index(run_uid), "
-                        "snapshot_id TEXT NOT NULL REFERENCES run_learning_snapshots(snapshot_id), png_base64 TEXT NOT NULL)");
-            db->execute("PRAGMA user_version = 5");
+            // A database of an older schema is refused, never converted (schema v10 has no migrations).
+            auto db = PiDatabase::open(root / "old_store");
+            db->execute("PRAGMA user_version = 9");
         }
-        {
-            auto db = PiDatabase::open(root / "v5_store");
-            check(db->schema_version() == kPiDatabaseSchemaVersion && db->meta_get("v5_archive_marker") == "keep", "schema v5 data retained");
-            db->query("SELECT source_artifact FROM run_learning_previews");
-        }
+        bool old_schema_refused = false;
+        try { (void)PiDatabase::open(root / "old_store"); } catch (const std::exception&) { old_schema_refused = true; }
+        check(old_schema_refused, "older schema is refused");
         fs::remove_all(root);
         return 0;
     } catch (const std::exception& e) {

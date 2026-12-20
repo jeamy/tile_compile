@@ -1,6 +1,7 @@
 #include "routes/ki_routes.hpp"
 
 #include "routes/route_utils.hpp"
+#include "services/ki/ki_altbestand.hpp"
 #include "services/ki/ki_bezug.hpp"
 #include "services/ki/ki_einstellungen.hpp"
 #include "services/ki/ki_gespraech.hpp"
@@ -92,6 +93,8 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
     const bool put = req.method == crow::HTTPMethod::Put;
     const bool post = req.method == crow::HTTPMethod::Post;
     const bool del = req.method == crow::HTTPMethod::Delete;
+
+    if (pfad == "altbestand" && get) return json_resp(ki::altbestand_bericht());
 
     if (pfad == "einstellungen") {
         if (get) return json_resp(einstellungen_antwort(grenze, ki::lade_einstellungen()));

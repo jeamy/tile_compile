@@ -28,7 +28,7 @@ Begriffe:
 | MCP | `services/mcp/`, `routes/mcp_routes.cpp`, Programm `tile_compile_mcp` | M1, M4 |
 | Anbieterschicht, Keys, Verbrauch | `services/ki/` | M2 |
 | Gesprächsschicht, `/ws/ki`, `/api/ki/*` | `services/ki/`, `routes/ki_routes.cpp` | M2, M3 |
-| Bereinigung beim Start | `services/ki/altbestand.*` | M5 |
+| Bereinigung beim Start | `services/ki/ki_altbestand.*` | M5 |
 
 ## 2. Anbieter-Vertrag
 
@@ -461,8 +461,18 @@ mit `ab` und `anzahl` geblättert.
     Schritte der Sitzung (`GET /api/pi/live-image-chat/state`, neu in M4).
   - Im Bereich `live_editor` (Feld `bereich` der `frage`, dazu `sitzung`)
     bekommt das Modell nur `tc_live_editor` angeboten; ein anderer Aufruf
-    ergibt `UNKNOWN_TOOL`. Der Live Editor der Oberfläche benutzt bis M5 noch
-    seinen eigenen Chat.
+    ergibt `UNKNOWN_TOOL`.
+  - Stand M5: Der Freitext des Live Editors geht an `/ws/ki` mit
+    `bereich: live_editor` und `sitzung`, wenn der geltende Modus
+    `schreiben` ist und das gewählte Angebot nutzbar ist (`tc_live_editor`
+    ist ein Schreibwerkzeug). Ein geöffneter Editor führt ein Gespräch;
+    die Antwort steht in seinem Verlauf. Nach `fertig` lädt er Bild und
+    Undo-Stand der Sitzung neu: `GET /api/pi/live-image-chat/state` liefert
+    mit `image=1` zusätzlich `image_base64` und `image_mime`. In jedem
+    anderen Fall geht der Freitext wie bisher an
+    `POST /api/pi/live-image-chat`; dort deutet ihn nur noch der Textparser
+    des Programms (`mode: local_fallback`), kein Modell. Den Bezug `live:`
+    gibt es noch nicht.
 
 ### 4.6 Nicht im Register
 
@@ -798,10 +808,10 @@ Alle Antworten sind JSON. Fehler haben die Form
 | `POST /api/ki/karten/<id>/anwenden` | Karte bestätigen | `{einmal_id}` (8 bis 128 Zeichen) → `{ok, meldung, ergebnis, zustand}`; Fehler aus 6.1: 400 `INVALID_ARGUMENTS`, 403 `READ_ONLY`, 404 `NOT_FOUND`, sonst 409 |
 | `POST /api/ki/karten/<id>/verwerfen` | Karte verwerfen | → 204; 409 `PREVIEW_APPLIED` oder `PREVIEW_APPLYING` |
 | `GET /api/ki/ereignisse` | Werkzeug-Protokoll | `?lauf=&weg=&ab=&anzahl=` → Zeilen aus 10.1 |
-| `GET /api/ki/altbestand` | Ergebnis der Bereinigung des letzten Starts | → `{geloescht[], reste[]}` |
+| `GET /api/ki/altbestand` | Ergebnis der Bereinigung des letzten Starts (10.5) | → `{geloescht[], reste[], gesperrt, zeit}` |
 
-Stand M4: `einstellungen`, `key`, `pruefen`, `verbrauch`, `ereignisse`,
-`gespraeche`, `bezug` und `karten` gibt es; `altbestand` folgt in M5. Im
+Stand M5: `einstellungen`, `key`, `pruefen`, `verbrauch`, `ereignisse`,
+`gespraeche`, `bezug`, `karten` und `altbestand` gibt es. Im
 Modus `aus` antworten die `karten`-Routen mit 409 `KI_AUS`.
 `GET` auf `/api/ki/key/<angebot>` ergibt 405.
 
@@ -903,7 +913,7 @@ Die neue Datenbank wird leer in v10 angelegt und enthält genau:
 | `memories`, `memory_reviews`, `memory_outcomes`, `memory_shadow` | Erinnerungen und ihre Bewertungen | wie v8 |
 | `run_index`, `run_aliases` | Lauf-Kennungen | wie v8 |
 | `run_learning_snapshots`, `run_learning_state`, `run_learning_previews` | Lern-Archiv | wie v8 |
-| `action_previews` | Vorschauen | wie v8, dazu die Spalten `werkzeug`, `weg`, `gespraech_id`, `ziel_sha256`, `einmal_id`, `ergebnis` |
+| `action_previews` | Vorschauen | wie v8; die Angaben der KI-Vorschauen (`werkzeug`, `weg`, `gespraech_id`, `ziel_sha256`, `einmal_id`, `ergebnis`) stehen im Feld `ki` der JSON-Spalte, nicht in eigenen Spalten |
 | `ki_werkzeug_ereignisse` | Werkzeug-Protokoll | 10.1 |
 | `retention_deletion_journal` | Löschjournal | wie v8 |
 
@@ -913,7 +923,10 @@ Es entfallen: `jev_documents`, `jev_events`, `analysis_contexts`,
 `assistant_thread_events` und `memory_dedupe_backup`.
 
 Jede Datei mit `user_version < 10` gilt als alt und wird gelöscht, nicht
-migriert. Der Migrationscode für die Versionen 2 bis 9 entfällt.
+migriert. Der Migrationscode für die Versionen 2 bis 9 entfällt. Das Backend
+öffnet nur eine leere Datei oder eine der Version 10; jede andere lehnt es
+ab. Mit `memory_dedupe_backup` entfällt die Kopie, die
+`/api/pi/memories/dedupe` von entfernten Doppelten anlegte.
 
 ### 10.5 Orte, an denen der Start alte Daten löscht (M5)
 
@@ -933,10 +946,18 @@ Die Liste ist fest. Es wird nirgends sonst gesucht.
 | `memories.jsonl`, `shadow_predictions.jsonl` | ja | ja |
 | `jev_decisions_settings.json` (enthält den Jev-Key), `jev_decisions.log`, `pi_agent_traffic.log` | ja | ja |
 | `live_image_chat/`, `presets/`, `pi_backups/`, `pi_retention_deletion_journal.jsonl`, `pi_restore.in_progress.json`, jeder weitere Eintrag | nein | nur zusammen mit einer alten Datenbank |
-| `ki_gespraeche/`, `ki_verbrauch.jsonl` | nein | nie |
+| `ki_gespraeche/`, `ki_verbrauch.jsonl`, `scan_metrics_cache/` | nein | nie |
 
 Ein Ordner wird nur angefasst, wenn er `pi_store_v2.sqlite` oder einen der
-Einträge der ersten vier Zeilen enthält.
+Einträge der ersten vier Zeilen enthält. `scan_metrics_cache/` ist der
+Zwischenspeicher der Scan-Kennzahlen, der fest unter
+`<projekt>/runs/.pi_memory` liegt und mit der KI nichts zu tun hat.
+
+Als alt gilt eine Datenbank, wenn sie sich lesen lässt und eine Version
+unter 10 trägt, oder wenn sie keine SQLite-Datei oder beschädigt ist. Eine
+leere Datei gilt nicht als alt. Lässt sich der Stand aus einem anderen Grund
+nicht lesen (etwa weil die Datei gesperrt ist), wird nichts gelöscht und
+die Datei als Rest gemeldet.
 
 **Weitere feste Orte:**
 
@@ -945,9 +966,9 @@ Einträge der ersten vier Zeilen enthält.
 | `<runtime_dir>/ai_scan_config.json` | die Datei |
 | `<runtime_dir>/.ai_analyses/` | der Ordner (`run_completion_*.json`, `*.status.json`, gespeicherte Scan-Empfehlungen) |
 | `<projekt>/.tile_compile/pi_model_capabilities.json` | die Datei (Modell-Cache des Sidecars); der Ordner bleibt |
-| jeder Lauf-Ordner aus der Lauf-Liste | `artifacts/pi_run_chat_history.json`, `artifacts/pi_outcome_recorded.json` |
-| `ui_state.json` | die Schlüssel der alten KI, von Jev und des PI-Zustands der GUI; die genaue Schlüsselliste wird in M5 aus dem Code übernommen und hier nachgetragen |
-| localStorage der GUI | dieselben Zustände je Browserprofil, beim ersten Laden der neuen GUI |
+| jeder Lauf-Ordner unter dem Runs-Verzeichnis des Backends und unter `<projekt>/runs` (jeder Ordner mit einem Unterordner `artifacts`, bis vier Ebenen tief) | `artifacts/pi_run_chat_history.json`, `artifacts/pi_outcome_recorded.json` |
+| `ui_state.json` | die Schlüssel `ai` und `gui2.scanAi`; zusammen mit einer alten Datenbank auch `pi_active_context`. `pi.storage_dir` bleibt |
+| localStorage der GUI | bei jedem Laden der GUI die Schlüssel `gui3.ai-state`, `gui3.ai-config`, `gui3.run-chat`, `gui3.feature-flags`, `gui3.assistant-dock`; in `gui3.ui-state` die Felder `paramView`, `jevObjectClass`, `jevLockedPathsText`, `jevProposalIds` und der Unterreiter `ai-settings`; in `gui3.config-state` die Felder `jevAppliedProposalId`, `jevSavedProposalId` |
 
 `<runtime_dir>` ist das Laufzeitverzeichnis des Backends
 (`web_backend_cpp/runtime` bzw. der eingestellte Ordner).
@@ -960,7 +981,26 @@ Einträge der ersten vier Zeilen enthält.
 **Regeln:** Symlinks werden als Eintrag entfernt, nicht verfolgt. Ein nicht
 erreichbarer Lauf-Ordner wird übersprungen und beim nächsten Start
 nachgeholt. Lässt sich die alte Datenbank nicht löschen, bleibt der PI- und
-KI-Teil aus; alles andere startet.
+KI-Teil aus; alles andere startet. Der Durchgang läuft bei jedem Start vor
+dem ersten Öffnen der Datenbank und vor dem Listener; einen Vermerk „schon
+bereinigt“ gibt es nicht.
+
+**Bericht:** `GET /api/ki/altbestand` liefert das Ergebnis des Durchgangs
+dieses Starts:
+
+```json
+{ "geloescht": ["<pfad>", "..."],
+  "reste": [{ "pfad": "<pfad>", "grund": "<text>" }],
+  "gesperrt": false,
+  "zeit": "2026-12-20T12:00:00Z" }
+```
+
+`gesperrt` ist `true`, solange eine alte Datenbank liegen blieb: Der
+geltende Modus ist dann `aus`, die Aufbewahrung läuft nicht. Ein entfernter
+Schlüssel aus `ui_state.json` steht als `<pfad>#<schlüssel>` in
+`geloescht`. Wurde etwas gelöscht oder blieb etwas liegen, schreibt das
+Backend die Liste ins Log und einen Eintrag `pi.altbestand` („Altbestand
+gelöscht“) in das Ereignisprotokoll.
 
 ## 11. Fehlercodes
 
@@ -1020,7 +1060,7 @@ Jev-Routen, `PRESET_NOT_FOUND` der KI-Routen) verschwinden mit M5.
 | KI-Analyse nach dem Lauf (`/api/runs/<id>/completion-analysis`, `post-run-advice.js`) | entfällt als Seite. Ersatz: Schnellfrage `lauf_analysieren`, Werkzeuge `tc_lauf_status`, `tc_lauf_log`, `tc_lauf_report`, `tc_lauf_artefakte`, `tc_bild` |
 | Run-Chat, Modellteil (`/api/pi/run-chat`, `assistant/dock.js`) | Gesprächsschicht über `/ws/ki` mit Bezug `lauf:<run_uid>`; die Route entfällt |
 | Run-Chat, lokale Regelantworten | bleiben als lokale Antwort der Gesprächsschicht (`quelle: lokal`) |
-| Live-Editor-Freitext (`/api/pi/live-image-chat`) | `/ws/ki` mit `bereich: live_editor` und dem Werkzeug `tc_live_editor`; die strukturierten Routen des Live Editors bleiben |
+| Live-Editor-Freitext (`/api/pi/live-image-chat`) | `/ws/ki` mit `bereich: live_editor` und dem Werkzeug `tc_live_editor`, wenn die KI schreiben darf und ein Modell nutzbar ist; sonst der Textparser der Route. Die strukturierten Routen des Live Editors bleiben |
 | Jev (`pi_decision_routes.cpp`, `/api/scan/decisions`, `/api/pi/decisions/*`, `pages/jev-empfehlung.js`) | entfällt ersatzlos (Entscheidung 1) |
 | Modellwahl, Keys, Traffic (`/api/ai/*`, `services/ai_service.cpp`, KI-Karte, `ai-traffic.js`, `jev-traffic.js`) | `/api/ki/einstellungen`, `/api/ki/key`, `/api/ki/pruefen`; statt der Traffic-Ansichten `/api/ki/verbrauch` und `/api/ki/ereignisse`. Rohe Anfragen und Antworten an den Anbieter werden nicht mehr mitgeschrieben |
 | Node-Sidecar `agent_service` (Port 3001) | entfällt ganz |

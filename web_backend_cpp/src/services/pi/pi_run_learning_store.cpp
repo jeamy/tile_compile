@@ -1,7 +1,7 @@
 #include "services/pi/pi_run_learning_store.hpp"
 #include "services/pi/pi_run_index.hpp"
 #include "services/pi/pi_decision_state.hpp"
-#include "services/pi/pi_decision_outcome.hpp"
+#include "services/pi/pi_yaml_json.hpp"
 
 #include <openssl/evp.h>
 #include <array>

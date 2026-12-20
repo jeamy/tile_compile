@@ -15,9 +15,6 @@ const store = getStore("config-state", {
   categories: null,
   validation: null,
   dirty: false,
-  jevAppliedProposalId: "",
-  jevSavedProposalId: "",
-  loadedConfigSha256: "",
   loading: false,
   error: null,
 });
@@ -151,9 +148,6 @@ export async function loadConfig() {
       draftYaml: yamlText,
       loading: false,
       dirty: false,
-      jevAppliedProposalId: "",
-      jevSavedProposalId: "",
-      loadedConfigSha256: resp?.source_sha256 || "",
     });
     return parsed;
   } catch (e) {
@@ -165,8 +159,7 @@ export async function loadConfig() {
 // Returns {draft, yaml} for the current draft, migrating any legacy
 // keys found in it first and writing the migration back to the
 // store (which also re-persists the sanitized draft to localStorage) so
-// every subsequent reader -- Start, Resume, Save, Save As, PI action-plan
-// preview, etc. -- sees the fixed value instead of re-discovering the same
+// every subsequent reader -- Start, Resume, Save, Save As, etc. -- sees the fixed value instead of re-discovering the same
 // stale field on every call. Use this (not `store.getState().draftYaml`
 // directly) anywhere a draft is about to be sent to the backend.
 // The parameter editor commits keystrokes after a short pause; a draft that
@@ -221,20 +214,11 @@ export async function saveConfig() {
   const { draft, yaml: yamlText } = getOutgoingConfig();
   if (!draft && !yamlText) return null;
   try {
-    const jevProposalId = store.getState().jevAppliedProposalId;
-    const result = await api.post(API_ENDPOINTS.config.save, {
-      yaml: yamlText,
-      ...(jevProposalId ? {
-        jev_proposal_id: jevProposalId,
-        expected_source_sha256: store.getState().loadedConfigSha256 || "",
-      } : {}),
-    });
-    store.setState({ config: deepClone(draft), configYaml: yamlText, dirty: false,
-      jevAppliedProposalId: "", jevSavedProposalId: result?.jev_revision_linked ? jevProposalId : "",
-      loadedConfigSha256: result?.source_sha256 || "", error: null, errorCode: null });
+    const result = await api.post(API_ENDPOINTS.config.save, { yaml: yamlText });
+    store.setState({ config: deepClone(draft), configYaml: yamlText, dirty: false, error: null });
     return result;
   } catch (e) {
-    store.setState({ error: e.message, errorCode: e.payload?.code || null });
+    store.setState({ error: e.message });
     return null;
   }
 }

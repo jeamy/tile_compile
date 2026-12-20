@@ -310,7 +310,7 @@ DecisionCatalog load_decision_catalog(const json& candidates_v1, const json& pro
     }
     for (const auto& cand : expanded) {
         const std::string id = cand.value("candidate_id", std::string());
-        static const std::regex kIdRe("^[a-z0-9_]{1,64}$");  // the sidecar accepts exactly this alphabet
+        static const std::regex kIdRe("^[a-z0-9_]{1,64}$");  // candidate ids use exactly this alphabet
         if (id.empty() || !cand.contains("candidate_version") || !cand.contains("group") || !cand.contains("updates") || !cand["updates"].is_array())
             throw std::invalid_argument("candidate catalog: malformed candidate entry");
         if (!std::regex_match(id, kIdRe)) throw std::invalid_argument("candidate catalog: id outside [a-z0-9_]{1,64}: " + id);

@@ -1,7 +1,6 @@
 #include "services/pi/pi_retention_store.hpp"
 #include "sha256_hex.hpp"
 
-#include "services/pi/pi_decision_record_store.hpp"
 
 #include <openssl/evp.h>
 #include <algorithm>
@@ -186,7 +185,7 @@ nlohmann::json read_deletion_journal(const std::filesystem::path& dir) {
 
 int remove_central_conversations(const std::filesystem::path& storage_dir) {
     int removed = 0;
-    for (const char* name : {"context_chat", "run_chat", "live_image_chat"}) {
+    for (const char* name : {"live_image_chat"}) {
         const auto dir = storage_dir / name;
         std::error_code ec;
         const bool present = std::filesystem::exists(dir, ec);
@@ -212,13 +211,8 @@ void reconcile_deletions(const std::shared_ptr<PiDatabase>& db,
     for (const auto& entry : entries) {
         const std::string op = entry.value("op", std::string());
         if (op == "redact") {
-            const std::string id = entry.value("decision_id", std::string());
-            if (id.empty()) throw std::runtime_error("invalid redaction tombstone");
-            if (!db->query("SELECT 1 FROM decision_records WHERE decision_id = ?", {id}).empty()) {
-                PiDecisionRecordStore records(db->dir());
-                if (db->query("SELECT 1 FROM decision_links WHERE decision_id = ? AND type = 'redact'", {id}).empty())
-                    records.redact(id, entry.value("reason", std::string("restore_reconciliation")));
-            }
+            // Tombstone of a record kind that no longer exists (schema v10): nothing to replay.
+            continue;
         } else if (op == "forget_run") {
             const std::string uid = entry.value("run_uid", std::string());
             const std::string operation_id = entry.value("operation_id", std::string());
@@ -226,10 +220,6 @@ void reconcile_deletions(const std::shared_ptr<PiDatabase>& db,
             if (!db->query("SELECT 1 FROM retention_deletion_journal WHERE operation_id = ?", {operation_id}).empty()) continue;
             PiDatabase::Tx tx(*db);
             db->meta_set("pi.retention.operation", "restore_reconciliation");
-            db->execute("DELETE FROM decision_links WHERE decision_id IN (SELECT decision_id FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':')", {uid, uid, uid});
-            db->execute("DELETE FROM decision_reasons WHERE decision_id IN (SELECT decision_id FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':')", {uid, uid, uid});
-            db->execute("DELETE FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':'", {uid, uid, uid});
-            db->execute("DELETE FROM assistant_thread_events WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM ki_werkzeug_ereignisse WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM run_learning_previews WHERE run_uid = ?", {uid});
             db->execute("DELETE FROM run_learning_state WHERE run_uid = ?", {uid});
@@ -252,15 +242,13 @@ void reconcile_deletions(const std::shared_ptr<PiDatabase>& db,
             for (const auto& category_value : categories) {
                 if (!category_value.is_string()) throw std::runtime_error("invalid PI-reset category tombstone");
                 const auto category = category_value.get<std::string>();
-                if (category == "decision_records") {
-                    db->execute("DELETE FROM decision_links"); db->execute("DELETE FROM decision_reasons"); db->execute("DELETE FROM decision_records");
+                if (category == "decision_records" || category == "jev") {
+                    // Categories of tombstones written before schema v10; their tables are gone.
                 } else if (category == "memories") {
-                    for (const char* table : {"memory_reviews", "memory_outcomes", "memory_shadow", "memory_dedupe_backup", "memories"}) db->execute(std::string("DELETE FROM ") + table);
-                } else if (category == "jev") {
-                    db->execute("DELETE FROM jev_events"); db->execute("DELETE FROM jev_documents");
+                    for (const char* table : {"memory_reviews", "memory_outcomes", "memory_shadow", "memories"}) db->execute(std::string("DELETE FROM ") + table);
                 } else if (category == "previews") db->execute("DELETE FROM action_previews");
                 else if (category == "run_learning") {
-                    db->execute("DELETE FROM assistant_thread_events"); db->execute("DELETE FROM run_learning_previews");
+                    db->execute("DELETE FROM run_learning_previews");
                     db->execute("DELETE FROM run_learning_state"); db->execute("DELETE FROM run_learning_snapshots");
                     db->execute("DELETE FROM run_aliases"); db->execute("DELETE FROM run_index");
                 } else if (category == "ki_ereignisse") db->execute("DELETE FROM ki_werkzeug_ereignisse");
@@ -312,11 +300,9 @@ nlohmann::json PiRetentionStore::policy() {
         {"policy_version", 1},
         {"approved", true},
         {"preview_retention_days", 30},
-        {"jev_raw_retention_days", 90},
         {"user_text_retention_days", 30},
         {"conversation_idle_retention_days", 90},
         {"backup_retention_days", 14},
-        {"decision_metadata", "until_explicit_reset_or_context_forget"},
         {"accepted_memories", "until_review_or_explicit_reset"},
         {"raw_fits_archived", false}
     };
@@ -484,9 +470,6 @@ nlohmann::json PiRetentionStore::restore_backup(const std::string& backup_id, bo
             reconcile_deletions(staged, _storage_dir, replay_entries);
             const auto preview_cutoff = now - 30 * kDay;
             staged->execute("DELETE FROM action_previews WHERE json_valid(json) AND json_type(json, '$.created_at_epoch') = 'integer' AND json_type(json, '$.apply_intent') IS NULL AND CAST(json_extract(json, '$.created_at_epoch') AS INTEGER) <= ?", {preview_cutoff});
-            const auto jev_cutoff = iso_utc(now - 90 * kDay);
-            const auto expired_jev = staged->query("SELECT d.proposal_id, d.part FROM jev_documents d JOIN jev_documents s ON s.proposal_id=d.proposal_id AND s.part='status' WHERE d.part IN ('request','response') AND json_valid(s.json) AND json_type(s.json,'$.created_at')='text' AND json_extract(s.json,'$.created_at') <= ?", {jev_cutoff});
-            for (const auto& row : expired_jev) staged->execute("DELETE FROM jev_documents WHERE proposal_id=? AND part=?", {pi_sql_text(row[0]), pi_sql_text(row[1])});
             compact_database(staged);
             const auto restore_marker = _storage_dir / "pi_restore.in_progress.json";
             bool recovery_marker_exists = std::filesystem::exists(restore_marker, ec);
@@ -535,10 +518,8 @@ nlohmann::json PiRetentionStore::maintain(std::int64_t now) const {
     std::lock_guard<std::recursive_mutex> operation_lock(retention_operation_mutex());
     if (now < 0) throw std::invalid_argument("maintenance time must be non-negative");
     const std::string now_iso = iso_utc(now);
-    const std::string text_cutoff = iso_utc(now - 30 * kDay);
     const std::int64_t preview_cutoff = now - 30 * kDay;
-    const std::string jev_cutoff = iso_utc(now - 90 * kDay);
-    nlohmann::json counts = {{"previews", 0}, {"jev_raw_parts", 0}, {"redacted_records", 0}, {"conversation_files", 0}};
+    nlohmann::json counts = {{"previews", 0}, {"conversation_files", 0}};
 
     try {
         _db->execute("PRAGMA secure_delete=ON");
@@ -553,41 +534,12 @@ nlohmann::json PiRetentionStore::maintain(std::int64_t now) const {
             "AND CAST(json_extract(json, '$.created_at_epoch') AS INTEGER) <= ?",
             {preview_cutoff});
 
-        // Request/response are the only raw provider payloads. Keep proposal/candidate/state snapshots.
-        // A proposal without a valid status timestamp is retained rather than age-guessed.
-        const auto jev_rows = _db->query(
-            "SELECT d.proposal_id, d.part FROM jev_documents d "
-            "JOIN jev_documents s ON s.proposal_id = d.proposal_id AND s.part = 'status' "
-            "WHERE d.part IN ('request','response') AND json_valid(s.json) "
-            "AND json_type(s.json, '$.created_at') = 'text' "
-            "AND json_extract(s.json, '$.created_at') <= ?",
-            {jev_cutoff});
-        for (const auto& row : jev_rows) {
-            counts["jev_raw_parts"] = counts["jev_raw_parts"].get<int>() +
-                _db->execute("DELETE FROM jev_documents WHERE proposal_id = ? AND part = ?",
-                             {pi_sql_text(row[0]), pi_sql_text(row[1])});
-        }
-
-        // Redaction is an overlay audit event plus an immediate JSON update. Keep record metadata/reason codes.
-        PiDecisionRecordStore records(_storage_dir);
-        const auto record_rows = _db->query(
-            "SELECT decision_id FROM decision_records WHERE created_at <= ? "
-            "AND json_valid(json) AND COALESCE(json_extract(json, '$.rationale.user.text'), '') != '' "
-            "AND NOT EXISTS (SELECT 1 FROM decision_links l WHERE l.decision_id = decision_records.decision_id AND l.type = 'redact')",
-            {text_cutoff});
-        for (const auto& row : record_rows) {
-            const auto decision_id = pi_sql_text(row[0]);
-            append_deletion_marker(_storage_dir, {{"op", "redact"}, {"decision_id", decision_id}, {"reason", "retention_30d"}});
-            records.redact(decision_id, "retention_30d");
-            counts["redacted_records"] = counts["redacted_records"].get<int>() + 1;
-        }
-
         tx.commit();
 
-        // Application-owned central conversation histories are flat JSON files. Use file modification
+        // Live Editor session files are flat JSON files. Use file modification
         // time as last activity; never recurse, follow symlinks, or inspect/delete run artifacts.
         const auto file_cutoff = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 90);
-        for (const char* name : {"context_chat", "run_chat", "live_image_chat"}) {
+        for (const char* name : {"live_image_chat"}) {
             const auto dir = _storage_dir / name;
             std::error_code ec;
             const bool present = std::filesystem::exists(dir, ec);
@@ -653,12 +605,9 @@ nlohmann::json PiRetentionStore::forget_run(const std::string& uid, bool confirm
         if (!std::filesystem::remove(file, ec) || ec)
             throw std::runtime_error("cannot remove PI conversation file: " + file.string());
     };
-    remove_owned(_storage_dir / "context_chat" / (sha256_hex("run:" + uid) + ".json"));
     for (const auto& alias : aliases) {
         if (safe_alias(alias).size() > 180) continue;
         const auto hash = static_cast<unsigned long long>(std::hash<std::string>{}(alias));
-        remove_owned(_storage_dir / "run_chat" /
-                     (safe_alias(alias) + "_" + std::to_string(hash) + ".json"));
         remove_owned(_storage_dir / "live_image_chat" /
                      (safe_alias(alias) + "_" + std::to_string(hash) + ".json"));
     }
@@ -667,16 +616,6 @@ nlohmann::json PiRetentionStore::forget_run(const std::string& uid, bool confirm
     append_deletion_marker(_storage_dir, {{"op", "forget_run"}, {"operation_id", operation_id}, {"run_uid", uid}, {"created_at", iso_utc(now)}});
     PiDatabase::Tx tx(*_db);
     _db->meta_set("pi.retention.operation", "forget_run:" + uid);
-    _db->execute("DELETE FROM decision_links WHERE decision_id IN "
-                 "(SELECT decision_id FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':')",
-                 {uid, uid, uid});
-    _db->execute("DELETE FROM decision_reasons WHERE decision_id IN "
-                 "(SELECT decision_id FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':')",
-                 {uid, uid, uid});
-    const int deleted_records = _db->execute(
-        "DELETE FROM decision_records WHERE run_uid = ? OR substr(image_id,1,length(?)) = ? || ':'",
-        {uid, uid, uid});
-    const int deleted_events = _db->execute("DELETE FROM assistant_thread_events WHERE run_uid = ?", {uid});
     _db->execute("DELETE FROM ki_werkzeug_ereignisse WHERE run_uid = ?", {uid});
     _db->execute("DELETE FROM run_learning_previews WHERE run_uid = ?", {uid});
     _db->execute("DELETE FROM run_learning_state WHERE run_uid = ?", {uid});
@@ -692,7 +631,6 @@ nlohmann::json PiRetentionStore::forget_run(const std::string& uid, bool confirm
     compact_database(_db);
     /* compacted above */
     return {{"ok", true}, {"operation_id", operation_id}, {"run_uid", uid},
-            {"deleted_records", deleted_records}, {"deleted_assistant_events", deleted_events},
             {"deleted_run_snapshots", deleted_snapshots}, {"artifacts_deleted", false}};
 }
 
@@ -702,7 +640,7 @@ nlohmann::json PiRetentionStore::reset(const std::vector<std::string>& categorie
     if (!confirmed) throw std::invalid_argument("confirmed=true is required for PI reset");
     if (now < 0) throw std::invalid_argument("reset time must be non-negative");
     static const std::set<std::string> allowed = {
-        "memories", "jev", "decision_records", "previews", "conversations", "run_learning", "ki_ereignisse"};
+        "memories", "previews", "conversations", "run_learning", "ki_ereignisse"};
     const std::set<std::string> selected(categories.begin(), categories.end());
     if (selected.empty()) throw std::invalid_argument("at least one data category must be selected");
     for (const auto& category : selected) {
@@ -717,23 +655,13 @@ nlohmann::json PiRetentionStore::reset(const std::vector<std::string>& categorie
     int deleted_conversations = selected.count("conversations") ? remove_central_conversations(_storage_dir) : 0;
     PiDatabase::Tx tx(*_db);
     _db->meta_set("pi.retention.operation", "pi_reset");
-    if (selected.count("decision_records")) {
-        deleted_rows += _db->execute("DELETE FROM decision_links");
-        deleted_rows += _db->execute("DELETE FROM decision_reasons");
-        deleted_rows += _db->execute("DELETE FROM decision_records");
-    }
     if (selected.count("memories")) {
-        for (const char* table : {"memory_reviews", "memory_outcomes", "memory_shadow", "memory_dedupe_backup", "memories"})
+        for (const char* table : {"memory_reviews", "memory_outcomes", "memory_shadow", "memories"})
             deleted_rows += _db->execute(std::string("DELETE FROM ") + table);
-    }
-    if (selected.count("jev")) {
-        deleted_rows += _db->execute("DELETE FROM jev_events");
-        deleted_rows += _db->execute("DELETE FROM jev_documents");
     }
     if (selected.count("previews")) deleted_rows += _db->execute("DELETE FROM action_previews");
     if (selected.count("ki_ereignisse")) deleted_rows += _db->execute("DELETE FROM ki_werkzeug_ereignisse");
     if (selected.count("run_learning")) {
-        deleted_rows += _db->execute("DELETE FROM assistant_thread_events");
         deleted_rows += _db->execute("DELETE FROM run_learning_previews");
         deleted_rows += _db->execute("DELETE FROM run_learning_state");
         deleted_rows += _db->execute("DELETE FROM run_learning_snapshots");

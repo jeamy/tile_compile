@@ -42,17 +42,17 @@ int main(int argc, char** argv) {
         expect_true(original_sha.rfind("sha256:", 0) == 0, "config current carries source fingerprint");
         const auto revisions_before_conflicts = harness.get_json("/api/config/revisions")["items"].size();
         const auto missing_sha = harness.post_json("/api/config/save", {
-            {"yaml", "data:\n  color_mode: MONO\n"}, {"jev_proposal_id", "missing_proposal"}
+            {"yaml", "data:\n  color_mode: MONO\n"}, {"expected_source_sha256", ""}
         });
-        expect_equal(missing_sha["_http_status"].get<long>(), 409L, "Jev save needs loaded source fingerprint");
+        expect_equal(missing_sha["_http_status"].get<long>(), 409L, "an empty source fingerprint blocks the save");
         expect_equal(missing_sha["code"].get<std::string>(), "CONFIG_SOURCE_CHANGED", "missing fingerprint error code");
         expect_equal(slurp_file(harness.config_path()), original_yaml, "missing fingerprint leaves config unchanged");
         harness.make_file("config.yaml", "data:\n  color_mode: RGB\n");
         const auto stale_sha = harness.post_json("/api/config/save", {
-            {"yaml", "data:\n  color_mode: MONO\n"}, {"jev_proposal_id", "missing_proposal"},
+            {"yaml", "data:\n  color_mode: MONO\n"},
             {"expected_source_sha256", original_sha}
         });
-        expect_equal(stale_sha["_http_status"].get<long>(), 409L, "concurrent config change blocks Jev save");
+        expect_equal(stale_sha["_http_status"].get<long>(), 409L, "concurrent config change blocks the guarded save");
         expect_equal(stale_sha["code"].get<std::string>(), "CONFIG_SOURCE_CHANGED", "stale fingerprint error code");
         expect_equal(slurp_file(harness.config_path()), "data:\n  color_mode: RGB\n", "conflict leaves changed config intact");
         expect_equal(static_cast<long>(harness.get_json("/api/config/revisions")["items"].size()),
@@ -60,11 +60,10 @@ int main(int argc, char** argv) {
         const auto refreshed = harness.get_json("/api/config/current");
         expect_true(refreshed["source_sha256"] != original_sha, "reload observes changed source fingerprint");
         const auto matched_sha = harness.post_json("/api/config/save", {
-            {"yaml", original_yaml}, {"jev_proposal_id", "missing_proposal"},
+            {"yaml", original_yaml},
             {"expected_source_sha256", refreshed["source_sha256"]}
         });
         expect_equal(matched_sha["_http_status"].get<long>(), 200L, "matching source fingerprint permits save");
-        expect_true(!matched_sha["jev_revision_linked"].get<bool>(), "missing Jev proposal cannot be linked");
         expect_equal(slurp_file(harness.config_path()), original_yaml, "matching save restores original config");
 
         // "Save as" writes to a target that does not exist yet; the path

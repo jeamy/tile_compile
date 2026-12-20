@@ -20,8 +20,6 @@ RUNS_DIR="${RUNS_DIR:-${PROJECT_ROOT}/tmp/docker-runs}"
 ASTAP_DATA_DIR="${ASTAP_DATA_DIR:-${PROJECT_ROOT}/tmp/docker-astap}"
 SIRIL_CATALOG_DIR="${SIRIL_CATALOG_DIR:-${PROJECT_ROOT}/tmp/docker-siril}"
 EXTRA_ALLOWED_ROOTS="${EXTRA_ALLOWED_ROOTS:-}"
-ENV_FILE="${ENV_FILE:-}"
-NO_AGENT="${NO_AGENT:-0}"
 # Address on the host the port is published on. 127.0.0.1 keeps the backend
 # (which has no login) off the LAN and is the condition for the built-in KI
 # and /mcp. 0.0.0.0 opens it to the LAN and switches both off.
@@ -30,10 +28,6 @@ KI_DIR="${KI_DIR:-${PROJECT_ROOT}/tmp/docker-ki}"
 MCP_TOKEN_FILE="${MCP_TOKEN_FILE:-${PROJECT_ROOT}/.tile_compile_mcp_token}"
 DRY_RUN="${TILE_COMPILE_DOCKER_DRY_RUN:-0}"
 
-# Resolve .env: explicit --env-file > root .env
-if [[ -z "${ENV_FILE}" ]]; then
-  ENV_FILE="${PROJECT_ROOT}/.env"
-fi
 
 usage() {
   cat <<EOF
@@ -48,15 +42,13 @@ Options:
   --input-dir <path>       Host input data directory mount (default: ${INPUT_DIR})
   --runs-dir <path>        Host runs output directory mount (default: ${RUNS_DIR})
   --extra-root <path>      Additional allowed root inside container at /data/extra
-  --env-file <path>        Path to .env file with API keys (default: ${ENV_FILE})
-  --no-agent               Disable PI AI sidecar in container
   --no-build               Skip docker build
   --dry-run                Print the docker run command and start nothing
   -h, --help               Show this help
 
 Environment overrides:
   IMAGE_TAG, CONTAINER_NAME, HOST_PORT, INPUT_DIR, RUNS_DIR,
-  EXTRA_ALLOWED_ROOTS, ENV_FILE, NO_AGENT, TILE_COMPILE_DOCKER_BIND,
+  EXTRA_ALLOWED_ROOTS, TILE_COMPILE_DOCKER_BIND,
   KI_DIR (settings, keys and conversations of the KI), TILE_COMPILE_MCP_TOKEN
   (default: generated once into ${MCP_TOKEN_FILE})
 EOF
@@ -73,8 +65,6 @@ while [[ $# -gt 0 ]]; do
     --input-dir) INPUT_DIR="$2"; shift 2 ;;
     --runs-dir) RUNS_DIR="$2"; shift 2 ;;
     --extra-root) EXTRA_ALLOWED_ROOTS="$2"; shift 2 ;;
-    --env-file) ENV_FILE="$2"; shift 2 ;;
-    --no-agent) NO_AGENT=1; shift ;;
     --no-build) DO_BUILD=0; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
@@ -137,22 +127,6 @@ if [[ -n "${EXTRA_ALLOWED_ROOTS}" ]]; then
   ALLOWED_ROOTS="${ALLOWED_ROOTS}:/data/extra"
 fi
 
-# Build env-file and agent flags
-ENV_FILE_FLAGS=()
-if [[ -f "${ENV_FILE}" ]]; then
-  echo "[docker] Mounting .env from ${ENV_FILE}"
-  ENV_FILE_FLAGS+=(
-    -v "${ENV_FILE}:/opt/tile_compile/.env:ro"
-  )
-else
-  echo "[docker] WARNING: .env not found at ${ENV_FILE} – sidecar will run without API keys"
-fi
-AGENT_FLAGS=()
-if [[ "${NO_AGENT}" == "1" ]]; then
-  AGENT_FLAGS=(-e TILE_COMPILE_AI_AGENT_AUTOSTART=0)
-  echo "[docker] PI AI sidecar disabled"
-fi
-
 RUN=(docker run -d)
 if [[ "${DRY_RUN}" == "1" ]]; then RUN=(echo docker run -d); fi
 
@@ -165,8 +139,6 @@ echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/ui/"
   -v "${ASTAP_DATA_DIR}:/data/astap" \
   -v "${SIRIL_CATALOG_DIR}:/data/siril" \
   "${MOUNT_EXTRA[@]}" \
-  "${ENV_FILE_FLAGS[@]}" \
-  "${AGENT_FLAGS[@]}" \
   "${KI_FLAGS[@]}" \
   -e TILE_COMPILE_DOCKER_BIND="${DOCKER_BIND}" \
   -e TILE_COMPILE_PROJECT_ROOT="/opt/tile_compile" \

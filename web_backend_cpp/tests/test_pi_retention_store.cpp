@@ -1,7 +1,5 @@
 #include "services/pi/pi_database.hpp"
-#include "services/pi/pi_decision_record_store.hpp"
 #include "services/pi/pi_retention_store.hpp"
-#include "services/pi/pi_jev_store.hpp"
 
 #include "backend_test_harness.hpp"
 
@@ -42,23 +40,13 @@ int main() {
                     "SQLite Backup API snapshot is consistent and readable");
         const std::int64_t now = 1'800'000'000;
         const std::int64_t old_preview = now - 31 * 24 * 60 * 60;
-        const std::string old_date = "2026-01-01T00:00:00Z";
         db->execute("INSERT INTO action_previews(preview_id, action_plan_id, expires_at, state, json) VALUES(?, ?, ?, ?, ?)",
                     {std::string("old_preview"), std::string("plan_old"), old_preview,
                      std::string("dismissed"), json{{"created_at_epoch", old_preview}}.dump()});
         db->execute("INSERT INTO action_previews(preview_id, action_plan_id, expires_at, state, json) VALUES(?, ?, ?, ?, ?)",
                     {std::string("new_preview"), std::string("plan_new"), now,
                      std::string("pending"), json{{"created_at_epoch", now}}.dump()});
-        db->execute("INSERT INTO jev_documents(proposal_id, part, json) VALUES(?, ?, ?)",
-                    {std::string("old_jev"), std::string("status"), json{{"created_at", old_date}}.dump()});
-        db->execute("INSERT INTO jev_documents(proposal_id, part, json) VALUES(?, ?, ?)",
-                    {std::string("old_jev"), std::string("request"), json{{"prompt", "private"}}.dump()});
-        db->execute("INSERT INTO jev_documents(proposal_id, part, json) VALUES(?, ?, ?)",
-                    {std::string("old_jev"), std::string("response"), json{{"answer", "private"}}.dump()});
-        db->execute("INSERT INTO jev_documents(proposal_id, part, json) VALUES(?, ?, ?)",
-                    {std::string("old_jev"), std::string("proposal"), json{{"choice", "keep_current"}}.dump()});
-
-        const auto chat_dir = dir / "context_chat";
+        const auto chat_dir = dir / "live_image_chat";
         std::filesystem::create_directories(chat_dir);
         const auto expired_chat = chat_dir / "expired.json";
         const auto current_chat = chat_dir / "current.json";
@@ -66,59 +54,26 @@ int main() {
         std::filesystem::last_write_time(expired_chat,
             std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * 91));
 
-        PiDecisionRecordStore records(dir);
-        auto record = json::object();
-        record["schema_version"] = kDecisionRecordSchemaVersion;
-        record["kind"] = "config_reject";
-        record["actor"] = "user";
-        record["decision_id"] = "old_record";
-        record["created_at"] = old_date;
-        record["origin"] = "live";
-        record["privacy_class"] = "metadata_plus_user_text";
-        record["context_ref"] = {{"context_id", "ctx"}, {"run_uid", "run"}};
-        record["rationale"] = json::object();
-        record["rationale"]["user"] = {
-            {"reason_codes", json::array({"other"})},
-            {"catalog_version", "v1"}, {"text", "because"}, {"no_reason_given", false}
-        };
-        record["rationale"]["basis"] = json::array();
-        records.append(record);
-
         const auto result = retention.maintain(now);
         expect_true(result["ok"].get<bool>(), "maintenance succeeds");
         expect_true(result.contains("backup") && result["backup"]["ok"].get<bool>(), "maintenance creates a managed SQLite backup");
         expect_true(retention.status()["backup_retention_enforced"].get<bool>(), "backup expiry is reported enforced");
         expect_equal(result["counts"]["previews"].get<long>(), 1L, "expired preview removed");
-        expect_equal(result["counts"]["jev_raw_parts"].get<long>(), 2L, "expired raw Jev parts removed");
-        expect_equal(result["counts"]["redacted_records"].get<long>(), 1L, "expired user text redacted");
-        expect_equal(result["counts"]["conversation_files"].get<long>(), 1L, "idle conversation removed");
+        expect_equal(result["counts"]["conversation_files"].get<long>(), 1L, "idle Live Editor session removed");
         expect_true(db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("old_preview")}).empty(),
                      "old preview no longer stored");
         expect_true(!db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("new_preview")}).empty(),
                     "recent preview retained");
-        expect_true(!PiJevStore(dir / "decisions").get("old_jev", "request").has_value(), "raw request removed");
-        expect_true(PiJevStore(dir / "decisions").get("old_jev", "proposal").has_value(), "proposal snapshot retained");
-        expect_true(!std::filesystem::exists(expired_chat), "expired chat deleted");
-        expect_true(std::filesystem::exists(current_chat), "recent chat retained");
-        const auto redacted = records.get("old_record");
-        expect_equal(redacted["rationale"]["user"]["text"].get<std::string>(), "", "aged text redacted");
+        expect_true(!std::filesystem::exists(expired_chat), "expired session file deleted");
+        expect_true(std::filesystem::exists(current_chat), "recent session file retained");
         expect_equal(retention.status()["last_maintenance_status"].get<std::string>(), "success", "maintenance status");
-        expect_equal(retention.maintain(now)["counts"]["redacted_records"].get<long>(), 0L,
+        expect_equal(retention.maintain(now)["counts"]["previews"].get<long>(), 0L,
                      "repeated cleanup is idempotent");
 
         db->execute("INSERT INTO run_index(run_uid, config_sha256, started_at, json) VALUES(?, ?, ?, ?)",
                     {std::string("forget_uid"), std::string("sha256:test"), std::string("2026-01-01T00:00:00Z"), json::object().dump()});
         db->execute("INSERT INTO run_aliases(run_key, run_uid) VALUES(?, ?)",
                     {std::string("run-name"), std::string("forget_uid")});
-        auto forget_record = json::object();
-        forget_record["schema_version"] = kDecisionRecordSchemaVersion;
-        forget_record["kind"] = "config_apply";
-        forget_record["actor"] = "user";
-        forget_record["context_ref"] = {{"context_id", "run:forget_uid"}, {"run_uid", "forget_uid"}};
-        forget_record["rationale"] = {{"user", json::object()}, {"basis", json::array()}};
-        const auto forget_decision = records.append(forget_record);
-        db->execute("INSERT INTO assistant_thread_events(event_id, run_uid, created_at, json) VALUES(?, ?, ?, ?)",
-                    {std::string("event_forget"), std::string("forget_uid"), now, json::object().dump()});
         db->execute("INSERT INTO memories(memory_id, json) VALUES(?, ?)",
                     {std::string("memory_to_reset"), json{{"id", "memory_to_reset"}}.dump()});
         const auto managed_backup = retention.create_backup(now);
@@ -134,23 +89,21 @@ int main() {
         expect_true(refused_without_confirmation, "forget requires explicit confirmation");
         const auto forgotten = retention.forget_run("forget_uid", true, now);
         expect_true(forgotten["ok"].get<bool>(), "confirmed forget succeeds");
-        expect_true(records.get(forget_decision["decision_id"].get<std::string>()).is_null(), "run decision removed");
         expect_true(db->query("SELECT 1 FROM run_learning_snapshots WHERE run_uid = ?", {std::string("forget_uid")}).empty(),
                     "run learning snapshots removed");
-        expect_true(db->query("SELECT 1 FROM assistant_thread_events WHERE run_uid = ?", {std::string("forget_uid")}).empty(),
-                    "run assistant cards removed");
         expect_equal(pi_sql_text(db->query("SELECT operation FROM retention_deletion_journal WHERE context_uid = ?",
                                            {std::string("forget_uid")})[0][0]), std::string("forget_run"), "content-free forget audit retained");
 
         bool refused_empty_reset = false;
         try { retention.reset({}, true, now); } catch (const std::invalid_argument&) { refused_empty_reset = true; }
         expect_true(refused_empty_reset, "reset requires explicit categories");
+        bool refused_old_category = false;
+        try { retention.reset({"jev"}, true, now); } catch (const std::invalid_argument&) { refused_old_category = true; }
+        expect_true(refused_old_category, "reset knows no category of the removed data kinds");
         const auto reset = retention.reset({"memories", "previews"}, true, now + 1);
         expect_true(reset["ok"].get<bool>(), "confirmed category reset succeeds");
         expect_true(db->query("SELECT 1 FROM memories WHERE memory_id = ?", {std::string("memory_to_reset")}).empty(),
                     "selected memory category erased");
-        expect_true(db->query("SELECT 1 FROM jev_documents WHERE proposal_id = ?", {std::string("old_jev")}).size() == 2,
-                    "unselected Jev category retained");
         expect_true(db->query("SELECT 1 FROM action_previews WHERE preview_id = ?", {std::string("new_preview")}).empty(),
                     "selected preview category erased");
 

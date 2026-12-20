@@ -1,5 +1,7 @@
 #include "services/ki/ki_anbieter.hpp"
 
+#include "services/download_manager.hpp"
+
 #include <curl/curl.h>
 
 #include <algorithm>
@@ -82,6 +84,10 @@ Transport sende(const std::string& url, const std::vector<std::string>& kopfzeil
 #if (defined(_WIN32) || defined(__APPLE__)) && defined(CURLSSLOPT_NATIVE_CA)
     curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
 #endif
+    // Wo libcurl keinen brauchbaren Zertifikatsspeicher mitbringt (Pakete unter Windows und macOS),
+    // gilt dasselbe Bundle wie fuer die Katalog-Downloads.
+    const std::string ca_bundle = find_ca_bundle();
+    if (!ca_bundle.empty()) curl_easy_setopt(curl, CURLOPT_CAINFO, ca_bundle.c_str());
     ergebnis.gesendet = true;
     const CURLcode code = curl_easy_perform(curl);
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &ergebnis.status);

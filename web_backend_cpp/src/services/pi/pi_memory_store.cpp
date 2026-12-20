@@ -1035,13 +1035,9 @@ nlohmann::json PiMemoryStore::dedupe(bool dry_run) const {
     }
     const long removed = static_cast<long>(duplicates.size());
 
-    std::string backup_id;
+    // Entfernt werden nur Eintraege, deren Inhalt mit einem frueheren uebereinstimmt; eine Kopie bleibt nicht.
     if (!dry_run && removed > 0) {
-        backup_id = "dedupe_" + utc_timestamp_compact();
-        for (const auto& [seq, raw] : duplicates) {
-            database->execute("INSERT INTO memory_dedupe_backup(backup_id, json) VALUES(?, ?)", {backup_id, raw});
-            database->execute("DELETE FROM memories WHERE seq = ?", {seq});
-        }
+        for (const auto& entry : duplicates) database->execute("DELETE FROM memories WHERE seq = ?", {entry.first});
         rebuild_indices();
     }
     tx.commit();
@@ -1052,9 +1048,8 @@ nlohmann::json PiMemoryStore::dedupe(bool dry_run) const {
         {"before_count", before},
         {"after_count", before - removed},
         {"removed_count", removed},
-        // Entfernte Eintraege liegen in der Tabelle memory_dedupe_backup (restore per backup_id).
-        {"backup_id", backup_id},
-        {"backup_path", backup_id.empty() ? std::string() : database_path().string()}
+        {"backup_id", ""},
+        {"backup_path", ""}
     };
 }
 

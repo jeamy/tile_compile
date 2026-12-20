@@ -1,5 +1,6 @@
 #include "services/ki/ki_modus.hpp"
 
+#include <atomic>
 #include <cstdlib>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -55,7 +56,14 @@ KiModus modus_obergrenze() {
     return modus_aus_text(text, KiModus::lesen);
 }
 
+namespace {
+std::atomic<bool>& modus_sperre() { static std::atomic<bool> s{false}; return s; }
+}  // namespace
+
+void modus_sperren(bool gesperrt) { modus_sperre().store(gesperrt); }
+
 KiModus aktueller_modus() {
+    if (modus_sperre().load()) return KiModus::aus;
     KiModus modus = KiModus::lesen;
     std::ifstream in(ki_config_dir() / "ki_einstellungen.json");
     if (in) {

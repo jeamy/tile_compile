@@ -31,7 +31,6 @@ dependencies:
     - openssl
     - curl
     - curl.dev
-    - nodejs_22
     - python3
     - gh
     - util-linux
@@ -73,24 +72,6 @@ steps:
       cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
       chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
       cp -a web_frontend_v3 "${PAYLOAD}/"
-      if [[ -f agent_service/package.json ]]; then
-        echo "Bundling optional PI agent_service"
-        (
-          cd agent_service
-          if [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-            npm ci
-          else
-            npm install
-          fi
-          if npm run | grep -Eq '^[[:space:]]+build($|:)'; then
-            npm run build
-          fi
-          npm prune --omit=dev
-        )
-        cp -a agent_service "${PAYLOAD}/agent_service"
-        rm -f "${PAYLOAD}/agent_service/.env"
-        find "${PAYLOAD}/agent_service" -type d \( -name .git -o -name .cache \) -prune -exec rm -rf {} +
-      fi
       cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
       cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
       cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -193,7 +174,6 @@ steps:
       ROOT="${PWD}/bundle/tile_compile_gui3-linux-${TAG}"
       export HOME="${PWD}/smoke-home-linux"
       export TILE_COMPILE_GUI3_NO_BROWSER=1
-      export TILE_COMPILE_AI_AGENT_AUTOSTART=0
       setsid bash "${ROOT}/start_gui3.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
       START_PID=$!
       python3 - <<'PY'
@@ -242,7 +222,6 @@ steps:
       export HOME="${PWD}/smoke-home-linux-appimage"
       export APPIMAGE_EXTRACT_AND_RUN=1
       export TILE_COMPILE_GUI3_NO_BROWSER=1
-      export TILE_COMPILE_AI_AGENT_AUTOSTART=0
       rm -rf "${HOME}"
       mkdir -p "${HOME}"
       setsid "${APPIMAGE}" >/tmp/out_gui3_smoke_linux_appimage.txt 2>&1 &

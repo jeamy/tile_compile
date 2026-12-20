@@ -189,7 +189,6 @@ set(BACKEND_SOURCES
     src/routes/jobs_routes.cpp
     src/routes/app_state_routes.cpp
     src/routes/scan_routes.cpp
-    src/routes/ai_routes.cpp
     src/routes/pi_routes.cpp
     src/routes/config_routes.cpp
     src/routes/runs_routes.cpp
@@ -199,6 +198,7 @@ set(BACKEND_SOURCES
     src/routes/mcp_routes.cpp
     src/routes/ki_routes.cpp
     src/services/ki/ki_modus.cpp
+    src/services/ki/ki_altbestand.cpp
     src/services/ki/ki_einstellungen.cpp
     src/services/ki/ki_verbrauch.cpp
     src/services/ki/ki_anbieter.cpp
@@ -213,21 +213,14 @@ set(BACKEND_SOURCES
     src/services/report_generator.cpp
     src/services/scan_summary.cpp
     src/services/scan_metrics_cache.cpp
-    src/services/ai_service.cpp
     src/services/config_revisions.cpp
     src/services/pi/pi_action_plan.cpp
     src/services/pi/pi_action_validator.cpp
-    src/services/pi/pi_ai_request_builder.cpp
     src/services/pi/pi_feature_vector.cpp
     src/services/pi/pi_database.cpp
-    src/services/pi/pi_jev_store.cpp
-    src/services/pi/pi_assistant_event_store.cpp
-    src/services/pi/pi_analysis_context_store.cpp
     src/services/pi/pi_run_index.cpp
     src/services/pi/pi_run_learning_store.cpp
     src/services/pi/pi_retention_store.cpp
-    src/services/pi/pi_decision_record_store.cpp
-    src/services/pi/pi_decision_writes.cpp
     src/services/pi/pi_preview_store.cpp
     src/services/pi/pi_memory_store.cpp
     src/services/pi/pi_outcome_recorder.cpp
@@ -239,13 +232,8 @@ set(BACKEND_SOURCES
     src/services/pi/pi_pre_rules.cpp
     src/services/pi/pi_resume_scope.cpp
     src/services/pi/pi_post_run.cpp
-    src/services/pi/pi_decision_service.cpp
-    src/services/pi/pi_decision_outcome.cpp
+    src/services/pi/pi_yaml_json.cpp
     src/services/pi/pi_scan_manifest.cpp
-    src/routes/pi_decision_routes.cpp
-    src/services/pi/pi_context_v2.cpp
-    src/services/pi/pi_parameter_catalog.cpp
-    src/services/pi/pi_recommendation_validator.cpp
     src/services/pi/pi_schema_utils.cpp
     src/services/pi/pi_tool_registry.cpp
     src/services/pi/pi_assistant.cpp
@@ -436,6 +424,8 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_ki_gespraech tests/test_ki_gespraech.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_keys tests/test_ki_keys.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_bezug tests/test_ki_bezug.cpp)
+    add_backend_cpp_test(web_backend_cpp_ki_altbestand tests/test_ki_altbestand.cpp)
+    target_link_libraries(web_backend_cpp_ki_altbestand PRIVATE ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_ki_schreiben tests/test_ki_schreiben.cpp)
     target_include_directories(web_backend_cpp_ki_schreiben PRIVATE ${CFITSIO_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_ki_schreiben PRIVATE ${CFITSIO_LINK_LIBRARIES})
@@ -446,21 +436,6 @@ if(BUILD_TESTS)
         add_test(NAME web_backend_cpp_docker_start_ki
                  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts/test_docker_start_ki.sh)
     endif()
-    add_backend_cpp_test(web_backend_cpp_ai_routes tests/test_ai_routes.cpp)
-    target_sources(web_backend_cpp_ai_routes PRIVATE
-        src/backend_runtime.cpp
-        src/job_store.cpp
-        src/subprocess_manager.cpp
-        src/services/ai_service.cpp
-        src/services/pi/pi_context_v2.cpp
-        src/services/pi/pi_parameter_catalog.cpp
-        src/services/pi/pi_recommendation_validator.cpp
-        src/services/pi/pi_schema_utils.cpp
-        src/services/pi/pi_decision_record_store.cpp
-        src/services/pi/pi_decision_writes.cpp
-    )
-    target_sources(web_backend_cpp_ai_routes PRIVATE src/services/pi/pi_database.cpp)
-    target_link_libraries(web_backend_cpp_ai_routes PRIVATE CURL::libcurl ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_pi_action_plan tests/test_pi_action_plan.cpp)
     target_sources(web_backend_cpp_pi_action_plan PRIVATE
         src/services/pi/pi_action_plan.cpp
@@ -473,12 +448,6 @@ if(BUILD_TESTS)
         src/services/pi/pi_memory_store.cpp
     )
     target_link_libraries(web_backend_cpp_pi_memory_store PRIVATE ${PI_SQLITE_TARGET})
-    add_backend_cpp_test(web_backend_cpp_pi_decision_record_store tests/test_pi_decision_record_store.cpp)
-    target_sources(web_backend_cpp_pi_decision_record_store PRIVATE
-        src/services/pi/pi_database.cpp
-        src/services/pi/pi_decision_record_store.cpp
-    )
-    target_link_libraries(web_backend_cpp_pi_decision_record_store PRIVATE ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_pi_preview_store tests/test_pi_preview_store.cpp)
     target_sources(web_backend_cpp_pi_preview_store PRIVATE
         src/services/pi/pi_database.cpp
@@ -491,16 +460,13 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_pi_retention_store tests/test_pi_retention_store.cpp)
     target_sources(web_backend_cpp_pi_retention_store PRIVATE
         src/services/pi/pi_database.cpp
-        src/services/pi/pi_decision_record_store.cpp
         src/services/pi/pi_retention_store.cpp
-        src/services/pi/pi_jev_store.cpp
     )
     target_link_libraries(web_backend_cpp_pi_retention_store PRIVATE ${PI_SQLITE_TARGET} OpenSSL::Crypto)
     add_backend_cpp_test(web_backend_cpp_pi_run_learning_store tests/test_pi_run_learning_store.cpp)
     target_sources(web_backend_cpp_pi_run_learning_store PRIVATE
         src/services/pi/pi_database.cpp src/services/pi/pi_run_index.cpp src/services/pi/pi_run_learning_store.cpp
-        src/services/pi/pi_decision_state.cpp src/services/pi/pi_decision_policy.cpp
-        src/services/pi/pi_decision_outcome.cpp src/services/pi/pi_scan_manifest.cpp src/services/pi/pi_jev_store.cpp)
+        src/services/pi/pi_decision_state.cpp src/services/pi/pi_yaml_json.cpp)
     target_include_directories(web_backend_cpp_pi_run_learning_store PRIVATE ${YAML_CPP_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_pi_run_learning_store PRIVATE ${PI_SQLITE_TARGET} OpenSSL::Crypto ${YAML_CPP_LIBRARIES})
     add_backend_cpp_test(web_backend_cpp_pi_param_model tests/test_pi_param_model.cpp)
@@ -539,36 +505,10 @@ if(BUILD_TESTS)
         src/services/pi/pi_post_run.cpp
     )
     target_link_libraries(web_backend_cpp_pi_post_run PRIVATE OpenSSL::Crypto)
-    add_backend_cpp_test(web_backend_cpp_pi_decision_service tests/test_pi_decision_service.cpp)
-    target_sources(web_backend_cpp_pi_decision_service PRIVATE
-        src/services/pi/pi_decision_state.cpp
-        src/services/pi/pi_decision_policy.cpp
-        src/services/pi/pi_pre_rules.cpp
-        src/services/pi/pi_decision_service.cpp
-        src/services/pi/pi_database.cpp
-        src/services/pi/pi_jev_store.cpp
-    )
-    target_link_libraries(web_backend_cpp_pi_decision_service PRIVATE OpenSSL::Crypto ${PI_SQLITE_TARGET})
-    add_backend_cpp_test(web_backend_cpp_pi_decision_outcome tests/test_pi_decision_outcome.cpp)
-    target_sources(web_backend_cpp_pi_decision_outcome PRIVATE
-        src/services/pi/pi_decision_state.cpp
-        src/services/pi/pi_decision_policy.cpp
-        src/services/pi/pi_decision_outcome.cpp
-        src/services/pi/pi_scan_manifest.cpp
-        src/services/pi/pi_database.cpp
-        src/services/pi/pi_jev_store.cpp
-    )
-    target_include_directories(web_backend_cpp_pi_decision_outcome PRIVATE ${YAML_CPP_INCLUDE_DIRS})
-    target_link_libraries(web_backend_cpp_pi_decision_outcome PRIVATE ${YAML_CPP_LIBRARIES} OpenSSL::Crypto ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_pi_scan_manifest tests/test_pi_scan_manifest.cpp)
     target_sources(web_backend_cpp_pi_scan_manifest PRIVATE src/services/pi/pi_scan_manifest.cpp)
     add_backend_cpp_test(web_backend_cpp_pi_routes tests/test_pi_routes.cpp)
     target_sources(web_backend_cpp_pi_routes PRIVATE
-        src/services/pi/pi_context_v2.cpp
-        src/services/pi/pi_assistant_event_store.cpp
-        src/services/pi/pi_parameter_catalog.cpp
-        src/services/pi/pi_decision_record_store.cpp
-        src/services/pi/pi_decision_writes.cpp
         src/services/pi/pi_preview_store.cpp
         src/services/pi/pi_decision_state.cpp
     )
@@ -582,12 +522,7 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_run_start_naming tests/test_run_start_naming.cpp)
     target_include_directories(web_backend_cpp_run_start_naming PRIVATE ${YAML_CPP_INCLUDE_DIRS})
     target_sources(web_backend_cpp_run_start_naming PRIVATE
-        src/services/pi/pi_decision_state.cpp
-        src/services/pi/pi_decision_policy.cpp
-        src/services/pi/pi_decision_outcome.cpp
-        src/services/pi/pi_scan_manifest.cpp
-        src/services/pi/pi_database.cpp
-        src/services/pi/pi_jev_store.cpp)
+        src/services/pi/pi_database.cpp)
     target_link_libraries(web_backend_cpp_run_start_naming PRIVATE ${YAML_CPP_LIBRARIES} OpenSSL::Crypto ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_run_stop_status_overlay tests/test_run_stop_status_overlay.cpp)
     add_backend_cpp_test(web_backend_cpp_memory_guards tests/test_memory_guards.cpp)
@@ -634,16 +569,6 @@ if(BUILD_TESTS)
     )
     target_include_directories(web_backend_cpp_pi_live_image_session PRIVATE ${OPENCV4_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_pi_live_image_session PRIVATE ${OPENCV4_LINK_LIBRARIES})
-    add_backend_cpp_test(web_backend_cpp_pi_analysis_context_store tests/test_pi_analysis_context_store.cpp)
-    target_sources(web_backend_cpp_pi_analysis_context_store PRIVATE src/services/pi/pi_database.cpp
-        src/services/pi/pi_analysis_context_store.cpp src/services/pi/pi_run_index.cpp
-        src/services/pi/pi_decision_state.cpp src/services/pi/pi_jev_store.cpp)
-    target_include_directories(web_backend_cpp_pi_analysis_context_store PRIVATE ${YAML_CPP_INCLUDE_DIRS})
-    target_link_libraries(web_backend_cpp_pi_analysis_context_store PRIVATE ${PI_SQLITE_TARGET} OpenSSL::Crypto ${YAML_CPP_LIBRARIES})
-    add_backend_cpp_test(web_backend_cpp_pi_assistant_event_store tests/test_pi_assistant_event_store.cpp)
-    target_sources(web_backend_cpp_pi_assistant_event_store PRIVATE
-        src/services/pi/pi_database.cpp src/services/pi/pi_assistant_event_store.cpp)
-    target_link_libraries(web_backend_cpp_pi_assistant_event_store PRIVATE ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_pi_live_edit_recorder tests/test_pi_live_edit_recorder.cpp)
     target_sources(web_backend_cpp_pi_live_edit_recorder PRIVATE
         src/backend_runtime.cpp
@@ -657,18 +582,4 @@ if(BUILD_TESTS)
     target_link_libraries(web_backend_cpp_pi_live_edit_recorder PRIVATE ${PI_SQLITE_TARGET})
     target_include_directories(web_backend_cpp_pi_live_edit_recorder PRIVATE ${OPENCV4_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_pi_live_edit_recorder PRIVATE ${OPENCV4_LINK_LIBRARIES})
-endif()
-
-if(TRUE)
-    add_executable(pi_decisions_eval tools/pi_decisions_eval.cpp
-        src/services/pi/pi_decision_state.cpp src/services/pi/pi_decision_policy.cpp
-        src/services/pi/pi_pre_rules.cpp src/services/pi/pi_decision_outcome.cpp
-        src/services/pi/pi_scan_manifest.cpp src/services/pi/pi_database.cpp src/services/pi/pi_jev_store.cpp)
-    target_include_directories(pi_decisions_eval PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${YAML_CPP_INCLUDE_DIRS})
-    if(TARGET nlohmann_json::nlohmann_json)
-        target_link_libraries(pi_decisions_eval PRIVATE nlohmann_json::nlohmann_json)
-    else()
-        target_include_directories(pi_decisions_eval PRIVATE ${NLOHMANN_JSON_INCLUDE_DIRS})
-    endif()
-    target_link_libraries(pi_decisions_eval PRIVATE OpenSSL::Crypto ${YAML_CPP_LIBRARIES} ${PI_SQLITE_TARGET})
 endif()

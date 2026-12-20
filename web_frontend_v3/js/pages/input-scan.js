@@ -9,7 +9,6 @@ import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { toast, toastError, toastSuccess } from "../components/toast.js";
 import { getScanState, setScanState } from "../state/scan-state.js";
-import { setAiState } from "../state/ai-state.js";
 import { getStore } from "../state/store.js";
 import { getConfigState } from "../state/config-state.js";
 import { setRunState } from "../state/run-state.js";
@@ -137,7 +136,7 @@ export function createInputScanPage() {
         list: "object-name-options",
         value: getScanData().object_name || "",
         placeholder: "M31, NGC 7000, IC 434",
-        title: t("ui.tooltip.input_scan.object_name", "Name des Zielobjekts. Wird als Referenz fuer Scan, KI-Analyse und Run-Chat verwendet."),
+        title: t("ui.tooltip.input_scan.object_name", "Name des Zielobjekts. Wird als Referenz für den Scan und den Run verwendet."),
         oninput: (e) => setScanData({ object_name: e.target.value }),
       }),
       el("datalist", { id: "object-name-options" },
@@ -224,7 +223,6 @@ export function createInputScanPage() {
 async function doScan() {
   try {
     const sd = getScanData();
-    setAiState({ currentAnalysis: null });
     setRunState({ currentRunId: null, currentRunDir: null, status: null, phases: [], resumeActive: false, resumePending: false });
     toast(t("ui.toast.scan_starting", "Scan wird gestartet..."), "", "info");
     const effectiveInputDir = sd.input_dir || sd.runs_dir || backendRunsDir || "";

@@ -3,6 +3,7 @@ import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { t } from "../i18n/i18n.js";
 import { toastError, toastSuccess } from "./toast.js";
+import { oeffneChat } from "../ki/chat.js";
 
 const text = (key, params) => t(`ui.archive.${key}`, undefined, params);
 const date = (epoch) => epoch ? new Date(epoch * 1000).toLocaleString(document.documentElement.lang || undefined) : "\u2014";
@@ -121,7 +122,18 @@ export function createRunLearningArchive({ selectedUid = null, onSelect = () => 
       } }, text(current.excluded_from_learning ? "include" : "exclude"));
       if (!current.excluded_from_learning) controls.append(reason);
       controls.append(toggle);
-      controls.append(el("button", { class: "tc-btn tc-btn-sm", onclick: () => window.dispatchEvent(new CustomEvent("tc-assistant-context", { detail: { run_uid: current.run_uid } })) }, t("ui.dock.open_thread")));
+      // Opens the KI chat with this run as its reference, the same way the pointing tool does.
+      const ask = el("button", { class: "tc-btn tc-btn-sm", "data-archive-ask": "", disabled: !current.run_id, onclick: async () => {
+        const form = `lauf:${current.run_id}`;
+        ask.disabled = true;
+        try {
+          const ref = await api.post("/api/ki/bezug", { form });
+          oeffneChat({ gespraechId: ref.gespraech_id, bezug: { bezug_id: ref.bezug_id, form } });
+        } catch (error) {
+          toastError(text("ask_ki_failed"), error.status === 409 ? t("ui.ki.chat.off", "Die KI ist ausgeschaltet.") : error.message);
+        } finally { ask.disabled = false; }
+      } }, text("ask_ki"));
+      controls.append(ask);
       body.append(controls);
 
       const targetUid = current.run_uid;

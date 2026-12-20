@@ -83,7 +83,7 @@ nlohmann::json PiAssistant::answer(const std::string& question) const {
     } else {
         auto context = tools.call_tool("context.overview", nlohmann::json::object());
         evidence.push_back({{"tool", "context.overview"}, {"result", context["result"]}});
-        answer = "Diese lokale PI-Assistant-Stufe kann aktuell Schema-, Config-, Scan- und Job-Kontext zusammenfassen. Fuer freie Diagnosefragen braucht der naechste Ausbau Report-/Artefakt-Tools und optional den PI Sidecar.";
+        answer = "Diese lokale PI-Assistant-Stufe kann aktuell Schema-, Config-, Scan- und Job-Kontext zusammenfassen. Freie Diagnosefragen beantwortet die KI im KI-Dialog (Alt+K).";
     }
 
     return {

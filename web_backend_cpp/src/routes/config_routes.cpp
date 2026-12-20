@@ -1,6 +1,5 @@
 #include "routes/config_routes.hpp"
 #include "routes/route_utils.hpp"
-#include "services/pi/pi_decision_outcome.hpp"
 #include "services/pi/pi_decision_state.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 #include "subprocess_manager.hpp"
@@ -246,26 +245,14 @@ void register_config_routes(CrowApp& app,
             return err_resp("BAD_REQUEST", "provide yaml or config object", 400);
         }
 
-        const fs::path decisions_dir = tile_compile::pi::pi_storage_dir(state) / "pi_decisions";
-        const std::string jev_proposal_id = body.contains("jev_proposal_id") && body["jev_proposal_id"].is_string()
-            ? body["jev_proposal_id"].get<std::string>() : std::string();
-        bool jev_match = false;
-        if (!jev_proposal_id.empty()) {
-            try {
-                jev_match = tile_compile::pi::matches_applied_jev_config(
-                    decisions_dir, jev_proposal_id, tile_compile::pi::yaml_text_to_json(yaml_text));
-            } catch (const std::exception&) {
-                jev_match = false;
-            }
-        }
-
         std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
-        if (!jev_proposal_id.empty()) {
-            const std::string expected = body.contains("expected_source_sha256") && body["expected_source_sha256"].is_string()
+        // Optional guard: a caller that names the fingerprint it loaded saves only onto that state.
+        if (body.contains("expected_source_sha256")) {
+            const std::string expected = body["expected_source_sha256"].is_string()
                 ? body["expected_source_sha256"].get<std::string>() : std::string();
             const auto actual = config_file_sha256(target);
             if (expected.empty() || !actual || expected != *actual)
-                return err_resp("CONFIG_SOURCE_CHANGED", "config changed since the Jev draft was loaded", 409);
+                return err_resp("CONFIG_SOURCE_CHANGED", "config changed since it was loaded", 409);
         }
 
         SubprocessResult res = run_subprocess({state->runtime.cli_exe, "save-config", target.string(), "--stdin"},
@@ -277,24 +264,14 @@ void register_config_routes(CrowApp& app,
         fs::path saved_path = parsed->contains("path") && (*parsed)["path"].is_string()
             ? fs::path((*parsed)["path"].get<std::string>())
             : target;
-        std::string rev_id = state->revision_store.add(saved_path, yaml_text, jev_match ? "jev_proposal" : "save_config");
-        bool jev_linked = false;
-        if (jev_match) {
-            try {
-                tile_compile::pi::record_jev_saved_revision(decisions_dir, jev_proposal_id, rev_id);
-                jev_linked = true;
-            } catch (const std::exception&) {
-                // The config was saved; report the missing attribution without claiming the save failed.
-            }
-        }
+        std::string rev_id = state->revision_store.add(saved_path, yaml_text, "save_config");
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
             state->active_config_revision_id = rev_id;
         }
         state->ui_event_store.push("config.save", "config.save", {{"path", saved_path.string()}, {"saved", parsed->value("saved", false)}, {"revision_id", rev_id}});
         return json_resp({{"path", saved_path.string()}, {"saved", parsed->value("saved", false)}, {"revision_id", rev_id},
-                          {"source_sha256", tile_compile::pi::sha256_prefixed(yaml_text)},
-                          {"jev_revision_requested", !jev_proposal_id.empty()}, {"jev_revision_linked", jev_linked}});
+                          {"source_sha256", tile_compile::pi::sha256_prefixed(yaml_text)}});
     });
 
     CROW_ROUTE(app, "/api/config/presets").methods("GET"_method)

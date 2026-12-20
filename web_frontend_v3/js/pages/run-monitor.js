@@ -2,19 +2,16 @@
 
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
-import { createPhaseList, setPhaseList, updatePhaseState, setPhaseClickHandler, getSelectedPhase, clearSelectedPhase, selectPhase, resetPhasesForResume, getPhasesForConfig } from "../components/phase-list.js";
+import { createPhaseList, setPhaseList, updatePhaseState, setPhaseClickHandler, getSelectedPhase, clearSelectedPhase, resetPhasesForResume, getPhasesForConfig } from "../components/phase-list.js";
 import { createLogViewer } from "../components/log-viewer.js";
 import { connectWebSocket, disconnectWebSocket, onWebSocketMessage } from "../components/ws-manager.js";
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
-import { loadAiTrafficLines } from "../components/ai-traffic.js";
 import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { getRunState, setRunState } from "../state/run-state.js";
 import { CLEARED_RESUME, isActiveRunStatus, isTerminalRunStatus, reconcileBackendStatus, reconcileRunEvent, restoreRunDecision } from "../state/run-status-sync.js";
-import { setAiState } from "../state/ai-state.js";
 import { getStore } from "../state/store.js";
-import { getConfigState, setConfigState, validateConfig, getOutgoingConfig } from "../state/config-state.js";
-import { parseYaml } from "../utils/yaml-parse.js";
+import { getConfigState, validateConfig, getOutgoingConfig } from "../state/config-state.js";
 import { pollJob } from "../utils/poll.js";
 import { openStatsFolder, openStatsReport } from "../utils/stats-utils.js";
 import { normalizeLogLevel } from "../utils/log.js";
@@ -23,72 +20,9 @@ import { promptGrantRoot } from "../components/path-picker-modal.js";
 import { openHmsPreview } from "../components/hms-preview.js";
 import { openBgePreview } from "../components/bge-preview.js";
 import { getEffectiveCalValues } from "./input-scan.js";
-import { createPostRunAdvicePanel } from "../components/post-run-advice.js";
 import { createRunImagePreviewPanel, loadRunImagePreview } from "../components/run-image-preview.js";
-import { getFeatureFlags } from "../state/feature-flags.js";
-
-function createCompletionAnalysisPanel() {
-  const trafficId = "completion-analysis-traffic";
-  const trafficArrow = el("span", { "aria-hidden": "true" }, "\u25be");
-  const trafficHeader = el("div", {
-    class: "tc-accordion-header",
-    role: "button",
-    tabindex: "0",
-    "aria-expanded": "true",
-    onclick: toggleTraffic,
-    onkeydown: (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      toggleTraffic();
-    },
-  }, trafficArrow, " " + t("ui.title.ai_traffic", "KI-Datenverkehr"));
-  function toggleTraffic() {
-    const open = traffic.classList.toggle("open");
-    trafficArrow.textContent = open ? "\u25be" : "\u25b8";
-    trafficHeader.setAttribute("aria-expanded", String(open));
-  }
-  const traffic = el("div", { class: "tc-accordion open", id: "completion-analysis-traffic-panel" },
-    trafficHeader,
-    el("div", { class: "tc-accordion-body" },
-      el("div", { class: "tc-flex tc-gap-2 tc-items-center tc-mb-2" },
-        el("button", {
-          class: "tc-btn tc-btn-sm",
-          title: t("ui.tooltip.ai.refresh_traffic", "Lädt den persistenten PI/KI-Traffic-Log aus dem Sidecar."),
-          onclick: () => loadCompletionAnalysisTrafficLog(),
-        }, t("ui.button.refresh", "Aktualisieren")),
-        el("span", { class: "tc-text-muted tc-text-sm", id: `${trafficId}-status` },
-          t("ui.state.not_loaded", "nicht geladen")),
-      ),
-      el("div", { class: "tc-log-viewer", id: trafficId, style: { maxHeight: "260px" } },
-        el("div", { class: "tc-text-muted" }, t("ui.state.no_traffic", "Keine Daten")),
-      ),
-    ),
-  );
-
-  return el("div", { class: "tc-card", id: "run-completion-analysis", style: "display:none" },
-    el("div", { class: "tc-card-title tc-flex tc-items-center tc-justify-between tc-gap-2" },
-      el("span", {}, t("ui.title.completion_analysis", "KI-Ergebnisanalyse")),
-      el("button", {
-        class: "tc-btn tc-btn-sm tc-btn-primary",
-        id: "completion-analysis-refresh",
-        onclick: () => requestCompletionAnalysis(),
-      }, t("ui.button.create_analysis", "KI-Analyse erstellen")),
-    ),
-    el("div", { class: "tc-text-sm tc-text-muted", id: "completion-analysis-status" },
-      t("ui.state.completion_analysis_waiting", "Wartet auf einen abgeschlossenen Run.")),
-    el("div", { class: "tc-flex-col tc-gap-3 tc-mt-3", id: "completion-analysis-content" }),
-    el("div", { class: "tc-mt-3" }, traffic),
-  );
-}
 
 export function createRunMonitorPage() {
-  // A page rebuild (including browser navigation back to this tab) only resets
-  // UI polling. The server-side completion job continues independently.
-  stopCompletionAnalysisPolling();
-  stopCompletionAnalysisTrafficPolling();
-  completionAnalysisCacheLoads.clear();
-  completionAnalysisLoading = false;
-
   const page = el("div", { class: "tc-flex-col tc-gap-4" });
 
   // Run control
@@ -181,10 +115,7 @@ export function createRunMonitorPage() {
     ),
   );
 
-  const { aiEnabled, jevEnabled } = getFeatureFlags();
   const runPreview = createRunImagePreviewPanel("run-monitor-image-preview");
-  const completionAnalysis = aiEnabled ? createCompletionAnalysisPanel() : null;
-  const postRunAdvice = jevEnabled ? createPostRunAdvicePanel("post-run-advice", { onApply: applyPostRunAdvice }) : null;
 
   // Log viewer (component-based)
   const logViewer = createLogViewer();
@@ -201,7 +132,7 @@ export function createRunMonitorPage() {
   );
   activeWarningBanner = warningBanner;
 
-  page.append(...[control, runInfo, phases, warningBanner, stats, completionAnalysis, postRunAdvice, runPreview, runMonitorTabs].filter(Boolean));
+  page.append(control, runInfo, phases, warningBanner, stats, runPreview, runMonitorTabs);
 
   // WebSocket listener; released with the page, together with its timers and
   // socket (restoreCurrentRun reconnects and polls again on the next mount).
@@ -240,16 +171,8 @@ let resumePendingTimer = null;
 let lastImagePreviewKey = "";
 let activeLogViewer = null;
 let activeWarningBanner = null;
-let completionAnalysisPollTimer = null;
-let completionAnalysisTrafficTimer = null;
-let completionAnalysisPollInFlight = false;
-let completionAnalysisPollGeneration = 0;
-let completionAnalysisNotifiedId = "";
 let replayedRunLogEvents = new Set();
 let resumeFeasibilitySeq = 0;
-let currentCompletionAnalysis = null;
-let completionAnalysisLoading = false;
-const completionAnalysisCacheLoads = new Set();
 const RESUME_PENDING_TIMEOUT_MS = 120000;
 // Kept in sync with the top-level keys of the config schema
 // (tile_compile_cpp/tile_compile.schema.json properties) -- every top-level
@@ -277,19 +200,6 @@ const RESUME_CONFIG_SECTIONS = [
 // This allows the backend to locate runs on network drives or non-default runs_dir.
 function getRunApiKey() { const { currentRunDir, currentRunId } = getRunState(); return currentRunDir || currentRunId || ""; }
 
-// Dock handoff only changes the visible draft. Saving and Resume remain separate user actions.
-window.addEventListener("tc-assistant-resume-draft", event => {
-  const detail = event.detail;
-  const editor = document.getElementById("resume-config-yaml");
-  if (!detail || editor !== detail.editor || getRunApiKey() !== detail.ref || editor?.value !== detail.baseline || typeof detail.yaml !== "string") return;
-  editor.value = detail.yaml;
-  updateResumeConfigSectionHighlights(detail.yaml);
-  const panel = document.getElementById("resume-panel");
-  if (panel) panel.style.display = "";
-  const hint = document.getElementById("resume-hint");
-  if (hint) hint.textContent = t("ui.message.resume_ready", "Bereit zum Resume");
-  detail.accepted = true;
-});
 function getResumePending() { return getRunState().resumePending || false; }
 function setResumePending(v) { setRunState({ resumePending: v }); }
 function getResumeActive() { return getRunState().resumeActive || false; }
@@ -316,346 +226,6 @@ function settleFinishedRun(runId) {
   disconnectWebSocket();
   if (runId) enableStatsButtons(runId);
   refreshCurrentImagePreview(true);
-}
-
-function completionAnalysisText(value, fallback = "") {
-  if (typeof value === "string") return value;
-  if (!value || typeof value !== "object") return fallback;
-  return String(value.title || value.message || value.text || value.reason || fallback);
-}
-
-function renderCompletionAnalysis(analysis) {
-  const panel = document.getElementById("run-completion-analysis");
-  const status = document.getElementById("completion-analysis-status");
-  const content = document.getElementById("completion-analysis-content");
-  const actionButton = document.getElementById("completion-analysis-refresh");
-  if (!panel || !status || !content) return;
-  panel.style.display = "";
-  const analysisStatus = String(analysis?.status || "").toLowerCase();
-  const isRunning = analysisStatus === "running" || analysisStatus === "pending";
-  clear(content);
-  currentCompletionAnalysis = analysis?.has_analysis ? analysis : null;
-  if (actionButton) actionButton.disabled = completionAnalysisLoading || isRunning;
-
-  if (isRunning) {
-    if (actionButton) actionButton.textContent = t("ui.button.analyze_again", "Erneut analysieren");
-    status.textContent = `${t("ui.state.completion_analysis_running", "KI analysiert stacked_rgb.fits...")} ${t("ui.state.background_running", "(läuft im Hintergrund)")}`;
-    return;
-  }
-
-  if (!analysis?.has_analysis) {
-    if (actionButton) {
-      actionButton.textContent = t("ui.button.create_analysis", "KI-Analyse erstellen");
-      actionButton.disabled = completionAnalysisLoading;
-    }
-    if (analysisStatus === "error") {
-      const message = analysis?.error?.message || t("ui.state.completion_analysis_failed", "Ergebnisanalyse fehlgeschlagen.");
-      status.textContent = message;
-      content.appendChild(el("div", { class: "tc-text-sm tc-text-error" }, message));
-    } else {
-      status.textContent = analysis?.status === "AI_DISABLED"
-        ? t("ui.state.completion_analysis_disabled", "KI-Analyse ist deaktiviert.")
-        : t("ui.state.completion_analysis_unavailable", "Noch keine Ergebnisanalyse verfügbar.");
-    }
-    return;
-  }
-
-  if (actionButton) {
-    actionButton.textContent = t("ui.button.analyze_again", "Erneut analysieren");
-    actionButton.disabled = false;
-  }
-  status.textContent = t("ui.state.completion_analysis_ready", "Analyse von {artifact} abgeschlossen.", {
-    artifact: analysis?.source_artifact?.path || "outputs/stacked_rgb.fits",
-  });
-  if (analysis.summary) content.appendChild(el("div", { class: "tc-text-sm" }, analysis.summary));
-
-  const findings = Array.isArray(analysis.findings) ? analysis.findings : [];
-  if (findings.length) {
-    const list = el("div", { class: "tc-flex-col tc-gap-2" });
-    for (const finding of findings) {
-      const title = completionAnalysisText(finding, t("ui.label.finding", "Befund"));
-      const evidence = finding && typeof finding === "object" ? completionAnalysisText(finding.evidence) : "";
-      const recommendation = finding && typeof finding === "object" ? completionAnalysisText(finding.recommendation) : "";
-      list.appendChild(el("div", { class: "tc-run-chat-list-item" },
-        el("div", { class: "tc-text-sm" }, title),
-        evidence ? el("div", { class: "tc-text-sm tc-text-muted" }, evidence) : null,
-        recommendation ? el("div", { class: "tc-text-sm" }, recommendation) : null,
-      ));
-    }
-    content.appendChild(el("div", {},
-      el("div", { class: "tc-label" }, t("ui.title.findings", "Befunde")),
-      list,
-    ));
-  }
-
-  const updates = Array.isArray(analysis.validated_updates) ? analysis.validated_updates : [];
-  if (updates.length) {
-    const list = el("div", { class: "tc-flex-col tc-gap-1" });
-    for (const update of updates) {
-      list.appendChild(el("div", { class: "tc-run-chat-list-item" },
-        el("div", { class: "tc-text-sm tc-mono" }, `${update.path}: ${JSON.stringify(update.value)}`),
-        update.reason ? el("div", { class: "tc-text-sm tc-text-muted" }, update.reason) : null,
-      ));
-    }
-    content.appendChild(el("div", {},
-      el("div", { class: "tc-label" }, t("ui.title.validated_parameter_updates", "Validierte Parameterverbesserungen")),
-      list,
-    ));
-  }
-
-  const resume = analysis.resume_recommendation || {};
-  if (resume.from_phase) {
-    content.appendChild(el("div", {},
-      el("div", { class: "tc-label" }, t("ui.title.resume_recommendation", "Resume-Empfehlung")),
-      el("div", { class: "tc-text-sm tc-mono" }, resume.from_phase),
-      resume.reason ? el("div", { class: "tc-text-sm tc-text-muted" }, resume.reason) : null,
-      el("div", { class: "tc-text-sm tc-text-warning" },
-        t("ui.message.resume_requires_dry_run", "Die Machbarkeit wird vor dem Resume per Dry-Run geprüft.")),
-    ));
-  } else if (resume.reason) {
-    content.appendChild(el("div", {},
-      el("div", { class: "tc-label" }, t("ui.title.resume_recommendation", "Resume-Empfehlung")),
-      el("div", { class: "tc-text-sm tc-text-warning" }, resume.reason),
-    ));
-  }
-
-  content.appendChild(el("div", { class: "tc-flex tc-gap-2 tc-flex-wrap" },
-    el("button", {
-      class: "tc-btn tc-btn-primary",
-      disabled: !analysis.config_yaml || updates.length === 0,
-      onclick: () => applyCompletionConfigToNewRun(),
-    }, t("ui.button.apply_for_new_run", "Für neuen Run übernehmen")),
-    el("button", {
-      class: "tc-btn",
-      disabled: !analysis.config_yaml || !resume.from_phase,
-      onclick: () => prepareCompletionResume(false),
-    }, t("ui.button.prepare_resume", "Parameter übernehmen & Resume vorbereiten")),
-    el("button", {
-      class: "tc-btn",
-      disabled: !analysis.config_yaml || !resume.from_phase,
-      onclick: () => prepareCompletionResume(true),
-    }, t("ui.button.apply_and_resume", "Übernehmen & Resume")),
-  ));
-}
-
-function completionAnalysisIsRunning(analysis) {
-  const status = String(analysis?.status || "").toLowerCase();
-  return status === "running" || status === "pending";
-}
-
-function renderCompletionAnalysisTrafficLog(items) {
-  const container = document.getElementById("completion-analysis-traffic");
-  if (!container) return;
-  clear(container);
-  if (!Array.isArray(items) || items.length === 0) {
-    container.appendChild(el("div", { class: "tc-text-muted" }, t("ui.state.no_traffic", "Keine Daten")));
-    return;
-  }
-  for (const line of items.slice(-100)) {
-    container.appendChild(el("div", { class: "tc-text-sm tc-mono" }, String(line)));
-  }
-  container.scrollTop = container.scrollHeight;
-}
-
-async function loadCompletionAnalysisTrafficLog() {
-  try {
-    renderCompletionAnalysisTrafficLog(
-      await loadAiTrafficLines(document.getElementById("completion-analysis-traffic-status")));
-  } catch {
-    // The status line shows the error; the poll tries again.
-  }
-}
-
-function startCompletionAnalysisTrafficPolling() {
-  stopCompletionAnalysisTrafficPolling();
-  loadCompletionAnalysisTrafficLog();
-  completionAnalysisTrafficTimer = setInterval(() => loadCompletionAnalysisTrafficLog(), 1500);
-}
-
-function stopCompletionAnalysisTrafficPolling() {
-  if (!completionAnalysisTrafficTimer) return;
-  clearInterval(completionAnalysisTrafficTimer);
-  completionAnalysisTrafficTimer = null;
-}
-
-async function pollCompletionAnalysisState(generation = completionAnalysisPollGeneration) {
-  if (generation !== completionAnalysisPollGeneration || completionAnalysisPollInFlight) return;
-  const { currentRunId, status: runStatus } = getRunState();
-  if (!currentRunId || runStatus !== "completed") {
-    stopCompletionAnalysisPolling();
-    stopCompletionAnalysisTrafficPolling();
-    return;
-  }
-  completionAnalysisPollInFlight = true;
-  try {
-    const result = await api.get(API_ENDPOINTS.runs.completionAnalysis(currentRunId));
-    if (generation !== completionAnalysisPollGeneration ||
-        getRunState().currentRunId !== currentRunId) return;
-    renderCompletionAnalysis(result);
-    if (completionAnalysisIsRunning(result)) {
-      if (!completionAnalysisTrafficTimer) startCompletionAnalysisTrafficPolling();
-      return;
-    }
-    stopCompletionAnalysisPolling();
-    stopCompletionAnalysisTrafficPolling();
-    loadCompletionAnalysisTrafficLog();
-    const notificationId = String(result?.analysis_id || "");
-    if (result?.has_analysis && notificationId && notificationId !== completionAnalysisNotifiedId) {
-      completionAnalysisNotifiedId = notificationId;
-      toastSuccess(t("ui.toast.completion_analysis_done", "Ergebnisanalyse abgeschlossen"));
-    } else if (String(result?.status || "").toLowerCase() === "error" &&
-               notificationId !== completionAnalysisNotifiedId) {
-      completionAnalysisNotifiedId = notificationId;
-      toastError(
-        t("ui.toast.completion_analysis_failed", "Ergebnisanalyse fehlgeschlagen"),
-        result?.error?.message || t("ui.state.completion_analysis_failed", "Ergebnisanalyse fehlgeschlagen."),
-      );
-    }
-  } catch {
-    // A transient GET failure must not stop the backend job or status polling.
-  } finally {
-    completionAnalysisPollInFlight = false;
-  }
-}
-
-function startCompletionAnalysisPolling() {
-  stopCompletionAnalysisPolling();
-  const generation = ++completionAnalysisPollGeneration;
-  pollCompletionAnalysisState(generation);
-  completionAnalysisPollTimer = setInterval(() => pollCompletionAnalysisState(generation), 1500);
-}
-
-function stopCompletionAnalysisPolling() {
-  completionAnalysisPollGeneration += 1;
-  if (!completionAnalysisPollTimer) return;
-  clearInterval(completionAnalysisPollTimer);
-  completionAnalysisPollTimer = null;
-}
-
-async function requestCompletionAnalysis() {
-  const { currentRunId, currentRunDir, status: runStatus } = getRunState();
-  if (!currentRunId || runStatus !== "completed" || completionAnalysisLoading) return;
-  const panel = document.getElementById("run-completion-analysis");
-  const status = document.getElementById("completion-analysis-status");
-  const actionButton = document.getElementById("completion-analysis-refresh");
-  if (panel) panel.style.display = "";
-  if (status) status.textContent = `${t("ui.state.completion_analysis_running", "KI analysiert stacked_rgb.fits...")} ${t("ui.state.background_running", "(läuft im Hintergrund)")}`;
-  if (actionButton) actionButton.disabled = true;
-  completionAnalysisLoading = true;
-  let continuesInBackground = false;
-  startCompletionAnalysisTrafficPolling();
-  try {
-    const payload = { force: true };
-    if (currentRunDir) payload.run_dir = currentRunDir;
-    const result = await api.post(API_ENDPOINTS.runs.completionAnalysis(currentRunId), payload);
-    continuesInBackground = completionAnalysisIsRunning(result);
-    renderCompletionAnalysis(result);
-    if (continuesInBackground) {
-      startCompletionAnalysisPolling();
-    } else if (result?.has_analysis) {
-      completionAnalysisNotifiedId = String(result?.analysis_id || "");
-      toastSuccess(t("ui.toast.completion_analysis_done", "Ergebnisanalyse abgeschlossen"));
-    }
-  } catch (error) {
-    currentCompletionAnalysis = null;
-    if (status) status.textContent = error.message || t("ui.state.completion_analysis_failed", "Ergebnisanalyse fehlgeschlagen.");
-    toastError(t("ui.toast.completion_analysis_failed", "Ergebnisanalyse fehlgeschlagen"), error.message);
-  } finally {
-    completionAnalysisLoading = false;
-    if (!continuesInBackground) {
-      stopCompletionAnalysisTrafficPolling();
-      loadCompletionAnalysisTrafficLog();
-      if (actionButton) actionButton.disabled = false;
-    }
-  }
-}
-
-async function maybeLoadCompletionAnalysis(status) {
-  if (!getFeatureFlags().aiEnabled) return;  // the panel does not exist; do not request AI data for it either
-  const { currentRunId, currentRunDir } = getRunState();
-  const panel = document.getElementById("run-completion-analysis");
-  if (status !== "completed" || !currentRunId) {
-    stopCompletionAnalysisPolling();
-    stopCompletionAnalysisTrafficPolling();
-    if (panel) panel.style.display = "none";
-    return;
-  }
-  if (panel) panel.style.display = "";
-  const key = `${currentRunId}|${currentRunDir || ""}`;
-  if (completionAnalysisCacheLoads.has(key)) return;
-  completionAnalysisCacheLoads.add(key);
-  try {
-    const cached = await api.get(API_ENDPOINTS.runs.completionAnalysis(currentRunId));
-    if (getRunState().currentRunId !== currentRunId) return;
-    renderCompletionAnalysis(cached);
-    loadCompletionAnalysisTrafficLog();
-    if (completionAnalysisIsRunning(cached)) {
-      startCompletionAnalysisTrafficPolling();
-      startCompletionAnalysisPolling();
-    }
-  } catch {
-    renderCompletionAnalysis({ has_analysis: false });
-  }
-}
-
-async function applyCompletionConfigToNewRun() {
-  const yaml = currentCompletionAnalysis?.config_yaml || "";
-  if (!yaml) return false;
-  const parsed = parseYaml(yaml);
-  setConfigState({ draft: parsed, draftYaml: yaml, dirty: true, validation: currentCompletionAnalysis.validation || null });
-  const validation = await validateConfig();
-  if (validation?.valid === false || validation?.errors?.length) {
-    toastError(t("ui.toast.config_invalid", "Config ungültig"), t("ui.error.completion_config_revalidation_failed", "Die übernommene Config konnte nicht erneut validiert werden."));
-    return false;
-  }
-  toastSuccess(t("ui.toast.parameters_applied_for_new_run", "Parameter für neuen Run übernommen"));
-  return true;
-}
-
-async function prepareCompletionResume(startImmediately) {
-  const analysis = currentCompletionAnalysis;
-  const phase = analysis?.resume_recommendation?.from_phase || "";
-  if (!analysis?.config_yaml || !phase) return false;
-  await applyResumeRecommendation(phase);
-  const editor = document.getElementById("resume-config-yaml");
-  if (editor) {
-    editor.value = analysis.config_yaml;
-    updateResumeConfigSectionHighlights(editor.value);
-  }
-  const feasible = await checkResumeFeasibility(phase);
-  if (!feasible || !startImmediately) return feasible;
-  const confirmed = window.confirm(t("ui.confirm.apply_and_resume", "Validierte Parameter übernehmen und den Run ab {phase} fortsetzen?", { phase }));
-  return confirmed ? resumeRun() : false;
-}
-
-// Wired into the post-run-advice card (Jev-Nachbetrachtung): "resumeMode"/"minResumePhase" were already combined there
-// from the selected suggestions against `advice.resume_phase_order`. Mirrors prepareCompletionResume/
-// applyCompletionConfigToNewRun above -- same two actions the KI-Ergebnisanalyse card already offers, just fed from Jev's
-// suggestions instead. Never starts anything itself: a full-run patch only fills the config draft (Start stays a separate
-// click in Run Control); a resume patch only fills and dry-run-checks the Resume tab (Resume stays a separate click there).
-async function applyPostRunAdvice({ patchedYaml, resumeMode, minResumePhase }) {
-  if (resumeMode === "full_run") {
-    setConfigState({ draft: parseYaml(patchedYaml), draftYaml: patchedYaml, dirty: true });
-    const validation = await validateConfig();
-    if (validation?.valid === false || validation?.errors?.length) {
-      toastError(t("ui.toast.config_invalid", "Config ungültig"), t("ui.post_run.revalidation_failed", "Die übernommene Config konnte nicht erneut validiert werden."));
-      return;
-    }
-    toastSuccess(t("ui.toast.parameters_applied_for_new_run", "Parameter für neuen Run übernommen"));
-    return;
-  }
-  if (!minResumePhase) return;
-  await applyResumeRecommendation(minResumePhase);
-  const editor = document.getElementById("resume-config-yaml");
-  if (editor) {
-    editor.value = patchedYaml;
-    updateResumeConfigSectionHighlights(editor.value);
-  }
-  const feasible = await checkResumeFeasibility(minResumePhase);
-  if (feasible) {
-    toastSuccess(t("ui.post_run.resume_prepared", "Resume ab {phase} vorbereitet.", { phase: minResumePhase }));
-    activateRunMonitorTab("resume");
-  }
 }
 
 function resumeErrorPayload(error) {
@@ -819,13 +389,6 @@ function refreshCurrentImagePreview(force = false) {
   loadRunImagePreview(currentRunId, currentRunDir || "", null, "run-monitor-image-preview");
 }
 
-async function applyResumeRecommendation(phase, statusEl = null) {
-  if (!phase) return;
-  selectPhase(phase, { notify: false });
-  await onPhaseSelected(phase, activeLogViewer);
-  if (statusEl) statusEl.textContent = t("ui.message.phase_selected", "Phase ausgewählt");
-}
-
 function setRunButtonsActive(isRunning) {
   const startBtn = document.getElementById("run-start-btn");
   const stopBtn = document.getElementById("run-stop-btn");
@@ -879,11 +442,6 @@ function savePhaseToStore(phaseName, status, pct) {
 
 function resetRunMonitorNoRun() {
   stopPolling();
-  stopCompletionAnalysisPolling();
-  stopCompletionAnalysisTrafficPolling();
-  completionAnalysisCacheLoads.clear();
-  completionAnalysisLoading = false;
-  completionAnalysisPollInFlight = false;
   disconnectWebSocket();
   logTailSnapshot = null;
   clearSelectedPhase();
@@ -913,9 +471,6 @@ function resetRunMonitorNoRun() {
   ]) {
     updateStat(id, value);
   }
-  currentCompletionAnalysis = null;
-  const completionPanel = document.getElementById("run-completion-analysis");
-  if (completionPanel) completionPanel.style.display = "none";
   if (activeLogViewer) activeLogViewer.clearLines();
   const preview = document.getElementById("run-monitor-image-preview");
   if (preview) {
@@ -1232,7 +787,6 @@ async function refreshRunStatus(runId) {
       status: status.status || getRunState().status || null,
       currentRunDir: status.run_dir || getRunState().currentRunDir || null,
     });
-    maybeLoadCompletionAnalysis(status.status);
     updateStat("info-color-mode", status.color_mode || "\u2014");
     updateStat("info-pipeline", "Forward Drizzle");
 
@@ -1341,11 +895,9 @@ async function startRun() {
       color_mode: sd.color_mode || "",
       queue: queue.length > 0 ? queue : undefined,
       config_yaml: configYaml || undefined,
-      jev_saved_proposal_id: !getConfigState().dirty ? getConfigState().jevSavedProposalId || undefined : undefined,
     };
 
     toast(t("ui.toast.run_starting", "Run wird gestartet..."), "", "info");
-    setAiState({ currentAnalysis: null });
     clearRunWarnings();
     if (pathIssues.length) {
       showPathIssuesInBanner(pathIssues);
@@ -1388,12 +940,7 @@ async function startRun() {
       refreshRunStatus(runId);
     }
   } catch (e) {
-    const jevConflict = e.status === 409 &&
-      ["JEV_PROPOSAL_STALE", "JEV_PROPOSAL_UNSUPPORTED"].includes(e.payload?.error?.code);
-    if (jevConflict) setConfigState({ jevSavedProposalId: "" });
-    toastError(t("ui.toast.run_start_failed", "Start fehlgeschlagen"), jevConflict
-      ? t("ui.jev.run_link_conflict", "Jev-Zuordnung passt nicht mehr. Vorschlag und Eingaben prüfen oder ohne Jev-Zuordnung erneut starten.")
-      : e.message);
+    toastError(t("ui.toast.run_start_failed", "Start fehlgeschlagen"), e.message);
   }
 }
 

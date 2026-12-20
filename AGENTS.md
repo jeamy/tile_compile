@@ -26,10 +26,10 @@ subdirectories may add or override rules for their subtree.
 
 - Assume `tile_compile_web_backend` is always running and available at
   `http://127.0.0.1:8080/ui` (Crow server: `http://127.0.0.1:8080`).
-- Assume the `tile_compile_pi_agent` sidecar is always running and listening at
-  `http://127.0.0.1:3001`.
-- Use these existing services when needed; do not start additional backend or
-  sidecar processes.
+- The backend contains the KI layer and the MCP server (`/mcp`,
+  `docs/api/ki_mcp_contract_de.md`); there is no separate AI process.
+- Use the existing service when needed; do not start additional backend
+  processes.
 
 ## Terminal Output
 
@@ -66,7 +66,6 @@ running when finishing a task.
   i18n JSON). It has no npm build step.
 - `web_frontend/`: legacy/static frontend. Do not update it automatically when
   changing v3 unless the behavior is shared or the user requests parity.
-- `agent_service/`: optional Node.js PI AI sidecar.
 - `docs/`: methodology, configuration references, process descriptions, and
   practical examples.
 - `runs/`: run data and generated artifacts; not source code.

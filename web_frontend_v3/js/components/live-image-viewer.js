@@ -1,5 +1,6 @@
 import { api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
+import { kannLiveEditor, neueAntwort, stelleFrage } from "../ki/strom.js";
 import { t } from "../i18n/i18n.js";
 
 const FEATURE_PHASE = 2;
@@ -1145,6 +1146,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     if (state.sessionExpired) return;
     state.sessionExpired = true;
     state.sessionId = null;
+    state.kiGespraechId = "";
     closeCropOverlay();
     if (operationEditor.style.display !== "none") clearOperationPreview();
     updateUndoRedo(false, false);
@@ -1189,12 +1191,46 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     finally { setLoading(false); }
   }
 
-  // Free text goes to the AI model (or, without one, to the backend's text
-  // parser); the model answers in the GUI's language.
+  // Free text goes to the built-in KI when it may write and has a usable model
+  // (/ws/ki, area live_editor); otherwise to the backend's text parser.
   async function sendChat(msg) {
     if (!state.sessionId || state.isLoading) return;
+    let einstellungen = null;
+    try { einstellungen = await api.get("/api/ki/einstellungen"); } catch { /* text parser */ }
+    if (state.isLoading) return;
+    if (kannLiveEditor(einstellungen)) { askKi(msg); return; }
     const locale = uiLocale();
     await postChat({ session_id: state.sessionId, message: msg, ...(locale ? { locale } : {}) }, msg);
+  }
+
+  // The KI works on the session through its tool tc_live_editor; when it is done the
+  // viewer reloads image and undo state. One conversation per opened viewer.
+  function askKi(msg) {
+    const sessionId = state.sessionId;
+    const beforeSrc = beginOperation();
+    addChatBubble("user", msg);
+    setLoading(true);
+    updateAdjustControls(false, "", 0);
+    updateRepeatControl(false);
+    stelleFrage({
+      text: msg,
+      gespraechId: state.kiGespraechId || "",
+      bereich: "live_editor",
+      sitzung: sessionId,
+      antwort: neueAntwort(chatHistoryEl),
+      onGespraech: (id) => { state.kiGespraechId = id; },
+      onFertig: async () => {
+        try {
+          if (state.sessionId !== sessionId) return;
+          const resp = await api.get(`${API_ENDPOINTS.pi.liveImageChat.state}?session_id=${encodeURIComponent(sessionId)}&image=1`);
+          if (state.sessionId !== sessionId) return;
+          const changed = resp.image_base64 && `data:image/jpeg;base64,${resp.image_base64}` !== beforeSrc;
+          if (changed) commitOperation(resp.image_base64, beforeSrc); else cancelOperation();
+          updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
+        } catch (err) { cancelOperation(); reportError(err); }
+        finally { setLoading(false); }
+      },
+    });
   }
 
   // A GUI command: a structured operation, the same with and without a model.

@@ -323,6 +323,13 @@ int laeufe(char** argv) {
         expect_equal(code(gesetzt), "OK", "set: " + gesetzt.dump().substr(0, 400));
         expect_true(gesetzt.dump().find("image_base64") == std::string::npos, "no pixels in the tool result");
         expect_equal(zustand_schritte(harness, sitzung), 1L, "one step");
+        {
+            const json ohne = harness.get_json("/api/pi/live-image-chat/state?session_id=" + sitzung);
+            expect_true(!ohne.contains("image_base64"), "state carries no image by default");
+            const json mit = harness.get_json("/api/pi/live-image-chat/state?session_id=" + sitzung + "&image=1");
+            expect_true(mit.value("image_base64", std::string()).size() > 100, "state with image=1 carries the preview");
+            expect_true(mit.value("can_undo", false), "state with image says undo is possible");
+        }
         expect_equal(code(werkzeug(harness, "tc_live_editor", {{"sitzung", sitzung}, {"operation", "setzen"}, {"werte", {{"type", "brightness"}, {"params", json::object()}}}})),
                      "INVALID_ARGUMENTS", "a rejected operation is an error");
         expect_equal(zustand_schritte(harness, sitzung), 1L, "rejected operation changed nothing");

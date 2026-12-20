@@ -137,7 +137,7 @@ struct RundenErgebnis {
     bool geliefert{false};  // ein `text` oder `werkzeug_aufruf` ging an die GUI
 };
 
-/// Feste Hinweise des Programms zu Stichworten einer Frage (aus dem frueheren Run-Chat). Sie
+/// Feste Hinweise des Programms zu Stichworten einer Frage (aus dem frueheren Dialog zum Lauf). Sie
 /// stehen nur in lokalen Antworten; "" = kein Stichwort erkannt.
 std::string lokale_hinweise(const std::string& frage) {
     std::string text = frage;

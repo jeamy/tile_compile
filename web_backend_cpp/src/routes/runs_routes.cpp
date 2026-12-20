@@ -13,9 +13,7 @@
 #include "services/bge_preview_service.hpp"
 #include "services/pi/pi_outcome_recorder.hpp"
 #include "services/pi/pi_resume_scope.hpp"
-#include "services/pi/pi_decision_outcome.hpp"
 #include "services/pi/pi_json_io.hpp"
-#include "services/pi/pi_jev_store.hpp"
 #include "services/pi/pi_run_index.hpp"
 #include "services/pi/pi_run_learning_store.hpp"
 #include "services/pi/pi_storage_paths.hpp"
@@ -114,10 +112,6 @@ static void record_completed_pi_outcomes(const std::shared_ptr<AppState>& state,
     if (terminal_status != "completed") return;
     try { tile_compile::pi::record_run_outcome_if_needed(state, run_id, run_dir); }
     catch (const std::exception&) {}
-    try {
-        tile_compile::pi::record_jev_outcome_if_needed(
-            tile_compile::pi::pi_storage_dir(state) / "pi_decisions", run_id, run_dir);
-    } catch (const std::exception&) {}
 }
 
 static crow::response json_resp(const nlohmann::json& j, int status = 200) {
@@ -525,7 +519,6 @@ static void write_run_start_provenance(const std::shared_ptr<AppState>& state,
                                        const std::string& config_revision_id,
                                        const std::string& config_yaml,
                                        const std::string& prior_active_config_revision_id,
-                                       const std::string& jev_proposal_id = "",
                                        const std::string& effective_input_dir = "",
                                        const std::string& original_input_dir = "") {
     std::error_code ec;
@@ -534,9 +527,8 @@ static void write_run_start_provenance(const std::shared_ptr<AppState>& state,
         {"schema_version", "pi.run-provenance.v1"},
         {"run_id", run_id},
         {"config_revision_id", config_revision_id},
-        // Primary Schritt 1c join key: the revision_id an AI-apply memory candidate recorded for
-        // itself (ai_routes.cpp build_apply_candidate_memory), if this run started from that
-        // applied config without an intervening apply/save. config_sha256 below is only a
+        // Join key for memory candidates that recorded the revision they were applied as, if this
+        // run started from that config without an intervening apply/save. config_sha256 below is only a
         // secondary confirmation — content hashes across the apply-time and run-start YAML
         // serializers are not guaranteed to match byte-for-byte (different serializers, and
         // effective_config_yaml() injects color_mode/astap paths), so it cannot be the primary key.
@@ -553,19 +545,6 @@ static void write_run_start_provenance(const std::shared_ptr<AppState>& state,
     } catch (const std::exception&) {
         // Optional AI metadata must not prevent an otherwise valid processing run.
         provenance["pi_context_warning"] = "index_registration_unavailable";
-    }
-    if (!jev_proposal_id.empty()) {
-        provenance["jev_proposal_id"] = jev_proposal_id;
-        try {
-            const auto proposal = tile_compile::pi::PiJevStore(
-                tile_compile::pi::pi_storage_dir(state) / "pi_decisions").get(jev_proposal_id, "proposal");
-            if (proposal) {
-                auto proposal_ids = proposal->value("batch_proposal_ids", nlohmann::json::array({jev_proposal_id}));
-                if (proposal_ids.is_array() && !proposal_ids.empty()) provenance["jev_proposal_ids"] = proposal_ids;
-            }
-        } catch (const std::exception&) {
-            // Run attribution remains fail-closed if batch provenance cannot be read.
-        }
     }
     std::ofstream out(run_dir / "artifacts" / "pi_run_provenance.json", std::ios::out | std::ios::trunc);
     if (out) { out << provenance.dump(2); out.close(); }
@@ -1350,68 +1329,6 @@ void register_runs_routes(CrowApp& app,
             prior_active_config_revision_id = state->active_config_revision_id;
         }
 
-        std::string jev_run_proposal_id;
-        const std::string requested_jev_id = body.contains("jev_saved_proposal_id") && body["jev_saved_proposal_id"].is_string()
-            ? body["jev_saved_proposal_id"].get<std::string>() : std::string();
-        if (!requested_jev_id.empty()) {
-            try {
-                const auto run_config = tile_compile::pi::yaml_text_to_json(prepared_config_yaml);
-                const auto decisions_dir = tile_compile::pi::pi_storage_dir(state) / "pi_decisions";
-                if (!queue_items.empty()) {
-                    for (const auto& item : queue_items) {
-                        if (!tile_compile::pi::matches_saved_jev_run(decisions_dir, requested_jev_id,
-                                                                      item.at("input_dir").get<std::string>(), run_config))
-                            return err_resp("JEV_PROPOSAL_STALE", "saved Jev proposal no longer matches queue input or config", 409,
-                                            nlohmann::json::object());
-                    }
-                    const auto source = tile_compile::pi::PiJevStore(decisions_dir).get(requested_jev_id, "source");
-                    if (!source || !source->contains("dataset_manifest") || !(*source)["dataset_manifest"].is_array())
-                        return err_resp("JEV_PROPOSAL_STALE", "saved Jev dataset manifest is unavailable", 409,
-                                        nlohmann::json::object());
-                    for (const auto& item : queue_items) {
-                        const std::string pattern = item.value("pattern", std::string());
-                        for (const auto& frame : (*source)["dataset_manifest"])
-                            if (!wildcard_match(pattern, frame.at("id").get<std::string>()))
-                                return err_resp("JEV_PROPOSAL_UNSUPPORTED", "queue pattern excludes a scanned FITS frame", 409,
-                                                nlohmann::json::object());
-                    }
-                } else {
-                    if (input_dirs.size() != 1)
-                        return err_resp("JEV_PROPOSAL_UNSUPPORTED", "Jev attribution requires one input directory", 409,
-                                        nlohmann::json::object());
-                    if (!tile_compile::pi::matches_saved_jev_run(decisions_dir, requested_jev_id,
-                                                                  input_dirs.front(), run_config))
-                        return err_resp("JEV_PROPOSAL_STALE", "saved Jev proposal no longer matches run input or config", 409,
-                                        nlohmann::json::object());
-                }
-                const auto primary = tile_compile::pi::PiJevStore(decisions_dir).get(requested_jev_id, "proposal");
-                const auto batch_ids = primary
-                    ? primary->value("batch_proposal_ids", nlohmann::json::array({requested_jev_id}))
-                    : nlohmann::json::array();
-                if (prior_active_config_revision_id.empty() || !batch_ids.is_array() || batch_ids.empty())
-                    return err_resp("JEV_PROPOSAL_STALE", "saved Jev config revision is not active", 409,
-                                    nlohmann::json::object());
-                for (const auto& proposal_id : batch_ids) {
-                    if (!proposal_id.is_string())
-                        return err_resp("JEV_PROPOSAL_STALE", "saved Jev proposal batch is invalid", 409,
-                                        nlohmann::json::object());
-                    const auto member = tile_compile::pi::PiJevStore(decisions_dir).get(
-                        proposal_id.get<std::string>(), "proposal");
-                    const auto saved_ids = member
-                        ? member->value("saved_revision_ids", nlohmann::json::array())
-                        : nlohmann::json::array();
-                    if (!member || !saved_ids.is_array() ||
-                        std::find(saved_ids.begin(), saved_ids.end(), prior_active_config_revision_id) == saved_ids.end())
-                        return err_resp("JEV_PROPOSAL_STALE", "saved Jev config revision does not match the active config", 409,
-                                        nlohmann::json::object());
-                }
-                jev_run_proposal_id = requested_jev_id;
-            } catch (const std::exception&) {
-                return err_resp("JEV_PROPOSAL_STALE", "saved Jev proposal could not be verified", 409,
-                                nlohmann::json::object());
-            }
-        }
-
         const fs::path revision_path =
             fs::path(runs_dir) / base_run_id / "config.yaml";
         std::string revision_id = state->revision_store.add(
@@ -1422,7 +1339,7 @@ void register_runs_routes(CrowApp& app,
             auto queue_payload = queue_job_payload(queue_items, 0, effective_run_id, runs_dir);
             queue_payload["config_revision_id"] = revision_id;
             std::string job_id = tile_compile::routes::spawn_job_thread(state, "run_queue", effective_run_id, queue_payload,
-                [queue_items, runs_dir, prepared_config_yaml, revision_id, prior_active_config_revision_id, jev_run_proposal_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
+                [queue_items, runs_dir, prepared_config_yaml, revision_id, prior_active_config_revision_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
                 fs::path staging_root = fs::path(runs_dir) / ".queue_staging" / job_id;
                 std::error_code ec;
                 fs::create_directories(staging_root, ec);
@@ -1469,25 +1386,6 @@ void register_runs_routes(CrowApp& app,
                         return;
                     }
 
-                    if (!jev_run_proposal_id.empty()) {
-                        bool verified = false;
-                        try {
-                            const auto decisions_dir = tile_compile::pi::pi_storage_dir(state) / "pi_decisions";
-                            const auto run_config = tile_compile::pi::yaml_text_to_json(prepared_config_yaml);
-                            verified = tile_compile::pi::matches_saved_jev_run(
-                                decisions_dir, jev_run_proposal_id, input_dir, effective_input_dir, run_config);
-                        } catch (const std::exception&) {}
-                        if (!verified) {
-                            const std::string error = "JEV_PROPOSAL_STALE: queue input changed before run start";
-                            queue[i]["state"] = "error";
-                            queue[i]["error"] = error;
-                            state->job_store.update_state(job_id, JobState::error,
-                                queue_job_payload(queue, static_cast<int>(i), current_run_id, runs_dir), error);
-                            fs::remove_all(staging_root, ec);
-                            return;
-                        }
-                    }
-
                     fs::path config_snapshot_path;
                     try {
                         config_snapshot_path = claim_run_start_config_snapshot(
@@ -1509,7 +1407,7 @@ void register_runs_routes(CrowApp& app,
 
                     write_run_start_provenance(state, fs::path(runs_dir) / current_run_id, current_run_id,
                                                revision_id, prepared_config_yaml,
-                                               prior_active_config_revision_id, jev_run_proposal_id,
+                                               prior_active_config_revision_id,
                                                effective_input_dir.string(), input_dir.string());
                     state->job_store.update_state(job_id, JobState::running,
                         queue_job_payload(queue, static_cast<int>(i), current_run_id, runs_dir));
@@ -1620,7 +1518,7 @@ void register_runs_routes(CrowApp& app,
         }
         write_run_start_provenance(state, fs::path(runs_dir) / effective_run_id, effective_run_id,
                                    revision_id, prepared_config_yaml,
-                                   prior_active_config_revision_id, jev_run_proposal_id,
+                                   prior_active_config_revision_id,
                                    input_dirs.front(), input_dirs.front());
         auto args = runner_run_args(state, config_snapshot_path.string(), input_dirs.front(), runs_dir, effective_run_id);
         std::string job_id;

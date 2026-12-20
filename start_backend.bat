@@ -26,17 +26,11 @@ if not defined TILE_COMPILE_PRESETS_DIR set "TILE_COMPILE_PRESETS_DIR=%PROJECT_R
 rem --- UI ---
 if not defined TILE_COMPILE_UI_DIR set "TILE_COMPILE_UI_DIR=%PROJECT_ROOT%\web_frontend_v3"
 
-rem --- Agent service ---
-if not defined TILE_COMPILE_AGENT_SERVICE_DIR set "TILE_COMPILE_AGENT_SERVICE_DIR=%PROJECT_ROOT%\agent_service"
-
 rem --- Runs directory ---
 if not defined TILE_COMPILE_RUNS_DIR set "TILE_COMPILE_RUNS_DIR=%PROJECT_ROOT%\runs"
 
 rem --- Allowed roots (semicolon-separated on Windows) ---
 if not defined TILE_COMPILE_ALLOWED_ROOTS set "TILE_COMPILE_ALLOWED_ROOTS=%PROJECT_ROOT%;%TILE_COMPILE_RUNS_DIR%;%PROJECT_ROOT%\tmp"
-
-rem --- AI agent autostart ---
-if not defined TILE_COMPILE_AI_AGENT_AUTOSTART set "TILE_COMPILE_AI_AGENT_AUTOSTART=1"
 
 rem --- Host / port ---
 if not defined HOST set "HOST=127.0.0.1"
@@ -164,64 +158,6 @@ set "TILE_COMPILE_PROJECT_ROOT=%PROJECT_ROOT%"
 set "TILE_COMPILE_HOST=%HOST%"
 set "TILE_COMPILE_PORT=%PORT%"
 
-rem --- Start PI AI sidecar (optional) ---
-if "%TILE_COMPILE_AI_AGENT_AUTOSTART%"=="0" (
-  echo [backend] PI AI sidecar autostart disabled.
-  goto start_backend
-)
-if not exist "%TILE_COMPILE_AGENT_SERVICE_DIR%\package.json" (
-  echo [backend] PI AI sidecar not found: %TILE_COMPILE_AGENT_SERVICE_DIR%
-  goto start_backend
-)
-where npm >nul 2>&1
-if errorlevel 1 (
-  echo [backend] WARNING: npm not found; PI AI sidecar will not be started.
-  goto start_backend
-)
-where node >nul 2>&1
-if errorlevel 1 (
-  echo [backend] WARNING: node not found; PI AI sidecar will not be started.
-  goto start_backend
-)
-rem agent_service/package.json: "engines": { "node": ">=22.19.0" }
-set "NODE_VERSION=0.0.0"
-for /f "delims=" %%v in ('node -e "console.log(process.versions.node)" 2^>nul') do set "NODE_VERSION=%%v"
-set "NODE_OK=0"
-for /f "tokens=1,2 delims=." %%a in ("!NODE_VERSION!") do (
-  if %%a GTR 22 set "NODE_OK=1"
-  if %%a EQU 22 if %%b GEQ 19 set "NODE_OK=1"
-)
-if "!NODE_OK!"=="0" (
-  echo [backend] WARNING: Node.js !NODE_VERSION! is too old for PI AI sidecar ^(^>= 22.19 required^).
-  goto start_backend
-)
-if not exist "%TILE_COMPILE_AGENT_SERVICE_DIR%\node_modules" (
-  echo [backend] PI AI sidecar: npm install
-  pushd "%TILE_COMPILE_AGENT_SERVICE_DIR%"
-  call npm install
-  if errorlevel 1 (
-    popd
-    echo [backend] WARNING: npm install failed; starting without sidecar.
-    goto start_backend
-  )
-  popd
-)
-if not exist "%TILE_COMPILE_AGENT_SERVICE_DIR%\dist\server.js" (
-  echo [backend] PI AI sidecar: npm run build
-  pushd "%TILE_COMPILE_AGENT_SERVICE_DIR%"
-  call npm run build
-  if errorlevel 1 (
-    popd
-    echo [backend] WARNING: sidecar build failed; starting without sidecar.
-    goto start_backend
-  )
-  popd
-)
-echo [backend] Starting PI AI sidecar from %TILE_COMPILE_AGENT_SERVICE_DIR%
-start "PI AI Sidecar" cmd /c "pushd "%TILE_COMPILE_AGENT_SERVICE_DIR%" && npm start & pause"
-set "AI_AGENT_STARTED=1"
-
-:start_backend
 echo [backend] Starting: %BACKEND_BIN%
 echo [backend] UI: http://%HOST%:%PORT%/ui/
 echo [backend] Runner: %TILE_COMPILE_RUNNER%
@@ -229,15 +165,8 @@ echo [backend] CLI:    %TILE_COMPILE_CLI%
 echo [backend] Config: %TILE_COMPILE_CONFIG%
 echo [backend] Runs:   %TILE_COMPILE_RUNS_DIR%
 
-rem Run backend via PowerShell so cleanup fires even after Ctrl+C / batch abort
-if defined AI_AGENT_STARTED (
-  powershell -NoProfile -NonInteractive -Command ^
-    "try { & '%BACKEND_BIN%' } finally { taskkill /fi 'WINDOWTITLE eq PI AI Sidecar*' /f 2>$null }"
-  set "BACKEND_EXIT=%errorlevel%"
-) else (
-  "%BACKEND_BIN%"
-  set "BACKEND_EXIT=%errorlevel%"
-)
+"%BACKEND_BIN%"
+set "BACKEND_EXIT=%errorlevel%"
 
 exit /b %BACKEND_EXIT%
 
@@ -262,6 +191,5 @@ echo   HOST, PORT, BUILD_DIR, CPP_BUILD_DIR, BUILD_TYPE, BACKEND_BIN,
 echo   TILE_COMPILE_CLI, TILE_COMPILE_RUNNER,
 echo   TILE_COMPILE_CONFIG, TILE_COMPILE_SCHEMA,
 echo   TILE_COMPILE_PRESETS_DIR, TILE_COMPILE_UI_DIR,
-echo   TILE_COMPILE_AGENT_SERVICE_DIR, TILE_COMPILE_RUNS_DIR,
-echo   TILE_COMPILE_ALLOWED_ROOTS, TILE_COMPILE_AI_AGENT_AUTOSTART
+echo   TILE_COMPILE_RUNS_DIR, TILE_COMPILE_ALLOWED_ROOTS
 goto :eof

@@ -7,9 +7,8 @@
 #
 # .env (project root):
 #   --env-file .env  →  variable interpolation for volumes (INPUT_DIR, RUNS_DIR, HOST_PORT, …)
-#   env_file: ../../.env  →  injects API keys into the container environment
-#   The sidecar's dotenv loader (override:false) picks them up automatically.
-#   If .env does not exist, the sidecar runs without API keys (graceful degradation).
+#   env_file: ../../.env  →  hands the variables of .env to the backend in the container
+#   (provider keys by name, TILE_COMPILE_MCP_TOKEN). Without .env the backend runs without KI.
 
 services:
   tile-compile-web-backend:
@@ -50,7 +49,6 @@ services:
       TILE_COMPILE_PRESETS_DIR: /opt/tile_compile/tile_compile_cpp/examples
       TILE_COMPILE_CLI: /opt/tile_compile/tile_compile_cpp/build/tile_compile_cli
       TILE_COMPILE_RUNNER: /opt/tile_compile/tile_compile_cpp/build/tile_compile_runner
-      TILE_COMPILE_AI_AGENT_AUTOSTART: "${TILE_COMPILE_AI_AGENT_AUTOSTART:-1}"
       # KI and /mcp in the container (docs/api/ki_mcp_contract_de.md, section 8). The backend
       # enables them only when the port is published on 127.0.0.1 (it reads
       # TILE_COMPILE_DOCKER_BIND) and TILE_COMPILE_MCP_TOKEN is set in .env.

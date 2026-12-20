@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const KEY = "sk-schein-SEITE-0123456789";
 const calls = [];
 let unreachable = false;
+const storage = { storage_dir: "/fixture/.pi_memory", configured: false };
 const state = {
   schema: "tc.ki-einstellungen.v1", modus: "lesen", modus_wirksam: "lesen", obergrenze: "schreiben",
   angebote: [{ kennung: "anthropic", umsetzung: "anthropic", name: "Anthropic", adresse: "https://api.anthropic.com",
@@ -56,6 +57,12 @@ try {
       if (p === "/api/ki/verbrauch") await new Promise(resolve => setTimeout(resolve, 150));
       if (p === "/api/ki/verbrauch") return json({ monat: "2026-12", waehrung: "USD", kosten: 0.5, runden_ohne_preis: false, budget_monat_usd: state.budget.monat_usd, reserviert: 0,
         modelle: [{ angebot: "anthropic", modell: "claude-sonnet-5-5", runden: 3, eingabe_tokens: 1000, ausgabe_tokens: 200, cache_schreiben_tokens: 0, cache_lesen_tokens: 0, geschaetzte_runden: 1, kosten: 0.5, runden_ohne_preis: 0 }] });
+    }
+    if (p === "/api/pi/storage") {
+      const body = req.postData() ? req.postDataJSON() : null;
+      calls.push({ method: req.method(), p, body });
+      if (req.method() === "POST") { storage.storage_dir = body.storage_dir; storage.configured = true; }
+      return json(storage);
     }
     throw new Error(`Unexpected request ${req.method()} ${p}`);
   });
@@ -115,12 +122,23 @@ try {
   await page.waitForSelector("text=grenzen.max_runden liegt zwischen 1 und 40");
   assert.ok(calls.length > before);
 
+  // The PI storage card is the last card; it shows the directory and saves a new one.
+  assert.equal(await page.evaluate(() => document.getElementById("ki-mcp-page").lastElementChild.id), "ki-speicher");
+  assert.equal(await page.inputValue("#ki-speicher-ordner"), "/fixture/.pi_memory");
+  assert.match(await page.textContent("#ki-speicher-zustand"), /^Vorgabe: \/fixture\/\.pi_memory$/);
+  await page.fill("#ki-speicher-ordner", " /fixture/other ");
+  await page.click("#ki-speicher-speichern");
+  await page.waitForFunction(() => document.getElementById("ki-speicher-zustand").textContent === "fest eingestellt: /fixture/other");
+  assert.deepEqual(calls.filter(c => c.p === "/api/pi/storage").pop(), { method: "POST", p: "/api/pi/storage", body: { storage_dir: "/fixture/other" } });
+
   if (process.env.KI_MCP_SCREENSHOT) await page.screenshot({ path: process.env.KI_MCP_SCREENSHOT, fullPage: true });
 
   // Not reachable in this setup (LAN bind): the page says so instead of failing.
   unreachable = true;
   await page.reload();
   await page.waitForSelector("text=KI und MCP sind in diesem Betrieb nicht erreichbar");
+  // The storage card does not depend on the KI routes.
+  await page.waitForFunction(() => document.getElementById("ki-speicher-ordner")?.value === "/fixture/other");
   assert.deepEqual(errors, []);
   console.log("ki-mcp page: ok");
 } finally {

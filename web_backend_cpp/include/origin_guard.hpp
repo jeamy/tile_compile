@@ -12,7 +12,7 @@
 /// another site from sending such requests (a text/plain POST needs no
 /// preflight, and WebSockets ignore CORS), so every request that carries an
 /// Origin header is checked here. Allowed are
-///   - requests without Origin (curl, the sidecar, same-origin GETs),
+///   - requests without Origin (curl, the MCP bridge, same-origin GETs),
 ///   - an Origin whose host:port is the request's Host (the UI served by
 ///     this backend, also over the LAN or in Docker),
 ///   - a loopback Origin on any port (the UI served by a local dev server and

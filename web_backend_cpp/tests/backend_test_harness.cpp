@@ -160,6 +160,15 @@ void BackendHarness::start() {
     make_file("config.yaml", "data:\n  color_mode: OSC\n");
     make_file("presets/tile_compile.test.example.yaml", "data:\n  color_mode: MONO\n");
 
+    launch();
+}
+
+void BackendHarness::restart() {
+    stop_process();
+    launch();
+}
+
+void BackendHarness::launch() {
     _pid = fork();
     if (_pid < 0) throw TestFailure("fork failed");
 
@@ -172,6 +181,9 @@ void BackendHarness::start() {
         }
 
         setenv("TILE_COMPILE_PROJECT_ROOT", _repo_root.c_str(), 1);
+        // The start cleanup of old KI data has fixed places below the project root. The project
+        // root of the tests is the real checkout, so those places are moved into the fixture.
+        setenv("TILE_COMPILE_KI_ALTBESTAND_PROJEKT", (_fixture_root / "altbestand_projekt").c_str(), 1);
         setenv("TILE_COMPILE_RUNS_DIR", _runs_dir.c_str(), 1);
         setenv("TILE_COMPILE_CONFIG", _config_path.c_str(), 1);
         setenv("TILE_COMPILE_PRESETS_DIR", _presets_dir.c_str(), 1);
@@ -195,6 +207,7 @@ void BackendHarness::start() {
         unsetenv("TILE_COMPILE_PUBLIC_PORT");
         unsetenv("TILE_COMPILE_DOCKER_BIND");
         unsetenv("TILE_COMPILE_KI_DATA_DIR");
+        unsetenv("TILE_COMPILE_PI_STORAGE_DIR");
         unsetenv("TILE_COMPILE_KI_ZEITLIMIT_S");
         unsetenv("TILE_COMPILE_KI_ANTHROPIC_KEY");
         unsetenv("ANTHROPIC_API_KEY");
@@ -210,6 +223,15 @@ void BackendHarness::start() {
 }
 
 void BackendHarness::stop() {
+    stop_process();
+    if (!_temp_dir.empty()) {
+        std::error_code ec;
+        fs::remove_all(_temp_dir, ec);
+        _temp_dir.clear();
+    }
+}
+
+void BackendHarness::stop_process() {
     if (_pid > 0) {
         kill(_pid, SIGTERM);
         int status = 0;
@@ -223,11 +245,6 @@ void BackendHarness::stop() {
             waitpid(_pid, &status, 0);
         }
         _pid = -1;
-    }
-    if (!_temp_dir.empty()) {
-        std::error_code ec;
-        fs::remove_all(_temp_dir, ec);
-        _temp_dir.clear();
     }
 }
 

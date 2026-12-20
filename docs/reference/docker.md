@@ -1,7 +1,8 @@
 # Docker
 
-The Docker image bundles the C++ backend, runner, CLI, web frontend (v3), and the PI AI sidecar (Node.js 22 LTS).
-The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the sidecar and backend automatically.
+The Docker image bundles the C++ backend, runner, CLI and the web frontend (v3). The KI layer and the
+MCP server are part of the backend; the image contains no Node.js.
+The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 
 ## Quick start
 
@@ -47,23 +48,23 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 | `--port <port>` | Host port → container 8080 | `8080` |
 | `--input-dir <path>` | Host input data mount | `./tmp/docker-input` |
 | `--runs-dir <path>` | Host runs output mount | `./tmp/docker-runs` |
-| `--env-file <path>` | `.env` file with API keys (mounted read-only) | `./.env` |
-| `--no-agent` | Disable PI AI sidecar in container | (enabled by default) |
 | `--no-build` | Skip `docker build` | (build by default) |
 | `--extra-root <path>` | Additional allowed root at `/data/extra` | — |
 
 ## `.env` file
 
-The `.env` file provides API keys, Docker mount paths, and configuration for the PI AI sidecar.
-Copy `.env.example` to `.env` in the project root and fill in your settings:
+The `.env` file in the project root provides the Docker mount paths and, by name, the keys of the KI
+(`ANTHROPIC_API_KEY`, `TILE_COMPILE_KI_<NAME>_KEY`) and `TILE_COMPILE_MCP_TOKEN`.
+Copy `.env.example` to `.env` and fill in your settings:
 
 ```bash
 cp .env.example .env
-# Edit .env – set INPUT_DIR, RUNS_DIR, AI_SCAN_ENABLED, model, API keys, etc.
+# Edit .env – set INPUT_DIR, RUNS_DIR and, if the KI is used, a key
 ```
 
-The file is mounted read-only into the container at `/opt/tile_compile/.env`.
-The sidecar loads it automatically via `dotenv`.
+The start scripts read the file on the host and hand the variables they need to the container;
+the file itself is not mounted. KI and `/mcp` are enabled in the container only when the port is
+published on `127.0.0.1` (see `docs/api/ki_mcp_contract_de.md`, section 8).
 
 Docker-relevant settings in `.env`:
 
@@ -107,9 +108,8 @@ The runs directory is auto-populated in the GUI. The input directory must be ent
 
 ```
 entrypoint.sh
-  ├── PI AI sidecar (node dist/server.js)  →  127.0.0.1:3001
   └── C++ backend (tile_compile_web_backend)  →  0.0.0.0:8080
-        └── connects to sidecar at http://127.0.0.1:3001
+        (web UI, REST API, KI layer and /mcp)
 ```
 
 ## Advanced: CLI-only Docker (legacy)

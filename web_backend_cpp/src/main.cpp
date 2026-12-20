@@ -3,9 +3,7 @@
 #include "routes/jobs_routes.hpp"
 #include "routes/app_state_routes.hpp"
 #include "routes/scan_routes.hpp"
-#include "routes/ai_routes.hpp"
 #include "routes/pi_routes.hpp"
-#include "routes/pi_decision_routes.hpp"
 #include "routes/config_routes.hpp"
 #include "routes/runs_routes.hpp"
 #include "routes/ws_routes.hpp"
@@ -13,6 +11,7 @@
 #include "routes/preprocessing_routes.hpp"
 #include "routes/mcp_routes.hpp"
 #include "tile_compile/core/build_info.hpp"
+#include "services/ki/ki_altbestand.hpp"
 #include "services/pi/pi_storage_paths.hpp"
 #include "services/pi/pi_retention_store.hpp"
 
@@ -228,6 +227,10 @@ int main(int argc, char* argv[]) {
 #endif
         cleanup_orphan_queue_staging(state->runtime);
 
+        // Altbestand der frueheren KI entfernen: vor dem ersten Oeffnen der PI-Datenbank, vor dem
+        // Listener und vor der Aufbewahrung (docs/api/ki_mcp_contract_de.md, 10.5).
+        const bool pi_gesperrt = tile_compile::ki::altbestand_bereinigen(state).value("gesperrt", false);
+
         CrowApp app;
 
         auto& cors = app.get_middleware<crow::CORSHandler>();
@@ -245,9 +248,7 @@ int main(int argc, char* argv[]) {
         register_jobs_routes(app, state);
         register_app_state_routes(app, state);
         register_scan_routes(app, state);
-        tile_compile::routes::register_ai_routes(app, state);
         tile_compile::routes::register_pi_routes(app, state);
-        tile_compile::routes::register_pi_decision_routes(app, state);
         register_config_routes(app, state);
         register_runs_routes(app, state);
         register_ws_routes(app, state);
@@ -337,7 +338,7 @@ int main(int argc, char* argv[]) {
 
         // Run deletion-journal recovery before binding the HTTP listener: a crash after the
         // durable external marker but before the SQLite commit must never expose stale PI rows.
-        {
+        if (!pi_gesperrt) {
             tile_compile::pi::PiRetentionStore recovery(tile_compile::pi::pi_storage_dir(state));
         }
 
@@ -345,7 +346,7 @@ int main(int argc, char* argv[]) {
         std::mutex retention_mutex;
         std::condition_variable retention_cv;
         std::thread retention_worker([&]() {
-            while (!stop_retention.load()) {
+            while (!pi_gesperrt && !stop_retention.load()) {
                 try {
                     const auto now = std::chrono::duration_cast<std::chrono::seconds>(
                         std::chrono::system_clock::now().time_since_epoch()).count();

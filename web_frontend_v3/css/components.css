@@ -103,120 +103,6 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-/* ── Run Chat ───────────────────────────────────── */
-.tc-run-chat-turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-}
-
-.tc-run-chat-question {
-  align-self: flex-start;
-  max-width: min(760px, 100%);
-  padding: var(--space-3);
-  border-left: 3px solid var(--primary);
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--foreground);
-}
-
-.tc-run-chat-question-text {
-  font-style: italic;
-}
-
-.tc-run-chat-answer {
-  max-width: 100%;
-  padding: var(--space-3);
-  border-left: 3px solid var(--info);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--foreground);
-}
-
-.tc-run-chat-answer-collapsible {
-  cursor: default;
-}
-
-.tc-run-chat-answer-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-}
-
-.tc-run-chat-answer-summary .tc-run-chat-role {
-  margin-bottom: 0;
-}
-
-.tc-run-chat-answer-summary-text {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tc-run-chat-role {
-  margin-bottom: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.tc-run-chat-summary {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-}
-
-.tc-run-chat-section {
-  margin-top: var(--space-3);
-}
-
-.tc-run-chat-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.tc-run-chat-list-item {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-}
-
-.tc-run-chat-evidence {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 1.45;
-  white-space: normal;
-}
-
-.tc-run-chat-resume-rec {
-  margin-top: var(--space-3);
-  border-left: 3px solid var(--primary);
-  background: var(--primary-soft);
-}
-
 .tc-config-section-nav {
   display: flex;
   align-items: center;
@@ -742,69 +628,6 @@
   border-color: color-mix(in srgb, var(--primary) 35%, transparent);
   border-left-color: var(--primary);
   background: var(--primary-soft);
-}
-
-/* Optional user rationale; values are collected but only persisted by an enabled Decision-Trace flow. */
-.tc-reason-picker { display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.tc-reason-picker__chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.tc-reason-picker__chip { margin: 0; }
-.tc-reason-picker__text { resize: vertical; }
-.tc-modal-backdrop { position: fixed; inset: 0; z-index: var(--z-backdrop); display: grid; place-items: center; padding: var(--space-3); background: rgba(3, 7, 18, 0.62); backdrop-filter: blur(4px); }
-.tc-reason-dialog { width: min(560px, 100%); max-height: calc(100vh - 2 * var(--space-3)); overflow: auto; }
-
-/* Global assistant host survives page navigation. Width is a saved layout variable. */
-.tc-assistant-dock {
-  position: fixed;
-  z-index: var(--z-dock);
-  top: 68px;
-  bottom: 56px;
-  right: var(--space-3);
-  width: var(--assistant-width, 384px);
-  max-width: calc(100vw - 24px);
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-.tc-dock-header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3); background: var(--surface-2); border-bottom: 1px solid var(--border); }
-.tc-dock-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
-.tc-dock-context { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
-.tc-dock-thread { margin-block: var(--space-3); }
-.tc-dock-card { min-width: 0; overflow-wrap: anywhere; word-break: normal; }
-.tc-dock-card p { white-space: pre-wrap; }
-.tc-dock-launcher { position: fixed; right: var(--space-3); bottom: var(--space-3); z-index: var(--z-dock-btn); background: var(--surface); box-shadow: var(--shadow); }
-.tc-dock-width { margin: var(--space-2); max-width: calc(100% - 16px); }
-@media (min-width: 1280px) {
-  .tc-dock-open #content,
-  .tc-dock-open #subtab-bar {
-    width: min(var(--content-max), calc(100% - var(--assistant-width, 384px) - 32px));
-    max-width: min(var(--content-max), calc(100% - var(--assistant-width, 384px) - 32px));
-    margin-left: auto;
-    margin-right: calc(var(--assistant-width, 384px) + 24px);
-  }
-}
-@media (max-width: 1279px) {
-  .tc-assistant-dock {
-    z-index: var(--z-modal);
-    top: 12px;
-    bottom: 56px;
-    right: 12px;
-    width: min(var(--assistant-width, 384px), calc(100vw - 24px));
-  }
-}
-@media (max-width: 600px) {
-  .tc-assistant-dock {
-    top: 10px;
-    bottom: 56px;
-    left: 10px;
-    right: 10px;
-    width: auto;
-    max-width: none;
-  }
-  .tc-dock-width { display: none; }
 }
 
 /* Durable run archive: same cards/actions as Run History, without extra tabs. */
@@ -1562,7 +1385,7 @@
 }
 }
 
-/* Built-in KI: global chat window (js/ki/chat.js). It sits above the old assistant dock until that is removed. */
+/* Built-in KI: global chat window (js/ki/chat.js). */
 .tc-ki-chat {
   position: fixed;
   z-index: calc(var(--z-dock-btn) + 1);

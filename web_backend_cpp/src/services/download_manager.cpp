@@ -13,8 +13,6 @@
 #include <string_view>
 #include <thread>
 
-namespace {
-
 /// @brief Returns a CA bundle path that libcurl can use, or an empty string if none found.
 /// @details On macOS, Homebrew builds of libcurl often lack a compiled-in CA path.
 /// Checks CURL_CA_BUNDLE env var first, then known macOS Homebrew locations.
@@ -66,6 +64,8 @@ std::string find_ca_bundle() {
 #endif
     return {};
 }
+
+namespace {
 
 struct DownloadContext {
     fs::path dest;

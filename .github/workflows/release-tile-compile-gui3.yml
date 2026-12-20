@@ -61,12 +61,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Node.js for optional PI agent service
-        if: ${{ hashFiles('agent_service/package.json') != '' }}
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-
       - name: Install build dependencies
         shell: bash
         run: |
@@ -121,24 +115,6 @@ jobs:
           cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
           chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
           cp -a web_frontend_v3 "${PAYLOAD}/"
-          if [[ -f agent_service/package.json ]]; then
-            echo "Bundling optional PI agent_service"
-            (
-              cd agent_service
-              if [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-                npm ci
-              else
-                npm install
-              fi
-              if npm run | grep -Eq '^[[:space:]]+build($|:)'; then
-                npm run build
-              fi
-              npm prune --omit=dev
-            )
-            cp -a agent_service "${PAYLOAD}/agent_service"
-            rm -f "${PAYLOAD}/agent_service/.env"
-            find "${PAYLOAD}/agent_service" -type d \( -name .git -o -name .cache \) -prune -exec rm -rf {} +
-          fi
           cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -244,7 +220,6 @@ jobs:
           ROOT="${PWD}/bundle/tile_compile_gui3-linux-${TAG}"
           export HOME="${PWD}/smoke-home-linux"
           export TILE_COMPILE_GUI3_NO_BROWSER=1
-          export TILE_COMPILE_AI_AGENT_AUTOSTART=0
           setsid bash "${ROOT}/start_gui3.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
           START_PID=$!
           python3 - <<'PY'
@@ -295,7 +270,6 @@ jobs:
           export HOME="${PWD}/smoke-home-linux-appimage"
           export APPIMAGE_EXTRACT_AND_RUN=1
           export TILE_COMPILE_GUI3_NO_BROWSER=1
-          export TILE_COMPILE_AI_AGENT_AUTOSTART=0
           rm -rf "${HOME}"
           mkdir -p "${HOME}"
           setsid "${APPIMAGE}" >/tmp/out_gui3_smoke_linux_appimage.txt 2>&1 &
@@ -358,12 +332,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-
-      - name: Setup Node.js for optional PI agent service
-        if: ${{ hashFiles('agent_service/package.json') != '' }}
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
 
       - name: Install build dependencies
         shell: bash
@@ -458,12 +426,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Node.js for optional PI agent service
-        if: ${{ hashFiles('agent_service/package.json') != '' }}
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-
       - name: Setup MSYS2 dependencies
         # UCRT64: since December 2026 MSYS2's MINGW64 repository no longer
         # carries opencv, cfitsio, yaml-cpp or nlohmann-json (607 packages
@@ -501,22 +463,6 @@ jobs:
             -DTILE_COMPILE_BACKEND_STATIC_STDLIB=OFF
           cmake --build web_backend_cpp/build-gui3-release -j"$(nproc)"
 
-      - name: Build optional PI agent service (Windows)
-        if: ${{ hashFiles('agent_service/package.json') != '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd agent_service
-          if [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-            npm ci
-          else
-            npm install
-          fi
-          if npm run | grep -Eq '^[[:space:]]+build($|:)'; then
-            npm run build
-          fi
-          npm prune --omit=dev
-
       - name: Assemble GUI3 bundle
         shell: msys2 {0}
         run: |
@@ -530,12 +476,6 @@ jobs:
           cp packaging/gui3/start_gui3.bat "${ROOT}/start_gui3.bat"
           cp packaging/gui3/start_gui3.ps1 "${ROOT}/start_gui3.ps1"
           cp -a web_frontend_v3 "${PAYLOAD}/"
-          if [[ -f agent_service/package.json ]]; then
-            echo "Bundling optional PI agent_service"
-            cp -a agent_service "${PAYLOAD}/agent_service"
-            rm -f "${PAYLOAD}/agent_service/.env"
-            find "${PAYLOAD}/agent_service" -type d \( -name .git -o -name .cache \) -prune -exec rm -rf {} +
-          fi
           cp -a tile_compile_cpp/examples "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.yaml "${PAYLOAD}/tile_compile_cpp/"
           cp tile_compile_cpp/tile_compile.schema.yaml "${PAYLOAD}/tile_compile_cpp/"
@@ -575,7 +515,6 @@ jobs:
           New-Item -ItemType Directory -Path $homeDir -Force | Out-Null
           $env:USERPROFILE = $homeDir
           $env:TILE_COMPILE_GUI3_NO_BROWSER = "1"
-          $env:TILE_COMPILE_AI_AGENT_AUTOSTART = "0"
           $startScript = Join-Path $root "start_gui3.ps1"
           $logFile = Join-Path $PWD "smoke-home-windows\gui3_smoke.txt"
           $launcher = Start-Process -FilePath "powershell" -ArgumentList @("-ExecutionPolicy","Bypass","-File",$startScript) -PassThru -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path $PWD "smoke-home-windows\gui3_smoke_err.txt")

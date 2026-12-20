@@ -7,6 +7,10 @@
 
 namespace fs = std::filesystem;
 
+/// CA bundle for libcurl where its build has no usable default (CURL_CA_BUNDLE, a bundle next to
+/// the executable, known locations on macOS and Windows); empty when libcurl's own default applies.
+std::string find_ca_bundle();
+
 /// @brief User-facing network download policy.
 /// @details Configures timeout, retry count, backoff, resume behavior, and user agent for
 /// tool/catalog downloads started by backend routes.

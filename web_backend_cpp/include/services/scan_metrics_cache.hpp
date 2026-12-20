@@ -4,7 +4,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-// Scan-metrics result lookup shared by the scan routes and the Jev advice route: a finished scan-metrics
+// Scan-metrics result lookup of the scan routes: a finished scan-metrics
 // job in the job store, or the on-disk cache written when such a job completed. Moved out of
 // scan_routes.cpp unchanged so both callers use one definition of the cache key.
 std::string scan_metrics_cache_key(const std::string& input_path, const std::string& object_name, int frame_count);

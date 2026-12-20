@@ -1,4 +1,4 @@
-// Static browser fixtures only. No backend, sidecar or processing run is started.
+// Static browser fixtures only. No backend or processing run is started.
 // PLAYWRIGHT_MODULE_PATH=/path/to/playwright/index.mjs node web_frontend_v3/tests/run-learning-archive.browser.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -26,7 +26,8 @@ const snapshots = {
     config: { yaml: "data: MONO", parser_defaults_included: false }, source: {}, artifacts: {}, phase_events: [], capture_issues: [], missing_optional_files: [], raw_data_stored: false },
 };
 const old = { ...snapshots.a, snapshot_id: "snapshot-old", stage: "run_start", artifacts: { "stats.json": { frames: 1 } } };
-const browser = await chromium.launch({ headless: true });
+// PLAYWRIGHT_CHROMIUM names a browser binary when Playwright has none of its own installed.
+const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {}) });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on("pageerror", error => errors.push(error.message));
@@ -46,6 +47,7 @@ try {
       if (p.endsWith("/exclusion")) { excluded = body.excluded; return json({ ok: true }); }
       if (p.endsWith("/relink")) { identityReachable = true; return json({ ok: true, run_uid: "uid-a" }); }
       if (p.endsWith("/delete")) { deleted = true; snapshots.b.artifacts_state = "deleted"; return json({ ok: true, run_uid: "uid-b", learning_retained: true }); }
+      if (p === "/api/ki/bezug") return json({ bezug_id: "b_fixture", gespraech_id: "g_fixture", form: body.form });
       throw new Error(`Unexpected mutation: ${p}`);
     }
     if (p === "/api/pi/run-learning/capabilities" && capabilitiesMissing) return json({ message: "old backend" }, 404);
@@ -99,6 +101,12 @@ try {
   await page.getByRole("button", { name: "Verschobenen Run neu verknüpfen", exact: true }).click();
   await page.locator('[data-archive-detail]').getByText("Ja", { exact: true }).waitFor();
   assert.deepEqual(apiPosts.at(-1), { path: "/api/pi/run-contexts/uid-a/relink", body: { run_dir: "/fixture/moved-a", confirmed: true } });
+  // The archive hands the run to the KI chat as a reference; the old assistant event is gone.
+  await page.evaluate(() => { window.oldEvents = 0; window.addEventListener("tc-assistant-context", () => { window.oldEvents += 1; }); });
+  await page.getByRole("button", { name: "KI zu diesem Lauf fragen", exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector("[data-archive-ask]").disabled);
+  assert.deepEqual(apiPosts.at(-1), { path: "/api/ki/bezug", body: { form: "lauf:run-a" } });
+  assert.equal(await page.evaluate(() => window.oldEvents), 0);
 
   slowA = true;
   await page.locator('[data-archive-uid="uid-b"]').click();

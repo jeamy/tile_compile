@@ -408,25 +408,6 @@ assemble_bundle() {
   cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.command" "${ROOT}/start_gui3.command"
   chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
-  if [[ -f "${PROJECT_ROOT}/agent_service/package.json" ]]; then
-    echo "[gui3-package] Bundling optional PI agent_service"
-    require_cmd npm "Install Node.js/npm, for example with: brew install node"
-    (
-      cd "${PROJECT_ROOT}/agent_service"
-      if [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-        npm ci
-      else
-        npm install
-      fi
-      if npm run | grep -Eq '^[[:space:]]+build($|:)'; then
-        npm run build
-      fi
-      npm prune --omit=dev
-    )
-    cp -a "${PROJECT_ROOT}/agent_service" "${PAYLOAD}/agent_service"
-    rm -f "${PAYLOAD}/agent_service/.env"
-    find "${PAYLOAD}/agent_service" -type d \( -name .git -o -name .cache \) -prune -exec rm -rf {} +
-  fi
   cp -a "${PROJECT_ROOT}/tile_compile_cpp/examples" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.yaml" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.schema.yaml" "${PAYLOAD}/tile_compile_cpp/"
@@ -498,7 +479,6 @@ smoke_test() {
   export HOME="${PROJECT_ROOT}/smoke-home-macos"
   export TILE_COMPILE_GUI3_NO_BROWSER=1
   export TILE_COMPILE_GUI3_PORT="${PORT}"
-  export TILE_COMPILE_AI_AGENT_AUTOSTART=0
   rm -rf "${HOME}"
   mkdir -p "${HOME}"
   export SMOKE_START_SCRIPT="${root}/start_gui3.sh"

@@ -1,6 +1,16 @@
 // js/state/store.js – Minimaler Pub/Sub State-Manager
 
-const PERSIST_LOCAL = new Set(["ui-state", "input-scan", "ai-config", "ai-state", "scan-state", "run-state", "config-state", "raw-stack", "astrometry", "pcc", "run-history", "run-chat", "feature-flags", "assistant-dock"]);
+import { raeumeAltbestand } from "./altbestand.js";
+
+// Before any store reads its saved state: drop what the removed AI integration left behind.
+// Reading `localStorage` itself throws where storage is blocked or absent (tests under node).
+try {
+  raeumeAltbestand(globalThis.localStorage);
+} catch {
+  // No storage: nothing to clean.
+}
+
+const PERSIST_LOCAL = new Set(["ui-state", "input-scan", "scan-state", "run-state", "config-state", "raw-stack", "astrometry", "pcc", "run-history"]);
 
 const stores = new Map();
 

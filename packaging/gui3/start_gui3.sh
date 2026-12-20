@@ -11,7 +11,6 @@ PORT="${TILE_COMPILE_GUI3_PORT:-8080}"
 HOST="127.0.0.1"
 URL="http://${HOST}:${PORT}/ui/"
 BACKEND_BIN="${INSTALL_ROOT}/web_backend_cpp/build/tile_compile_web_backend"
-AI_AGENT_PID=""
 
 log() {
   printf '[gui3] %s\n' "$*"
@@ -68,9 +67,6 @@ copy_payload() {
     if [[ -d "${PAYLOAD_DIR}/tile_compile_cpp" ]]; then
       cp -a "${PAYLOAD_DIR}/tile_compile_cpp" "${INSTALL_ROOT}/"
     fi
-    if [[ -d "${PAYLOAD_DIR}/agent_service" ]]; then
-      cp -a "${PAYLOAD_DIR}/agent_service" "${INSTALL_ROOT}/"
-    fi
     
     log "App-Dateien aktualisiert. User-Daten (configs, runs, astap, pcc) bleiben erhalten."
   else
@@ -106,49 +102,6 @@ open_browser() {
     return
   fi
   log "Kein Browser-Launcher gefunden. Oeffne ${URL} manuell."
-}
-
-cleanup_agent_service() {
-  if [[ -n "${AI_AGENT_PID}" ]] && kill -0 "${AI_AGENT_PID}" >/dev/null 2>&1; then
-    log "Beende PI AI sidecar pid=${AI_AGENT_PID}"
-    kill "${AI_AGENT_PID}" >/dev/null 2>&1 || true
-    wait "${AI_AGENT_PID}" >/dev/null 2>&1 || true
-  fi
-}
-
-start_agent_service() {
-  if [[ "${TILE_COMPILE_AI_AGENT_AUTOSTART:-1}" == "0" ]]; then
-    log "PI AI sidecar autostart deaktiviert."
-    return 0
-  fi
-  local agent_dir="${INSTALL_ROOT}/agent_service"
-  if [[ ! -f "${agent_dir}/package.json" ]]; then
-    log "PI AI sidecar nicht gefunden: ${agent_dir}"
-    return 0
-  fi
-  if ! have_command npm; then
-    log "WARNUNG: npm nicht gefunden; PI AI sidecar wird nicht gestartet."
-    return 0
-  fi
-  # agent_service/package.json: "engines": { "node": ">=22.19.0" }
-  local node_version
-  node_version=$(node -e 'console.log(process.versions.node)' 2>/dev/null || echo "0")
-  if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 19) ? 0 : 1)' >/dev/null 2>&1; then
-    log "WARNUNG: Node.js ${node_version} ist zu alt für PI AI sidecar (>= 22.19 erforderlich, agent_service/package.json)."
-    log "PI AI sidecar wird nicht gestartet. Bitte Node.js auf >= 22.19 aktualisieren."
-    return 0
-  fi
-  if [[ ! -f "${agent_dir}/dist/server.js" ]]; then
-    log "PI AI sidecar build fehlt; fuehre npm run build aus."
-    if ! npm --prefix "${agent_dir}" run build; then
-      log "WARNUNG: PI AI sidecar build fehlgeschlagen; Backend startet ohne Sidecar."
-      return 0
-    fi
-  fi
-  log "Starte PI AI sidecar."
-  npm --prefix "${agent_dir}" start &
-  AI_AGENT_PID=$!
-  trap cleanup_agent_service EXIT INT TERM
 }
 
 launch_in_terminal() {
@@ -213,7 +166,6 @@ run_backend_foreground() {
   export TILE_COMPILE_SCHEMA="${INSTALL_ROOT}/tile_compile_cpp/tile_compile.schema.yaml"
   export TILE_COMPILE_PRESETS_DIR="${INSTALL_ROOT}/tile_compile_cpp/examples"
   export TILE_COMPILE_UI_DIR="${INSTALL_ROOT}/web_frontend_v3"
-  export TILE_COMPILE_AGENT_SERVICE_DIR="${INSTALL_ROOT}/agent_service"
   export TILE_COMPILE_GUI3_INSTALL_ROOT="${INSTALL_ROOT}"
   local allowed_roots=("${INSTALL_ROOT}" "$(printf '%s' "${HOME}")" "/tmp" "/media")
   if [[ -n "${TMPDIR:-}" ]]; then
@@ -282,8 +234,6 @@ run_backend_foreground() {
   if [[ "${TILE_COMPILE_GUI3_NO_BROWSER:-0}" != "1" ]]; then
     ( sleep 2; open_browser ) &
   fi
-
-  start_agent_service
 
   log "Starte Backend-Binary: ${BACKEND_BIN}"
   local exit_code=0

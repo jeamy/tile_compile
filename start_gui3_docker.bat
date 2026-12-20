@@ -33,7 +33,6 @@ if not defined INPUT_DIR set "INPUT_DIR=%PROJECT_ROOT%\tmp\docker-input"
 if not defined RUNS_DIR set "RUNS_DIR=%PROJECT_ROOT%\tmp\docker-runs"
 if not defined ASTAP_DATA_DIR set "ASTAP_DATA_DIR=%PROJECT_ROOT%\tmp\docker-astap"
 if not defined SIRIL_CATALOG_DIR set "SIRIL_CATALOG_DIR=%PROJECT_ROOT%\tmp\docker-siril"
-set "NO_AGENT=0"
 set "DO_BUILD=1"
 
 :parse_args
@@ -44,8 +43,6 @@ if /i "%~1"=="--port" ( set "HOST_PORT=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--bind" ( set "TILE_COMPILE_DOCKER_BIND=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--input-dir" ( set "INPUT_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--runs-dir" ( set "RUNS_DIR=%~2" & shift & shift & goto parse_args )
-if /i "%~1"=="--env-file" ( set "ENV_FILE=%~2" & shift & shift & goto parse_args )
-if /i "%~1"=="--no-agent" ( set "NO_AGENT=1" & shift & goto parse_args )
 if /i "%~1"=="--no-build" ( set "DO_BUILD=0" & shift & goto parse_args )
 if /i "%~1"=="-h" ( call :usage & exit /b 0 )
 if /i "%~1"=="--help" ( call :usage & exit /b 0 )
@@ -74,21 +71,6 @@ if not errorlevel 1 (
 
 set "ALLOWED_ROOTS=/opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/tmp"
 set "MOUNT_EXTRA="
-set "ENV_FILE_FLAGS="
-set "AGENT_FLAGS="
-
-rem Check for .env file(s)
-set "ENV_FILE_FLAGS="
-if exist "%ENV_FILE%" (
-  echo [docker] Mounting .env from %ENV_FILE%
-  set "ENV_FILE_FLAGS=-v "%ENV_FILE%:/opt/tile_compile/.env:ro""
-) else (
-  echo [docker] WARNING: .env not found at %ENV_FILE% - sidecar will run without API keys
-)
-if "%NO_AGENT%"=="1" (
-  set "AGENT_FLAGS=-e TILE_COMPILE_AI_AGENT_AUTOSTART=0"
-  echo [docker] PI AI sidecar disabled
-)
 
 rem KI and /mcp only when the port is published on the host's loopback
 rem (docs/api/ki_mcp_contract_de.md, section 8).
@@ -119,8 +101,6 @@ docker run -d ^
   -v "%RUNS_DIR%:/data/runs" ^
   -v "%ASTAP_DATA_DIR%:/data/astap" ^
   -v "%SIRIL_CATALOG_DIR%:/data/siril" ^
-  !ENV_FILE_FLAGS! ^
-  !AGENT_FLAGS! ^
   !KI_FLAGS! ^
   -e TILE_COMPILE_DOCKER_BIND="%TILE_COMPILE_DOCKER_BIND%" ^
   -e TILE_COMPILE_PROJECT_ROOT="/opt/tile_compile" ^
@@ -160,8 +140,6 @@ echo   --bind ^<address^>         Host address the port is published on (default
 echo                            anything else switches the built-in KI and /mcp off
 echo   --input-dir ^<path^>       Host input data directory mount (default: %INPUT_DIR%)
 echo   --runs-dir ^<path^>        Host runs output directory mount (default: %RUNS_DIR%)
-echo   --env-file ^<path^>        Path to .env file with API keys (default: %ENV_FILE%)
-echo   --no-agent               Disable PI AI sidecar in container
 echo   --no-build               Skip docker build
 echo   -h, --help               Show this help
 goto :eof

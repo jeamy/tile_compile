@@ -1080,7 +1080,7 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
     - Der Live Editor der Oberfläche spricht weiter seinen eigenen Chat; die
       Schicht kann ihn über `tc_live_editor` und den Bereich `live_editor`
       bedienen, umgestellt wird die Oberfläche mit dem Entfernen des alten
-      Wegs in M5. Der Bezug `live:` folgt mit dieser Umstellung.
+      Wegs in M5 (dort erledigt; der Bezug `live:` ist offen).
   - Nicht geprüft: ein echter Anbieter; die Oberfläche gegen ein laufendes
     Backend; die Paket-Skripte und der Release-Workflow (nur Syntax
     geprüft, nicht gebaut); HMS- und BGE-Vorschau über das Werkzeug (es gibt
@@ -1189,6 +1189,60 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   - C++-, Backend- und Frontend-Tests sind grün.
   - Auf den echten Daten läuft das Löschen, wenn die Person ihr Backend nach
     dem Update neu startet. Der Agent startet dafür kein Backend.
+- Stand M5 (20.12.2026):
+  - Entfernt: `agent_service/` samt Start-, Docker-, Paket- und
+    Release-Teilen; im Backend `services/ai_service.*`, `routes/ai_routes.*`,
+    `routes/pi_decision_routes.*`, die Jev-, Entscheidungs-, Analysekontext-
+    und Assistenten-Ereignis-Speicher, `tools/pi_decisions_eval.cpp` und die
+    dazugehörigen Tests, Skripte und Schemas; in der Oberfläche die Seiten
+    „AI Empfehlung“ und „Jev-Empfehlungen“, die Karte „AI & API“, die
+    KI-Analyse und die Jev-Hinweise im Run-Monitor, das Assistenten-Dock,
+    ihre Texte und Stile. `scripts/pruefe_alte_ki.sh` findet nichts mehr.
+  - Datenbank: Schema v10 mit einem Schema-Text; eine ältere Version wird
+    nicht geöffnet und nicht umgebaut.
+  - Löschen beim Start: `services/ki/ki_altbestand.*`, aufgerufen in
+    `main.cpp` vor den Routen. Bericht unter `GET /api/ki/altbestand`, im Log
+    (`[KI Altbestand]`) und als Ereignis. Die Oberfläche räumt ihre alten
+    `localStorage`-Einträge beim Laden (`js/state/altbestand.js`).
+  - Live Editor: Freitext geht an `/ws/ki` mit `bereich: live_editor`, wenn
+    die KI schreiben darf und ein Modell nutzbar ist; sonst deutet ihn der
+    Textparser der Route (Vertrag 4.5).
+  - Tests: `test_ki_altbestand.cpp` (die Prüfung oben an einer Fixture mit
+    alter Datenbank), angepasste Backend-Tests, `tests/altbestand.test.mjs`,
+    `tests/live-editor-ki.browser.mjs`; ein Durchgang durch alle Seiten
+    gegen eine Wegwerf-Instanz ohne Fehler und ohne abgelehnte Anfrage.
+  - Anders als oben geplant:
+    - `scan_metrics_cache/` im PI-Speicher bleibt stehen (Messwerte, keine
+      KI-Daten).
+    - Lauf-Ordner findet der Durchlauf, indem er die Lauf-Verzeichnisse
+      abgeht (Tiefe 4, keine Symlinks), nicht über die Lauf-Liste.
+    - Die KI-Felder einer Vorschau bleiben im JSON-Feld `ki`, keine eigenen
+      Spalten.
+    - Das Zusammenführen doppelter Erinnerungen legt keine Sicherungskopie
+      mehr an.
+    - Die Karte „PI-Speicher“ steht jetzt auf der Seite „KI & MCP“.
+    - Die Docker-Startskripte kennen `--env-file` und `--no-agent` nicht
+      mehr.
+    - Mit den entfernten Dateien entfielen auch `/api/pi/assistant/thread`,
+      die Entscheidungs- und Analysekontext-Routen und der
+      Entscheidungseintrag samt `request_id` bei der Bewertung einer
+      Erinnerung.
+    - Die Oberfläche schickt beim Speichern der Config kein
+      `expected_source_sha256` mehr (das tat nur der Jev-Weg); die Prüfung
+      der Route gibt es weiter.
+    - `ki_anbieter` sucht das CA-Bündel wie der Download-Manager.
+  - Offen:
+    - Ohne Oberfläche sind jetzt die Verwaltung der Erinnerungen
+      (`/api/pi/memories*`) und die Audit-Liste; die Routen bleiben.
+    - Die lokalen Regelmodule `pi_pre_rules`, `pi_post_run`,
+      `pi_decision_policy` und `pi_scan_manifest` werden noch gebaut, aber
+      nur von Tests aufgerufen.
+    - Der Bezug `live:` fehlt.
+    - 651 Texte in `i18n/`, die schon vorher niemand benutzte, stehen noch.
+  - Nicht geprüft: das Löschen auf den echten Daten (läuft beim nächsten
+    Start des Backends durch die Person); der Live Editor mit einem echten
+    Modell; Docker-Image, Paket-Skripte und Release-Workflows (nicht
+    gebaut).
 
 ### M6: Doku und Changelog
 

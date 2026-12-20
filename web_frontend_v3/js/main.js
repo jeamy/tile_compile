@@ -8,8 +8,6 @@ import { createGuardrailBadges } from "./components/guardrail-badges.js";
 import { refreshGuardrails } from "./services/guardrail-service.js";
 import { toast } from "./components/toast.js";
 import { el, clear } from "./utils/dom.js";
-import { onAiChange } from "./state/ai-state.js";
-import { createAssistantDock } from "./assistant/dock.js";
 import { createKiChat, umschalteChat } from "./ki/chat.js";
 import { initZeigen } from "./ki/zeigen.js";
 import { runPageUnmount } from "./utils/page-lifecycle.js";
@@ -30,7 +28,6 @@ const SUB_TAB_DEFS = {
     ["raw-stack", "ui.subtab.raw_stack", "Raw Stack"],
     ["astrometry", "ui.subtab.astrometry", "Astrometry"],
     ["pcc", "ui.subtab.pcc", "PCC"],
-    ["ai-settings", "ui.subtab.ai_settings", "AI & API"],
     ["ki-mcp", "ui.subtab.ki_mcp", "KI & MCP"],
   ],
   history: [
@@ -73,7 +70,6 @@ async function init() {
 
   contentRoot = el("div", { class: "tc-content", id: "content" });
   appRoot.appendChild(contentRoot);
-  appRoot.appendChild(createAssistantDock());
   appRoot.appendChild(createKiChat());
   initZeigen();
 
@@ -86,20 +82,6 @@ async function init() {
   navigateToTab(tab);
 
   setupKeyboardShortcuts();
-
-  // Global AI analysis state indicator: update sub-tab badge when
-  // analysis is running, so the user sees it even on other tabs.
-  onAiChange((aiState) => {
-    const subTabBtn = document.querySelector('[data-subtab="parameter"]');
-    if (!subTabBtn) return;
-    const existing = subTabBtn.querySelector('.tc-badge-running');
-    if (aiState.loading && !existing) {
-      const badge = el('span', { class: 'tc-badge-running', style: { marginLeft: '6px', fontSize: '10px', color: 'var(--accent)' } }, '\u25cf');
-      subTabBtn.appendChild(badge);
-    } else if (!aiState.loading && existing) {
-      existing.remove();
-    }
-  });
 }
 
 function navigateToTab(tab) {

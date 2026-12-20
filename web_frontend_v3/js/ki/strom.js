@@ -207,11 +207,24 @@ export function neueAntwort(ziel) {
 }
 
 /**
- * Stellt eine Frage auf einer eigenen Verbindung. Die Nachrichten gehen an `antwort`
+ * Ob das Modell für den Bereich `live_editor` arbeiten kann: Die KI darf schreiben (das
+ * Werkzeug des Live Editors ist ein Schreibwerkzeug) und das gewählte Angebot ist nutzbar.
+ */
+export function kannLiveEditor(einstellungen) {
+  if (einstellungen?.modus_wirksam !== "schreiben") return false;
+  const wahl = einstellungen?.wahl || {};
+  const angebot = (einstellungen?.angebote || []).find(a => a.kennung === wahl.angebot);
+  const key = einstellungen?.keys?.[wahl.angebot]?.zustand;
+  return Boolean(angebot && wahl.modell && (angebot.key_noetig === false || (key && key !== "fehlt")));
+}
+
+/**
+ * Stellt eine Frage auf einer eigenen Verbindung. `bereich: "live_editor"` mit `sitzung`
+ * beschränkt das Modell auf das Werkzeug des Live Editors (Vertrag 4.5). Die Nachrichten gehen an `antwort`
  * (von `neueAntwort`). `onGespraech(id)` meldet die Kennung, `onFertig(grund)` das Ende,
  * genau einmal. Liefert `{abbrechen}`.
  */
-export function stelleFrage({ text, gespraechId = "", bezugId = "", antwort, onGespraech, onFertig }) {
+export function stelleFrage({ text, gespraechId = "", bezugId = "", bereich = "", sitzung = "", antwort, onGespraech, onFertig }) {
   let beendet = false;
   const ende = (grund) => {
     if (beendet) return;
@@ -234,6 +247,8 @@ export function stelleFrage({ text, gespraechId = "", bezugId = "", antwort, onG
       socket.send(JSON.stringify({
         typ: "frage", text, gespraech_id: gespraechId, bezug_id: bezugId,
         sprache: getUiState().locale === "en" ? "en" : "de",
+        ...(bereich ? { bereich } : {}),
+        ...(sitzung ? { sitzung } : {}),
       }));
     } else if (n.typ === "gespraech") {
       antwort.quelle(n.quelle);

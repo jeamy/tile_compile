@@ -67,8 +67,9 @@ CREATE TABLE IF NOT EXISTS meta (
     value TEXT NOT NULL
 );
 
--- Memories (vormals memories_v2.jsonl, memory_reviews_v2.jsonl, memory_outcomes_v2.jsonl,
--- memory_auto_promotion_shadow_v1.jsonl). Append-only Ereignistabellen; Merge-Logik im Store.
+-- Schema v10 (docs/api/ki_mcp_contract_de.md, 10.4). Es entsteht leer; fuer aeltere Staende gibt es
+-- keinen Uebergang: die Altbestand-Bereinigung beim Start entfernt deren Datei vor dem ersten Oeffnen.
+-- Memories: Append-only Ereignistabellen; Merge-Logik im Store.
 CREATE TABLE IF NOT EXISTS memories (
     seq       INTEGER PRIMARY KEY AUTOINCREMENT,
     memory_id TEXT NOT NULL,
@@ -95,63 +96,82 @@ CREATE TABLE IF NOT EXISTS memory_shadow (
     json TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS memory_dedupe_backup (
-    seq       INTEGER PRIMARY KEY AUTOINCREMENT,
-    backup_id TEXT NOT NULL,
-    json      TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS action_previews (
+    preview_id     TEXT PRIMARY KEY,
+    action_plan_id TEXT NOT NULL,
+    expires_at     INTEGER NOT NULL,
+    state          TEXT NOT NULL CHECK(state IN ('pending','applied','dismissed')),
+    json           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS action_previews_plan ON action_previews(action_plan_id);
+CREATE INDEX IF NOT EXISTS action_previews_expiry ON action_previews(expires_at);
+
+CREATE TABLE IF NOT EXISTS run_index (
+    run_uid       TEXT PRIMARY KEY,
+    config_sha256 TEXT NOT NULL,
+    started_at    TEXT NOT NULL,
+    json          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS run_index_fingerprint ON run_index(config_sha256, started_at);
+CREATE TABLE IF NOT EXISTS run_aliases (
+    run_key TEXT PRIMARY KEY,
+    run_uid TEXT NOT NULL REFERENCES run_index(run_uid)
+);
+CREATE INDEX IF NOT EXISTS run_aliases_uid ON run_aliases(run_uid);
+
+CREATE TABLE IF NOT EXISTS run_learning_snapshots (
+    snapshot_id    TEXT PRIMARY KEY,
+    run_uid        TEXT NOT NULL REFERENCES run_index(run_uid),
+    content_sha256 TEXT NOT NULL,
+    created_at     INTEGER NOT NULL,
+    json           TEXT NOT NULL,
+    summary_json   TEXT NOT NULL,
+    UNIQUE(run_uid, content_sha256)
+);
+CREATE INDEX IF NOT EXISTS run_learning_snapshots_uid ON run_learning_snapshots(run_uid);
+CREATE TABLE IF NOT EXISTS run_learning_state (
+    run_uid            TEXT PRIMARY KEY REFERENCES run_index(run_uid),
+    artifacts_state    TEXT NOT NULL,
+    excluded           INTEGER NOT NULL DEFAULT 0,
+    exclusion_code     TEXT NOT NULL DEFAULT '',
+    latest_snapshot_id TEXT NOT NULL REFERENCES run_learning_snapshots(snapshot_id)
+);
+CREATE TABLE IF NOT EXISTS run_learning_previews (
+    run_uid         TEXT PRIMARY KEY REFERENCES run_index(run_uid),
+    snapshot_id     TEXT NOT NULL REFERENCES run_learning_snapshots(snapshot_id),
+    png_base64      TEXT NOT NULL,
+    source_artifact TEXT NOT NULL DEFAULT ''
+);
+CREATE TRIGGER IF NOT EXISTS run_learning_snapshots_no_update BEFORE UPDATE ON run_learning_snapshots
+BEGIN SELECT RAISE(ABORT, 'run learning snapshots are immutable'); END;
+
+CREATE TABLE IF NOT EXISTS retention_deletion_journal (
+    operation_id TEXT PRIMARY KEY,
+    context_uid  TEXT NOT NULL,
+    operation    TEXT NOT NULL CHECK(operation IN ('forget_run','pi_reset')),
+    created_at   TEXT NOT NULL,
+    categories   TEXT NOT NULL DEFAULT ''
 );
 
--- Decision Records (docs/PI/DECISIONTRACE/pi_decision_trace_plan_de.md)
-CREATE TABLE IF NOT EXISTS decision_records (
-    seq                INTEGER PRIMARY KEY AUTOINCREMENT,
-    decision_id        TEXT NOT NULL UNIQUE,
-    idempotency_key    TEXT,
-    kind               TEXT NOT NULL,
-    actor              TEXT NOT NULL,
-    parent_decision_id TEXT,
-    context_id         TEXT,
-    run_uid            TEXT,
-    image_id           TEXT,
-    created_at         TEXT NOT NULL,
-    json               TEXT NOT NULL
+-- Protokoll der Werkzeugaufrufe von eingebauter KI und MCP (docs/api/ki_mcp_contract_de.md, 10.1).
+-- run_uid bewusst ohne Fremdschluessel: auch Werkzeuge ohne Lauf werden protokolliert.
+CREATE TABLE IF NOT EXISTS ki_werkzeug_ereignisse (
+    seq           INTEGER PRIMARY KEY AUTOINCREMENT,
+    zeit          TEXT NOT NULL,
+    weg           TEXT NOT NULL CHECK (weg IN ('ki','mcp')),
+    werkzeug      TEXT NOT NULL,
+    art           TEXT NOT NULL CHECK (art IN ('lesen','schreiben')),
+    run_uid       TEXT,
+    gespraech_id  TEXT,
+    aufruf_id     TEXT,
+    preview_id    TEXT,
+    eingabe       TEXT NOT NULL,
+    ergebnis_code TEXT NOT NULL,
+    dauer_ms      INTEGER NOT NULL,
+    akteur        TEXT NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS decision_records_idem
-    ON decision_records(idempotency_key) WHERE idempotency_key IS NOT NULL AND idempotency_key != '';
-CREATE INDEX IF NOT EXISTS decision_records_kind    ON decision_records(kind);
-CREATE INDEX IF NOT EXISTS decision_records_parent  ON decision_records(parent_decision_id);
-CREATE INDEX IF NOT EXISTS decision_records_context ON decision_records(context_id);
-CREATE INDEX IF NOT EXISTS decision_records_run     ON decision_records(run_uid);
-CREATE INDEX IF NOT EXISTS decision_records_image   ON decision_records(image_id);
-CREATE INDEX IF NOT EXISTS decision_records_created ON decision_records(created_at);
-
-CREATE TABLE IF NOT EXISTS decision_reasons (
-    decision_id TEXT NOT NULL REFERENCES decision_records(decision_id),
-    code        TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS decision_reasons_code ON decision_reasons(code);
-CREATE INDEX IF NOT EXISTS decision_reasons_decision ON decision_reasons(decision_id);
-
-CREATE TABLE IF NOT EXISTS decision_links (
-    seq         INTEGER PRIMARY KEY AUTOINCREMENT,
-    link_id     TEXT NOT NULL UNIQUE,
-    decision_id TEXT NOT NULL REFERENCES decision_records(decision_id),
-    type        TEXT NOT NULL,
-    data        TEXT NOT NULL,
-    created_at  TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS decision_links_decision ON decision_links(decision_id);
-
--- Normalbetrieb append-only; gezielte Retention-Erasure darf Records/Links nur mit gesetztem DB-internen Retention-Operation-Marker loeschen. Nur JSON darf ansonsten fuer Redaktion geaendert werden.
-CREATE TRIGGER IF NOT EXISTS decision_records_no_delete BEFORE DELETE ON decision_records
-BEGIN SELECT RAISE(ABORT, 'decision_records are append-only'); END;
-CREATE TRIGGER IF NOT EXISTS decision_records_immutable
-BEFORE UPDATE OF decision_id, idempotency_key, kind, actor, parent_decision_id, context_id, run_uid,
-                 image_id, created_at ON decision_records
-BEGIN SELECT RAISE(ABORT, 'decision_records key columns are immutable'); END;
-CREATE TRIGGER IF NOT EXISTS decision_links_no_delete BEFORE DELETE ON decision_links
-BEGIN SELECT RAISE(ABORT, 'decision_links are append-only'); END;
-CREATE TRIGGER IF NOT EXISTS decision_links_no_update BEFORE UPDATE ON decision_links
-BEGIN SELECT RAISE(ABORT, 'decision_links are append-only'); END;
+CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_zeit ON ki_werkzeug_ereignisse(zeit);
+CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_run ON ki_werkzeug_ereignisse(run_uid);
 )SQL";
 
 } // namespace
@@ -304,99 +324,11 @@ int PiDatabase::schema_version() {
 void PiDatabase::init_schema() {
     Tx tx(*this);
     const int version = schema_version();
-    if (version != 0 && version != 2 && version != 3 && version != 4 && version != 5 && version != 6 && version != 7 && version != 8 && version != kPiDatabaseSchemaVersion) {
+    if (version != 0 && version != kPiDatabaseSchemaVersion)
         throw std::runtime_error("Unsupported PI database schema: " + std::to_string(version));
-    }
     if (version == 0) {
         execute(kSchema);
-
-        execute("CREATE TABLE action_previews (preview_id TEXT PRIMARY KEY, action_plan_id TEXT NOT NULL, "
-                "expires_at INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','applied','dismissed')), "
-                "json TEXT NOT NULL)");
-        execute("CREATE INDEX action_previews_plan ON action_previews(action_plan_id)");
-        execute("CREATE INDEX action_previews_expiry ON action_previews(expires_at)");
-    }
-    if (version < 3) {
-        execute("CREATE TABLE jev_documents (proposal_id TEXT NOT NULL, part TEXT NOT NULL, json TEXT NOT NULL, "
-                "PRIMARY KEY(proposal_id, part))");
-        execute("CREATE TABLE jev_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, proposal_id TEXT NOT NULL, json TEXT NOT NULL)");
-        execute("CREATE INDEX jev_events_proposal ON jev_events(proposal_id)");
-    }
-    if (version < 4) {
-        execute("CREATE TABLE run_index (run_uid TEXT PRIMARY KEY, config_sha256 TEXT NOT NULL, started_at TEXT NOT NULL, json TEXT NOT NULL)");
-        execute("CREATE INDEX run_index_fingerprint ON run_index(config_sha256, started_at)");
-        execute("CREATE TABLE run_aliases (run_key TEXT PRIMARY KEY, run_uid TEXT NOT NULL REFERENCES run_index(run_uid))");
-        execute("CREATE INDEX run_aliases_uid ON run_aliases(run_uid)");
-    }
-    if (version < 5) {
-        execute("CREATE TABLE run_learning_snapshots (snapshot_id TEXT PRIMARY KEY, run_uid TEXT NOT NULL REFERENCES run_index(run_uid), "
-                "content_sha256 TEXT NOT NULL, created_at INTEGER NOT NULL, json TEXT NOT NULL, summary_json TEXT NOT NULL, "
-                "UNIQUE(run_uid, content_sha256))");
-        execute("CREATE INDEX run_learning_snapshots_uid ON run_learning_snapshots(run_uid)");
-        execute("CREATE TABLE run_learning_state (run_uid TEXT PRIMARY KEY REFERENCES run_index(run_uid), "
-                "artifacts_state TEXT NOT NULL, excluded INTEGER NOT NULL DEFAULT 0, exclusion_code TEXT NOT NULL DEFAULT '', "
-                "latest_snapshot_id TEXT NOT NULL REFERENCES run_learning_snapshots(snapshot_id))");
-        execute("CREATE TABLE run_learning_previews (run_uid TEXT PRIMARY KEY REFERENCES run_index(run_uid), "
-                "snapshot_id TEXT NOT NULL REFERENCES run_learning_snapshots(snapshot_id), png_base64 TEXT NOT NULL, source_artifact TEXT NOT NULL DEFAULT '')");
-        execute("CREATE TRIGGER run_learning_snapshots_no_update BEFORE UPDATE ON run_learning_snapshots "
-                "BEGIN SELECT RAISE(ABORT, 'run learning snapshots are immutable'); END");
-    }
-    if (version < 6) {
-        if (version == 5) {
-            bool has_source = false;
-            for (const auto& column : query("PRAGMA table_info(run_learning_previews)"))
-                if (pi_sql_text(column[1]) == "source_artifact") has_source = true;
-            if (!has_source) execute("ALTER TABLE run_learning_previews ADD COLUMN source_artifact TEXT NOT NULL DEFAULT ''");
-        }
-        execute("PRAGMA user_version = 6");
-    }
-    if (version < 7) {
-        execute("CREATE TABLE assistant_thread_events (event_id TEXT PRIMARY KEY, "
-                "run_uid TEXT NOT NULL REFERENCES run_index(run_uid), created_at INTEGER NOT NULL, json TEXT NOT NULL)");
-        execute("CREATE INDEX assistant_thread_events_context ON assistant_thread_events(run_uid, created_at)");
-        execute("CREATE TRIGGER assistant_thread_events_no_update BEFORE UPDATE ON assistant_thread_events "
-                "BEGIN SELECT RAISE(ABORT, 'assistant events are immutable'); END");
-    }
-    if (version < 8) {
-        execute("CREATE TABLE IF NOT EXISTS retention_deletion_journal (operation_id TEXT PRIMARY KEY, context_uid TEXT NOT NULL, "
-                "operation TEXT NOT NULL CHECK(operation IN ('forget_run','pi_reset')), created_at TEXT NOT NULL, "
-                "categories TEXT NOT NULL DEFAULT '')");
-        execute("DROP TRIGGER IF EXISTS decision_records_no_delete");
-        execute("CREATE TRIGGER decision_records_no_delete BEFORE DELETE ON decision_records "
-                "WHEN COALESCE((SELECT value FROM meta WHERE key = 'pi.retention.operation'), '') = '' "
-                "BEGIN SELECT RAISE(ABORT, 'decision_records are append-only outside retention erasure'); END");
-        execute("DROP TRIGGER IF EXISTS decision_links_no_delete");
-        execute("CREATE TRIGGER decision_links_no_delete BEFORE DELETE ON decision_links "
-                "WHEN COALESCE((SELECT value FROM meta WHERE key = 'pi.retention.operation'), '') = '' "
-                "BEGIN SELECT RAISE(ABORT, 'decision_links are append-only outside retention erasure'); END");
-        execute("PRAGMA user_version = 8");
-    }
-    if (version < 8) {
-        execute("CREATE TABLE analysis_contexts(analysis_uid TEXT PRIMARY KEY, scan_signature TEXT NOT NULL UNIQUE, json TEXT NOT NULL)");
-        execute("CREATE TABLE analysis_revisions(revision_id TEXT PRIMARY KEY, analysis_uid TEXT NOT NULL REFERENCES analysis_contexts(analysis_uid), "
-                "json TEXT NOT NULL, UNIQUE(revision_id, analysis_uid))");
-        execute("CREATE INDEX analysis_revisions_context ON analysis_revisions(analysis_uid)");
-        execute("CREATE TABLE analysis_proposals(proposal_id TEXT PRIMARY KEY, analysis_uid TEXT NOT NULL REFERENCES analysis_contexts(analysis_uid), "
-                "revision_id TEXT NOT NULL, FOREIGN KEY(revision_id, analysis_uid) REFERENCES analysis_revisions(revision_id, analysis_uid))");
-        execute("CREATE INDEX analysis_proposals_context ON analysis_proposals(analysis_uid)");
-        for (const auto* table : {"analysis_contexts", "analysis_revisions", "analysis_proposals"})
-            execute(std::string("CREATE TRIGGER ") + table + "_no_update BEFORE UPDATE ON " + table +
-                " BEGIN SELECT RAISE(ABORT, 'analysis identities and revisions are immutable'); END");
-        execute("PRAGMA user_version = 8");
-    }
-    if (version < 9) {
-        // v9: Protokoll der Werkzeugaufrufe von eingebauter KI und MCP
-        // (docs/api/ki_mcp_contract_de.md, 10.1). run_uid bewusst ohne Fremdschluessel:
-        // auch Werkzeuge ohne Lauf werden protokolliert.
-        execute("CREATE TABLE IF NOT EXISTS ki_werkzeug_ereignisse ("
-                "seq INTEGER PRIMARY KEY AUTOINCREMENT, zeit TEXT NOT NULL, "
-                "weg TEXT NOT NULL CHECK (weg IN ('ki','mcp')), werkzeug TEXT NOT NULL, "
-                "art TEXT NOT NULL CHECK (art IN ('lesen','schreiben')), run_uid TEXT, gespraech_id TEXT, "
-                "aufruf_id TEXT, preview_id TEXT, eingabe TEXT NOT NULL, ergebnis_code TEXT NOT NULL, "
-                "dauer_ms INTEGER NOT NULL, akteur TEXT NOT NULL)");
-        execute("CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_zeit ON ki_werkzeug_ereignisse(zeit)");
-        execute("CREATE INDEX IF NOT EXISTS ki_werkzeug_ereignisse_run ON ki_werkzeug_ereignisse(run_uid)");
-        execute("PRAGMA user_version = 9");
+        execute("PRAGMA user_version = " + std::to_string(kPiDatabaseSchemaVersion));
     }
     tx.commit();
 }
