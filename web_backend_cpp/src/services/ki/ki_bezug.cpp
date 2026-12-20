@@ -67,6 +67,16 @@ bool speichere(const std::shared_ptr<AppState>& state, const std::string& gespra
                            entferne_keys(liste.dump(-1, ' ', false, json::error_handler_t::replace)), false);
 }
 
+/// Aenderungszeit einer Datei als time_t. Die Uhr der Dateizeiten hat je nach Standardbibliothek
+/// eine andere Aufloesung als system_clock (libc++: 128 Bit), daher die ausdrueckliche Umrechnung.
+std::time_t aenderungszeit(const fs::path& pfad) {
+    std::error_code ec;
+    const auto zeit = fs::last_write_time(pfad, ec);
+    if (ec) return 0;
+    return std::chrono::system_clock::to_time_t(
+        std::chrono::time_point_cast<std::chrono::system_clock::duration>(std::chrono::file_clock::to_sys(zeit)));
+}
+
 std::string iso_von(std::time_t t) {
     std::tm tm{};
 #ifdef _WIN32
@@ -238,7 +248,7 @@ Aufloesung loese_log(const std::shared_ptr<AppState>& state, CrowApp& app, const
     out.inhalt = {{"art", "logzeile"}, {"lauf", lauf}, {"im_log_gefunden", true}, {"zeile", gekuerzt(zeilen[static_cast<std::size_t>(index)])},
                   {"davor", std::move(davor)}, {"danach", std::move(danach)}, {"datei", datei->filename().string()},
                   {"groesse", out.datei.is_object() ? out.datei["groesse"] : json(nullptr)},
-                  {"geaendert", iso_von(std::chrono::system_clock::to_time_t(std::chrono::file_clock::to_sys(fs::last_write_time(*datei, ec))))}};
+                  {"geaendert", iso_von(aenderungszeit(*datei))}};
     if (zeile > 0) out.inhalt["zeilennummer"] = zeile;
     return out;
 }
@@ -265,7 +275,7 @@ Aufloesung loese_artefakt(const std::shared_ptr<AppState>& state, const std::str
     out.datei = datei_stand(ziel);
     out.inhalt = {{"art", "artefakt"}, {"lauf", lauf}, {"pfad", relativ.generic_string()}, {"dateiart", art},
                   {"groesse", out.datei.is_object() ? out.datei["groesse"] : json(nullptr)},
-                  {"geaendert", iso_von(std::chrono::system_clock::to_time_t(std::chrono::file_clock::to_sys(fs::last_write_time(ziel, ec))))}};
+                  {"geaendert", iso_von(aenderungszeit(ziel))}};
     if (art == "fits") out.inhalt["hinweis"] = "Das Bild selbst liefert tc_bild mit diesem Lauf und Pfad.";
     return out;
 }
