@@ -1,0 +1,3846 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://jeamy.github.io/tile_compile/code_audit_und_frontend_redesign_plan_2026-11-21_de/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Code-Audit & Implementierungsplan: Pipeline, Backend & Frontend-Modernisierung - tile_compile</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#code-audit-implementierungsplan-pipeline-backend-frontend-modernisierung" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tile_compile" class="md-header__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tile_compile
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Code-Audit &amp; Implementierungsplan: Pipeline, Backend &amp; Frontend-Modernisierung
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Website
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start Here
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Workflows & Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/configuration/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../PI/scan_ai_parameter_studio_en/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Professional & Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cli/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/cpp/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API & Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../changelog/releases/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  History & About
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tile_compile" class="md-nav__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    tile_compile
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Website
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start Here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start Here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schnellstart (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows & Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows & Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reconstruction Method (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rekonstruktionsmethode (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/raw_stack_gui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/raw_stack_gui_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI – AI Recommendations (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI – KI-Empfehlungen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Basics (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Konfigurationsgrundlagen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Professional & Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Professional & Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/scan_ai_parameter_studio_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Scan-AI for Parameter Studio (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_ai_recommendations_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Recommendations (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_ki_empfehlungen_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Empfehlungen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_jev_decisions_plan_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Jev Decisions (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_scan_pre_rules_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Pre-Rules (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_6" id="__nav_6_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Decision Trace & Unified Assistant (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PI Decision Trace & Unified Assistant (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_decision_trace_und_unified_assistant_plan_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overall Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_decision_trace_plan_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision Trace (Part A)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_unified_assistant_plan_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unified Assistant (Part B)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_assistant_dock_implementation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assistant Dock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_analysis_context_implementation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_run_learning_archive_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run Learning Archive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_retention_policy_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retention Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forward_drizzle_v2_zielarchitektur_2026-09-12_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forward Drizzle v2 Target Architecture (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_0_overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process Flow Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume Dependencies (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume-Abhängigkeiten (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_1_scan_normalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 – Scan & Normalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_2_registration_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 – Registration & Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_3_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 – Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_4_forward_drizzle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 – Forward Drizzle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_5_multiband/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 – Multiband
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_6_postprocessing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 – Post-Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/flow_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs & Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration & External Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/project_structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/cpp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API & Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/rest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/cli_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference (Getting Started)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History & About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History & About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/detailed_changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detailed Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Methods (superseded)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Historical Methods (superseded)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_de_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.0 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#inhaltsverzeichnis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inhaltsverzeichnis
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="code-audit-implementierungsplan-pipeline-backend-frontend-modernisierung">Code-Audit &amp; Implementierungsplan: Pipeline, Backend &amp; Frontend-Modernisierung<a class="headerlink" href="#code-audit-implementierungsplan-pipeline-backend-frontend-modernisierung" title="Permanent link">&para;</a></h1>
+<p><strong>Datum:</strong> 2026-11-21<br />
+<strong>Scope:</strong> <code>tile_compile_cpp/</code> (Runner &amp; Stacking-Bibliothek), <code>web_backend_cpp/</code> (Crow-C++20-Backend), <code>web_frontend_v3/</code> (GUI3-Frontend)<br />
+<strong>Architektur-Kontext:</strong> Einzelmethoden-Pipeline (<strong>CFA Forward Drizzle + Multiband</strong>), C++20-Runner/Bibliothek, Crow-C++20-Backend, statisches ESM-Frontend ohne Build-Step.</p>
+<hr />
+<h2 id="inhaltsverzeichnis">Inhaltsverzeichnis<a class="headerlink" href="#inhaltsverzeichnis" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="#teil-1-code-audit-der-implementierung">Teil 1: Code-Audit der Implementierung</a></li>
+<li><a href="#11-c-runner--stacking-pipeline-tile_compile_cpp">1.1 C++ Runner &amp; Stacking-Pipeline (<code>tile_compile_cpp/</code>)</a></li>
+<li><a href="#12-c-web-backend-web_backend_cpp">1.2 C++ Web-Backend (<code>web_backend_cpp/</code>)</a></li>
+<li><a href="#13-web-frontend-v3-web_frontend_v3">1.3 Web-Frontend v3 (<code>web_frontend_v3/</code>)</a></li>
+<li><a href="#teil-2-modernes-design-konzept-für-web_frontend_v3">Teil 2: Modernes Design-Konzept für <code>web_frontend_v3/</code></a></li>
+<li><a href="#21-visuelle-leitidee-observatory-precision">2.1 Visuelle Leitidee</a></li>
+<li><a href="#22-konkrete-modernisierungs-hebel-100--natives-modernes-css">2.2 Konkrete Modernisierungs-Hebel (natives CSS)</a></li>
+<li><a href="#23-zero-regression-vertrag">2.3 Zero-Regression-Vertrag</a></li>
+<li><a href="#teil-3-phasenweiser-implementierungsplan">Teil 3: Phasenweiser Implementierungsplan</a></li>
+<li><a href="#abhängigkeitsgraph">Abhängigkeitsgraph</a></li>
+<li><a href="#phase-1-p0-korrektheit-sicherheit--kritische-bugs">Phase 1: P0-Korrektheit, Sicherheit &amp; kritische Bugs</a></li>
+<li><a href="#phase-2-p1-stabilität-concurrency-i18n--performance">Phase 2: P1-Stabilität, Concurrency, i18n &amp; Performance</a></li>
+<li><a href="#phase-3-duplikation--toter-code">Phase 3: Duplikation &amp; Toter Code</a></li>
+<li><a href="#phase-4-modernes-frontend-redesign-stufen-13">Phase 4: Modernes Frontend-Redesign (Stufen 1–3)</a></li>
+<li><a href="#offene-entscheidungen">Offene Entscheidungen</a></li>
+<li><a href="#verifikationsplan">Verifikationsplan</a></li>
+</ul>
+<hr />
+<h1 id="teil-1-code-audit-der-implementierung">Teil 1: Code-Audit der Implementierung<a class="headerlink" href="#teil-1-code-audit-der-implementierung" title="Permanent link">&para;</a></h1>
+<h2 id="11-c-runner-stacking-pipeline-tile_compile_cpp">1.1 C++ Runner &amp; Stacking-Pipeline (<code>tile_compile_cpp/</code>)<a class="headerlink" href="#11-c-runner-stacking-pipeline-tile_compile_cpp" title="Permanent link">&para;</a></h2>
+<h3 id="a-logiklocher-bugs-edge-cases">A. Logiklöcher, Bugs &amp; Edge Cases<a class="headerlink" href="#a-logiklocher-bugs-edge-cases" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Prio</th>
+<th>Bereich</th>
+<th>Fund &amp; Auswirkung</th>
+<th>Quelle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>Disk-Leak pro Lauf</strong></td>
+<td><code>write_forward_downstream_inputs</code> erzeugt ein <code>core::AtomicOutput</code>-Verzeichnis, schreibt 5 große FITS-Dateien hinein, kopiert sie nach <code>outputs/</code> und ruft <strong>nie</strong> <code>commit()</code> auf. <code>~AtomicOutput()</code> ruft <code>fs::remove</code> statt <code>remove_all</code> auf → scheitert lautlos mit <code>ENOTEMPTY</code>. Jeder Lauf hinterlässt ein volles Staging-Duplikat in <code>artifacts/forward_downstream_inputs.stage-*/payload/</code>.</td>
+<td><code>tile_compile_cpp/apps/runner_forward_output.cpp:129-147</code>, <code>tile_compile_cpp/include/tile_compile/core/atomic_output.hpp:42-48</code></td>
+</tr>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>Doppeltes Denoising</strong></td>
+<td>Im regulären Downstream-Lauf (<code>astrometry → bge → pcc</code>) laufen <code>luma_denoise</code> und <code>chroma_denoise("post_stack_linear")</code> im <code>bge</code>-Block. Ist <code>bge.method == "none"</code> (oder BGE übersprungen), ist im <code>pcc</code>-Block <code>have_bge_linear == false</code> → beide Denoiser laufen ein <strong>zweites Mal</strong> auf demselben Bild und werden doppelt in die JSON-Artefakte geschrieben.</td>
+<td><code>tile_compile_cpp/apps/runner_downstream.cpp:1178-1239</code>, <code>:1334-1390</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Resume-Blockade bei Downstream-Aktivierung</strong></td>
+<td>War im Erstlauf <code>downstream_requested == false</code>, fehlt <code>checkpoint["normalization_bytes"]</code>. Aktiviert man später BGE/PCC/HMS und resümiert (obwohl <code>allowed_reconstruction_resume_sections</code> dies erlaubt), schlägt der Vergleich gegen <code>normalization_id</code> fehl (<code>FORWARD_STAGE_NORMALIZATION_PREDECESSOR_MISMATCH</code>).</td>
+<td><code>tile_compile_cpp/apps/runner_forward_drizzle.cpp:178-182</code>, <code>:468-474</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong><code>std::terminate()</code> in Worker-Threads</strong></td>
+<td><code>parallel_for_indices</code> fängt in den Worker-Threads keine Exceptions aus <code>fn(i)</code> ab; jeder Fehler beendet den Prozess abrupt ohne <code>phase_end</code>/Error-Event oder Cleanup.</td>
+<td><code>tile_compile_cpp/apps/runner_shared.hpp:146-169</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Stille Schreibfehler / fehlendes <code>EINTR</code></strong></td>
+<td><code>DiskCacheFrameStore::store</code> prüft bei <code>::write(...) &lt;= 0</code> nicht auf <code>errno == EINTR</code> und schluckt Open-/Write-Fehler (z. B. Disk Full) stillschweigend (<code>has_data_[fi] = 0</code>).</td>
+<td><code>tile_compile_cpp/apps/runner_shared.cpp:1517-1528</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Nicht-atomare RGB-FITS-Writer</strong></td>
+<td><code>write_fits_rgb</code> und <code>write_fits_rgb_u32</code> schreiben direkt via <code>"!" + path</code> statt über Temp-Datei + Rename (im Gegensatz zu <code>write_fits_float</code>). Abbruch/Disk-Full erzeugt korrupte Zieldateien.</td>
+<td><code>tile_compile_cpp/src/io/fits_io.cpp:699-830</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Stilles YAML-Parse-Schlucken &amp; Diff-Inkonsistenz</strong></td>
+<td><code>yaml_section_map</code> in <code>validate_provenance</code> fängt <code>catch (...) {}</code> ab und liefert eine leere Map (bei doppeltem Parse-Fehler passiert die Resume-Prüfung lautlos). Zudem vergleicht <code>validate_provenance</code> rohen YAML-Text, während <code>resume_downstream_command</code> re-serialisierte <code>Config</code>-Objekte vergleicht.</td>
+<td><code>tile_compile_cpp/apps/runner_forward_drizzle.cpp:193-228</code>, <code>:1467-1468</code></td>
+</tr>
+<tr>
+<td><strong>P2</strong></td>
+<td><strong>Leere <code>run_id</code> bei Trailing Slash</strong></td>
+<td><code>fs::absolute(path).filename().string()</code> liefert bei <code>--run-dir runs/run_001/</code> in C++17 <code>""</code> → Events mit leerer <code>run_id</code>.</td>
+<td><code>tile_compile_cpp/apps/runner_forward_drizzle.cpp:1503</code>, <code>:1583-1587</code></td>
+</tr>
+<tr>
+<td><strong>P2</strong></td>
+<td><strong>Fehlende Checks / Resume-Fragilität</strong></td>
+<td><code>internal_scale / output_scale</code> ohne Prüfung auf <code>output_scale &gt; 0</code> / Teilbarkeit; <code>read_fits_header(entries[0].path)</code> wirft beim Resume, wenn Original-Lights verschoben wurden; Clone-Konstruktor von <code>VerifiedNormalizedSourceCache</code> fehlt der <code>size_t</code>-Overflow-Check.</td>
+<td><code>tile_compile_cpp/apps/runner_forward_output.cpp:71</code>, <code>:118</code>, <code>tile_compile_cpp/src/reconstruction/normalized_source_cache.cpp:124-135</code></td>
+</tr>
+<tr>
+<td><strong>P2</strong></td>
+<td><strong>Irreführende <code>clipping</code>-Nullen &amp; Doku-Drift</strong></td>
+<td><code>forward_drizzle.json</code> schreibt hartkodiert <code>0</code> für <code>pixel_channel_evaluations</code>, <code>pixel_channel_rejected</code>, <code>candidate_contributions_clipped</code> (echte v2-Zähler stehen nur im <code>phase_end</code>-Event). Doku erwähnt zudem noch <code>DEBAYER</code> und <code>PREWARP</code>-Events, die im Runner nicht mehr existieren.</td>
+<td><code>tile_compile_cpp/apps/runner_forward_drizzle.cpp:1140-1143</code>, <code>docs/guides/cfa_forward_drizzle_pipeline_de.md:47</code>, <code>docs/process_flow/phase_0_overview.md:45</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="b-optimierungsmoglichkeiten-performance-ram-io">B. Optimierungsmöglichkeiten (Performance, RAM &amp; I/O)<a class="headerlink" href="#b-optimierungsmoglichkeiten-performance-ram-io" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Registrierungs-Proxies werden unmittelbar vor <code>REGISTRATION</code> verworfen und komplett neu berechnet:</strong></li>
+<li><code>runner_phase_metrics.cpp:180-182</code> berechnet und cached alle Proxies, doch <code>runner_pipeline.cpp:1663</code> ruft eine Zeile vor <code>run_phase_registration_prewarp</code> <code>release_registration_proxies()</code> auf. Alle normalisierten Frames werden in <code>runner_phase_registration.cpp:591-637</code> erneut geladen und die Proxies neu gebaut — und nach Ende der Registrierung nicht mehr freigegeben (bleiben während <code>FORWARD_DRIZZLE</code>/<code>MULTIBAND</code> im RAM).</li>
+<li><strong>Mehrfach-FITS-I/O bei Downstream-Übergabe &amp; Reloads:</strong></li>
+<li><code>runner_forward_output.cpp:136-147</code> schreibt dasselbe 3-Kanal-Float32-Volumen zweimal (<code>stacked_rgb.fits</code> + <code>stacked_rgb_solve.fits</code>) und kopiert danach alle Dateien per <code>fs::copy_file</code> statt atomarem Rename.</li>
+<li><code>runner_downstream.cpp:280</code> lädt stets <code>stacked_rgb_solve.fits</code>, selbst wenn beim Resume ab <code>PCC</code>/<code>HYPERMETRIC_STRETCH</code> oder im normalen BGE→PCC-Übergang (<code>:1351-1362</code>) sofort eine andere Datei geladen wird bzw. <code>rgb</code> bereits im RAM liegt.</li>
+<li><strong>CPU-Full-Frame-Kernel (<code>forward_drizzle_v2_cpu.cpp</code>) seriell + Heap-Allokation pro Pixel:</strong></li>
+<li><code>end_pilot()</code> (<code>forward_drizzle_v2_cpu.cpp:2124-2231</code>) läuft ohne <code>#pragma omp parallel</code> und allokiert pro Pixel Knoten in <code>std::unordered_map&lt;uint64_t, pair&lt;int,int&gt;&gt; votes</code> (ersetzbar durch kleine Stack-Arrays + OpenMP). Auch <code>accumulate_frame_impl</code> (<code>:893</code>) ist rein seriell.</li>
+<li><strong>Zeilenweise <code>seekg</code>/<code>read</code>-Loops &amp; LRU-Bypass im Source-Cache:</strong></li>
+<li><code>normalized_source_cache.cpp:201-266</code> umgeht den <code>resident_</code>-LRU-Cache, öffnet pro Aufruf einen neuen <code>std::ifstream</code> und macht zeilenweise <code>seekg</code>+<code>read</code> — auch für zusammenhängende Vollzeilen (<code>x0 == 0 &amp;&amp; x1 == width_</code>).</li>
+<li><strong>Vermeidbare Allokationen/Vollbild-Kopien:</strong></li>
+<li><code>write_fits_rgb_u32</code> allokiert <code>std::vector&lt;unsigned int&gt;</code> in jeder Zeile (<code>fits_io.cpp:804-817</code>).</li>
+<li><code>to_mat</code> kopiert drei Vollbild-Luminanzvektoren statt <code>Eigen::Map</code> (<code>runner_forward_drizzle.cpp:987-995</code>).</li>
+<li>Bedingungslose RGB-Vollbildkopie in <code>runner_phase_post_stack_output.cpp:25-27</code>.</li>
+</ol>
+<h3 id="c-doppelter-code-toter-code">C. Doppelter Code &amp; Toter Code<a class="headerlink" href="#c-doppelter-code-toter-code" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Duplikation:</strong></li>
+<li>Exposure-Extraktion 3× (<code>runner_pipeline.cpp:264-273</code>, <code>runner_phase_metrics.cpp:33-46</code>, <code>runner_phase_preprocess_pipeline.cpp:197-200</code>); Master-Averaging &amp; Kalibrierungs-Discovery 2× (mit abweichender <code>float</code>- vs. <code>double</code>-Präzision).</li>
+<li>Resume-Section-Diffing 2× in <code>runner_forward_drizzle.cpp:193-247</code> &amp; <code>:1440-1486</code>.</li>
+<li>Denoise-Aufrufblöcke 2× copy-pasted in <code>runner_downstream.cpp:1189-1225</code> &amp; <code>:1363-1390</code>.</li>
+<li>Worker-Count-Berechnung + Env-Override 5× in <code>runner_forward_drizzle.cpp:380-639</code> (mit inkonsistentem Clamp).</li>
+<li><strong>Toter Code:</strong></li>
+<li>Kompletter v1-Profil-Store (<code>drizzle_profile_store.cpp</code>, 471 LOC; <code>profile_store_manifest.cpp</code>, 195 LOC) sowie <code>stream_forward_drizzle_uniform</code>/<code>compute_forward_drizzle_uniform</code> (<code>forward_drizzle.cpp:1054-1224</code>) haben 0 Produktions-Aufrufer (nur noch Unit-Tests).</li>
+<li>Test-Orakel/Test-Harness (<code>forward_drizzle_contrib_list.cpp</code>, <code>forward_drizzle_cuda_test_harness.cu</code>) sind fest in <code>tile_compile_lib</code> einkompiliert (<code>CMakeLists.txt:465</code>, <code>:514</code>).</li>
+<li>12 tote PREWARP-Felder in <code>PhaseRegistrationContext</code> (<code>runner_phase_registration.hpp:31-68</code>).</li>
+<li>Unbenutzte Classic-Tile-Methoden <code>extract_tile</code>/<code>extract_tile_into</code> (<code>runner_shared.cpp:1557-1604</code>).</li>
+<li>Unerreichbarer <code>!want_multiband</code>-Zweig in <code>runner_forward_drizzle.cpp:648-649</code> vs. <code>:1320-1323</code>.</li>
+<li>Unbenutzte Legacy-Includes in <code>runner_phase_registration.cpp:1-16</code> und <code>runner_pipeline.cpp:22</code>.</li>
+</ul>
+<hr />
+<h2 id="12-c-web-backend-web_backend_cpp">1.2 C++ Web-Backend (<code>web_backend_cpp/</code>)<a class="headerlink" href="#12-c-web-backend-web_backend_cpp" title="Permanent link">&para;</a></h2>
+<h3 id="a-logiklocher-sicherheits-concurrency-bugs">A. Logiklöcher, Sicherheits- &amp; Concurrency-Bugs<a class="headerlink" href="#a-logiklocher-sicherheits-concurrency-bugs" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Prio</th>
+<th>Bereich</th>
+<th>Fund &amp; Auswirkung</th>
+<th>Quelle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>OS Command Injection</strong></td>
+<td><code>/api/fs/open</code> ruft <code>std::system("xdg-open '" + target.string() + "' ...")</code> (bzw. <code>open '...'</code>) auf. Ein Dateiname mit <code>'</code> bricht aus dem Quoting aus und führt beliebige Shell-Kommandos aus. Lösung: <code>fork</code>/<code>execvp</code> ohne Shell.</td>
+<td><code>web_backend_cpp/src/routes/system_routes.cpp:195-202</code></td>
+</tr>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>Path-Traversal / Delete-Risiko</strong></td>
+<td><code>resolve_run_dir</code> akzeptiert beliebige absolute Verzeichnisse ohne <code>is_path_allowed()</code> und prüft nicht auf <code>..</code>. Zudem erlaubt der <code>run_id</code>-Sanitizer <code>.</code>, sodass <code>run_id=".."</code> durchgeht. In Kombination mit <code>POST /api/runs/&lt;id&gt;/delete</code> (<code>fs::remove_all</code>) kritisch. Weitere Lücken: <code>/api/scan/metrics</code> prüft <code>input_path</code> nicht; WebSocket <code>run_dir</code>-Query-Param ungeprüft; statischer UI-Server nutzt <code>lexically_normal()</code> + Präfix-Stringvergleich ohne Pfadtrenner (Symlink-/Sibling-Bypass).</td>
+<td><code>web_backend_cpp/src/backend_runtime.cpp:470-495</code>, <code>src/routes/runs_routes.cpp:265-277</code>, <code>:2347</code>, <code>src/main.cpp:328-336</code>, <code>src/routes/scan_routes.cpp:345-394</code>, <code>src/routes/ws_routes.cpp:266-274</code></td>
+</tr>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>Live-Runner-Erkennung &amp; Orphan-Cleanup defekt</strong></td>
+<td>Prüfen noch auf die entfernten Legacy-Subcommands <code>arg == "run" \|\| arg == "resume"</code> statt <code>"reconstruct"</code> / <code>"resume-reconstruction"</code> / <code>"preprocess"</code>. Nach einem Backend-Neustart erkennt <code>has_live_runner_process()</code> aktive Läufe nicht und markiert sie fälschlich als <code>"aborted"</code>.</td>
+<td><code>web_backend_cpp/src/main.cpp:163-168</code>, <code>src/services/run_inspector.cpp:656-658</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Queue-Abbruch &amp; Job-Status-Races</strong></td>
+<td>(1) Queue-Loop setzt Status blind auf <code>running</code> <em>bevor</em> <code>queue_cancel_requested</code> geprüft wird → Abbruch geht verloren. (2) Subprocess-Start setzt <code>running</code> nach Thread-Start → sofort beendete Jobs bleiben dauerhaft auf <code>running</code>. (3) <code>SubprocessManager::cancel()</code> schläft 250 ms im detached Thread und setzt <code>proc-&gt;pid</code> nach <code>waitpid</code> nie auf <code>-1</code> → kann reaped/recycelte PIDs signalisieren.</td>
+<td><code>web_backend_cpp/src/routes/runs_routes.cpp:1669-1681</code>, <code>:1736-1758</code>, <code>src/subprocess_manager.cpp:596-646</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>C++-Exception über C-Frame (<code>libcurl</code>) &amp; <code>SIGPIPE</code></strong></td>
+<td><code>progress_cb</code> wirft <code>JobCancelled</code> durch <code>libcurl</code> (UB); <code>SIGPIPE</code> wird nirgends ignoriert (Kindprozess, der stdin früh schließt, tötet das Backend); Download-Fehler ruft trotzdem <code>ensure_output_stream()</code> auf und trunkiert Zieldateien; <code>pipe()</code>-Teilfehler leaken FDs.</td>
+<td><code>web_backend_cpp/src/services/download_manager.cpp:193-209</code>, <code>:277</code>, <code>src/subprocess_manager.cpp:233-266</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Data Races &amp; <code>job_id</code>-Sortierfehler</strong></td>
+<td>Unsynchronisierte Lesezugriffe auf <code>active_config_revision_id</code> und <code>last_scan_input_path</code> ohne <code>state_mutex</code>. <code>job_id</code>-Stringvergleich (<code>"job_9_..." &gt; "job_10_..."</code>) lässt Job 9 dauerhaft über Jobs 10–89 gewinnen. WebSocket <code>onaccept</code> leakt <code>new shared_ptr</code> bei <code>return false</code>.</td>
+<td><code>web_backend_cpp/src/routes/config_routes.cpp:307</code>, <code>src/routes/scan_routes.cpp:336-407</code>, <code>src/routes/ws_routes.cpp:612-633</code></td>
+</tr>
+<tr>
+<td><strong>P2</strong></td>
+<td><strong>Weitere Edge Cases</strong></td>
+<td>WebSocket-Queue-Deduplizierung wirkungslos (enthält <code>ts</code> im Fingerprint → sendet jede Sekunde alles neu); <code>preprocessing_service.cpp:297-300</code> markiert bei leerer <code>current_phase</code> alle Phasen als <code>running</code>; <code>job_store.cpp:170</code> Wrap-around bei negativem <code>limit</code>; Windows-Compile-Fehler in <code>runs_routes.cpp:40-44, 542-549</code> (<code>SHA256</code> ohne Guard); fehlendes Error-Handling bei <code>fs::directory_iterator</code>/JSON <code>.get&lt;std::string&gt;()</code>.</td>
+<td><code>web_backend_cpp/src/routes/ws_routes.cpp:344-444</code>, <code>src/services/preprocessing_service.cpp:297-300</code>, <code>src/job_store.cpp:170-175</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="b-optimierungsmoglichkeiten-performance-concurrency-ram">B. Optimierungsmöglichkeiten (Performance, Concurrency &amp; RAM)<a class="headerlink" href="#b-optimierungsmoglichkeiten-performance-concurrency-ram" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Blocking I/O &amp; Subprozesse unter Mutex-Locks:</strong> <code>is_path_allowed()</code> macht <code>fs::weakly_canonical</code> auf jeden Root pro Dateieintrag unter <code>_roots_mutex</code> (<code>backend_runtime.cpp:559-565</code>); <code>config_routes.cpp:115-225</code> hält <code>config_write_mutex</code> über synchrone <code>run_subprocess</code>-Aufrufe; <code>pi_live_image_session.cpp:100-250</code> hält globalen <code>m_mutex</code> über volle OpenCV-Bildoperationen.</li>
+<li><strong>SQLite-Neuöffnung bei jedem Request:</strong> <code>PiDatabase::open()</code> hält nur <code>std::weak_ptr</code>, während Route-Handler lokale Store-Objekte erzeugen → jeder Request führt <code>sqlite3_open_v2</code>, 3× <code>PRAGMA</code> und <code>init_schema()</code> aus (<code>pi_database.cpp:194-224</code>).</li>
+<li><strong>Schwere Polling- &amp; Listing-Endpunkte:</strong></li>
+<li><code>ws_routes.cpp:399-473</code> liest jede Sekunde pro Client <code>run_events.jsonl</code> ab Byte 0 neu, parst <code>config.yaml</code> und scannt <code>/proc</code>.</li>
+<li><code>GET /api/runs/&lt;id&gt;/status</code> ruft <code>job_store.list(200)</code> <strong>3×</strong> pro Poll auf und öffnet bei <code>completed</code> jedes Mal SQLite (<code>runs_routes.cpp:1773-1804</code>).</li>
+<li><code>discover_runs()</code> durchläuft <code>runs_dir</code> rekursiv (inkl. <code>cache/</code>, <code>artifacts/</code>, <code>outputs/</code>) und parst alle Runs vollständig, bevor auf <code>limit</code> gekürzt wird (<code>run_inspector.cpp:933-972</code>).</li>
+<li><code>get-schema</code>/<code>dump-default-config</code> spawnen <code>tile_compile_cli</code> bei jedem Request ohne Cache (<code>config_routes.cpp:95-109</code>).</li>
+<li>FITS-RGB-Preview-Reader öffnen denselben 3-Plane-FITS-Cube 3× separat und kopieren Multi-MB-Proxies by-value (<code>bge_preview_service.cpp:95-167</code>, <code>hme_preview_service.cpp:140-293</code>).</li>
+<li><strong>Unbegrenztes Speicherwachstum:</strong> <code>ConfigRevisionStore::_revisions</code> (kein Cap), <code>pi_live_image_session</code> Undo/Redo-Stacks (volle <code>CV_32FC3</code>-Klone ohne Tiefenlimit), <code>/artifacts/view</code> &amp; <code>/artifacts/raw</code> (kein Größenlimit), <code>ui_events.jsonl</code> (keine Rotation/Kompaktierung).</li>
+</ol>
+<h3 id="c-doppelter-code-toter-code_1">C. Doppelter Code &amp; Toter Code<a class="headerlink" href="#c-doppelter-code-toter-code_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Duplikation:</strong> 3 inkompatible JSON-Fehlerformate; URL-/Base64url-Decoder (3×); SHA-256-Helper (4×); <code>utc_now_iso</code> (3×); <code>/proc</code>-Enumeration + <code>terminate_pid_group</code> (3×); <code>run_events.jsonl</code>-Lookup (3×); FITS-Plane-Reader/Resizer (3×); <code>run_id</code>-Sanitizer (2×); <code>event_ts_seconds</code> (2× in derselben Datei <code>run_inspector.cpp</code>); 3 identische Archiv-Extraktionsblöcke in <code>tools_routes.cpp:1047-1086</code>.</li>
+<li><strong>Toter Code:</strong> <code>BackendRuntime::input_search_roots()</code>, <code>SubprocessManager::cancel_by_run()</code>, <code>BackgroundProcess::process_handle</code>, <code>ConfigRevisionStore::latest_id()</code>, <code>PiMemoryStore::legacy_reviews_path()</code>, <code>parse_event_ts_seconds()</code>, <code>payload_text()</code>, ungenutzter <code>ConfigRevisionStore</code>-Parameter in <code>register_config_routes()</code>, unerreichbarer <code>status == "error"</code>-Guard in <code>runs_routes.cpp:1382-1386</code>, Legacy-<code>gui2</code>-Keys (<code>TILE_COMPILE_GUI2_INSTALL_ROOT</code>, <code>gui2.locale</code>).</li>
+</ul>
+<hr />
+<h2 id="13-web-frontend-v3-web_frontend_v3">1.3 Web-Frontend v3 (<code>web_frontend_v3/</code>)<a class="headerlink" href="#13-web-frontend-v3-web_frontend_v3" title="Permanent link">&para;</a></h2>
+<h3 id="a-logiklocher-bugs-edge-cases_1">A. Logiklöcher, Bugs &amp; Edge Cases<a class="headerlink" href="#a-logiklocher-bugs-edge-cases_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Prio</th>
+<th>Bereich</th>
+<th>Fund &amp; Auswirkung</th>
+<th>Quelle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>P0</strong></td>
+<td><strong>WebSocket Auto-Reconnect defekt</strong></td>
+<td><code>ws.onclose</code> setzt <code>ws</code> nicht auf <code>null</code>. Wenn der 3s-Reconnect-Timer <code>connectWebSocket(..., false)</code> aufruft, greift das Early-Return (<code>if (ws &amp;&amp; ...) return;</code>) → nach Verbindungsabbruch wird <strong>nie</strong> neu verbunden. Bei Run-Wechsel ohne <code>force=true</code> wird zudem der alte Socket geleakt.</td>
+<td><code>web_frontend_v3/js/components/ws-manager.js:13-21</code>, <code>:43-49</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Stille Unterdrückung von Warnungen im Log</strong></td>
+<td><code>log-viewer.js</code> filtert auf <code>["INFO","WARN","ERROR","DEBUG","TRACE"]</code>, aber <code>run-monitor.js</code> setzt für Warning-Events <code>level = "WARNING"</code>. Alle geladenen Warnungen verschwinden lautlos aus dem Log-Viewer.</td>
+<td><code>web_frontend_v3/js/components/log-viewer.js:14</code>, <code>js/pages/run-monitor.js:1781</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Broken i18n &amp; Initial-Rendering</strong></td>
+<td>(1) <code>SUB_TABS</code> ruft <code>t()</code> beim Modul-Import auf, <em>bevor</em> <code>loadLocale()</code> lief → Sub-Tab-Labels bleiben immer auf Fallback-Text. (2) <code>ai-empfehlung.js</code> sucht <code>#ai-recommendations</code> synchron vor dem DOM-Append → State-Wiederherstellung bei Tab-Wechsel scheitert still. (3) 14 <code>param.hypermetric_stretch.*.explain</code>-Keys fehlen in <code>en.json</code>; 52 <code>t()</code>-Aufrufe referenzieren Keys, die in <strong>beiden</strong> JSONs fehlen.</td>
+<td><code>web_frontend_v3/js/main.js:22-52</code>, <code>js/pages/ai-empfehlung.js:264-281</code>, <code>i18n/en.json</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>XSS / unescaped <code>innerHTML</code></strong></td>
+<td>Fallback-Log-Renderer in <code>run-monitor.js</code> und mehrere Stellen in <code>run_dashboard.html</code> interpolieren Status/Pfade/Log-Text direkt in <code>innerHTML</code>.</td>
+<td><code>web_frontend_v3/js/pages/run-monitor.js:1801</code>, <code>run_dashboard.html:216-285</code></td>
+</tr>
+<tr>
+<td><strong>P1</strong></td>
+<td><strong>Navigations-, Race- &amp; Storage-Bugs</strong></td>
+<td>(1) Run-History-Wechsel löst <code>hashchange</code> + <code>tc-subtab-change</code> doppelt aus → Run-Monitor mountet 2×. (2) <code>ArrowLeft</code>/<code>ArrowRight</code>-Shortcut aktualisiert weder <code>ui-state</code> noch aktiven Sub-Tab-Style. (3) Fehlende Request-Generation-Guards in <code>run-image-preview.js</code>, <code>run-history.js</code> (<code>renderCompare</code>) und <code>bge-preview.js</code> (<code>switchView</code>). (4) <code>localStorage.setItem</code> ohne <code>try/catch</code> (<code>QuotaExceededError</code>-Crash). (5) <code>run_dashboard.html</code> aktualisiert <code>artifactListCache</code> nie nach dem 1. Tick.</td>
+<td><code>web_frontend_v3/js/pages/run-history.js:274-276</code>, <code>js/main.js:192-206</code>, <code>js/state/store.js:28</code>, <code>run_dashboard.html:190-202</code></td>
+</tr>
+<tr>
+<td><strong>P2</strong></td>
+<td><strong>Kaputte CSS-Selektoren &amp; fehlende Tokens</strong></td>
+<td><code>run-history.js</code> toggelt <code>.selected</code>, aber CSS stylt nur <code>.active</code> (Auswahl-Highlight fehlt). 8 CSS-Variablen (<code>--radius-md</code>, <code>--surface-3</code>, <code>--text</code>, <code>--text-muted</code>, <code>--border-strong</code>, <code>--accent</code>, <code>--tc-border-color</code>, <code>--tc-danger</code>/<code>--tc-success</code>) sind nicht in <code>tokens.css</code> definiert.</td>
+<td><code>web_frontend_v3/js/pages/run-history.js:137-147</code>, <code>css/components.css:718-1116</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="b-optimierungsmoglichkeiten-rendering-netzwerk-memory-leaks">B. Optimierungsmöglichkeiten (Rendering, Netzwerk &amp; Memory Leaks)<a class="headerlink" href="#b-optimierungsmoglichkeiten-rendering-netzwerk-memory-leaks" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>O(N²) DOM-Neuaufbau im Log-Viewer:</strong> <code>addLine()</code> leert und baut bis zu 10.000 DOM-Knoten bei jeder einzelnen Zeile neu; <code>loadInitialLogs()</code> ruft <code>addLine()</code> in einer Schleife auf statt <code>addLines()</code>. Suche ist un-debounced (<code>log-viewer.js:42-113</code>, <code>run-monitor.js:1770-1795</code>).</li>
+<li><strong>Doppeltes Status-Polling &amp; nicht gestoppte Timer:</strong> <code>startPolling()</code> ruft alle 3s <code>/status</code> in eine ungenutzte Variable <code>const status</code> ab und direkt danach <code>refreshRunStatus()</code> (2× Traffic). Weil <code>main.js:renderContent()</code> keinen Unmount-Lifecycle hat, laufen Polling-Intervalle auch nach dem Verlassen der Seite weiter (<code>run-monitor.js:1538-1540</code>, <code>main.js:126-141</code>).</li>
+<li><strong>Memory- &amp; Listener-Leaks:</strong></li>
+<li><code>run-monitor.js:205-213</code> verwirft die Unsubscribe-Funktion von <code>onWebSocketMessage()</code> → jeder Seitenbesuch leakt einen kompletten DOM-Closure und vervielfacht WS-Events/Toasts.</li>
+<li><code>live-image-viewer.js:254-268, 1448-1530</code> hängt anonyme <code>window</code>-<code>mousemove</code>/<code>mouseup</code>-Listener an, die in <code>doClose()</code> nie entfernt werden.</li>
+<li><code>bge-preview.js</code> / <code>hms-preview.js</code> leaken <code>URL.createObjectURL</code> bei Bildladefehler.</li>
+<li><strong>Synchrones <code>localStorage</code>- &amp; YAML-Churn pro Tastendruck:</strong> Jeder Tastenanschlag in <code>parameter.js:466-471</code> serialisiert 2× den kompletten <code>config-state</code> inkl. gesamtem JSON-Schema in <code>localStorage</code> + volle YAML-Serialisierung + Diff.</li>
+<li><strong>Überdimensionierte Abfragen:</strong> <code>run-history.js:342</code> lädt bis zu <strong>99.999 Logzeilen</strong> für zwei Runs im Vergleich; <code>ai-empfehlung.js:256-273</code> feuert 8 uncached Requests bei jedem Tab-Wechsel; <code>run_dashboard.html:203-223</code> pollt bis zu 10 Artefakte sequentiell alle 5s.</li>
+</ol>
+<h3 id="c-doppelter-code-toter-code_2">C. Doppelter Code &amp; Toter Code<a class="headerlink" href="#c-doppelter-code-toter-code_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Duplikation:</strong> AI-Traffic-Log-Loader/Poller/Renderer 3× (<code>ai-empfehlung.js</code> + 2× in <code>run-monitor.js</code>); Canvas-Preview-Modal (Pan/Zoom/Histogramm/YAML-Patch) 2× (<code>bge-preview.js</code> vs. <code>hms-preview.js</code>); private API-Aufrufe (<code>_toWsUrl</code>, <code>_toHttpUrl</code>) + direkte <code>fetch()</code>-Calls statt <code>ApiClient</code>; doppelte CSS-Definitionen (<code>.tc-modal-overlay</code>, <code>.tc-diff-added</code>, <code>.tc-run-list</code>); inline-CSS in <code>run_dashboard.html</code>.</li>
+<li><strong>Toter Code:</strong></li>
+<li><strong>~280 LOC unerreichbares <code>runChat</code>-Subsystem</strong> in <code>run-monitor.js:185</code>, <code>:1245-1522</code> (<code>!document.getElementById("assistant-dock")</code> ist immer <code>false</code>, weil <code>main.js:70</code> das Dock immer mountet).</li>
+<li>Unerreichbare <code>hms</code>/<code>bge</code>-Zweige in <code>run-image-preview.js:42-74</code>.</li>
+<li>17 ungenutzte Keys in <code>js/api/endpoints.js</code>, ungenutzte Exports (<code>readBgeYaml</code>, <code>patchBgeYaml</code>, <code>readHmsYaml</code>, <code>patchHmsYaml</code>, <code>liveImageOperationLabel</code>, <code>refreshRunImagePreviewPanel</code>, <code>deriveCalValuesFromConfig</code>), totes <code>_api</code> in <code>store.js:49-53</code>, ungenutzte CSS-Tokens &amp; 15 ungenutzte CSS-Klassen.</li>
+</ul>
+<hr />
+<h1 id="teil-2-modernes-design-konzept-fur-web_frontend_v3">Teil 2: Modernes Design-Konzept für <code>web_frontend_v3/</code><a class="headerlink" href="#teil-2-modernes-design-konzept-fur-web_frontend_v3" title="Permanent link">&para;</a></h1>
+<p>Das GUI3-Frontend hat keinen Build-Step und basiert auf Vanilla-ESM + 5 CSS-Dateien (<code>tokens.css</code>, <code>base.css</code>, <code>layout.css</code>, <code>components.css</code>, <code>pages.css</code>). Das Erscheinungsbild lässt sich <strong>rein über CSS + gezielte Token-Bereinigung</strong> modernisieren — ohne Workflows, Routen, Event-Logik oder Datenflüsse zu verändern.</p>
+<h2 id="21-visuelle-leitidee-observatory-precision">2.1 Visuelle Leitidee: „Observatory Precision“<a class="headerlink" href="#21-visuelle-leitidee-observatory-precision" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Tiefe statt harter Rahmen:</strong> 4 abgestufte Surface-Ebenen (<code>canvas</code> → <code>surface-1</code> → <code>surface-2</code> → <code>surface-elevated</code>) mit feinen, halbtransparenten Hairline-Borders (<code>color-mix(in oklch, var(--foreground) 10%, transparent)</code>).</li>
+<li><strong>WCAG-AA-Kontrast im Dark-Mode:</strong> Tiefes Nachtblau/Obsidian als Canvas, gedämpfte Cyan/Teal-Akzente mit dunkler Textfarbe <code>--on-primary: #042f2e</code> auf <code>--primary</code> (<code>#2dd4bf</code>) statt <code>#fff</code> (aktuell nur ~1,8:1 Kontrast → nach Fix &gt;10:1).</li>
+<li><strong>Technische Präzision:</strong> <code>font-variant-numeric: tabular-nums</code> auf allen Metriken, FWHM-/SNR-Werten, Phasen-Timings, Frame-Tabellen und Fortschrittsbalken.</li>
+</ul>
+<h2 id="22-konkrete-modernisierungs-hebel-100-natives-modernes-css">2.2 Konkrete Modernisierungs-Hebel (100 % natives modernes CSS)<a class="headerlink" href="#22-konkrete-modernisierungs-hebel-100-natives-modernes-css" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>CSS-Cascade mit <code>@layer</code> &amp; Token-Bereinigung:</strong></li>
+<li><code>@layer tokens, base, layout, components, pages, utilities;</code> beseitigt Spezifitätskämpfe und doppelte Überschreibungen.</li>
+<li>Fehlende Tokens (<code>--radius-md</code>, <code>--surface-3</code>, <code>--text</code>, <code>--text-muted</code>, <code>--border-strong</code>, <code>--accent</code>) sowie Z-Index-Skala (<code>--z-header</code>, <code>--z-dock</code>, <code>--z-modal</code>, <code>--z-toast</code>, <code>--z-viewer</code>) sauber definieren.</li>
+<li>Hover-, Active-, Focus-Ring- und Badge-Flächen dynamisch über <code>color-mix()</code> ableiten.</li>
+<li><strong>Typografie, Lesbarkeit &amp; Card-Hierarchie:</strong></li>
+<li>Globales <code>word-break: break-all</code> von <code>.tc-card</code> (<code>components.css:88</code>) entfernen; <code>overflow-wrap: anywhere</code> nur für Pfade/Hashes (<code>.tc-mono</code>, <code>.tc-path</code>).</li>
+<li>Abgestufte Primär-Cards vs. ruhige Inset-Sub-Panels (behebt „Card-in-Card“ im Parameter Studio).</li>
+<li><strong>Layout-Kohärenz &amp; Container Queries (<code>@container</code>):</strong></li>
+<li>Gemeinsame <code>max-width</code>-Variable (<code>--content-max: 1360px</code>) für Header-Inhalt, <code>.tc-subtab-bar</code> und <code>#content</code>; synchrones Einrücken von <code>.tc-subtab-bar</code> und <code>#content</code> bei <code>html.tc-dock-open</code>.</li>
+<li>Sticky Glassmorphism-Subtab-Leiste (<code>position: sticky; top: 56px; backdrop-filter: blur(12px)</code>).</li>
+<li>Container Queries (<code>container-type: inline-size</code>) für <code>.tc-queue-row</code>, <code>.tc-param-grid</code> und Multi-Column-Grids.</li>
+<li>Responsive Modals (<code>width: min(92vw, 640px)</code> statt starrer <code>min-width: 500px</code>/<code>600px</code>).</li>
+<li><strong>Komponenten- &amp; A11y-Veredelung:</strong></li>
+<li>Konsistente Segmented-Control-Tabs (<code>.tc-tabs</code>/<code>.tc-tab</code>), Pipeline-Stepper-Optik für die Phasenliste im Run-Monitor, <code>color-scheme: dark</code> / <code>light</code> für native Form-Controls/Scrollbars.</li>
+<li>Fix für <code>.tc-run-item.selected</code> + <code>.active</code>.</li>
+<li>Durchgängige <code>:focus-visible</code>-Ringe und <code>@media (prefers-reduced-motion: reduce)</code>.</li>
+</ol>
+<h2 id="23-zero-regression-vertrag">2.3 Zero-Regression-Vertrag<a class="headerlink" href="#23-zero-regression-vertrag" title="Permanent link">&para;</a></h2>
+<p>Folgende Verträge bleiben unverändert erhalten:
+- <strong>Root-Attribute &amp; Klassen:</strong> <code>html[data-theme="dark"|"light"]</code>, <code>html[lang="de"|"en"]</code>, <code>html.tc-dock-open</code>, <code>--assistant-width</code>.
+- <strong>Shell- &amp; Navigations-IDs:</strong> <code>#app-root</code>, <code>#toast-container</code>, <code>#header-tabs</code>, <code>#subtab-bar</code>, <code>#content</code>, <code>.tc-tab[data-tab]</code>, <code>.tc-tab[data-subtab]</code>, <code>[data-guardrail]</code>, <code>.tc-badge-running</code>.
+- <strong>Tab-Vertrag:</strong> <code>.tc-tabs</code>, <code>.tc-tab</code>, <code>.active</code>, <code>role="tablist"</code>/<code>"tab"</code>, <code>aria-selected</code>.
+- <strong>Browser-Test- &amp; Assistenten-Selektoren:</strong> <code>#assistant-dock</code>, <code>.tc-assistant-dock</code>, <code>.tc-dock-launcher</code>, <code>#resume-config-yaml</code>, <code>#resume-panel</code>, <code>.tc-hidden</code>, <code>#run-list .tc-run-item[data-run-id]</code>, <code>.tc-run-archive</code>, <code>[data-archive-list]</code>, <code>#jev-*</code>, <code>#post-run-advice-*</code>.
+- <strong>Live-Image-Viewer &amp; Preview-Canvas:</strong> Alle <code>.live-image-viewer*</code>-Klassen, <code>position: relative; overflow: hidden</code> auf <code>__image-wrap</code>, <code>position: fixed</code> auf <code>__operation-editor</code>, reines <code>#000</code> als Bild-Canvas-Hintergrund.</p>
+<hr />
+<h1 id="teil-3-phasenweiser-implementierungsplan">Teil 3: Phasenweiser Implementierungsplan<a class="headerlink" href="#teil-3-phasenweiser-implementierungsplan" title="Permanent link">&para;</a></h1>
+<h2 id="abhangigkeitsgraph">Abhängigkeitsgraph<a class="headerlink" href="#abhangigkeitsgraph" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+  P1["Phase 1: P0-Sicherheit &amp; Korrektheit"] --&gt; P2["Phase 2: P1-Stabilität, I/O &amp; Concurrency"]
+  P2 --&gt; P3["Phase 3: Duplikation &amp; Toter Code"]
+  P1 --&gt; P4["Phase 4: Frontend-Design (CSS Stufen 1-3)"]</code></pre>
+<h2 id="phase-1-p0-korrektheit-sicherheit-kritische-bugs">Phase 1: P0-Korrektheit, Sicherheit &amp; kritische Bugs<a class="headerlink" href="#phase-1-p0-korrektheit-sicherheit-kritische-bugs" title="Permanent link">&para;</a></h2>
+<h3 id="1a-c-runner-pipeline-tile_compile_cpp">1A. C++ Runner &amp; Pipeline (<code>tile_compile_cpp/</code>)<a class="headerlink" href="#1a-c-runner-pipeline-tile_compile_cpp" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Blast Radius:</strong> Runner-Ausgabepfad, Downstream-Denoising, Registrierungs-Cache.</li>
+<li><strong>Risiko:</strong> Mittel (Verifikation über Runner- und Unit-Tests erforderlich).</li>
+<li><strong>Dateien:</strong></li>
+<li><code>tile_compile_cpp/include/tile_compile/core/atomic_output.hpp</code>: <code>fs::remove_all(staged_, ec)</code> im Destruktor.</li>
+<li><code>tile_compile_cpp/apps/runner_forward_output.cpp</code>: Atomares Staging per Datei / <code>fs::rename</code> + Cleanup, Vermeidung doppelten FITS-Schreibens für <code>stacked_rgb_solve.fits</code>, Prüfung auf <code>output_scale &gt; 0 &amp;&amp; internal_scale % output_scale == 0</code>.</li>
+<li><code>tile_compile_cpp/apps/runner_downstream.cpp</code>: Guard-Flag <code>post_stack_denoise_applied</code> gegen doppeltes Denoising bei <code>bge.method == "none"</code>; Vermeidung redundanter FITS-Reloads.</li>
+<li><code>tile_compile_cpp/apps/runner_pipeline.cpp</code>: <code>frame_cache-&gt;release_registration_proxies()</code> von vor auf unmittelbar nach <code>run_phase_registration_prewarp(...)</code> verschieben.</li>
+</ul>
+<h3 id="1b-c-web-backend-web_backend_cpp">1B. C++ Web-Backend (<code>web_backend_cpp/</code>)<a class="headerlink" href="#1b-c-web-backend-web_backend_cpp" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Blast Radius:</strong> Dateisystem-/Shell-Sicherheitsgrenzen, Live-Runner-Erkennung, Queue-/Subprocess-Lifecycle.</li>
+<li><strong>Risiko:</strong> Hoch bei Fehlkonfiguration von Pfad-Checks (Absicherung durch Backend-Contract-Tests).</li>
+<li><strong>Dateien:</strong></li>
+<li><code>web_backend_cpp/src/routes/system_routes.cpp</code>: <code>/api/fs/open</code> von <code>std::system(...)</code> auf shell-freies <code>fork</code>/<code>execvp</code> umstellen.</li>
+<li><code>web_backend_cpp/src/backend_runtime.cpp</code>: <code>resolve_run_dir</code> mit <code>is_path_allowed()</code> und <code>..</code>-Ablehnung absichern.</li>
+<li><code>web_backend_cpp/src/routes/runs_routes.cpp</code> &amp; <code>preprocessing_routes.cpp</code>: <code>.</code>/<code>..</code> im <code>run_id</code>-Sanitizer ablehnen; Queue-Cancel-Prüfung vor <code>update_state(..., running)</code>; atomare Initial-Daten vor Thread-Start.</li>
+<li><code>web_backend_cpp/src/main.cpp</code> &amp; <code>src/services/run_inspector.cpp</code>: Orphan-Cleanup &amp; <code>has_live_runner_process()</code> auf <code>"reconstruct"</code>, <code>"resume-reconstruction"</code>, <code>"preprocess"</code> umstellen; statischen UI-Server mit kanonischer Pfadprüfung + Pfadtrenner absichern.</li>
+<li><code>web_backend_cpp/src/routes/scan_routes.cpp</code> &amp; <code>ws_routes.cpp</code>: <code>input_path</code> und <code>run_dir</code> gegen <code>is_path_allowed()</code> prüfen; <code>onaccept</code>-Leak und Queue-Fingerprint (<code>ts</code>) fixen.</li>
+</ul>
+<h3 id="1c-web-frontend-v3-web_frontend_v3">1C. Web-Frontend v3 (<code>web_frontend_v3/</code>)<a class="headerlink" href="#1c-web-frontend-v3-web_frontend_v3" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Blast Radius:</strong> WebSocket-Reconnect, Live-Log-Viewer, Status-Polling, XSS-Schutz.</li>
+<li><strong>Risiko:</strong> Gering.</li>
+<li><strong>Dateien:</strong></li>
+<li><code>web_frontend_v3/js/components/ws-manager.js</code>: <code>ws = null</code> in <code>onclose</code>; sauberes Schließen bei Run-Wechsel.</li>
+<li><code>web_frontend_v3/js/components/log-viewer.js</code> &amp; <code>js/pages/run-monitor.js</code>: <code>"WARNING"</code> → <code>"WARN"</code> normalisieren; inkrementelles Rendering / <code>addLines()</code> + Such-Debouncing; doppelten <code>/status</code>-Call entfernen; Unmount-Cleanup für Timer &amp; <code>onWebSocketMessage</code>; XSS-sicheres DOM-Rendering im Fallback-Log.</li>
+</ul>
+<hr />
+<h2 id="phase-2-p1-stabilitat-concurrency-i18n-performance">Phase 2: P1-Stabilität, Concurrency, i18n &amp; Performance<a class="headerlink" href="#phase-2-p1-stabilitat-concurrency-i18n-performance" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>C++ Pipeline:</strong> <code>std::exception_ptr</code> in <code>parallel_for_indices</code> (<code>runner_shared.hpp</code>); <code>EINTR</code>-Retry + Fehlerpropagation in <code>DiskCacheFrameStore::store</code> (<code>runner_shared.cpp</code>); <code>normalization_bytes</code>-Checkpoint + Trailing-Slash-<code>run_id</code> + YAML-Parse-Fehler + echte v2-Clipping-Zähler (<code>runner_forward_drizzle.cpp</code>); atomare <code>write_fits_rgb*</code> + Zeilenbuffer außerhalb der Schleife (<code>fits_io.cpp</code>); OpenMP + Stack-Struktur in <code>end_pilot()</code> (<code>forward_drizzle_v2_cpu.cpp</code>); LRU-Hit-Check &amp; Vollzeilen-<code>read()</code> (<code>normalized_source_cache.cpp</code>).</li>
+<li><strong>C++ Backend:</strong> <code>SIGPIPE</code> ignorieren + FD-Cleanup + <code>proc-&gt;pid = -1</code> nach <code>waitpid</code> (<code>subprocess_manager.cpp</code>); Cancel über Return-Code statt Exception über <code>libcurl</code> + kein Trunkieren bei Download-Fehler (<code>download_manager.cpp</code>); Connection-Haltung in <code>PiDatabase</code> (<code>pi_database.cpp</code>); kleinere Mutex-Scopes, Schema-/Default-Config-Cache, <code>discover_runs</code>-Optimierung, <code>job_id</code>-Sortierfix, Memory-Caps für Revisionen/Undo-Stacks/Artefakt-Views.</li>
+<li><strong>Frontend v3:</strong> <code>SUB_TABS</code> nach <code>loadLocale()</code>, Page-Unmount-Hook &amp; <code>ArrowLeft</code>/<code>ArrowRight</code>-Sync (<code>main.js</code>); fehlende i18n-Keys in <code>de.json</code>/<code>en.json</code> angleichen; <code>oninput</code>-Debouncing &amp; <code>try/catch</code> für <code>parseYaml</code>/<code>localStorage</code> (<code>parameter.js</code>, <code>store.js</code>); <code>window</code>-Listener-Cleanup in <code>live-image-viewer.js</code>; XSS-Escaping + paralleles Polling + Cache-Refresh in <code>run_dashboard.html</code>.</li>
+</ul>
+<hr />
+<h2 id="phase-3-duplikation-toter-code">Phase 3: Duplikation &amp; Toter Code<a class="headerlink" href="#phase-3-duplikation-toter-code" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>C++ Pipeline:</strong> Gemeinsame Kalibrierungs-/Exposure-/Worker-Count-/Resume-Diff-Helfer; tote PREWARP-Felder (<code>runner_phase_registration.hpp</code>), <code>extract_tile*</code> (<code>runner_shared.*</code>), unerreichbare <code>!want_multiband</code>-Zweige und ungenutzte Includes entfernen; Test-Orakel/Harness aus <code>tile_compile_lib</code> in Test-Targets verschieben (<code>CMakeLists.txt</code>).</li>
+<li><strong>C++ Backend:</strong> Vereinheitlichung von Error-Envelopes, URL/Base64url, SHA-256, <code>utc_now_iso</code>, <code>/proc</code>-Helfern, FITS-Plane-Readern; Entfernen der 8 ungenutzten Methoden/Felder und Legacy-<code>gui2</code>-Überbleibsel.</li>
+<li><strong>Frontend v3:</strong> Entfernen des unerreichbaren <code>runChat</code>-Subsystems (~280 LOC in <code>run-monitor.js</code>), toter Preview-Zweige (<code>run-image-preview.js</code>), ungenutzter Exports/Endpoints/CSS-Klassen; gemeinsame AI-Traffic-Log- und Canvas-Preview-Helfer.</li>
+</ul>
+<hr />
+<h2 id="phase-4-modernes-frontend-redesign-stufen-13">Phase 4: Modernes Frontend-Redesign (Stufen 1–3)<a class="headerlink" href="#phase-4-modernes-frontend-redesign-stufen-13" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Stufe 1 (<code>tokens.css</code>, <code>base.css</code>):</strong> <code>@layer</code>-Architektur, fehlende Tokens ergänzen, WCAG-AA-Kontrastfix (<code>--on-primary</code>), <code>color-scheme</code>, <code>tabular-nums</code>, <code>:focus-visible</code>, <code>prefers-reduced-motion</code>.</li>
+<li><strong>Stufe 2 (<code>layout.css</code>, <code>components.css</code>):</strong> Doppelte Selektoren bereinigen, <code>word-break: break-all</code> fixen, <code>.tc-run-item.selected</code> stylen, <code>--content-max</code> &amp; Dock-Sync für <code>.tc-subtab-bar</code>, <code>@container</code>-Queries, responsive Modals, veredelte Tabs &amp; Pipeline-Stepper-Optik.</li>
+<li><strong>Stufe 3 <em>(optional)</em> (<code>pages.css</code>, <code>bge-preview.js</code>, <code>hms-preview.js</code>, <code>run_dashboard.html</code>):</strong> Inset-Sub-Cards im Parameter Studio, Ablösung der <code>--tc-*</code>-Inline-Styles durch CSS-Klassen, gemeinsame Stylesheets in <code>run_dashboard.html</code>.</li>
+</ol>
+<hr />
+<h2 id="offene-entscheidungen">Offene Entscheidungen<a class="headerlink" href="#offene-entscheidungen" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>v1-Profil-Store (<code>drizzle_profile_store.cpp</code>, <code>profile_store_manifest.cpp</code>):</strong> In Phase 3 inkl. isolierter Unit-Tests entfernen oder als Referenz im Build belassen?</li>
+<li><strong>Frontend-Redesign-Umfang:</strong> Nur Stufen 1–2 (100 % reines CSS) oder inkl. Stufe 3 (Inline-Styles &amp; <code>run_dashboard.html</code>)?</li>
+<li><strong><code>mkdocs.yml</code>:</strong> Soll dieses Dokument zusätzlich in <code>mkdocs.yml</code> verlinkt werden?</li>
+</ol>
+<hr />
+<h2 id="verifikationsplan">Verifikationsplan<a class="headerlink" href="#verifikationsplan" title="Permanent link">&para;</a></h2>
+<h3 id="automatisierte-tests-gema-agentsmd-mit-umleitung-nach-tmpout_txt">Automatisierte Tests (gemäß <code>AGENTS.md</code> mit Umleitung nach <code>/tmp/out_*.txt</code>)<a class="headerlink" href="#automatisierte-tests-gema-agentsmd-mit-umleitung-nach-tmpout_txt" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># C++ Pipeline &amp; Runner</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>tile_compile_cpp/build<span class="w"> </span>--target<span class="w"> </span>tile_compile_runner<span class="w"> </span>tests<span class="w"> </span>-j2<span class="w"> </span>&gt;<span class="w"> </span>/tmp/out_cpp_build.txt<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./tile_compile_cpp/build/tests<span class="w"> </span>&gt;<span class="w"> </span>/tmp/out_cpp_tests.txt<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># C++ Web-Backend</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>cmake<span class="w"> </span>--build<span class="w"> </span>web_backend_cpp/build<span class="w"> </span>-j2<span class="w"> </span>&gt;<span class="w"> </span>/tmp/out_backend_build.txt<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>ctest<span class="w"> </span>--test-dir<span class="w"> </span>web_backend_cpp/build<span class="w"> </span>--output-on-failure<span class="w"> </span>&gt;<span class="w"> </span>/tmp/out_backend_tests.txt<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</span></code></pre></div>
+<ul>
+<li><strong>Frontend v3:</strong> Bestehende Tests unter <code>web_frontend_v3/tests/</code> (<code>jev_ui.test.mjs</code>, <code>assistant-dock.browser.mjs</code>, <code>assistant-action-card.browser.mjs</code>, <code>reason-picker.browser.mjs</code>, <code>run-learning-archive.browser.mjs</code>) sowie JSON-Syntaxprüfung für <code>web_frontend_v3/i18n/de.json</code> und <code>en.json</code>.</li>
+</ul>
+<h3 id="manuelle-verifikation-frontend-redesign">Manuelle Verifikation (Frontend-Redesign)<a class="headerlink" href="#manuelle-verifikation-frontend-redesign" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Gegen das laufende Backend (<code>http://127.0.0.1:8080/ui</code>, keinen eigenen Backend-Prozess starten) im Dark- und Light-Mode prüfen:</li>
+<li>Desktop (<code>1440px</code>, <code>1280px</code> mit offenem und geschlossenem Assistant-Dock) und Mobile (<code>768px</code>, <code>390px</code>).</li>
+<li>Alle Tabs/Sub-Tabs (Processing, Tools, History) sowie Modals (Path Picker, BGE/HMS Preview, Live Image Viewer).</li>
+<li>Tastaturfokus (<code>Tab</code>-Navigation) und Kontrast der Primary-Buttons im Dark-Mode.</li>
+</ul>
+<hr />
+<h1 id="umsetzungsstand-2026-11-21-ohne-teil-2-design">Umsetzungsstand (2026-11-21, ohne Teil 2 „Design“)<a class="headerlink" href="#umsetzungsstand-2026-11-21-ohne-teil-2-design" title="Permanent link">&para;</a></h1>
+<p>Verifiziert mit frischen Builds gegen CUDA 13.5 und OpenCV 4.11 (<code>~/.local/opencv-cuda13-4.11</code>):
+C++-Tests 519/519 Testfälle grün; Backend-<code>ctest</code> 32/33 (auch im Repo-Build, dreimal parallel stabil). Der eine Fehlschlag, <code>web_backend_cpp_run_start_naming</code>
+(„queue with exact scanned FITS starts“, <code>JEV_PROPOSAL_STALE: saved Jev config revision is not active</code>), bestand schon
+vor diesen Änderungen und hängt nicht mit dem Audit zusammen (der Test verknüpft einen Vorschlag mit der Revision
+<code>saved_cfg</code>, aktiviert aber keine). Frontend: <code>node --test tests/audit_fixes.test.mjs tests/jev_ui.test.mjs</code> 8/8;
+die <code>*.browser.mjs</code>-Tests nicht ausgeführt (Playwright ist nicht installiert). Sidecar mit pi 1.6.0: Live-Smoke-Test (<code>/health</code>, <code>/models</code>, <code>/test</code> mit einem echten Modellaufruf) erfolgreich.</p>
+<p>Legende: <strong>erledigt</strong> · <strong>teilweise</strong> · <strong>offen</strong></p>
+<h2 id="11-pipeline">1.1 Pipeline<a class="headerlink" href="#11-pipeline" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Punkt</th>
+<th>Stand</th>
+<th>Umsetzung / Grund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 Disk-Leak</td>
+<td>erledigt</td>
+<td><code>~AtomicOutput</code> räumt das Staging-Verzeichnis mit <code>remove_all</code>; <code>write_forward_downstream_inputs</code> verschiebt die Dateien per <code>rename</code> und <code>commit</code>. Test <code>artifact audit: a staged directory payload leaves no staging dir</code>.</td>
+</tr>
+<tr>
+<td>P0 Doppeltes Denoising</td>
+<td>erledigt</td>
+<td>Flag <code>post_stack_denoise_done</code> in <code>runner_downstream.cpp</code>; ein Resume ab PCC entrauscht weiterhin. Test <code>forward downstream BGE resume without BGE denoises once</code> (schlug vorher mit 2 Durchläufen fehl).</td>
+</tr>
+<tr>
+<td>P1 <code>std::terminate</code> in Workern</td>
+<td>erledigt</td>
+<td><code>parallel_for_indices</code> fängt die erste Exception, stoppt die übrigen Indizes und wirft sie nach dem Join erneut. Test <code>[parallel]</code>.</td>
+</tr>
+<tr>
+<td>P1 Resume-Blockade <code>normalization_bytes</code></td>
+<td>erledigt</td>
+<td>Jeder Checkpoint hält die Größe von <code>normalization.json</code>, auch ohne Downstream-Phasen; ein älterer Checkpoint ohne den Wert wird beim Resume angenommen, einer mit abweichendem Wert weiter abgelehnt. Test <code>forward run made without downstream phases can be resumed with them</code>.</td>
+</tr>
+<tr>
+<td>P1 <code>EINTR</code> / stille Schreibfehler im DiskCache</td>
+<td>erledigt</td>
+<td><code>DiskCacheFrameStore::store</code> wiederholt <code>open</code>/<code>write</code> bei <code>EINTR</code>, löscht eine Teildatei und wirft <code>DISK_CACHE_WRITE_FAILED</code> (Windows: <code>WriteFile</code> in Blöcken). Test <code>[disk-cache]</code>.</td>
+</tr>
+<tr>
+<td>P1 Nicht-atomare RGB-FITS-Writer</td>
+<td>erledigt</td>
+<td><code>write_fits_rgb</code> und <code>write_fits_rgb_u32</code> schreiben über <code>AtomicOutput</code> (Staging + <code>commit</code>).</td>
+</tr>
+<tr>
+<td>P1 YAML <code>catch (...)</code> / Diff-Inkonsistenz</td>
+<td>erledigt</td>
+<td>Ein gemeinsamer Abschnittsvergleich (<code>config_sections</code>, <code>out_of_scope_changes</code>) für Provenienz und Resume; unlesbares YAML wirft <code>FORWARD_STAGE_CONFIG_UNPARSEABLE</code> statt als „keine Änderung“ zu gelten.</td>
+</tr>
+<tr>
+<td>P2 Skalen-Prüfung</td>
+<td>erledigt</td>
+<td><code>FORWARD_OUTPUT_SCALE</code>-Guard (<code>output_scale ≥ 1</code>, Vielfaches).</td>
+</tr>
+<tr>
+<td>P2 <code>read_fits_header</code> beim Resume, Overflow im Cache-Klon, Trailing-Slash-<code>run_id</code></td>
+<td>erledigt</td>
+<td>Ein unlesbarer Quell-Header warnt (<code>FORWARD_OUTPUT_SOURCE_HEADER_UNAVAILABLE</code>) statt abzubrechen; der Klon-Konstruktor prüft Budget und Overflow wie der primäre; <code>run_id</code> mit <code>/</code> am Ende wird normalisiert.</td>
+</tr>
+<tr>
+<td>P2 Clipping-Nullen / Doku-Drift</td>
+<td>erledigt</td>
+<td>Kein Konsument liest den Block. <code>forward_drizzle.json</code> schreibt <code>null</code> und <code>measured: false</code> statt <code>0</code> und verweist auf die <code>v2_*</code>-Zähler im <code>phase_end</code>-Event (getestet). <code>DEBAYER</code> aus den Guides (de/en) entfernt; <code>PREWARP</code> ist in den Process-Flow-Dokumenten als reines Log-Präfix beschrieben.</td>
+</tr>
+<tr>
+<td>B: <code>stacked_rgb_solve.fits</code></td>
+<td>erledigt</td>
+<td>Kopie statt zweitem Schreiben.</td>
+</tr>
+<tr>
+<td>B: <code>end_pilot</code>-OpenMP, Source-Cache-Lesen, <code>to_mat</code>-Kopien, Registrierungs-Proxies</td>
+<td>teils erledigt, teils verworfen (Vergleichslauf M31 2026-11-21/22)</td>
+<td>Zwei M31-Läufe (645 Frames, Config des Laufs von 17:11, beide aus demselben Build): Baseline und neuer Code. Alle 670 FITS-Dateien (darunter 645 kalibrierte Frames und die Endbilder) und alle 89 Drizzle-Band-Dateien sind bitgleich; die JSON-Dateien unterscheiden sich nur in Build-Angaben und Generations-Hash. <strong>Erledigt:</strong> RGB-Kopie ohne Maske/Stretch entfällt; Denoise-Blöcke in <code>runner_downstream.cpp</code> zu einer Funktion; Kalibrier-Discovery und -Mittelung gemeinsam (<code>runner_shared.cpp</code>, double-Summe, NaN pro Pixel ausgelassen; ändert Ergebnisse nur bei aus Einzelframes gemittelten Masters bzw. NaN im Master, M31 unverändert). <strong>Verworfen:</strong> Übernahme der Registrierungs-Proxies aus der Normalisierung. Ausgabe gleich, aber Spitzen-RSS 21,1 statt 13,8 GB (über <code>memory_budget_mb</code> 16384; Ende der Registrierung 12,7 statt 4,9 GB) und kein messbarer Zeitgewinn; zurückgenommen. <strong>Nicht gemacht:</strong> <code>to_mat</code>-Kopien (drei Kopien einmal pro Lauf; dafür müssten 29 Aufrufer die Signatur wechseln, was intern neue Kopien erzeugt). <strong>Nicht belegt:</strong> <code>end_pilot</code>-OpenMP und Source-Cache-Lesen stecken in beiden Läufen; der Lauf von 17:11 taugt nicht als Gegenprobe, weil der Build seitdem gegen das System-OpenCV ohne CUDA linkt (Prewarp <code>opencv_opencl</code> statt <code>opencv_cuda</code>, anderer <code>quality_plan_hash</code>).</td>
+</tr>
+<tr>
+<td>C: Worker-Anzahl 5×</td>
+<td>erledigt</td>
+<td><code>hardware_workers</code>/<code>configured_workers</code>/<code>env_workers</code> in <code>runner_forward_drizzle.cpp</code>; jede Phase behält ihr Verhalten (Geometrie-Cache ab Kernzahl, Forward Drizzle begrenzt auch den Override auf die Kernzahl), jetzt benannt statt fünfmal kopiert.</td>
+</tr>
+<tr>
+<td>C: Belichtungszeit 3×</td>
+<td>erledigt (2 von 3)</td>
+<td><code>runner::header_exposure_seconds</code> ersetzt die Kopien in <code>runner_pipeline.cpp</code> und <code>runner_phase_metrics.cpp</code> (mit Trimmen von String-Werten, das der Metrics-Kopie fehlte). Die Preprocessing-Variante (nur EXPTIME/EXPOSURE, 0 erlaubt) bleibt: sie steuert die Dark-Auswahl, eine Änderung wählte andere Darks.</td>
+</tr>
+<tr>
+<td>C: toter Code</td>
+<td>erledigt</td>
+<td><code>DiskCacheFrameStore::extract_tile</code>/<code>extract_tile_into</code>; der unerreichbare <code>else</code>-Zweig (<code>reconstruction_ready</code>) und die immer wahren <code>want_multiband</code>-Bedingungen nach <code>FORWARD_DRIZZLE_V2_REQUIRES_MULTIBAND</code>; <code>PhaseRegistrationContext</code> auf die beschriebenen Felder reduziert (Prewarp-Stores, Masken, Zähler, Canvas-Maße/Offsets wurden nie geschrieben oder nie gelesen).</td>
+</tr>
+<tr>
+<td>C: <code>model_predicted_mask</code>, <code>registration_residual_weight_factors</code></td>
+<td>erledigt</td>
+<td>Redundante Kopien, entfernt. Die Gewichtsstrafe fehlt <strong>nicht</strong>: Forward Drizzle liest <code>model_prediction_factor</code> und <code>registration_residual_factor</code> aus dem Sampling-Plan (<code>g_eff = g_quality × model_prediction_factor × registration_residual_factor</code>, <code>quality_frame_weight_plan.cpp</code>). Die frühere Notiz „Strafe fehlt seit ababbfba“ war falsch.</td>
+</tr>
+<tr>
+<td>(neu) Schlecht vorhergesagte Frames</td>
+<td>erledigt (entschieden 2026-11-21)</td>
+<td>Modellvorhergesagte Warps waren unbrauchbar (ic434: Median-Residuum 1,89 Proxy-px gegen 0,07 bei direkten). Neue Option <code>registration.model_prediction_max_residual_px</code> (Standard 0,7; 0 schaltet ab): ein vorhergesagter Frame mit größerem oder nicht messbarem Residuum wird im Sampling-Plan ungültig und fehlt im Stack (Warnung mit den Frames). Schema, Defaults, Doku (de/en), i18n (de/en). Tests <code>[registration]</code>, <code>[config]</code>. M31 hat keine vorhergesagten Frames.</td>
+</tr>
+<tr>
+<td>C: v1-Profil-Store</td>
+<td>erledigt (entschieden 2026-11-21)</td>
+<td><code>drizzle_profile_store.{hpp,cpp}</code>, <code>profile_store_manifest.{hpp,cpp}</code> und ihre zwei Testdateien entfernt (1282 Zeilen). <code>DrizzleStoreIdentity</code> und <code>MultibandStoreContract</code>, die v2 noch braucht, stehen jetzt in <code>drizzle_store_identity.hpp</code>.</td>
+</tr>
+<tr>
+<td>C: <code>stream/compute_forward_drizzle_uniform</code>, Contrib-List, CUDA-Test-Harness in der Lib</td>
+<td>erledigt (Harness)</td>
+<td>Der Clip-Paritäts-Harness (<code>forward_drizzle_cuda_polygon_rect_area_batch</code>) ist aus <code>tile_compile_lib</code> in das Test-Target verschoben (<code>tests/support/forward_drizzle_cuda_harness.{cu,hpp}</code>, gleiche <code>--fmad=false</code>-Regel), seine Deklaration aus dem Produktions-Header entfernt; die Lib enthält das Symbol nicht mehr. <code>[cuda-parity]</code> grün. Bleiben (kein Testcode): die CPU-Referenz <code>stream/compute_forward_drizzle_uniform</code> (~10 Testdateien), die Contrib-List (produktiv in v2) und <code>forward_drizzle_cuda_local_dense_scatter</code> (startet den Produktionskernel, ohne <code>-rdc</code> nur in dessen TU möglich).</td>
+</tr>
+<tr>
+<td>C: Master-Averaging/Kalibrierungs-Discovery 2×, Denoise-Blöcke 2×</td>
+<td>erledigt</td>
+<td><code>runner::average_calibration_frames</code> und <code>runner::discover_calibration_frames</code> (<code>runner_shared</code>) ersetzen beide Kopien. Gewählt ist die bessere Variante: Summe in <code>double</code>, nicht-endliche Werte je Pixel ausgelassen. <strong>Ändert Ergebnisse</strong> dort, wo der Runner Masters aus Einzelframes mittelt (vorher <code>float</code>-Summe, NaN steckte an), und bei einem expliziten Master mit NaN-Pixeln (jetzt 0). Test <code>[calibration]</code>. Die Denoise-Blöcke waren dieselben Aufrufe (kein float/double): ein Lambda <code>run_post_stack_linear_denoise</code> in <code>runner_downstream.cpp</code>, numerisch unverändert.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="12-backend">1.2 Backend<a class="headerlink" href="#12-backend" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Punkt</th>
+<th>Stand</th>
+<th>Umsetzung / Grund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 Command Injection <code>/api/fs/open</code></td>
+<td>erledigt</td>
+<td><code>posix_spawnp</code> ohne Shell, stdio auf <code>/dev/null</code>, eigene Session; ein abgekoppelter Thread holt den Kindprozess ab, SIGCHLD bleibt unberührt. <code>TILE_COMPILE_OPEN_COMMAND</code> ersetzt den Opener (Tests). Test <code>web_backend_cpp_audit_security</code> mit einem Pfad aus <code>'</code>, <code>$( )</code> und <code>;</code>.</td>
+</tr>
+<tr>
+<td>(neu) P0 Cross-Site-Requests (CORS <code>*</code>, kein Login, <code>parse_body</code> ohne Content-Type-Prüfung)</td>
+<td>erledigt</td>
+<td>Middleware <code>OriginGuardMiddleware</code> (<code>include/origin_guard.hpp</code>, <code>crow_app.hpp</code>): Requests mit fremdem <code>Origin</code> → 403 <code>ORIGIN_NOT_ALLOWED</code>, auch bei WebSocket-Upgrades (<code>onaccept</code>). Erlaubt sind kein Origin, dasselbe host:port wie <code>Host</code>, Loopback auf jedem Port und <code>TILE_COMPILE_ALLOWED_ORIGINS</code>. Getestet. Restrisiko: DNS-Rebinding (eine fremde Domain, die auf 127.0.0.1 zeigt, schickt passende <code>Host</code>- und <code>Origin</code>-Header); das schlösse erst eine Host-Allowlist, die LAN-Hostnamen betrifft. <strong>Ignoriert</strong> (entschieden 2026-11-21: lokale Anwendung).</td>
+</tr>
+<tr>
+<td>P0 Path-Traversal</td>
+<td>erledigt</td>
+<td><code>resolve_run_dir</code>: absolute IDs und <code>alt_runs_dir</code> nur innerhalb der erlaubten Wurzeln; relative IDs nur als Pfad unterhalb des Runs-Verzeichnisses (auch <code>&lt;queue&gt;/&lt;sub&gt;</code>; keine Komponente leer, <code>.</code> oder <code>..</code>); ein Präfix gilt nur für einfache Namen, und ein mehrdeutiges wird abgelehnt statt dem ersten Listeneintrag zugeordnet. Der Rest von <code>run_start_naming</code> (ohne den schon vorher fehlschlagenden Jev-Block) läuft damit durch. <code>run_id</code> <code>.</code>/<code>..</code> beim Start → <code>run</code>. Damit ist auch der <code>run_dir</code>-Parameter der WebSocket-Route geprüft. <code>/api/scan/metrics</code> prüft <code>input_path</code> wie die anderen Pfade; der statische UI-Server lehnt absolute Pfade ab und prüft komponentenweise (<code>is_within_root</code>) statt per Präfix.</td>
+</tr>
+<tr>
+<td>P0 Live-Runner-Erkennung</td>
+<td>erledigt</td>
+<td>Gemeinsamer Helfer <code>runner_commands.hpp</code> (<code>reconstruct</code>, <code>resume-reconstruction</code>, <code>preprocess</code>) in <code>run_inspector.cpp</code>; <code>planned_command</code> nennt <code>resume-reconstruction</code>.</td>
+</tr>
+<tr>
+<td>P0 Orphan-Cleanup beim Start</td>
+<td>erledigt</td>
+<td>Bisher beendete jeder Backend-Start <strong>alle</strong> <code>tile_compile_cli</code>-Prozesse, deren Argumente den Projektpfad nennen, auch die Jobs eines laufenden Backends (bei parallelem <code>ctest</code> im Repo-Build traf das die Fake-CLI anderer Tests: Exit 143 in <code>memory_guards</code>/<code>tools_jobs</code>). Jetzt nur noch echte Waisen (Elternprozess 1). Runner werden nie beendet (entschieden 2026-11-21: entfernt): ein verwaister Runner ist der laufende Lauf eines abgestürzten Backends; die alte Prüfung traf ohnehin nie einen Runner.</td>
+</tr>
+<tr>
+<td>P1 Queue-/Job-Status-Races, <code>pid = -1</code></td>
+<td>erledigt</td>
+<td>Der Job-Store hält einen Endzustand fest (ein spätes <code>running</code> überschreibt <code>cancelled</code>/<code>ok</code> nicht); <code>wait_for_process</code> setzt <code>pid = -1</code> nach dem Abholen; <code>cancel()</code> signalisiert nur noch aus dem abholenden Thread (keine wiederverwendete PID). Test <code>check_job_store</code> in <code>web_backend_cpp_audit_security</code>.</td>
+</tr>
+<tr>
+<td>P1 <code>libcurl</code>-Exception, <code>SIGPIPE</code>, Trunkierung, FD-Leaks</td>
+<td>erledigt</td>
+<td>Callbacks fangen Exceptions und werfen sie nach <code>curl_easy_perform</code>; Fehler-Bodies werden verworfen, die Zieldatei erst bei Erfolg angelegt; <code>SIGPIPE</code> ignoriert, Kinder setzen es zurück; <code>open_stdio_pipes()</code> ohne Teil-Leaks; <code>EINTR</code>-Schleifen für <code>write</code>/<code>waitpid</code>.</td>
+</tr>
+<tr>
+<td>P1 Data Races, <code>job_id</code>-Sortierung</td>
+<td>erledigt</td>
+<td><code>locked_last_scan_input_path()</code>/<code>locked_active_config_revision_id()</code> lesen unter <code>state_mutex</code>; <code>job_id_newer</code> vergleicht den Zähler numerisch (getestet).</td>
+</tr>
+<tr>
+<td>P1 WebSocket-<code>onaccept</code>-Leak</td>
+<td>erledigt</td>
+<td>Kontext wird nur bei Annahme angelegt.</td>
+</tr>
+<tr>
+<td>P2 WS-Fingerprint mit <code>ts</code>, Preprocessing-Phasen, <code>limit</code>, Windows-SHA-Guard</td>
+<td>erledigt</td>
+<td>Fingerprint ohne <code>ts</code>; nur die erste nicht übersprungene Phase gilt als laufend; <code>list(limit ≤ 0)</code> ist leer; <code>openssl/sha.h</code> außerhalb von <code>#ifndef _WIN32</code>.</td>
+</tr>
+<tr>
+<td>Docker-Port <code>0.0.0.0:8080</code></td>
+<td>bleibt</td>
+<td>Entschieden 2026-11-21: keine Bindung an <code>127.0.0.1</code>.</td>
+</tr>
+<tr>
+<td>C: toter Code</td>
+<td>erledigt</td>
+<td><code>input_search_roots()</code>, <code>cancel_by_run()</code>, <code>process_handle</code>, <code>latest_id()</code>, <code>legacy_reviews_path()</code>, <code>parse_event_ts_seconds()</code>, <code>payload_text()</code>, der ungenutzte <code>ConfigRevisionStore</code>-Parameter, der unerreichbare <code>GUARDRAIL_BLOCKED</code>-Guard (<code>scan_guardrails</code> liefert nie <code>error</code>). <code>gui2</code>: <code>TILE_COMPILE_INSTALL_ROOT</code> (alter Name als Fallback), <code>i18n.locale</code> aus <code>locale</code> (Fallback <code>gui2.locale</code>).</td>
+</tr>
+<tr>
+<td>C: Duplikate</td>
+<td>erledigt (ohne Fehlerformate)</td>
+<td><code>utc_now_iso</code> (5 → <code>time_utils.hpp</code>), SHA-256 (7 → <code>sha256_hex.hpp</code>, EVP), Base64url-Decoder (3 → <code>base64url.hpp</code>, <code>decode_b64_run_id</code>; ohne den Überlauf der alten <code>int</code>-Schiebung), <code>/proc</code>-Scan und <code>terminate_pid_group</code> (3 → <code>proc_scan.hpp</code>; die Stop-Route meldet einen nicht signalisierbaren Prozess jetzt nicht mehr als beendet), Event-Datei-Lookup (<code>run_event_file.hpp</code>; die PI-Module lesen damit auch die alten <code>events.jsonl</code>), ISO-Zeitstempel (2 → <code>parse_iso_utc_seconds</code> in <code>time_utils.hpp</code>), FITS-Plane-Reader (3 → <code>fits_plane_io.hpp</code>; Fehlertexte nennen jetzt die Datei), Archiv-Extraktion (3 → <code>extract_catalog_files</code>). Test <code>web_backend_cpp_shared_helpers</code>. <code>sanitize_run_id</code>/<code>safe_run_id</code> sind keine Kopien (das eine bereinigt, das andere prüft). Offen: die drei Fehlerformate (Antwortformat, betrifft Frontend und Sidecar).</td>
+</tr>
+<tr>
+<td>B: <code>get-schema</code>/<code>dump-default-config</code> ohne Cache</td>
+<td>erledigt</td>
+<td>Cache je Befehl, gültig solange Pfad, Größe und mtime der CLI gleich bleiben. Test: zwei Schema-Requests, ein CLI-Aufruf.</td>
+</tr>
+<tr>
+<td>B: <code>weakly_canonical</code> unter <code>_roots_mutex</code></td>
+<td>erledigt</td>
+<td>Wurzeln unter dem Lock kopiert, außerhalb aufgelöst; der Kandidat einmal statt je Wurzel.</td>
+</tr>
+<tr>
+<td>B: <code>config_write_mutex</code> über Subprozesse, Polling, unbegrenztes Wachstum (Revisionen, Undo-Stacks, <code>ui_events</code>)</td>
+<td>offen</td>
+<td>Umbau des Locks: Race-Risiko; Obergrenzen und Rotation: die Grenzen sind eine Entscheidung.</td>
+</tr>
+<tr>
+<td>B: <code>PiDatabase</code> je Request</td>
+<td>bleibt (entschieden 2026-11-21)</td>
+<td>Kosten je Request: Öffnen, 3 <code>PRAGMA</code>s und eine Versionsprüfung, unter 1 ms und unabhängig von der Datenmenge.</td>
+</tr>
+<tr>
+<td>Tests: Isolation von <code>.allowed_roots</code></td>
+<td>erledigt</td>
+<td>Der Harness las die <code>.allowed_roots</code> des Checkouts (hier mit <code>/</code>, das jede Pfadprüfung aushebelt) und hätte bei <code>grant-root</code> hineingeschrieben. Neu: <code>TILE_COMPILE_ALLOWED_ROOTS_FILE</code> (Standard unverändert <code>&lt;project&gt;/.allowed_roots</code>); der Harness nimmt eine eigene Datei. Neue Tests: statische UI mit dem Geschwister <code>ui_evil/</code> (schlägt mit dem alten Präfixvergleich fehl, geprüft), <code>%2e%2e</code> und absolutem Pfad; <code>/api/scan/metrics</code> mit <code>/etc</code> → 4xx. <strong>Hinweis:</strong> Die <code>.allowed_roots</code> dieses Checkouts enthält <code>/</code>; damit besteht im echten Betrieb jede Pfadprüfung.</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>erledigt</td>
+<td><code>CROW_ENABLE_SSL</code> entfernt: das Backend spricht nie TLS, und asio 1.28 kompiliert nicht gegen OpenSSL 4.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="13-frontend">1.3 Frontend<a class="headerlink" href="#13-frontend" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Punkt</th>
+<th>Stand</th>
+<th>Umsetzung / Grund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 WebSocket-Reconnect</td>
+<td>erledigt</td>
+<td>Ein toter Socket wird ersetzt; Reconnect mit dem Ziel zum Zeitpunkt des Abbruchs; Generationszähler gegen alte Sockets. Tests in <code>tests/audit_fixes.test.mjs</code>.</td>
+</tr>
+<tr>
+<td>P1 Warnungen im Log</td>
+<td>erledigt</td>
+<td><code>normalizeLogLevel</code> (<code>WARNING</code> → <code>WARN</code> usw.). Getestet.</td>
+</tr>
+<tr>
+<td>P1 i18n</td>
+<td>erledigt</td>
+<td>Sub-Tab-Labels werden erst beim Rendern übersetzt; Zustandswiederherstellung in <code>ai-empfehlung.js</code> erst nach dem Einhängen; 39 fehlende UI-Schlüssel in <code>de.json</code>/<code>en.json</code>, 14 englische <code>hypermetric_stretch.*.explain</code>. Beide Dateien haben jetzt dieselben Schlüssel.</td>
+</tr>
+<tr>
+<td>P1 XSS</td>
+<td>erledigt</td>
+<td>Fallback-Logzeile per Textknoten; <code>run_dashboard.html</code> maskiert alle Lauf-Werte (<code>esc()</code>).</td>
+</tr>
+<tr>
+<td>P1 Navigation / Races / Storage</td>
+<td>erledigt</td>
+<td>Kein doppeltes Mounten; Pfeiltasten setzen Sub-Tab und Stil; Generationsprüfungen in Run-Preview, Compare und BGE-Ansicht; <code>localStorage</code> in <code>try/catch</code>; Artefaktliste im Dashboard wird aktualisiert.</td>
+</tr>
+<tr>
+<td>P2 CSS-Selektoren / Tokens</td>
+<td>erledigt</td>
+<td><code>.tc-run-item.selected</code>; die 9 fehlenden Variablen bekamen Aliase in <code>tokens.css</code>. Die Umgestaltung (neue <code>tokens.css</code>) hat die Aliase wieder entfernt; eine Prüfung am 2026-11-21 fand trotzdem keine benutzte, aber undefinierte Variable (nur <code>--assistant-width</code>, das JS setzt).</td>
+</tr>
+<tr>
+<td>B: Log-Viewer, doppeltes <code>/status</code>, Blob-URLs, Listener, Page-Unmount, Entwurf-Debounce</td>
+<td>erledigt</td>
+<td>Inkrementelles Rendern mit DOM-Obergrenze; <code>onPageUnmount</code>; <code>imageFromResponse</code> gibt URLs frei; Draft-Commit nach 250 ms, vor jeder ausgehenden Config sofort.</td>
+</tr>
+<tr>
+<td>B: 8 Requests in <code>ai-empfehlung</code>, <code>logs(…, 99999)</code></td>
+<td>erledigt</td>
+<td><code>ai-empfehlung.js</code>: GET-Cache (15 s) für die Loader, jeder Schreibzugriff leert ihn, Aktualisieren-Knöpfe holen frisch; der Mount-Throttle und der unbenutzte <code>loadPiContext</code>-Request sind weg. Logs: neuer Parameter <code>head=N</code> (<code>read_run_logs_head</code>, getestet); die Run-Historie holt Kopf und Ende (je 20 Zeilen) statt 500 Zeilen.</td>
+</tr>
+<tr>
+<td>C: Duplikate (AI-Traffic, Preview-Modal, private API, CSS)</td>
+<td>erledigt (ohne CSS)</td>
+<td>AI-Traffic-Loader in <code>components/ai-traffic.js</code> (Run-Monitor und KI-Seite); BGE/HMS teilen YAML-Skalare (<code>utils/yaml-scalar.js</code>) und den Wheel-Zoom (<code>utils/canvas-zoom.js</code>, getestet); <code>ApiClient.wsUrl()</code> neben <code>httpUrl()</code>, keine privaten <code>_to*Url</code>-Aufrufe mehr; die verbliebenen <code>fetch()</code> nutzen <code>api.httpUrl</code> und brauchen den Blob/Abort-Pfad. CSS: <code>.tc-modal-overlay</code>, <code>.tc-diff-added</code>, <code>.tc-run-list</code> sind nur noch einmal definiert; <code>run_dashboard.html</code> und die CSS-Dateien gehören zur laufenden Umgestaltung und bleiben unangetastet.</td>
+</tr>
+<tr>
+<td>C: totes <code>runChat</code>-Subsystem, tote HMS/BGE-Zweige, ungenutzte Exporte/CSS</td>
+<td>erledigt (ohne CSS)</td>
+<td><code>runChat</code> samt allem, was nur von ihm erreicht wurde (36 Funktionen/Variablen, ~720 Zeilen), und die zwei wirkungslosen Restore-Aufrufe (einer holte die Chat-Historie vom Server) entfernt. <code>run-image-preview.js</code>: nur noch PNG/FITS-URLs, kein toter POST-/Blob-Zweig. 25 ungenutzte Endpunkt-Schlüssel entfernt (<code>fs.grantRoot</code> wird jetzt statt des Literals benutzt), 6 nur intern genutzte Exporte zurückgenommen; <code>_api</code> in <code>store.js</code> war schon weg. Alle Named Imports gegen die Exporte geprüft. Ungenutzte CSS-Klassen bleiben: die CSS-Dateien werden gerade umgestaltet.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/jeamy/tile_compile" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.indexes", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
