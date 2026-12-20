@@ -48,9 +48,9 @@ code { font: 0.9em var(--font-mono); background: var(--code-bg); border: 1px sol
 .tag--off { color: var(--muted); }
 main { padding: 26px clamp(16px, 3vw, 40px) 80px; min-width: 0; }
 .intro { border: 1px solid var(--line-strong); padding: 0; max-width: 1100px; margin-bottom: 26px; overflow: hidden; background: var(--card-surface); }
-.intro__img { position: relative; aspect-ratio: 4532 / 3362; background: #000 url(img/final-hms.jpg) center / cover; }
-.intro__img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, var(--card-surface) 100%); }
-.intro__body { padding: 0 clamp(24px, 4vw, 48px) clamp(24px, 4vw, 44px); margin-top: -70px; position: relative; z-index: 1;
+.intro__img { aspect-ratio: 3750 / 2150; background: #000; }
+.intro__cap { margin: 0; padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); } .intro__cap b { color: var(--text-strong); }
+.intro__body { padding: clamp(18px, 3vw, 30px) clamp(24px, 4vw, 48px) clamp(24px, 4vw, 44px); position: relative; z-index: 1;
   background: radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%); }
 .kicker { color: var(--accent-readable); font: 650 10px/1 var(--font-mono); letter-spacing: 0.13em; text-transform: uppercase; margin: 0 0 14px; }
 h1 { color: var(--text-strong); font-size: clamp(28px, 4vw, 46px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 14px; }
@@ -152,6 +152,8 @@ ol.callouts li::before { content: counter(c); flex: none; width: 22px; height: 2
 /* drizzle */
 canvas { display: block; width: 100%; }
 /* compare */
+.hist2 { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); } .hist2 .chart + .chart { border-left: 1px solid var(--line); }
+@media (max-width: 640px) { .hist2 { grid-template-columns: 1fr; } .hist2 .chart + .chart { border-left: 0; border-top: 1px solid var(--line); } }
 .cmp { position: relative; aspect-ratio: 1962 / 1157; overflow: hidden; cursor: ew-resize; }
 .cmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cmp .after { clip-path: inset(0 0 0 50%); }
@@ -221,7 +223,8 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
 <main id="top">
 
   <section class="intro">
-    <div class="intro__img" role="img" aria-label="M42, final image of the run"></div>
+    <div class="cmp intro__img" id="cmpTop"><img src="img/hero-hms.jpg" alt="M42 after HMS"><img class="after" src="img/hero-edit.jpg" alt="M42 after the live editor"><div class="split"></div><span class="lab" style="left:10px">HMS</span><span class="lab" style="right:10px">Live Editor</span></div>
+    <p class="intro__cap"><b>stacked_rgb_hms → live_image_export</b> · <span lang="de">links das Ergebnis der Pipeline nach dem HMS, rechts dasselbe Bild nach dem Live Editor (Kurven, um 8,9° gedreht, zugeschnitten). Beide im selben Ausschnitt; ziehen Sie den Regler.</span><span lang="en">left the pipeline's result after HMS, right the same picture after the live editor (curves, turned by 8.9°, cropped). Both in the same frame; drag the slider.</span></p>
     <div class="intro__body">
       <p class="kicker"><span lang="de">Open-Source-Astrofoto-Pipeline · C++20 · GPL-3.0</span><span lang="en">Open-source astrophotography pipeline · C++20 · GPL-3.0</span></p>
       <h1><span lang="de">Aus 610 verrauschten Zehn-Sekunden-Bildern wird ein Bild des Orionnebels.</span><span lang="en">610 noisy ten-second frames become one picture of the Orion Nebula.</span></h1>
@@ -463,8 +466,8 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
           <label>target_bg <input type="range" id="hmsT" min="0" max="3" step="1" value="2"></label><output id="hmsTOut">0.16</output><span class="grow"></span></div>
         <figcaption id="hmsCap"></figcaption></figure>
       <figure><div class="fig__body"><div class="cmp" id="cmpH" style="aspect-ratio:4532/3362"><img src="img/hms-linear.jpg" alt="linear"><img class="after" src="img/final-hms.jpg" alt="stretched"><div class="split"></div><span class="lab" style="left:10px">linear</span><span class="lab" style="right:10px">HMS</span></div></div>
-        <div class="chart" style="border-top:1px solid var(--line)"><svg id="histChart" viewBox="0 0 800 150"></svg></div>
-        <figcaption><b>stacked_rgb_pcc → stacked_rgb_hms</b> · <span lang="de">links die Messwerte linear (Weißpunkt = 1), rechts nach dem Stretch. Darunter die Helligkeitsverteilung: linear sitzt fast alles am linken Rand, nach dem Stretch liegt der Himmel bei 0,16.</span><span lang="en">left the measurements linear (white point = 1), right after the stretch. Below, the brightness distribution: linear, almost everything sits at the left edge; after the stretch the sky lies at 0.16.</span></figcaption></figure>
+        <div class="hist2"><div class="chart"><svg id="histLin" viewBox="0 0 400 170"></svg></div><div class="chart"><svg id="histHms" viewBox="0 0 400 170"></svg></div></div>
+        <figcaption><b>stacked_rgb_pcc → stacked_rgb_hms</b> · <span lang="de">links die Messwerte linear (Weißpunkt = 1), rechts nach dem Stretch. Darunter die Helligkeitsverteilung beider Bilder (Höhe als Wurzel der Anteile): linear sitzt fast alles am linken Rand, nach dem Stretch liegt der Himmel bei 0,16.</span><span lang="en">left the measurements linear (white point = 1), right after the stretch. Below, the brightness distribution of both pictures (height as the square root of the share): linear, almost everything sits at the left edge; after the stretch the sky lies at 0.16.</span></figcaption></figure>
     </div>
     <aside class="facts"><h4>M42</h4><dl><dt>mode</dt><dd>ready_to_use</dd><dt>log_d</dt><dd>3.5</dd><dt>protect_b</dt><dd>6</dd><dt>target_bg</dt><dd>0.16</dd><dt>MTF m</dt><dd>0.0323</dd><dt>profile</dt><dd>IMX415</dd><dt><span lang="de">Dauer</span><span lang="en">Time</span></dt><dd>0:03</dd></dl><div class="art">outputs/stacked_rgb_hms.fits</div></aside></div>
   </section>
@@ -563,7 +566,7 @@ const langImgs = () => document.querySelectorAll('img.langimg').forEach(i => i.s
 // language and mode (kept in the address like the help site: ?lang=de|en)
 const q = new URLSearchParams(location.search);
 function setLang(l) { html.dataset.lang = l; html.lang = l; document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l)); renderSteps(); regDraw(); langImgs();
-  const qs = document.querySelector('#qTabs [aria-selected="true"]'); if (qs) qDraw(qs.dataset.v); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); if (window.cfaLayout) cfaLayout(); filmSet(); }
+  const qs = document.querySelector('#qTabs [aria-selected="true"]'); if (qs) qDraw(qs.dataset.v); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); if (window.cfaLayout) cfaLayout(); filmSet(); drawHist(); }
 function setMode(m) { html.dataset.mode = m; document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); drawCharts(); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); }
 document.querySelectorAll('#lang button').forEach(b => b.onclick = () => { setLang(b.dataset.l); q.set('lang', b.dataset.l); history.replaceState(null, '', '?' + q + location.hash); });
 document.querySelectorAll('#mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
@@ -770,12 +773,14 @@ for (const c of document.querySelectorAll('.cmp')) { const a = c.querySelector('
   const set = e => { const r = c.getBoundingClientRect(), x = Math.max(0, Math.min(1, ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width)); a.style.clipPath = `inset(0 0 0 ${x * 100}%)`; s.style.left = x * 100 + '%'; };
   c.addEventListener('mousemove', set); c.addEventListener('touchmove', set, { passive: true }); }
 // stretch histogram
-function drawHist() { const H = M.stretch_hist, svg = $('#histChart'), W = 800, h = 150, p = { l: 44, r: 20, t: 10, b: 24 }, n = H.linear.length, bw = (W - p.l - p.r) / n;
-  let o = '';
-  for (const [k, c] of [['linear', 'var(--color-c)'], ['hms', 'var(--color-a)']]) H[k].forEach((v, i) => { const y = Math.sqrt(v) * (h - p.t - p.b); o += `<rect x="${p.l + i * bw}" y="${h - p.b - y}" width="${bw - 1}" height="${y}" fill="${c}" opacity="${k === 'linear' ? .9 : .55}"/>`; });
-  for (const t of [0, M.hms_curve.target_bg, .5, 1]) o += `<text x="${p.l + t * (W - p.l - p.r)}" y="${h - 6}" text-anchor="middle">${t}</text>`;
-  o += `<text x="4" y="20" style="fill:var(--color-c)">linear</text><text x="4" y="34" style="fill:var(--color-a)">HMS</text>`;
-  svg.innerHTML = o; }
+function drawHist() { const H = M.stretch_hist, de = L() === 'de';
+  for (const [k, id, c, title, mark] of [['linear', '#histLin', 'var(--color-c)', de ? 'linear (stacked_rgb_pcc)' : 'linear (stacked_rgb_pcc)', null], ['hms', '#histHms', 'var(--color-a)', de ? 'nach HMS (stacked_rgb_hms)' : 'after HMS (stacked_rgb_hms)', M.hms_curve.target_bg]]) {
+    const svg = $(id), W = 400, h = 170, p = { l: 12, r: 12, t: 26, b: 24 }, n = H[k].length, bw = (W - p.l - p.r) / n; let o = '';
+    H[k].forEach((v, i) => { const y = Math.sqrt(v) * (h - p.t - p.b); o += `<rect x="${p.l + i * bw}" y="${h - p.b - y}" width="${Math.max(bw - 1, 1)}" height="${y}" fill="${c}"/>`; });
+    for (const t of [0, .5, 1].concat(mark ? [mark] : [])) o += `<text x="${p.l + t * (W - p.l - p.r)}" y="${h - 6}" text-anchor="middle">${t}</text>`;
+    if (mark) o += `<line x1="${p.l + mark * (W - p.l - p.r)}" x2="${p.l + mark * (W - p.l - p.r)}" y1="${p.t}" y2="${h - p.b}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+    o += `<text x="${p.l}" y="16" style="fill:${c}">${title}</text>`;
+    svg.innerHTML = o; } }
 drawHist();
 
 // film: landscape or portrait, German or English
