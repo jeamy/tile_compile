@@ -1,15 +1,53 @@
-# PI – AI-Assisted Configuration Recommendations
+# AI & MCP
 
-The PI (Parameter Intelligence) module uses an AI sidecar to analyse scan results and generate validated parameter recommendations directly in Parameter Studio.
+tile_compile has a built-in AI layer in the backend and an MCP server. No additional program is
+started any more (the former Node sidecar `agent_service` is gone), and Node.js is no longer
+needed to run the application. Without AI the program works as before.
 
-## How it works
+The full instructions are in the
+[user guide, section 9 "AI & MCP"](../gui3_user_guide_en.md#9-ai-mcp). This page summarises what
+exists.
 
-1. **Scan metrics** — Frame quality metrics (FWHM, noise, background, roundness, star count) from `scan-metrics` are passed to the AI as measured facts.
-2. **Schema constraints** — The AI receives all relevant configuration parameters with descriptions and the complete schema constraints (`min`, `max`, `enum`).
-3. **Session context** — Session geometry (mount type, field rotation estimate, session duration) is forwarded alongside scan metrics.
-4. **Validated output** — The AI produces data-driven configuration recommendations. Per-update validation ensures only valid recommendations are applied.
+## What exists
 
-## Documentation
+- **Page Tools → AI & MCP:** permissions (**off**, **read**, **write**; default read), offerings
+  (Anthropic or OpenAI-compatible, including a local model server), a key per offering, model
+  choice, monthly budget, the month's usage and the card **PI storage location**.
+- **Chat window:** the **AI** button in the header or Alt+K. It stays open when you change pages.
+- **Pointing tool:** the **Point** button or Alt+Z, then a click on a parameter, a run, a phase,
+  a log line, an artifact or a scan value. The question refers to exactly that place.
+- **Cards:** in write mode the AI proposes changes (config, starting, resuming or stopping a run,
+  export in the Live Editor). Each one appears as a card that you confirm with **Apply** or close
+  with **Dismiss**.
+- **MCP server:** `http://127.0.0.1:8080/mcp` for your own AI client on the same computer, plus
+  the stdio bridge `tile_compile_mcp`. An MCP client gets the same tools as the chat window.
+- **Live Image Editor:** free text goes to the AI when it may write and a model is usable;
+  otherwise the built-in text parser interprets it. See
+  [Live Image Editor](live_image_editor_en.md#ai-use).
 
-- Full documentation: [PI AI Recommendations](../PI/pi_ai_recommendations_en.md)
-- German version: [PI KI-Empfehlungen](../PI/pi_ki_empfehlungen_de.md)
+## Keys
+
+A key is set per offering on the page **AI & MCP** (**Set key**) and is then stored in a file of
+your user account (`ki_keys.json` in tile_compile's configuration directory, on Linux
+`$XDG_CONFIG_HOME/tile_compile`). Alternatively it comes from the environment:
+`ANTHROPIC_API_KEY` for an Anthropic offering, `TILE_COMPILE_KI_<NAME>_KEY` for any offering
+(`<NAME>` is the offering's identifier in capitals). An environment variable that is set takes
+precedence over the stored key. The page only shows whether a key is present, never the key.
+
+Requests to a provider cost money and send the content the question refers to (log lines, config,
+downscaled images) to that provider.
+
+## What no longer exists
+
+- Removed: the "AI Recommendations" view on the Parameter page and the AI analysis after a run in the Run Monitor. Instead you ask in the chat window; an MCP client can use the server's prompts `config_fuer_scan` and `lauf_analysieren` for this.
+- Removed without replacement: Jev (pages, settings, advice after a run).
+- Removed: the run chat and the assistant dock. Instead there is the chat window with a run as its reference.
+- Removed: the "AI & API" card. Instead there is the page **AI & MCP**.
+- Removed without replacement: the interface for managing memories and for the audit list. The routes `/api/pi/memories*` and `/api/pi/audit` still exist.
+
+## Further reading
+
+- [KI & MCP contract](../api/ki_mcp_contract_de.md) (German): tools, routes, storage locations,
+  limits
+- [PI Workflow in GUI3](../PI/pi_workflow_gui3_en.md)
+- [Docker](../reference/docker.md#ki-and-mcp-in-the-container): AI and MCP in the container

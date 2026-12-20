@@ -1,9 +1,11 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PrimeIntellect prime-agent — Bewertung für tile_compile
 
 > **Status:** Bewertungsdokument, keine Implementierung geplant
 > **Datum:** 2026-09-05
 > **Betrifft:** `agent_service/` (bestehender `pi-coding-agent`-Sidecar), `web_backend_cpp/src/services/pi/*` (bestehender Memory-Store/Local-Learning-Stack)
-> **Verwandte Docs:** [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md), [`scan_ai_parameterstudio.md`](scan_ai_parameterstudio.md), [`pi_ki_empfehlungen_de.md`](pi_ki_empfehlungen_de.md), [`pi_context_protocol_compression_plan_de.md`](pi_context_protocol_compression_plan_de.md)
+> **Verwandte Docs:** [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md), [`scan_ai_parameterstudio.md`](scan_ai_parameterstudio.md), [`pi_ki_empfehlungen_de.md`](pi_ki_empfehlungen_de.md), [`pi_context_protocol_compression_plan_de.md`](pi_context_protocol_compression_plan_de.md)
 
 ---
 
@@ -34,7 +36,7 @@ Frage: Kann [PrimeIntellect-ai/prime-agent](https://github.com/PrimeIntellect-ai
 
 ## 2. Abgleich mit dem, was tile_compile für „Memories" bereits hat
 
-tile_compile hat mit [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md) bereits ein **vollständig implementiertes** (Schritte 1–6), produktionsnahes Memory-/Lernsystem für genau den Anwendungsfall „aus vergangenen Empfehlungen lernen":
+tile_compile hat mit [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md) bereits ein **vollständig implementiertes** (Schritte 1–6), produktionsnahes Memory-/Lernsystem für genau den Anwendungsfall „aus vergangenen Empfehlungen lernen":
 
 - `pi_memory_store`: `candidate → accepted/rejected`, jetzt mit automatischer Promotion via `evaluate_auto_promotion()` (N ≥ 3 positive Outcomes), Shadow-Mode-Log, Export/Dedupe.
 - `pi_outcome_recorder`: verknüpft angewendete Config-Diffs über Revisions-Abstammung mit gemessener Run-Qualität (`pi_run_quality.json`), robust gegen Run-Löschung, mit `on_complete`-Hook statt reinem Polling.
@@ -51,13 +53,13 @@ Das ist strukturell **stärker** als `prime-agent`s „Continual Harness"-Memori
 | Kosten pro Inferenz | lokal, <5 ms, kein externer Call | LLM-Call pro Refine-Zyklus |
 | Reproduzierbarkeit/Offline-Fähigkeit | ja (Kill-Switch, deterministischer Fallback) | nein — braucht laufenden Agenten mit Modellzugriff |
 
-**Konsequenz:** Für den vom Nutzer angesprochenen Zweck „Erfahrungen/Memories nutzen" gibt es in tile_compile bereits eine speziell dafür gebaute, verifizierte, günstigere Lösung. Eine zweite, Freitext-basierte Memory-Schicht aus `prime-agent` daneben zu betreiben würde das in [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md) Abschnitt 4.3 explizit festgehaltene Prinzip verletzen: *„ein Ort pro Artefakttyp, keine Schatten-Kopien"*. Das wäre Redundanz, kein Zugewinn.
+**Konsequenz:** Für den vom Nutzer angesprochenen Zweck „Erfahrungen/Memories nutzen" gibt es in tile_compile bereits eine speziell dafür gebaute, verifizierte, günstigere Lösung. Eine zweite, Freitext-basierte Memory-Schicht aus `prime-agent` daneben zu betreiben würde das in [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md) Abschnitt 4.3 explizit festgehaltene Prinzip verletzen: *„ein Ort pro Artefakttyp, keine Schatten-Kopien"*. Das wäre Redundanz, kein Zugewinn.
 
 ## 3. Wo `prime-agent` trotzdem eine Nische hätte — und wer sie schon besetzt
 
 Der einzige Bereich, in dem `prime-agent`s Stärken (lange, autonome, mehrstufige Untersuchungen über Sub-Agents, persistente REPL, Refine über eine ganze Trajektorie) etwas leisten würden, das die bestehende PI-Infrastruktur nicht abdeckt, ist:
 
-> Offene, mehrstufige **Entwickler-seitige Investigation** über angesammelte Run-/Log-/Memory-Daten hinweg — z. B. das in [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md) Abschnitt 9, Punkt 6 offene Altsystem (`evaluate_memory_outcome_payload`, nie verdrahtete `/evaluate-run`-Routen, `stats.json`, das nie geschrieben wird) systematisch aufzuräumen, oder wiederkehrende AutoBGE-Guard-Fehlklassifikationen über viele echte Runs zu untersuchen.
+> Offene, mehrstufige **Entwickler-seitige Investigation** über angesammelte Run-/Log-/Memory-Daten hinweg — z. B. das in [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md) Abschnitt 9, Punkt 6 offene Altsystem (`evaluate_memory_outcome_payload`, nie verdrahtete `/evaluate-run`-Routen, `stats.json`, das nie geschrieben wird) systematisch aufzuräumen, oder wiederkehrende AutoBGE-Guard-Fehlklassifikationen über viele echte Runs zu untersuchen.
 
 Das hat mit dem eigentlichen Thema dieses Dokuments — Erfahrungen/Memories zur Laufzeit nutzen — nichts zu tun; es ist eine reine Entwickler-Werkzeugfrage, unabhängig vom PI-Memory-System. Es gibt hierfür in tile_compile keine belegte, bereits etablierte Praxis, die diese Rolle besetzt — die README-Attribution nennt lediglich KI-Coding-Assistenten, die beim Bau des Repos geholfen haben (ein einmaliger Entwicklungsvorgang), keine laufende Analyse-/Lernpraxis über Runs oder Logs. Aus dieser Zeile lässt sich also nicht ableiten, dass die Nische von `prime-agent` bereits besetzt wäre.
 

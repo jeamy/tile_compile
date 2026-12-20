@@ -17,8 +17,8 @@ Tile-Compile is a scientific-grade image stacking pipeline designed for astropho
 - **Photometric Color Calibration (PCC)** — Accurate color using reference stars
 - **HyperMetric Stretch (HMS)** — VeraLux-based post-PCC stretch
 - **Modern GUI3** — Browser-based interface with full workflow support
-- **AI-Assisted Configuration** — The Parameter Intelligence (PI) module and the Jev decision layer give data-driven recommendations. A global run assistant, a post-run advisor and a recorded decision trace support them.
-- **Live Image Editor** — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and optional AI proposals
+- **Built-in AI and MCP server** — A chat window and a pointing tool answer questions about parameters, runs, logs and scan values; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See [AI & MCP](guides/pi_ai.md).
+- **Live Image Editor** — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and a chat for free-text commands
 
 Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works with any FITS input.
 
@@ -86,7 +86,7 @@ The online help is intentionally split into four levels:
 - [Workflow & Pipeline Phases](guides/workflow.md)
 - [CFA Forward Drizzle + Multiband](guides/cfa_forward_drizzle_pipeline_en.md)
 - [Raw Stack GUI](raw_stack_gui_en.md) — not optimized, retained for legacy reasons
-- [PI – AI-Assisted Recommendations](guides/pi_ai.md)
+- [AI & MCP (EN)](guides/pi_ai.md) / [KI & MCP (DE)](guides/pi_ai_de.md)
 - [PI Workflow in GUI3 (EN)](PI/pi_workflow_gui3_en.md) / [DE](PI/pi_workflow_gui3.md)
 - [Live Image Editor (EN)](guides/live_image_editor_en.md)
 - [Live Image Editor (DE)](guides/live_image_editor_de.md)

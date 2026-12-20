@@ -1,15 +1,55 @@
-# PI – KI-gestützte Konfigurationsempfehlungen
+# KI & MCP
 
-Das PI-Modul (Parameter Intelligence) verwendet einen AI-Sidecar, um Scan-Ergebnisse zu analysieren und validierte Parameterempfehlungen direkt im Parameter Studio zu erzeugen.
+tile_compile hat eine eingebaute KI-Schicht im Backend und einen MCP-Server. Ein zusätzliches
+Programm (der frühere Node-Sidecar `agent_service`) wird nicht mehr gestartet, und Node.js wird
+zum Betrieb nicht mehr gebraucht. Ohne KI arbeitet das Programm unverändert.
 
-## Funktionsweise
+Die vollständige Anleitung steht im
+[Benutzerhandbuch, Abschnitt 9 „KI & MCP“](../gui3_user_guide_de.md#9-ki-mcp). Diese Seite fasst
+zusammen, was es gibt.
 
-1. **Scan-Metriken** — Frame-Qualitätsmetriken (FWHM, Noise, Hintergrund, Rundheit, Sternanzahl) aus `scan-metrics` werden der KI als gemessene Fakten übergeben.
-2. **Schema-Constraints** — Die KI erhält alle relevanten Konfigurationsparameter mit Beschreibungen und den vollständigen Schema-Constraints (`min`, `max`, `enum`).
-3. **Session-Kontext** — Sitzungsgeometrie (Montierungstyp, Feldrotations-Schätzung, Session-Dauer) wird neben den Scan-Metriken weitergegeben.
-4. **Validierte Ausgabe** — Die KI erzeugt datengetriebene Konfigurationsempfehlungen. Per-Update-Validierung stellt sicher, dass nur gültige Empfehlungen angewendet werden.
+## Was es gibt
 
-## Dokumentation
+- **Seite Tools → KI & MCP:** Rechte (**aus**, **lesen**, **schreiben**; Vorgabe lesen), Angebote
+  (Anthropic oder OpenAI-kompatibel, auch ein lokaler Modellserver), Key je Angebot, Modellwahl,
+  Monatsbudget, Verbrauch des Monats und die Karte **PI-Speicherort**.
+- **Chatfenster:** Knopf **KI** in der Kopfzeile oder Alt+K. Es bleibt beim Wechsel der Seiten
+  offen.
+- **Zeige-Werkzeug:** Knopf **Zeigen** oder Alt+Z, dann ein Klick auf einen Parameter, einen Lauf,
+  eine Phase, eine Logzeile, ein Artefakt oder einen Scan-Wert. Die Frage bezieht sich auf genau
+  diese Stelle.
+- **Karten:** Im Modus schreiben schlägt die KI Änderungen vor (Config, Lauf starten, fortsetzen
+  oder stoppen, Export im Live Editor). Jede erscheint als Karte, die du mit **Anwenden**
+  bestätigst oder mit **Verwerfen** schließt.
+- **MCP-Server:** `http://127.0.0.1:8080/mcp` für einen eigenen KI-Client auf demselben Rechner,
+  dazu die stdio-Brücke `tile_compile_mcp`. Ein MCP-Client bekommt dieselben Werkzeuge wie das
+  Chatfenster.
+- **Live Image Editor:** Freitext geht an die KI, wenn sie schreiben darf und ein Modell nutzbar
+  ist; sonst deutet ihn der eingebaute Textparser. Siehe
+  [Live Image Editor](live_image_editor_de.md#verwendung-der-ki).
 
-- Vollständige Dokumentation: [PI KI-Empfehlungen](../PI/pi_ki_empfehlungen_de.md)
-- Englische Version: [PI AI Recommendations](../PI/pi_ai_recommendations_en.md)
+## Keys
+
+Ein Key wird auf der Seite **KI & MCP** je Angebot gesetzt (**Key setzen**) und liegt dann in
+einer Datei deines Benutzerkontos (`ki_keys.json` im Konfigurationsverzeichnis von tile_compile,
+unter Linux `$XDG_CONFIG_HOME/tile_compile`). Alternativ kommt er aus der Umgebung:
+`ANTHROPIC_API_KEY` für ein Anthropic-Angebot, `TILE_COMPILE_KI_<NAME>_KEY` für jedes Angebot
+(`<NAME>` ist die Kennung des Angebots in Großbuchstaben). Eine gesetzte Umgebungsvariable hat
+Vorrang vor dem gespeicherten Key. Die Seite zeigt nur, ob ein Key vorhanden ist, nie den Key.
+
+Anfragen an einen Anbieter kosten Geld und schicken die Inhalte, auf die sich die Frage bezieht
+(Logzeilen, Config, verkleinerte Bilder), an diesen Anbieter.
+
+## Was es nicht mehr gibt
+
+- Entfernt: die Ansicht „AI Empfehlung“ auf der Parameter-Seite und die KI-Analyse nach dem Lauf im Run Monitor. Stattdessen fragt man im Chatfenster; ein MCP-Client kann dafür die Vorlagen `config_fuer_scan` und `lauf_analysieren` des Servers nutzen.
+- Entfernt ohne Ersatz: Jev (Seiten, Einstellungen, Hinweise nach dem Lauf).
+- Entfernt: der Run-Chat und das Assistenten-Dock. Stattdessen gibt es das Chatfenster mit einem Lauf als Bezug.
+- Entfernt: die Karte „AI & API“. Stattdessen gibt es die Seite **KI & MCP**.
+- Entfernt ohne Ersatz: die Oberfläche für die Verwaltung der Memories und für die Audit-Liste. Die Routen `/api/pi/memories*` und `/api/pi/audit` bestehen weiter.
+
+## Weiter
+
+- [Vertrag KI & MCP](../api/ki_mcp_contract_de.md): Werkzeuge, Routen, Speicherorte, Grenzen
+- [PI Workflow in GUI3](../PI/pi_workflow_gui3.md)
+- [Docker](../reference/docker.md#ki-and-mcp-in-the-container): KI und MCP im Container

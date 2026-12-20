@@ -263,4 +263,4 @@ Secrets are never written to config, revisions, JobStore, logs, or UI state.
 ---
 
 **Full plan:** [`scan_ai_implementation_plan_en.md`](./scan_ai_implementation_plan_en.md)  
-**Specification:** [`scan_ai_parameter_studio_en.md`](../scan_ai_parameter_studio_en.md)
+**Specification:** [`scan_ai_parameter_studio_en.md`](scan_ai_parameter_studio_en.md)

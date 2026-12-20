@@ -1,5 +1,7 @@
 # Nachgelagerte Kandidaten: Vorschlag für die Bestätigung (Entwurf, 2026-09-26)
 
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe dieser Vorschlag entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Der Vorschlag ist nicht umgesetzt; `release_policy_v3_draft.json` wird weiter von keinem Code geladen.
+
 Status: **Vorschlag, nicht festgelegt.** Es wurde kein Lauf gestartet. Die Grenzen unten sind eine Wertentscheidung und werden erst mit deiner Zustimmung
 in `release_policy_v3.json` festgelegt (der Entwurf `release_policy_v3_draft.json` wird von keinem Code geladen).
 

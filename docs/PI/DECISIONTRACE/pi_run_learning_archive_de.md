@@ -1,5 +1,7 @@
 # Dauerhafte Run-Lerndaten in SQLite
 
+> **Hinweis (2026-12-20):** Die PI-Datenbank ist jetzt Schema v10; eine ältere Datei wird beim Start gelöscht, nicht umgebaut ([Vertrag KI & MCP](../../api/ki_mcp_contract_de.md), Abschnitte 10.4 und 10.5). Jev, Decision Records und das Assistenten-Dock sind entfernt; Sätze, die sie nennen, beschreiben den alten Stand. Die Tabellen des Lern-Archivs und seine Routen bestehen weiter.
+
 ## Verbindliche Trennung
 
 Nutzerentscheidung: Run-Dateien koennen geloescht werden, ohne valide Lerndaten zu verlieren.
@@ -144,7 +146,7 @@ alte Dateiaction-Buttons entfernt und die erhaltenen Lerndaten angeboten. Button
 Ansichten responsiv; alle neuen Labels sind in DE und EN vorhanden.
 
 **Dock-Anbindung:** Die Archivkarte bietet jetzt **Im Assistenten oeffnen**, ohne einen Processing-Run zu
-starten oder als aktuellen Run zu setzen. Der [erste Run-Dock-Adapter](pi_assistant_dock_implementation_de.md)
+starten oder als aktuellen Run zu setzen. Der [erste Run-Dock-Adapter](../attic/DECISIONTRACE/pi_assistant_dock_implementation_de.md)
 liest zentrale UID-Historien auch ohne Run-Dateien. Analyse-/Bild-Facets, dauerhaftes Jev-/Decision-Merging
 bleiben offen. Die Vergessen-Aktion ist backendseitig vorhanden, aber im Archiv und Dock noch nicht bedienbar.
 

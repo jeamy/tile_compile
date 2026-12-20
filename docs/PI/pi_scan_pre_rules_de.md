@@ -1,10 +1,12 @@
 # PI Pre-Rules — Evidenz, Zulässigkeit und Config-Kandidaten
 
+> **Hinweis (2026-12-20):** Jev ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13); die unten verlinkten Jev-Dokumente liegen in `attic/`. Die lokalen Regelmodule `pi_pre_rules`, `pi_post_run`, `pi_decision_policy` und `pi_scan_manifest` werden weiter gebaut, aber derzeit nur von Tests aufgerufen (Stand M5 im [Plan](mcp_umstellung_plan_2026-12-19_de.md)).
+
 > **Stand:** 2026-09-20, korrigierter Regelkatalog.
 > **Status:** Planung; Regeln und neue Verträge sind nicht implementiert.
 > **Zweck:** Input-Statistiken für sichere, prüfbare Pre-Run-Vorschläge nutzen.
 
-Verbindliches Zielbild: [Jev Decisions](pi_jev_decisions_plan_de.md). Umsetzung: [Implementierungsplan](pi_jev_implementierungsplan_de.md).
+Verbindliches Zielbild: [Jev Decisions](attic/pi_jev_decisions_plan_de.md). Umsetzung: [Implementierungsplan](attic/pi_jev_implementierungsplan_de.md).
 
 ## 1. Grundprinzip
 
@@ -130,7 +132,7 @@ Kein pauschales Ranking „poly immer besser als RBF“. Differenzen zwischen YA
 
 ## 5. Konkreter erster Kandidat und Erweiterungsverfahren
 
-Die erste vollständige Integration wurde absichtlich mit einem Kandidaten begonnen und erzeugt echte Config-Vorschläge. Das Endziel ist die Abdeckung aller sinnvollen Parametergruppen (siehe [Kandidaten-Inventar](pi_jev_kandidaten_inventar_de.md) und Nutzerentscheidungen in [pi_jev_decisions_plan_de.md](pi_jev_decisions_plan_de.md) Abschnitt 1.1):
+Die erste vollständige Integration wurde absichtlich mit einem Kandidaten begonnen und erzeugt echte Config-Vorschläge. Das Endziel ist die Abdeckung aller sinnvollen Parametergruppen (siehe [Kandidaten-Inventar](attic/pi_jev_kandidaten_inventar_de.md) und Nutzerentscheidungen in [pi_jev_decisions_plan_de.md](attic/pi_jev_decisions_plan_de.md) Abschnitt 1.1):
 
 | ID | Voraussetzungen | Atomarer Patch | Status |
 |---|---|---|---|
@@ -175,4 +177,4 @@ Pro Kandidat wird die gesamte gemergte Config geprüft. Konflikte mit Locks oder
 
 Pflichtfälle: fehlende/ungültige Metriken, Nullnenner, gemischte Aufnahmegruppen, Roundness 0.5/1/2, unbekannte Montierung, keine Ditherdaten, geringe Scan-Sternzahl bei unbekannter Stack-Sternzahl, Nutzer-Locks, veraltete Config, geschützte Gates und atomare Ablehnung.
 
-Die vollständige Test- und Lieferreihenfolge steht im [Implementierungsplan](pi_jev_implementierungsplan_de.md). Keine Regel dieses Dokuments gilt allein durch ihre Aufnahme als empirisch validiert.
+Die vollständige Test- und Lieferreihenfolge steht im [Implementierungsplan](attic/pi_jev_implementierungsplan_de.md). Keine Regel dieses Dokuments gilt allein durch ihre Aufnahme als empirisch validiert.

@@ -1,5 +1,7 @@
 # PI Live Image Chat — Plan
 
+> **Hinweis (2026-12-20):** Der Sidecar `agent_service` (Port 3001) und der Run-Chat sind entfernt. Freitext des Live Editors geht an die eingebaute KI (`/ws/ki`, Werkzeug `tc_live_editor`), wenn sie schreiben darf und ein Modell nutzbar ist, sonst an den Textparser der Route ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 4.5). Sitzung, Operationen und die strukturierten Routen unten gelten weiter; die Abschnitte zum Sidecar beschreiben den alten Stand.
+
 **Status:** Implemented (Phase 1-2)
 **Datum:** 2026-07-22
 **Modul:** `web_backend_cpp`, `web_frontend_v3`, `agent_service`

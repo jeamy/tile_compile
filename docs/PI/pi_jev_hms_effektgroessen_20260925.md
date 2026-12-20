@@ -1,5 +1,7 @@
 # Stretch-Einstellungen: Effektgrößen an IC4605 und die Frage "warum ist der Hintergrund so gleichförmig?"
 
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter.
+
 Stand: 2026-09-25. Messung an einer Kopie des Kontrolllaufs `jev_m5_ic4605_off_20260925` (nur der Schritt `HYPERMETRIC_STRETCH`
 wurde wiederholt, je etwa 5 s; das Original im Archiv ist unberührt). Der Basislauf reproduziert `stacked_rgb_hms.fits` bit-identisch.
 

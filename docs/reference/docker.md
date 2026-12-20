@@ -46,10 +46,14 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 | `--image-tag <tag>` | Docker image tag | `tile-compile-web-backend:ubuntu24.04` |
 | `--name <name>` | Container name | `tile-compile-web-backend` |
 | `--port <port>` | Host port → container 8080 | `8080` |
+| `--bind <address>` | Host address the port is published on; anything but `127.0.0.1` switches the built-in KI and `/mcp` off | `127.0.0.1` |
 | `--input-dir <path>` | Host input data mount | `./tmp/docker-input` |
 | `--runs-dir <path>` | Host runs output mount | `./tmp/docker-runs` |
 | `--no-build` | Skip `docker build` | (build by default) |
 | `--extra-root <path>` | Additional allowed root at `/data/extra` | — |
+| `--dry-run` | Print the `docker run` command and start nothing (`start_gui3_docker.sh` only) | — |
+
+The options `--env-file` and `--no-agent` of earlier versions no longer exist: the scripts read the `.env` in the project root, and there is no separate agent process to switch off.
 
 ## `.env` file
 
@@ -93,7 +97,55 @@ docker compose --env-file .env -f docker/ubuntu24.04/docker-compose.yml down
 ```
 
 `--env-file .env` enables variable interpolation (`INPUT_DIR`, `RUNS_DIR`, `HOST_PORT`) from the root `.env`.
-The `env_file` directive in the compose file additionally injects API keys into the container.
+The `env_file` directive in the compose file additionally hands the variables of `.env` to the backend in the container.
+Unlike the start scripts, compose does not generate an MCP token: KI and `/mcp` are enabled only when `TILE_COMPILE_MCP_TOKEN` is set in `.env`.
+
+## KI and MCP in the container
+
+The KI layer and the MCP server run inside the backend. In a container they are enabled only when all of
+the following hold (contract `docs/api/ki_mcp_contract_de.md`, section 8); otherwise `/mcp`, `/api/ki/*`
+and `/ws/ki` answer 404:
+
+- **Port published on `127.0.0.1`.** This is the default of the start scripts and of the compose file
+  (`TILE_COMPILE_DOCKER_BIND`). With `--bind 0.0.0.0` the GUI is reachable from the LAN and KI and MCP
+  are off. The backend has no login.
+- **Token.** `/mcp` accepts a request only with `Authorization: Bearer <token>`. The token is
+  `TILE_COMPILE_MCP_TOKEN`. If the variable is not set, the start scripts generate one once and store it
+  in `.tile_compile_mcp_token` in the project root (Linux/macOS: mode 600). The token is handed to the
+  container by name, so it does not appear in the process list.
+- **Container mode.** The start scripts and the compose file set `TILE_COMPILE_KI_CONTAINER=1` and
+  `TILE_COMPILE_PUBLIC_PORT` (the host port, used to check `Host` and `Origin`).
+
+**Volume.** Settings, stored keys, conversations and the usage log of the KI are kept on the host in
+`./tmp/docker-ki` (`KI_DIR`), mounted at `/data/ki`, so they survive `docker rm`. Inside the container
+`TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config` and `TILE_COMPILE_KI_DATA_DIR=/data/ki/data` point there.
+
+**Keys.** Enter a key on the page **AI & MCP** (it is stored in the volume), or set `ANTHROPIC_API_KEY` or
+`TILE_COMPILE_KI_<NAME>_KEY` in `.env` or in the environment. `start_gui3_docker.sh` passes every such
+variable that is set; `start_gui3_docker.bat` and the compose file pass `ANTHROPIC_API_KEY` (for further
+offerings add a line to `docker-compose.yml`).
+
+**Connecting an MCP client on the host.** Over HTTP, with the token in the header:
+
+```bash
+export TILE_COMPILE_MCP_TOKEN="$(cat .tile_compile_mcp_token)"
+claude mcp add --transport http tile-compile http://127.0.0.1:8080/mcp \
+  --header "Authorization: Bearer $TILE_COMPILE_MCP_TOKEN"
+```
+
+For clients that can only start a local program (stdio), the bridge `tile_compile_mcp` runs on the host,
+not in the container. It comes with the release package and with a source build
+(`web_backend_cpp/build/tile_compile_mcp`); the Docker image does not provide it for the host. It reads
+the token from `TILE_COMPILE_MCP_TOKEN` and connects to loopback only:
+
+```bash
+TILE_COMPILE_MCP_TOKEN="$(cat .tile_compile_mcp_token)" /path/to/tile_compile_mcp --port 8080
+```
+
+**Local models.** A model server on the host (Ollama, LM Studio) is reachable from the container as
+`host.docker.internal`; the start scripts and the compose file add this host name. Set up an
+OpenAI-compatible offering with an address such as `http://host.docker.internal:11434/v1`. A key is sent
+over `http://` only to loopback addresses, so such an offering must work without a key.
 
 ## GUI paths inside the container
 

@@ -1,5 +1,7 @@
 # PI-Aufbewahrung und Loeschung — beschlossene Policy
 
+> **Hinweis (2026-12-20):** Jev-Daten, Decision Records, Assistant- und Run-Chat-Konversationen und die Traffic-Logs des Sidecars gibt es nicht mehr ([Vertrag KI & MCP](../../api/ki_mcp_contract_de.md), Abschnitte 10.4, 10.5 und 13); die Zeilen und Routen dazu (`/api/pi/decision-records*`, `context_chat/`, `run_chat/`) beschreiben den alten Stand. Neu ist die Kategorie `ki_ereignisse` (Vertrag 10.1). Die Regeln für Memories, Run-Lernarchiv, Previews, Backups und Live-Editor-Sitzungen gelten weiter.
+
 **Status: Policy durch Nutzeranweisung freigegeben.** Sie gilt fuer ab Freigabe neu erzeugte PI-Daten; verworfene Altbestaende werden nicht importiert. Diese Freigabe ist eine Produktentscheidung, keine Behauptung, dass die Bereinigung bereits implementiert sei. Außer dem Schreibpunkt `config_apply` bleiben Decision-Schreibpunkte gesperrt, bis die unten genannten technischen Gates erfuellt und getestet sind.
 
 **Bereits implementiert:** Reine Run-Dateiloeschung behaelt zentrale Lerndaten. Config, Herkunft, Statistik und optionales PNG liegen im [Run-Lernarchiv](pi_run_learning_archive_de.md). FITS werden nicht in die Datenbank kopiert; Originale bleiben auf der Platte. Dateiloeschung ist weder Lern-Ausschluss noch Vergessen.
@@ -65,4 +67,4 @@ Noch offene Gates:
 
 Die Config-Datei und SQLite sind zwei verschiedene Persistenzsysteme. Die aktuelle Preview-Anbindung verhindert normale Doppelklicks und erkennt Wiederholungen nach erfolgreichem Speichern des Apply-Ergebnisses. Der Apply-Intent ist umgesetzt: Vor dem Schreiben wird der Config-Hash im Preview-JSON festgehalten (`apply_intent`, Spaltenzustand bleibt `pending`, `GET` meldet `applying`), nach dem Schreiben Hash und Pfad der gespeicherten Config. Ein erneuter Apply derselben Preview gleicht die Datei ab: unverändert = Preview wieder `pending`; gespeichert = Abschluss wird einmalig nachgeholt (`recovered`); alles andere = `PREVIEW_RECOVERY_REQUIRED` (409, fail-closed). Ein Absturz genau zwischen Speichern und Ergänzen des gespeicherten Hashes landet in diesem Fail-closed-Fall. Ein Legacy-Apply ohne Preview hat keinen Intent.
 
-Verwandt: [Decision-Trace-Plan](pi_decision_trace_plan_de.md), [Umsetzungsstand](pi_decision_trace_und_unified_assistant_plan_de.md).
+Verwandt: [Decision-Trace-Plan](../attic/DECISIONTRACE/pi_decision_trace_plan_de.md), [Umsetzungsstand](../attic/DECISIONTRACE/pi_decision_trace_und_unified_assistant_plan_de.md).

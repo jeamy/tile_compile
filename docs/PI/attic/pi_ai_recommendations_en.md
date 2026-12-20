@@ -1,3 +1,5 @@
+> Superseded by [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. The integration described here was removed.
+
 # PI – AI-Assisted Configuration Recommendations
 
 > 🇩🇪 [Deutsche Version](pi_ki_empfehlungen_de.md)
@@ -212,7 +214,7 @@ Saved to `.ai_analyses/<Target>_<Date>.json`.
 ## Related Documents
 
 - [PI Parameter Studio](scan_ai_parameterstudio.md)
-- [Configuration Reference](../configuration_reference_en.md)
-- [CFA Forward Drizzle + Multiband](../guides/cfa_forward_drizzle_pipeline_en.md)
-- [AQMH Methodology (historical)](../AQMH/aqmh_methodik_en_v0.2.1.md)
+- [Configuration Reference](../../configuration_reference_en.md)
+- [CFA Forward Drizzle + Multiband](../../guides/cfa_forward_drizzle_pipeline_en.md)
+- [AQMH Methodology (historical)](../../AQMH/aqmh_methodik_en_v0.2.1.md)
 - 🇩🇪 [Deutsche Version](pi_ki_empfehlungen_de.md)

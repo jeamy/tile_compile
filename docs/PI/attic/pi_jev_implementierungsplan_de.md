@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Jev — Detaillierter Implementierungsplan
 
 > **Stand:** 2026-10-25.
@@ -5,7 +7,7 @@
 > **Verbindliche Reihenfolge:** Pre-Run-Beratung zuerst, Post-Run-Beratung danach.
 > **Lieferumfang:** Vorschläge; kein automatischer Run/Resume und kein zweiter Bildeditor.
 
-Grundlagen: [Zielbild](pi_jev_decisions_plan_de.md), [korrigierter Regelkatalog](pi_scan_pre_rules_de.md), [lokaler Lernplan](pi_local_learning_plan_de.md), [M0-Feld-Inventar](pi_jev_m0_field_inventory_de.md), [M0-Provider-Protokoll](pi_jev_m0_provider_protocol_de.md), [M0-HARD-RULE-Review](pi_jev_m0_hard_rule_review_de.md).
+Grundlagen: [Zielbild](pi_jev_decisions_plan_de.md), [korrigierter Regelkatalog](../pi_scan_pre_rules_de.md), [lokaler Lernplan](../pi_local_learning_plan_de.md), [M0-Feld-Inventar](pi_jev_m0_field_inventory_de.md), [M0-Provider-Protokoll](pi_jev_m0_provider_protocol_de.md), [M0-HARD-RULE-Review](pi_jev_m0_hard_rule_review_de.md).
 
 ## 1. Abgrenzung und Abhängigkeiten
 
@@ -347,7 +349,7 @@ Ein erster Kandidat kann häufig `keep_current` liefern. Das rechtfertigt keine 
 - [x] Messwerkzeug für gematchte Sterne (`matched_pair_metrics.py`) und Screening-Werkzeuge (`web_backend_cpp/scripts/jev_screening/`, mit README und 20 Tests).
 - [x] `enable_adaptive_weights` im Katalog verworfen (`applicability: rejected`); Policy und Lader unterstützen den Status; Begründung in `pi_jev_m5_evaluation_de.md`.
 - [x] `release_policy_v2.json` vorab festgelegt (Paarungsregeln, Futility, Endpunkte für `set_pixfrac` und `set_clip_sigmas`).
-- [x] Bestätigung von `set_pixfrac` und `set_clip_sigmas` auf M104, M31, M42, IC5070 und M66: Endpunkte und Sicherheitsgrenzen der Policy v2 gelten ([Bestätigung](pi_jev_bestaetigung_pixfrac_clip_20260926_de.md)). Aufnahme als Katalogkandidaten (`experimental_only`, `requires_review`): `set_pixfrac` (Raster mit dem einzigen getesteten Level 1,0; nur ab Kontrollstufe 0,8) und `set_clip_sigmas` (atomares Paar 5/5; nur ab 4/4). Neue Vorbedingung `config_equals:<pfad>=<json>` (fail-closed, getestet). Konsequenz: Configs mit Clipping 2/4 (M42/IC5070/M66-Produktionsprofil) bekommen `set_clip_sigmas` nicht angeboten, weil dieser Kontrast nicht vorab registriert war. Die 2/4-Stufe kostete auf IC4605 und M104 etwa 48 % mehr Rauschen; das ist eine Frage des Pipeline-Defaults, nicht der Jev-Empfehlung.
+- [x] Bestätigung von `set_pixfrac` und `set_clip_sigmas` auf M104, M31, M42, IC5070 und M66: Endpunkte und Sicherheitsgrenzen der Policy v2 gelten ([Bestätigung](../pi_jev_bestaetigung_pixfrac_clip_20260926_de.md)). Aufnahme als Katalogkandidaten (`experimental_only`, `requires_review`): `set_pixfrac` (Raster mit dem einzigen getesteten Level 1,0; nur ab Kontrollstufe 0,8) und `set_clip_sigmas` (atomares Paar 5/5; nur ab 4/4). Neue Vorbedingung `config_equals:<pfad>=<json>` (fail-closed, getestet). Konsequenz: Configs mit Clipping 2/4 (M42/IC5070/M66-Produktionsprofil) bekommen `set_clip_sigmas` nicht angeboten, weil dieser Kontrast nicht vorab registriert war. Die 2/4-Stufe kostete auf IC4605 und M104 etwa 48 % mehr Rauschen; das ist eine Frage des Pipeline-Defaults, nicht der Jev-Empfehlung.
 - [x] Mehrfachfragen je Anfrage (2026-09-26, ersetzt die frühere Entscheidung "bewusst nicht gebaut"): Der Provider-Vertrag bleibt eine `choice` je Frage; die Anfrage stellt jetzt EINE Frage je Kandidatengruppe mit anwendbarer Änderung (`groups_for`, `run(..., group)`), jede als eigenes Proposal mit eigener Provider-Anfrage im Jev-Protokoll. Die Jev-Seite zeigt Empfehlungen als auswählbare Karten und wendet "Ausgewählte" oder "Alle" gemeinsam auf den Entwurf an (`POST /api/scan/decisions/apply-batch`, `apply_many`): alles oder nichts, jedes Proposal wird gegen den unveränderten Entwurf auf Veraltung geprüft, keine zwei Proposals dürfen denselben Pfad ändern, jedes wird gegen den laufenden Merge neu validiert. Beim Speichern wird die gespeicherte Config-Revision auf alle Mitglieder des Batches verknüpft; Runstart und Outcome prüfen und protokollieren jedes Batchmitglied. Gruppen werden nacheinander befragt (eine Anfrage je Gruppe, Kosten und Protokolleinträge wachsen mit der Gruppenzahl).
 
 ## 10. M6 — Post-Run-Beratung und PI-Übergabe

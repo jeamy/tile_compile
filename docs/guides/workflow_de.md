@@ -79,9 +79,8 @@ Jedes Bundle enthält:
 
 - GUI3-Frontend (`web_frontend_v3/`)
 - Crow-Backend (`web_backend_cpp/`)
-- Native C++-Tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend`)
+- Native C++-Tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend` und die MCP-stdio-Brücke `tile_compile_mcp`)
 - Launcher für Linux, macOS und Windows
-- Optionaler PI-AI-Sidecar (`agent_service/`, benötigt Node.js >= 22.19)
 
 Zur Laufzeit verwendet GUI3 das lokale Crow/C++-Backend als Prozess-Adapter für den C++-Runner/CLI.
 
@@ -113,7 +112,7 @@ Der Launcher kopiert die gebündelten Dateien in ein benutzerspezifisches Instal
 
 - Beim ersten Start kopiert der Launcher alle Anwendungsdateien nach `~/tilecompile/` (Linux/macOS) oder `%USERPROFILE%\tilecompile\` (Windows).
 - Nach dem ersten erfolgreichen Start kann das heruntergeladene Paketarchiv und der entpackte Ordner sicher gelöscht werden — alle Daten wurden ins Benutzerverzeichnis kopiert.
-- Bei Updates werden nur die Anwendungsdateien (`web_frontend_v3/`, `web_backend_cpp/`, `tile_compile_cpp/`, `agent_service/`) ersetzt. Benutzerdaten (Konfigurationen, Runs, ASTAP-Katalog, PCC-Datenbank) bleiben unangetastet.
+- Bei Updates werden nur die Anwendungsdateien (`web_frontend_v3/`, `web_backend_cpp/`, `tile_compile_cpp/`) ersetzt; ein Ordner `agent_service/` aus einem älteren Paket wird entfernt. Benutzerdaten (Konfigurationen, Runs, ASTAP-Katalog, PCC-Datenbank) bleiben unangetastet.
 
 macOS-Installationshinweis:
 
@@ -129,7 +128,7 @@ Hinweise:
 
 - macOS-Release-Bundles sind mit einem expliziten Deployment-Target gebaut und sollen ab macOS 15 laufen.
 - Linux-Bundles bündeln keine `glibc`, daher werden ältere Distributionen als die aktuelle Build-Basis nicht garantiert unterstützt.
-- Der optionale PI-AI-Sidecar (`agent_service/`) benötigt **Node.js >= 22.19**. Wenn Node.js nicht installiert oder zu alt ist, startet das Backend ohne AI-Sidecar und gibt eine Warnung aus. Siehe [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) für Details.
+- Node.js wird nicht gebraucht. Die KI-Schicht und der MCP-Server sind Teil des Backends; siehe [KI & MCP](pi_ai_de.md).
 
 ## Paper-Beispieldaten
 

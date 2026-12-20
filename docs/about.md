@@ -22,7 +22,7 @@ key is rejected fail-closed.
 - **PCC** — Photometric Color Calibration
 - **HyperMetric Stretch** — VeraLux stretch after PCC
 - **Raw Stack** — Standalone preprocessing pipeline (calibration → stacking → post-processing)
-- **AI-assisted configuration** — Parameter Intelligence (PI) module for data-driven recommendations
+- **Built-in AI and MCP server** — chat window, pointing tool and confirmed write actions; the same tools for your own AI client over MCP (optional)
 - **Reports** — HTML reports with charts, heatmaps, and diagnostics
 - **GPU acceleration** — CUDA for Forward Drizzle geometry/gather, CUDA + OpenCL for source-quality-map filters; CPU fallback preserved
 
@@ -31,7 +31,6 @@ key is rejected fail-closed.
 - **C++20** with Eigen, OpenCV (CUDA 13), cfitsio, nlohmann/json, YAML-cpp
 - **Crow** C++ backend for the web interface
 - **Vanilla JS** frontend (no build step required)
-- **Node.js** optional PI AI sidecar
 
 ## Downloads
 

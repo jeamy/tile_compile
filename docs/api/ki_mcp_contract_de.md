@@ -1,6 +1,6 @@
 # Vertrag: eingebaute KI-Schicht und MCP-Server
 
-Stand: 2026-12-20, umgesetzt bis Phase M3 des Plans
+Stand: 2026-12-20, umgesetzt bis Phase M5 des Plans
 [`docs/PI/mcp_umstellung_plan_2026-12-19_de.md`](../PI/mcp_umstellung_plan_2026-12-19_de.md).
 
 Dieser Vertrag legt fest, was die Phasen M1 bis M5 bauen: Namen, Felder,
@@ -1056,8 +1056,8 @@ Jev-Routen, `PRESET_NOT_FOUND` der KI-Routen) verschwinden mit M5.
 
 | Funktion heute | Danach |
 | --- | --- |
-| KI-Empfehlung nach dem Scan (`/api/scan/analysis*`, `pages/ai-empfehlung.js`) | entfällt als Seite. Ersatz: Chatfenster mit der Schnellfrage `config_fuer_scan`, Werkzeuge `tc_scan`, `tc_config_lesen`, `tc_parameter_erklaeren`, `tc_config_vorschlag` |
-| KI-Analyse nach dem Lauf (`/api/runs/<id>/completion-analysis`, `post-run-advice.js`) | entfällt als Seite. Ersatz: Schnellfrage `lauf_analysieren`, Werkzeuge `tc_lauf_status`, `tc_lauf_log`, `tc_lauf_report`, `tc_lauf_artefakte`, `tc_bild` |
+| KI-Empfehlung nach dem Scan (`/api/scan/analysis*`, `pages/ai-empfehlung.js`) | entfällt als Seite. Ersatz: Frage im Chatfenster (über MCP der Prompt `config_fuer_scan`), Werkzeuge `tc_scan`, `tc_config_lesen`, `tc_parameter_erklaeren`, `tc_config_vorschlag` |
+| KI-Analyse nach dem Lauf (`/api/runs/<id>/completion-analysis`, `post-run-advice.js`) | entfällt als Seite. Ersatz: Frage im Chatfenster (über MCP der Prompt `lauf_analysieren`), Werkzeuge `tc_lauf_status`, `tc_lauf_log`, `tc_lauf_report`, `tc_lauf_artefakte`, `tc_bild` |
 | Run-Chat, Modellteil (`/api/pi/run-chat`, `assistant/dock.js`) | Gesprächsschicht über `/ws/ki` mit Bezug `lauf:<run_uid>`; die Route entfällt |
 | Run-Chat, lokale Regelantworten | bleiben als lokale Antwort der Gesprächsschicht (`quelle: lokal`) |
 | Live-Editor-Freitext (`/api/pi/live-image-chat`) | `/ws/ki` mit `bereich: live_editor` und dem Werkzeug `tc_live_editor`, wenn die KI schreiben darf und ein Modell nutzbar ist; sonst der Textparser der Route. Die strukturierten Routen des Live Editors bleiben |

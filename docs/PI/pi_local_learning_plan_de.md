@@ -1,5 +1,7 @@
 # PI Local Learning — Design-Dokument
 
+> **Hinweis (2026-12-20):** Der Sidecar `agent_service`, die Scan-Analyse und die Seite der KI-Empfehlungen sind entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die lokalen Bausteine im Backend (Memory-Store, Outcome-Recorder, Live-Edit-Recorder, Parametermodell) bestehen weiter; Stellen, die den Sidecar, `ai_routes.cpp` oder eine angewendete KI-Empfehlung nennen, beschreiben den alten Stand.
+
 > **Status:** Schritt 1–6 implementiert (2026-08-27/28) — die gesamte in Abschnitt 7 geplante Kette ist jetzt einmal komplett durch: Outcome-Recorder (Scan + Live-Editor), Auto-Promotion-Shadow-Mode, lokales NN-Modell (Scan-Klassifikation + Live-Edit-Regression, Shadow-Mode) und ein Offline-Export-/Retraining-Skript mit Rollout-Schutz und Rollback. Jeder Schritt gegen dauerhafte Unit-Tests, eine echte M31-Instanz oder einen synthetischen End-to-End-Fixture-Lauf verifiziert; zwei echte Bugs dabei gefunden und behoben (nlohmann-`.value()`-Typfalle in Schritt 1c, Duplikat-Versionen bei unveränderten Daten in Schritt 6). Der Op-Intent-Klassifikator-Teil von Schritt 5 wurde bewusst nicht gebaut (Scope-Korrektur, Text-/NLP-Problem). Ein zuvor unbekanntes, unverdrahtetes Altsystem für Outcome/Promotion wurde entdeckt (Abschnitt 9, Punkt 6) und bewusst unberührt gelassen. Schritt 7 (lokale Modelle scharf schalten, LLM auf Rationale/Cold-Start reduzieren) ist der letzte verbleibende Schritt — und braucht zuerst echte Nutzungsdaten, nicht nur weiteren Code.
 > **Datum:** 2026-08-25
 > **Modul:** `web_backend_cpp` (`services/pi/*`), `agent_service`, `web_frontend_v3`
@@ -10,7 +12,7 @@
 > - `web_backend_cpp/src/services/pi/pi_live_image_session.cpp` / `pi_image_ops.cpp` (Live Editor)
 > - `agent_service/src/services/frameAnalysisService.ts` (Scan-Analyse → `action_plan`)
 > - `agent_service/src/services/liveImageChatService.ts` (Live Image Chat → Bild-Operationen)
-> - Verwandte Docs: [`pi_ki_empfehlungen_de.md`](pi_ki_empfehlungen_de.md), [`pi_live_image_chat_plan.md`](pi_live_image_chat_plan.md), [`pi_context_protocol_compression_plan_de.md`](pi_context_protocol_compression_plan_de.md)
+> - Verwandte Docs: [`pi_ki_empfehlungen_de.md`](attic/pi_ki_empfehlungen_de.md), [`pi_live_image_chat_plan.md`](pi_live_image_chat_plan.md), [`pi_context_protocol_compression_plan_de.md`](attic/pi_context_protocol_compression_plan_de.md)
 
 ---
 

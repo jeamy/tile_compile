@@ -9,7 +9,7 @@ GUI3 besteht aus drei Hauptbereichen:
 | Tab | Sub-Tabs | Zweck |
 |-----|----------|------|
 | **Processing** | Input & Scan, Parameter, Run Monitor | Hauptworkflow: Eingabe scannen, Parameter einstellen, Run starten und überwachen |
-| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor, KI & MCP | Eigenständige Werkzeuge für Vorverarbeitung, Plate Solving, Farbkalibrierung und nicht-destruktive FITS-Bearbeitung; Rechte und Anbieter der KI (Abschnitt 9) |
+| **Tools** | Raw Stack, Astrometry, PCC, KI & MCP | Eigenständige Werkzeuge für Vorverarbeitung, Plate Solving und Farbkalibrierung; Rechte und Anbieter der KI (Abschnitt 9) |
 | **History** | Run History | Abgeschlossene Runs durchsuchen, vergleichen und Reports generieren |
 
 ---
@@ -115,20 +115,11 @@ Klick auf einen Parameternamen zeigt im **Explain**-Panel rechts neben dem Grid 
 
 Über den **Preset**-Selector in der Editor-Symbolleiste können mitgelieferte Beispielkonfigurationen geladen werden. **Reload** aktualisiert die Preset-Liste, **Apply** lädt das ausgewählte Preset in den aktuellen Draft.
 
-### AI Empfehlung (KI-Empfehlungen)
+### Die KI zu einem Parameter fragen
 
-Die Parameter-Seite hat einen zweiten Tab: **AI Empfehlung**. Dieser bietet KI-gestützte Konfigurationsempfehlungen basierend auf Scan-Daten, Equipment-Info und Aufnahmebedingungen.
+Der Knopf **Zeigen** in der Kopfzeile (oder Alt+Z) schaltet das Zeige-Werkzeug ein. Ein Klick auf einen Parameter öffnet ein kleines Fenster mit Fragen zu genau diesem Parameter, etwa **Was bewirkt das?** oder **Welcher Wert passt zu meinen Daten?**. Im Modus **schreiben** kann die KI eine Änderung der Config vorschlagen; sie erscheint als Karte, die du selbst bestätigst. Rechte, Anbieter und Key stehen in [Abschnitt 9](#9-ki-mcp).
 
-1. Auf den Tab **AI Empfehlung** wechseln.
-2. Das Formular ausfüllen: Objektname, Kameratyp, Montierung, Teleskop, Bedingungen und Ziele.
-3. Unter **Tools → KI & API** Provider und Modell wählen. PI unterstützt viele Anbieter (Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral, xAI, OpenRouter und weitere). Den API-Key für den gewählten Provider eintragen und **Key speichern** klicken; anschließend mit **Status abrufen** prüfen. Ein Key ist erforderlich, bevor eine Analyse gestartet werden kann.
-4. Zurück zu **AI Empfehlung** wechseln und **KI-Analyse erstellen** klicken. Die Anfrage läuft im Hintergrund — Tab-Wechsel ist möglich.
-5. Empfehlungen prüfen: Jeder Vorschlag zeigt Parameter-Pfad, neuen Wert und eine Begründung.
-6. Einzelne Empfehlungen per Checkbox auswählen oder **Alle anwenden** für alle verwenden.
-7. **PI Preview** validiert die geplanten Änderungen als YAML-Diff ohne Speichern.
-8. **PI anwenden** speichert die letzte gültige PI-Preview als neue Config-Revision.
-
-> Der AI-Sidecar (`tile_compile_pi_agent`) muss laufen, damit die Analyse funktioniert. Der Key liegt im lokalen PI-AuthStorage, nicht in Pipeline-Configs, Run-Daten oder Logs. Alternativ kann er als Provider-Variable in einer lokalen `.env` stehen; die vollständige aktuelle Liste aller unterstützten Key-/Credential-Variablen steht in der [`.env.example`](env.example). Ein `401 invalid x-api-key` bedeutet, dass der Provider den Key ablehnt.
+Den früheren Tab **AI Empfehlung** mit der KI-Analyse des Scans gibt es nicht mehr.
 
 ### Situation-Assistent
 
@@ -159,27 +150,19 @@ Der Run Monitor zeigt:
 - **Run-Statistiken**: Verarbeitete Frames, verbleibende Zeit (falls verfügbar)
 - **Bildvorschau**: Zeigt das aktuellste Ausgabebild (Stack, BGE, PCC oder HMS) während und nach dem Run
 
-Unter der Phasenliste bieten drei Tabs weitere Werkzeuge:
+Unter der Phasenliste bieten zwei Tabs weitere Werkzeuge:
 
 #### Resume-Tab
 
 Der Resume-Tab enthält die phasenbasierte Resume-Funktion (siehe [Resume](#resume-fortsetzen) unten).
 
-#### Run-Chat-Tab
-
-Der Run-Chat-Tab bietet eine KI-gestützte Diagnose des aktuellen Runs:
-
-1. Frage eingeben oder Problem beschreiben (z.B. "Sterne sind elongiert" oder "Hintergrund uneben").
-2. Die KI analysiert Run-Artefakte, Event-Logs und Phasenergebnisse.
-3. Die Antwort enthält Bildbeobachtungen, wahrscheinliche Ursachen, Prüfungen und Empfehlungen.
-4. Wenn die KI Config-Änderungen vorschlägt, kann eine PI Preview generiert und direkt in die Resume-YAML übernommen werden.
-5. Eine Resume-Empfehlung kann vorschlagen, ab einer bestimmten Phase fortzusetzen.
-
-> Run-Chat-Verläufe werden pro Run gespeichert und beim Zurückkehren zum Run Monitor wiederhergestellt.
-
 #### Live-Log-Tab
 
 Der Live-Log-Tab zeigt Echtzeit-Logausgaben des Runner-Prozesses, inklusive Phasen-Events, Warnungen und Fehlermeldungen.
+
+#### Fragen zum Run
+
+Den früheren Run-Chat-Tab und die KI-Analyse nach dem Run gibt es nicht mehr. Fragen zu einem Run stellst du im Chatfenster der KI (Knopf **KI** in der Kopfzeile oder Alt+K). Mit dem Zeige-Werkzeug (**Zeigen**, Alt+Z) nimmst du den Run, eine Phase, eine Logzeile, ein Artefakt oder das Run-Bild als Bezug dazu; siehe [Abschnitt 9](#9-ki-mcp).
 
 ### Run abbrechen
 
@@ -413,7 +396,7 @@ Der Bericht enthält:
 
 Den **Live Editor** im Bereich **Letztes Bild** des Run Monitors öffnen oder auf die Bild-Preview klicken. Der Editor erzeugt und aktualisiert eine getrennte Arbeitsdatei `live_edit.fits`; das Quell-FITS bleibt unverändert.
 
-Er bietet deterministische Bildoperationen, Live-Previews für Parameter, **Anwenden**/**Abbrechen**, Undo/Redo, Wiederholen, Vorher/Aktuell-Vergleich, PNG-/FITS-Export und optionale KI-Vorschläge. Der vollständige Ablauf, die Speicherung, unterstützte Operationen und die API-Key-Konfiguration stehen im [Live-Image-Editor-Handbuch](guides/live_image_editor_de.md).
+Er bietet deterministische Bildoperationen, Live-Previews für Parameter, **Anwenden**/**Abbrechen**, Undo/Redo, Wiederholen, Vorher/Aktuell-Vergleich, PNG-/FITS-Export und einen Chat für Freitext. Der vollständige Ablauf, die Speicherung, unterstützte Operationen und die Rolle der KI stehen im [Live-Image-Editor-Handbuch](guides/live_image_editor_de.md).
 
 ---
 
@@ -522,15 +505,17 @@ KI und MCP sind nur erreichbar, wenn das Programm auf diesem Rechner lauscht
 
 ### Anbieter und Key
 
-Auf derselben Seite wählst du Anbieter und Modell und trägst den API-Key ein.
-Der Key wird auf diesem Rechner gespeichert und nie wieder angezeigt; die Seite
-zeigt nur, ob einer vorhanden ist. **Verbindung prüfen** schickt eine kurze
-Probe. Die Seite zeigt den Verbrauch des Monats; mit einem Monatsbudget stoppt
-das Programm, bevor es überschritten wird.
+Auf derselben Seite richtest du **Angebote** ein. Ein Angebot ist ein Zugang zu einem Anbieter: **Anthropic** oder **OpenAI-kompatibel**. OpenAI-kompatibel sind auch lokale Modellserver, zum Beispiel mit der Adresse `http://127.0.0.1:11434/v1`; ein solches Angebot kann ohne Key arbeiten. Unter **Womit das Chatfenster arbeitet** wählst du Angebot und Modell.
+
+Den Key trägst du je Angebot ein (**Key setzen**). Er liegt dann in einer Datei deines Benutzerkontos und gilt nur für die Adresse dieses Angebots; die Seite zeigt nur, ob einer vorhanden ist. Statt ihn einzutragen, kannst du ihn dem Programm in der Umgebung mitgeben: `ANTHROPIC_API_KEY` für ein Anthropic-Angebot oder `TILE_COMPILE_KI_<NAME>_KEY` für ein beliebiges Angebot (`<NAME>` ist die Kennung des Angebots in Großbuchstaben). Eine gesetzte Variable hat Vorrang.
+
+**Verbindung prüfen** schickt eine kurze Probe. Unter **Kosten** stehen die Preise je Modell, der Verbrauch des Monats und ein optionales Monatsbudget; ist das Budget erreicht, antwortet die KI nicht mehr.
+
+Die Karte **PI-Speicherort** auf derselben Seite legt den Ordner fest, in dem PI-Memories, Run-Lerndaten, die Gespräche der KI und das Verbrauchsprotokoll liegen.
 
 Anfragen an einen Anbieter kosten Geld und schicken die Inhalte, auf die sich
 die Frage bezieht (Logzeilen, Config, verkleinerte Bilder), an diesen Anbieter.
-Ohne Key antwortet das Programm selbst mit dem, was es zu einer Stelle weiß.
+Ohne nutzbares Angebot antwortet das Programm selbst mit dem, was es zu einer Stelle weiß.
 
 ### Chatfenster
 
@@ -606,3 +591,26 @@ Jeder Werkzeugaufruf der KI und über MCP wird auf diesem Rechner
 mitgeschrieben: welches Werkzeug, wann, auf welchem Weg, mit welchem Ergebnis,
 und bei einer Änderung, zu welcher Vorschau sie gehört. Keys stehen nicht
 darin.
+
+### Nach dem Update: alte KI-Daten
+
+Die frühere KI-Integration (der Node-Sidecar `agent_service`, die Karte „AI & API“, die Ansicht „AI Empfehlung“, die KI-Analyse nach dem Run, Jev, der Run-Chat) ist entfernt. Node.js wird zum Betrieb nicht mehr gebraucht.
+
+Beim ersten Start nach dem Update löscht das Backend die alten PI- und KI-Daten:
+
+- die alte PI-Datenbank `pi_store_v2.sqlite` (jede Version unter 10) und, zusammen mit ihr, was sonst im PI-Speicherordner liegt (Live-Editor-Sitzungen, Timeline-Presets, Backups). Die neue Datenbank beginnt leer; es wird nichts übernommen.
+- im PI-Speicherordner die Ordner `context_chat/`, `run_chat/` und `pi_decisions/`, die Dateien des entfernten Jev (`jev_decisions_settings.json` mit dem Jev-Key, `jev_decisions.log`), `pi_agent_traffic.log`, `memories.jsonl` und `shadow_predictions.jsonl`,
+- `ai_scan_config.json` und den Ordner `.ai_analyses/` im Laufzeitverzeichnis des Backends, dazu `.tile_compile/pi_model_capabilities.json` im Projektverzeichnis,
+- in jedem Run-Ordner `artifacts/pi_run_chat_history.json` und `artifacts/pi_outcome_recorded.json`,
+- die alten Einträge der Oberfläche in `ui_state.json` und im Speicher des Browsers.
+
+Es bleiben: `scan_metrics_cache/`, alle übrigen Dateien der Run-Ordner (Bilder, Caches, Provenienz, Messwerte), `ki_gespraeche/` und `ki_verbrauch.jsonl`.
+
+Was gelöscht wurde und was liegen blieb, steht im Log des Backends (Zeilen mit `[KI Altbestand]`) und unter `GET /api/ki/altbestand`.
+
+Alte Keys löscht das Programm nicht überall. Von Hand entfernen kannst du:
+
+- in `~/.pi/agent/auth.json` die Einträge, die du früher auf der Karte „AI & API“ gespeichert hast. Die Datei gehört dem pi-Agenten; andere pi-Programme auf dem Rechner benutzen sie mit.
+- in der `.env` im Projektverzeichnis die Anbieter-Variablen, die nur der entfernte Sidecar las (zum Beispiel `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`), und seine Einstellungen (`AI_SCAN_*`, `AI_AGENT_*`). `ANTHROPIC_API_KEY` wird weiter gelesen, wenn die Variable in der Umgebung des Backends gesetzt ist.
+
+Die neue KI liest weder `~/.pi/agent/auth.json` noch die alten Anbieter-Variablen.

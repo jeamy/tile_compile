@@ -1,3 +1,5 @@
+> Superseded by [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. The integration described here was removed.
+
 # PI Scan-AI for Parameter Studio
 
 **Status:** Draft for implementation  

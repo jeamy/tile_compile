@@ -1,5 +1,7 @@
 # Jev M5: reproduzierbare Evaluation und Freigabegrenze
 
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Auswertung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messergebnisse gelten weiter; `candidates_v1.json` und `release_policy_v2.json` verweisen auf dieses Dokument. Das Werkzeug `pi_decisions_eval`, `evaluate_pi_decisions.py` und die Skripte unter `web_backend_cpp/scripts/jev_screening/` gibt es nicht mehr, die Befehle unter „Reproduzieren“ laufen also nicht mehr.
+
 Auswertungsstand: 2026-09-26. Der maschinenlesbare M5-v1-Snapshot vom 2026-09-25 liegt in
 `pi_jev_m5_report_20260925.json`. M5 stellt einen read-only Replay- und Evidenzbericht bereit; **kein
 Kandidat ist regulär freigegeben**. Die acht bestehenden M31/M42/IC5070/M66-Läufe

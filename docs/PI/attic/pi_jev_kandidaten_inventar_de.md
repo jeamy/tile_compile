@@ -1,9 +1,11 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Jev — Bestandsaufnahme der Kandidaten-Parameter
 
 > **Stand:** 2026-09-24. **Art:** Bestandsaufnahme und Vorschlag; A1 und Teile von M5.1 sind implementiert, weitere Gruppen bleiben offen.
 > **Anlass:** Der Katalog `web_backend_cpp/config/pi_decisions/candidates_v1.json` enthält nur einen echten
 > Kandidaten (`enable_adaptive_weights`); Ziel ist, dass Jev alle **sinnvollen** Config-Werte vorschlagen kann
-> ([Zielbild](pi_jev_decisions_plan_de.md), [Regelkatalog](pi_scan_pre_rules_de.md)).
+> ([Zielbild](pi_jev_decisions_plan_de.md), [Regelkatalog](../pi_scan_pre_rules_de.md)).
 > **Quellen:** `tile_compile_cpp/tile_compile.schema.json` (281 Blattparameter in 17 Bereichen),
 > `web_backend_cpp/config/pi_decisions/protected_paths_v1.json`, das Praxis-Handbuch
 > `docs/configuration_examples_practical_de.md`, der Regelkatalog (Abschnitt 4) und die gepaarten Läufe aus

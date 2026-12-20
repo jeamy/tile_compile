@@ -1,5 +1,7 @@
 # Effektgrößen der nachgelagerten Parameter (Denoise, BGE, PCC, Stretch) an IC4605
 
+> **Hinweis (2026-12-20):** Jev, für dessen Kandidatenfreigabe diese Messung entstand, ist ersatzlos entfernt ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13). Die Messwerte gelten weiter.
+
 Stand: 2026-09-26. Rohdaten: `pi_jev_effektgroessen_nachgelagert_20260926.json`. Methode: Kopie des Kontrolllaufs
 `jev_m5_ic4605_off_20260925`; je Variante ein Wiederaufsetzen ab `BGE` mit genau einer Änderung (`resume-reconstruction`, erlaubte
 Abschnitte: `bge`, `pcc`, `chroma_denoise`, `luma_denoise`, `hypermetric_stretch`). Der Basislauf reproduziert das Original

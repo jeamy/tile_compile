@@ -9,7 +9,7 @@ GUI3 consists of three main areas:
 | Tab | Sub-Tabs | Purpose |
 |-----|----------|---------|
 | **Processing** | Input & Scan, Parameter, Run Monitor | Main workflow: scan input, adjust parameters, start and monitor runs |
-| **Tools** | Raw Stack, Astrometry, PCC, Live Image Editor, AI & MCP | Standalone tools for preprocessing, plate solving, color calibration, and non-destructive FITS editing; rights and provider of the AI (section 9) |
+| **Tools** | Raw Stack, Astrometry, PCC, AI & MCP | Standalone tools for preprocessing, plate solving and color calibration; permissions and provider of the AI (section 9) |
 | **History** | Run History | Browse, compare, and generate reports for completed runs |
 
 ---
@@ -115,20 +115,11 @@ Click on any parameter label to see a detailed explanation in the **Explain** pa
 
 Use the **Preset** selector in the editor toolbar to load bundled example configurations. Click **Reload** to refresh the preset list and **Apply** to load the selected preset into the current draft.
 
-### AI Recommendations
+### Asking the AI about a parameter
 
-The Parameter page has a second tab: **AI Recommendations**. This provides AI-powered configuration recommendations based on scan data, equipment info, and imaging conditions.
+The **Point** button in the header (or Alt+Z) switches the pointing tool on. A click on a parameter opens a small window with questions about exactly this parameter, such as **What does this do?** or **Which value fits my data?**. In **write** mode the AI can propose a change to the configuration; it appears as a card that you confirm yourself. Permissions, provider and key are described in [section 9](#9-ai-mcp).
 
-1. Switch to the **AI Recommendations** tab.
-2. Fill in the form: object name, camera type, mount type, telescope, conditions, and goals.
-3. Under **Tools → AI & API**, select a **Provider** and **Model**. PI supports many providers (Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral, xAI, OpenRouter, and more). Enter the key for the chosen provider, select **Save Key**, then use **Fetch status** to verify it. A key is required before analysis can run.
-4. Return to **AI Recommendations** and click **Create AI Analysis**. The request runs in the background — tab switching is safe.
-5. Review the recommendations: each suggestion shows the parameter path, new value, and a brief rationale.
-6. Select individual recommendations with checkboxes, or use **Apply All** to apply all.
-7. Use **PI Preview** to validate the planned changes as a YAML diff without saving.
-8. Use **Apply PI** to save the last valid PI Preview as a new config revision.
-
-> The AI sidecar (`tile_compile_pi_agent`) must be running for analysis to work. The key is kept in local PI AuthStorage, not in pipeline configuration, run data, or logs. Alternatively, it can be provided through a provider variable in a local `.env` file; the complete current list of supported key and credential variables is in [`.env.example`](env.example). A `401 invalid x-api-key` error means the provider rejected the key.
+The former **AI Recommendations** tab with the AI analysis of the scan no longer exists.
 
 ### Situation Assistant
 
@@ -159,27 +150,19 @@ The Run Monitor displays:
 - **Run statistics**: Processed frames, estimated time remaining (if available)
 - **Image preview**: Shows the latest output image (stacked, BGE, PCC, or HMS) during and after the run
 
-Below the phase list, three tabs provide additional tools:
+Below the phase list, two tabs provide additional tools:
 
 #### Resume Tab
 
 The Resume tab contains the phase-based resume mechanism (see [Resume](#resume) below).
 
-#### Run-Chat Tab
-
-The Run-Chat tab provides AI-assisted diagnosis of the current run:
-
-1. Type a question or describe a problem (e.g., "stars are elongated" or "background is uneven").
-2. The AI analyzes run artifacts, event logs, and phase results.
-3. The response includes image observations, likely causes, checks to perform, and recommendations.
-4. If the AI suggests config changes, a PI Preview can be generated and applied directly to the Resume YAML.
-5. A resume recommendation may suggest continuing from a specific phase.
-
-> Run-Chat history is persisted per run and restored when switching back to the Run Monitor.
-
 #### Live Log Tab
 
 The Live Log tab shows real-time log output from the runner process, including phase events, warnings, and error messages.
+
+#### Questions about the run
+
+The former Run-Chat tab and the AI analysis after a run no longer exist. You ask questions about a run in the AI chat window (the **AI** button in the header or Alt+K). With the pointing tool (**Point**, Alt+Z) you add the run, a phase, a log line, an artifact or the run image as a reference; see [section 9](#9-ai-mcp).
 
 ### Aborting a Run
 
@@ -400,7 +383,7 @@ The report includes:
 
 Open the **Live Editor** from the **Latest image** panel in Run Monitor, or click the image preview. The editor creates and updates a separate `live_edit.fits` working file, so the source FITS remains unchanged.
 
-It provides deterministic image operations, live parameter previews, **Apply**/**Cancel**, undo/redo, repeat, before/current comparison, PNG/FITS export, and optional AI proposals. See the full [Live Image Editor guide](guides/live_image_editor_en.md) for the workflow, storage behavior, supported operations, and API-key setup.
+It provides deterministic image operations, live parameter previews, **Apply**/**Cancel**, undo/redo, repeat, before/current comparison, PNG/FITS export, and a chat for free text. See the full [Live Image Editor guide](guides/live_image_editor_en.md) for the workflow, storage behavior, supported operations, and the role of the AI.
 
 ---
 
@@ -493,7 +476,7 @@ tile_compile has a built-in AI and an MCP server. Both see the same things and
 may do the same things; you decide what that is. Without AI the program works
 as before.
 
-### Rights
+### Permissions
 
 **Tab Tools → Sub-Tab AI & MCP** sets what the AI and MCP may do:
 
@@ -509,14 +492,17 @@ The AI and MCP are reachable only when the program listens on this computer
 
 ### Provider and key
 
-On the same page you choose provider and model and enter the API key. The key
-is stored on this computer and never shown again; the page only says whether
-one is present. **Check connection** sends a short probe. The page shows the
-month's usage; with a monthly budget the program stops before it is exceeded.
+On the same page you set up **offerings**. An offering is an access to a provider: **Anthropic** or **OpenAI-compatible**. Local model servers are OpenAI-compatible too, for example with the address `http://127.0.0.1:11434/v1`; such an offering can work without a key. Under **What the chat window works with** you choose offering and model.
+
+You enter the key per offering (**Set key**). It is then stored in a file of your user account and is valid only for the address of this offering; the page only shows whether one is present. Instead of entering it, you can hand it to the program in the environment: `ANTHROPIC_API_KEY` for an Anthropic offering or `TILE_COMPILE_KI_<NAME>_KEY` for any offering (`<NAME>` is the offering's identifier in capitals). A variable that is set takes precedence.
+
+**Check connection** sends a short probe. Under **Costs** you find the prices per model, the month's usage and an optional monthly budget; once the budget is reached, the AI no longer answers.
+
+The card **PI storage location** on the same page sets the folder that holds PI memories, run learning data, the AI's conversations and the usage log.
 
 Requests to a provider cost money and send the content the question refers to
-(log lines, config, downscaled images) to that provider. Without a key the
-program answers itself with what it knows about a place.
+(log lines, config, downscaled images) to that provider. Without a usable
+offering the program answers itself with what it knows about a place.
 
 ### Chat window
 
@@ -589,3 +575,26 @@ The server brings four prompts: `config_fuer_scan`, `lauf_analysieren`,
 Every tool call by the AI and over MCP is recorded on this computer: which
 tool, when, on which way, with which result, and for a change, which preview
 it belongs to. Keys are not in it.
+
+### After the update: old AI data
+
+The former AI integration (the Node sidecar `agent_service`, the "AI & API" card, the "AI Recommendations" view, the AI analysis after a run, Jev, the run chat) has been removed. Node.js is no longer needed to run the application.
+
+On the first start after the update the backend deletes the old PI and AI data:
+
+- the old PI database `pi_store_v2.sqlite` (any version below 10) and, together with it, whatever else is in the PI storage folder (Live Editor sessions, timeline presets, backups). The new database starts empty; nothing is carried over.
+- in the PI storage folder the folders `context_chat/`, `run_chat/` and `pi_decisions/`, the files of the removed Jev (`jev_decisions_settings.json` with the Jev key, `jev_decisions.log`), `pi_agent_traffic.log`, `memories.jsonl` and `shadow_predictions.jsonl`,
+- `ai_scan_config.json` and the folder `.ai_analyses/` in the backend's runtime directory, plus `.tile_compile/pi_model_capabilities.json` in the project directory,
+- in every run folder `artifacts/pi_run_chat_history.json` and `artifacts/pi_outcome_recorded.json`,
+- the old entries of the interface in `ui_state.json` and in the browser's storage.
+
+Kept are: `scan_metrics_cache/`, all other files of the run folders (images, caches, provenance, metrics), `ki_gespraeche/` and `ki_verbrauch.jsonl`.
+
+What was deleted and what was left is in the backend log (lines with `[KI Altbestand]`) and under `GET /api/ki/altbestand`.
+
+The program does not delete old keys everywhere. You can remove by hand:
+
+- in `~/.pi/agent/auth.json` the entries you once saved on the former "AI & API" card. The file belongs to the pi agent; other pi programs on the computer share it.
+- in the `.env` in the project directory the provider variables that only the removed sidecar read (for example `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`) and its settings (`AI_SCAN_*`, `AI_AGENT_*`). `ANTHROPIC_API_KEY` is still read when the variable is set in the backend's environment.
+
+The new AI reads neither `~/.pi/agent/auth.json` nor the old provider variables.

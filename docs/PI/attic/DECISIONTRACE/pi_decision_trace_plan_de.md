@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Decision Trace — Plan (Teil A)
 
 > **Status:** Plan mit teilweise umgesetztem Backend (Speicher, Preview/Apply, Retention, Run-Identität). `llm_proposal`, `config_apply`, `config_reject` und `memory_review` sind als begrenzte Schreibpunkte aktiv; weitere Ereignisarten bleiben offen. Umsetzungsstand: [Gesamtplan §7](pi_decision_trace_und_unified_assistant_plan_de.md#7-umsetzungsstand). Aussagen im Text mit „noch offen“ oder „geplant“ beschreiben den Stand des Plans, nicht zwingend den Code.
@@ -8,10 +10,10 @@
 > `run_uid`-Normalisierung, Löschkaskade, Session-Lock, `origin`-Feld), 3. Review 2026-10-02 (Preview-/Plan-IDs,
 > Preview-TTL, Live-Session-Eviction, Redaktion im Overlay, `run_key`, Kontextdrift, Granularität `llm_proposal`).
 > **Betrifft:** `agent_service/src/services/*`, `web_backend_cpp/src/services/pi/*`, `web_backend_cpp/src/routes/pi_routes.cpp`
-> **Verwandt:** [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md),
-> [`pi_memory_ablauf_de.md`](../pi_memory_ablauf_de.md), [`pi_jev_decisions_plan_de.md`](../pi_jev_decisions_plan_de.md),
+> **Verwandt:** [`pi_local_learning_plan_de.md`](../../pi_local_learning_plan_de.md),
+> [`pi_memory_ablauf_de.md`](../../pi_memory_ablauf_de.md), [`pi_jev_decisions_plan_de.md`](../pi_jev_decisions_plan_de.md),
 > [`pi_jev_m0_provider_protocol_de.md`](../pi_jev_m0_provider_protocol_de.md),
-> [`pi_live_image_chat_plan.md`](../pi_live_image_chat_plan.md)
+> [`pi_live_image_chat_plan.md`](../../pi_live_image_chat_plan.md)
 >
 > Paragraphen-Nummern sind über beide Teilpläne eindeutig: `§2.x` steht im [Trace-Plan](pi_decision_trace_plan_de.md), `§3.x` im
 > [Assistant-Plan](pi_unified_assistant_plan_de.md); Verweise ohne Zusatz sind dokumentübergreifend gemeint.
@@ -307,7 +309,7 @@ Typdefinitionen des npm-Tarballs gegen die zuvor installierte 0.87.1; das Upgrad
 
 ### 2.8 Aufbewahrung, Export und Größe
 
-Die durch Nutzerentscheidung freigegebene [Aufbewahrungs- und Loeschpolicy](pi_retention_policy_de.md) gilt fuer neue PI-Daten. Fristen-Bereinigung, Vergessen/Reset, Backup-Restore-Reconciliation und physische Bereinigung sind fuer die aktiven Schreibpunkte implementiert und gezielt getestet; die dokumentierten Plattformgrenzen bleiben bestehen.
+Die durch Nutzerentscheidung freigegebene [Aufbewahrungs- und Loeschpolicy](../../DECISIONTRACE/pi_retention_policy_de.md) gilt fuer neue PI-Daten. Fristen-Bereinigung, Vergessen/Reset, Backup-Restore-Reconciliation und physische Bereinigung sind fuer die aktiven Schreibpunkte implementiert und gezielt getestet; die dokumentierten Plattformgrenzen bleiben bestehen.
 
 - `decision_records`/`decision_links` wachsen append-only. Die Aufbewahrungsfrist wird **vor Aktivierung** der
   Schreibpunkte festgelegt — gemeinsam mit dem Session-Löschkonzept (§2.5). Rotation entfällt (eine Datenbank,
@@ -321,7 +323,7 @@ Die durch Nutzerentscheidung freigegebene [Aufbewahrungs- und Loeschpolicy](pi_r
   Grund-Codes bleiben erhalten; Codes sollen keine personenbezogenen Daten enthalten.
 - Redaktion wird ausgeloest durch explizites Vergessen eines Run-/Bild-Kontexts (§3.5), den Nutzer (Einzelrecord)
   oder die noch festzulegende Aufbewahrungsfrist. Reine Run-Dateiloeschung erhaelt Lerndaten und redigiert nicht
-  automatisch Gruende/Verlauf. Siehe [Run-Lernarchiv](pi_run_learning_archive_de.md).
+  automatisch Gruende/Verlauf. Siehe [Run-Lernarchiv](../../DECISIONTRACE/pi_run_learning_archive_de.md).
 - `pi.memories-export` bleibt unverändert metadata-only und enthält keine Decision Records. Ob es einen
   separaten, ebenfalls metadata-only Decision-Export gibt (forensisch, als Eingabe der Regelkalibrierung in
   §2.7), ist eine offene Entscheidung; `rationale.user.text` gehört in keinen Fall hinein.
@@ -349,7 +351,7 @@ Preview und Apply haben jetzt ein persistiertes Gegenstueck. `config_apply` ist 
   aktuelle gespeicherte Config verwendet, nicht eine eventuell alte mitgesendete Basis.
   Ein erfolgreicher Wiederholungsaufruf liefert dieselbe Revision, solange die aktuelle Config unveraendert ist.
   Config-Lock umfasst Revalidierung und Speicherung. **Grenze:** Config-Datei und Datenbank sind nicht gemeinsam
-  crash-atomar; Apply-Intent und Abgleich sind umgesetzt, fail-closed (siehe [Aufbewahrungs-Policy](pi_retention_policy_de.md#bekannte-grenze-des-apply-pfads)).
+  crash-atomar; Apply-Intent und Abgleich sind umgesetzt, fail-closed (siehe [Aufbewahrungs-Policy](../../DECISIONTRACE/pi_retention_policy_de.md#bekannte-grenze-des-apply-pfads)).
 - Geplanter Record-`idempotency_key`: `context_id` + Aktionsereignis-ID + Ereignisart. Bei Apply mit Preview-Bezug
   ist die Aktionsereignis-ID die `preview_id`; ein neuer Preview desselben Plans ist ein neues Ereignis.
   Nur `action_plan_id` + Ereignisart waere falsch (derselbe Plan kann in mehreren Kontexten/zu spaeteren Zeiten

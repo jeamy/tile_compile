@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Jev M0 — Feld-Inventar und Quellenverifikation
 
 > **Stand:** 2026-09-22.

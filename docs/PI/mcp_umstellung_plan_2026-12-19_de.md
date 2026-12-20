@@ -1258,6 +1258,84 @@ treten das Chatfenster und die Schnellfragen `config_fuer_scan` und
   Eine eigene Prüfung der aktiven Dokumentation (nicht `docs/attic/`, nicht
   Changelog) stellt sicher, dass keine Anleitung mehr den alten Sidecar
   startet oder Keys auf der alten KI-Karte eingeben lässt.
+- Stand M6 (20.12.2026):
+  - Nachgezogen: `gui3_user_guide_de.md` und `_en.md` (der Abschnitt „AI
+    Empfehlung“ und der Run-Chat-Tab sind ersetzt, Abschnitt 9 nennt
+    Angebote, Key-Quellen, Kosten und die Karte „PI-Speicherort“, neu ist
+    „Nach dem Update: alte KI-Daten“), die beiden Live-Image-Editor-Guides,
+    `guides/pi_ai.md` und `pi_ai_de.md` (jetzt die Kurzseite „KI & MCP“),
+    `pi_workflow_gui3.md` und `_en.md` (neu geschrieben), `guides/workflow*`,
+    `reference/build.md`, `index.md`, `about.md`, `README.md`, `README_de.md`.
+  - `docs/reference/docker.md`: neuer Abschnitt „KI and MCP in the
+    container“ (Port auf `127.0.0.1`, Token und `.tile_compile_mcp_token`,
+    Volume `./tmp/docker-ki`, HTTP-Befehl mit Token, Brücke auf dem Host,
+    lokale Modelle über `host.docker.internal`), dazu `--bind`, `--dry-run`
+    und der Satz zu den entfallenen Optionen.
+  - Nach `docs/PI/attic/` verschoben (`git mv`), jede Datei mit der Zeile
+    „Abgelöst durch … 2026-12-20“ am Anfang: die Jev-Pläne
+    (`pi_jev_decisions_plan_de`, `pi_jev_implementierungsplan_de`,
+    `pi_jev_kandidaten_inventar_de`, `pi_jev_m0_*`, `pi_jev_m4_evaluation_*`),
+    `pi_ai_recommendations_en`, `pi_ki_empfehlungen_de`,
+    `scan_ai_parameter_studio_en`, `scan_ai_parameterstudio`,
+    `pi_context_protocol_compression_plan_de`, `prime_agent_bewertung_de` und
+    aus `DECISIONTRACE/` die fünf Dokumente zu Decision Trace, Unified
+    Assistant, Assistant Dock und Analyse-Kontext. Die Links in den übrigen
+    Dokumenten zeigen auf den neuen Ort.
+  - Geblieben mit einem Hinweis vom 20.12.2026 am Anfang:
+    `pi_local_learning_plan_de`, `pi_memory_ablauf_de`,
+    `pi_scan_pre_rules_de`, `pi_live_image_chat_plan`,
+    `DECISIONTRACE/pi_run_learning_archive_de` und
+    `DECISIONTRACE/pi_retention_policy_de`.
+  - `mkdocs.yml`: die verschobenen Dokumente sind aus der Navigation, Vertrag
+    und Plan sind aufgenommen.
+  - Changelog: ein Block unter „(2026-12-20)“ in
+    `docs/changelog/detailed_changelog.md`, als „nach v0.6.0, noch nicht
+    veröffentlicht“ bezeichnet.
+  - Prüfung: `scripts/pruefe_doku_ki.sh` (neu) findet nichts; mit einer
+    Probezeile schlägt es an. `scripts/pruefe_alte_ki.sh` nimmt das neue
+    Skript aus und findet weiter nichts. `node --test
+    tests/param_texts.test.mjs`: 6 von 6 grün. Alle 297 relativen Links der
+    49 geänderten und verschobenen Markdown-Dateien zeigen auf vorhandene
+    Dateien (Wegwerf-Skript).
+  - Anders als oben geplant:
+    - Das Ziel ist `docs/PI/attic/`, nicht `docs/attic/`; dort lagen die
+      älteren PI-Pläne schon.
+    - Sechs Dokumente mit `pi_jev_` im Namen bleiben an ihrem Ort, weil sie
+      Messungen und Belege sind, auf die `candidates_v1.json`,
+      `release_policy_v2.json` und `release_policy_v3_draft.json` verweisen:
+      `pi_jev_bestaetigung_pixfrac_clip_20260926_de` (mit dem Ordner
+      `pi_jev_bestaetigung_20260926`), die beiden
+      `pi_jev_effektgroessen_*`, `pi_jev_hms_effektgroessen_20260925`,
+      `pi_jev_m5_evaluation_de` (mit seinen zwei JSON-Dateien) und
+      `pi_jev_nachgelagert_bestaetigung_vorschlag_de`. Jedes trägt einen
+      Hinweis, dass Jev entfernt ist.
+    - `docs/changelog/releases.md` bekam keinen Eintrag: die Datei führt nur
+      veröffentlichte Versionen, und v0.6.0 liegt vor M5.
+    - Die Prüfung der Doku lässt Zeilen zu, die nur sagen, dass etwas
+      entfernt ist; die Dokumente mit Hinweis durchsucht sie nicht, verlangt
+      aber den Hinweis.
+  - Offen:
+    - Kommentare und Config-Dateien nennen noch die alten Pfade der
+      verschobenen Pläne (`candidates_v1.json` Feld `source`, die Schemas
+      unter `config/pi_decisions/schemas/`,
+      `tile_compile_cpp/scripts/prune_evaluation_run.py`); M6 ändert keinen
+      Code.
+  - Mit M6 behoben: der Kopf des Vertrags („umgesetzt bis Phase M5“);
+    Abschnitt 13 des Vertrags nennt statt Schnellfragen die Frage im
+    Chatfenster und die MCP-Prompts; die unbenutzten Texte
+    `liveImage.summary.missingApiKey`, `.notConnected` und `.noModel` sind
+    entfernt, `.noMatch` nennt die Bedingung für die KI im Live Editor.
+  - Nicht geprüft: `mkdocs build --strict` ist nicht grün, es bricht mit 191
+    Warnungen ab, alle in drei nicht geänderten Dokumenten
+    (`pipeline_optimierungsanalyse_2026-12-08_de`,
+    `pipeline_entrauschung_analyse_und_umsetzung_2026-12-13_de`,
+    `frontend_redesign_plan_2026-11-21_de`), deren Links auf Quelldateien
+    außerhalb von `docs/` zeigen; zu den geänderten und verschobenen Dateien
+    meldet der Lauf keine Warnung. Einen eigenen Link-Check hat das
+    Repository nicht. Nicht geprüft sind außerdem die Anzeige der Seiten im
+    Browser und alles, was ein laufendes Backend braucht (die Bedienwege im
+    Handbuch sind gegen den Code und die Texte in `i18n/` gelesen, nicht
+    durchgeklickt).
 
 ## 7. Risiken
 

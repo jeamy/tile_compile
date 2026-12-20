@@ -77,9 +77,8 @@ Each bundle contains:
 
 - GUI3 frontend (`web_frontend_v3/`)
 - Crow backend (`web_backend_cpp/`)
-- native C++ tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend`)
+- native C++ tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend`, and the MCP stdio bridge `tile_compile_mcp`)
 - launchers for Linux, macOS, and Windows
-- optional PI AI sidecar (`agent_service/`, requires Node.js >= 22.19)
 
 At runtime, GUI3 uses the local Crow/C++ backend as the process adapter for the C++ runner/CLI.
 
@@ -111,7 +110,7 @@ The launcher copies the bundled payload into a per-user install directory, start
 
 - On first start, the launcher copies all application files to `~/tilecompile/` (Linux/macOS) or `%USERPROFILE%\tilecompile\` (Windows).
 - After the first successful start, you can safely delete the downloaded package archive and extracted folder—all data has been copied to your user directory.
-- On updates, only the application files (`web_frontend_v3/`, `web_backend_cpp/`, `tile_compile_cpp/`, `agent_service/`) are replaced. Your user data (configurations, runs, ASTAP catalog, PCC database) remains untouched.
+- On updates, only the application files (`web_frontend_v3/`, `web_backend_cpp/`, `tile_compile_cpp/`) are replaced; an `agent_service/` folder left by an older package is removed. Your user data (configurations, runs, ASTAP catalog, PCC database) remains untouched.
 
 macOS install note:
 
@@ -127,7 +126,7 @@ Notes:
 
 - macOS release bundles are built with an explicit deployment target and are intended to run from macOS 15 upward.
 - Linux bundles do not bundle `glibc`, so older distributions than the current build baseline are not guaranteed to work.
-- The optional PI AI sidecar (`agent_service/`) requires **Node.js >= 22.19**. If Node.js is not installed or too old, the backend starts without the AI sidecar and prints a warning. See [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) for details.
+- Node.js is not needed. The AI layer and the MCP server are part of the backend; see [AI & MCP](pi_ai.md).
 
 ## Paper Example Data Sources
 

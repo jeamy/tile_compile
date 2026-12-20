@@ -39,23 +39,23 @@ Die Reglergrenzen entsprechen der Backend-Validierung. Dazu gehören beispielswe
 
 Unterstützt werden Helligkeit, Kontrast, Sättigung, Schärfen, Entrauschen, Bilateralfilter, Grünentfernung, CLAHE/lokale Details, Levels, Shadow Recovery, Highlight Recovery, Color Balance, Local Contrast, Chroma-Denoise, Curves, Zuschneiden, Invertieren, Zurücksetzen, Vibrance, Farbtemperatur, Entfernung lila Farbsäume, Banding-Reduktion, Sternentsättigung und Dehaze. Das Backend validiert und begrenzt Parameter vor der Anwendung.
 
-Crop ist eine rein deterministische Operation und wird nie an die KI gesendet.
+Crop ist eine rein deterministische Operation.
 
 Signierte Operationen wie Helligkeit, Kontrast, Sättigung, Vibrance und Farbtemperatur können `+/-`-Regler anzeigen. Nicht-invertierbare oder einseitige Operationen verwenden keine `+/-`-Regler.
 
-**Erneut anwenden** wiederholt die letzte nicht-stufenweise Operation mit exakt denselben Parametern. Dafür wird direkt der Repeat-Endpunkt aufgerufen; die KI wird nicht verwendet. Die Wiederholung wird in Undo/Redo und Operations-History aufgenommen.
+**Erneut anwenden** wiederholt die letzte nicht-stufenweise Operation mit exakt denselben Parametern. Dafür wird direkt der Repeat-Endpunkt aufgerufen; ein Modell wird nicht verwendet. Die Wiederholung wird in Undo/Redo und Operations-History aufgenommen.
 
 Das Schärfen verwendet eine Unsharp-Mask-ähnliche Methode (Gaussian-Blur plus gewichtete Subtraktion). Das Entrauschen verwendet OpenCV Non-Local Means; das Float-Bild wird dabei vorübergehend in 8-bit umgewandelt und danach zurückkonvertiert. Bei identischem Eingang und identischen Parametern sind beide Operationen deterministisch.
 
-Levels, Shadow Recovery, Highlight Recovery, Color Balance, Local Contrast und Chroma-Denoise werden lokal und deterministisch ausgeführt. Die KI schlägt nur Anfangswerte vor; der Chat-Endpunkt wendet diese Werte noch nicht auf das Arbeitsbild an. Der Parametereditor zeigt den Vorschlag als nicht-persistierende Preview und stellt Regler für die Feinabstimmung bereit. Erst **Anwenden** verändert `live_edit.fits` und die History; **Abbrechen** lässt den Zustand vor dem AI-Vorschlag vollständig unverändert. Local Contrast besitzt Stärke und Radius, Chroma-Denoise Stärke, Strukturschutz und einen Soft/Strong-Modus. Color Balance unterstützt globale RGB-Werte sowie getrennte Schatten-, Mittelton- und Highlight-Korrekturen.
+Levels, Shadow Recovery, Highlight Recovery, Color Balance, Local Contrast und Chroma-Denoise werden lokal und deterministisch ausgeführt. Erkennt der Textparser des Chats eine dieser Operationen, schlägt er nur Anfangswerte vor und wendet sie noch nicht auf das Arbeitsbild an. Der Parametereditor zeigt den Vorschlag als nicht-persistierende Preview und stellt Regler für die Feinabstimmung bereit. Erst **Anwenden** verändert `live_edit.fits` und die History; **Abbrechen** lässt den Zustand vor dem Vorschlag vollständig unverändert. Arbeitet die KI (siehe unten), wendet sie eine solche Operation mit ihren Werten direkt an; der Schritt lässt sich mit Undo zurücknehmen. Local Contrast besitzt Stärke und Radius, Chroma-Denoise Stärke, Strukturschutz und einen Soft/Strong-Modus. Color Balance unterstützt globale RGB-Werte sowie getrennte Schatten-, Mittelton- und Highlight-Korrekturen.
 
-Curves wird ausschließlich im grafischen Kurveneditor bearbeitet und niemals von der KI erzeugt. Die Ausgangskurve verläuft diagonal. Ein Klick in die Kurvenfläche fügt einen Kontrollpunkt hinzu, Ziehen verschiebt ihn und Doppelklick oder Rechtsklick entfernt einen inneren Punkt. Die Endpunkte bleiben erhalten. Darstellung und Bildoperation verwenden dieselbe begrenzte Catmull-Rom-Spline. Auch Curves unterstützt Live-Preview, Vorher/Aktuell-Ansicht, Anwenden und Abbrechen.
+Curves wird im grafischen Kurveneditor bearbeitet. Die Ausgangskurve verläuft diagonal. Ein Klick in die Kurvenfläche fügt einen Kontrollpunkt hinzu, Ziehen verschiebt ihn und Doppelklick oder Rechtsklick entfernt einen inneren Punkt. Die Endpunkte bleiben erhalten. Darstellung und Bildoperation verwenden dieselbe begrenzte Catmull-Rom-Spline. Auch Curves unterstützt Live-Preview, Vorher/Aktuell-Ansicht, Anwenden und Abbrechen.
 
 ## Chat, History und Wiederholen
 
-Chat-Einträge mit ausgeführten Operationen sind anklickbar. Nach der Bestätigung **Befehl noch einmal anwenden?** wird die gespeicherte Operation mit exakt denselben Parametern lokal erneut ausgeführt; dafür wird keine KI aufgerufen.
+Chat-Einträge mit ausgeführten Operationen sind anklickbar. Nach der Bestätigung **Befehl noch einmal anwenden?** wird die gespeicherte Operation mit exakt denselben Parametern lokal erneut ausgeführt; dafür wird kein Modell aufgerufen.
 
-AI-Vorschläge, GUI-Anpassungen, Curves, wiederholte Operationen und Preset-Operationen werden im selben strukturierten Operationsformat gespeichert:
+Operationen aus dem Chat, GUI-Anpassungen, Curves, wiederholte Operationen und Preset-Operationen werden im selben strukturierten Operationsformat gespeichert:
 
 - `operation_history` enthält die aktuell wirksame Operationsfolge und dient zur Rekonstruktion des aktuellen Bildes;
 - `edit_history` enthält die vollständige Timeline einschließlich Apply, Undo und Redo;
@@ -65,33 +65,24 @@ Eine reine Live-Preview erscheint in keiner dieser Histories. Erst **Anwenden** 
 
 ## Verwendung der KI
 
-### KI und API-Key einrichten
+Der Chat des Editors nimmt Freitext an. Wer ihn deutet, hängt von den Einstellungen unter **Tools → KI & MCP** ab (siehe [Benutzerhandbuch, Abschnitt 9](../gui3_user_guide_de.md#9-ki-mcp)):
 
-Die optionale KI-Funktion wird einmalig unter **Tools → KI & API** eingerichtet:
+- **Die KI**, wenn die Rechte auf **schreiben** stehen und das gewählte Angebot nutzbar ist (Modell gewählt, Key vorhanden oder nicht nötig). Die KI arbeitet dann mit einem Werkzeug auf der Sitzung des Editors: Sie setzt eine Operation mit Werten, nimmt Schritte zurück oder stellt sie wieder her und liest die bisherigen Schritte. Das C++-Backend prüft jede Operation, führt sie lokal aus und speichert `live_edit.fits`; die KI schreibt nie direkt in die FITS-Datei. Ist sie fertig, lädt der Editor Bild und Undo-Stand neu. Ihre Antwort steht im Verlauf des Chats.
+- **Der eingebaute Textparser** in jedem anderen Fall. Er versteht einfache Stichwörter, zum Beispiel heller, dunkler, mehr oder weniger Kontrast, mehr oder weniger Sättigung, schärfen, Rauschen, Grünstich, Tonwerte, Schatten, Spitzlichter, invertieren. Für Helligkeit, Kontrast und Sättigung werden konservative Stärken aus Bildstatistiken berechnet. Dafür ist kein Modell und keine Netzwerkverbindung nötig. Versteht er einen Text nicht, sagt der Chat das und nennt die Seite **KI & MCP**.
 
-1. Provider auswählen und ein Modell wählen.
-2. Den API-Key dieses Providers ohne führende oder nachgestellte Leerzeichen einfügen und **Key speichern** wählen.
-3. Mit **Status abrufen** die Verbindung prüfen. Ein Modell kann Bilddaten verwenden, wenn der Vision-Status als bildfähig angezeigt wird.
+Die Befehle der Auswahlliste und alle Parameterdialoge sind strukturierte Operationen. Sie funktionieren ohne Modell und werden nicht an die KI geschickt.
 
-Der Key wird im lokalen PI-AuthStorage gespeichert, nicht in `tile_compile.yaml`, Config-Revisions, Run-Daten, Bilddateien oder Chat-History. Alternativ kann ein Key als Provider-Umgebungsvariable in einer lokalen `.env`-Datei hinterlegt werden. Die vollständige aktuelle Liste aller unterstützten Key-/Credential-Variablen steht in der [`.env.example`](../env.example). Ein `401`-Fehler wie `invalid x-api-key` bedeutet, dass der Provider den verwendeten Key ablehnt; in diesem Fall den Key beim richtigen Provider erneut speichern oder den `.env`-Eintrag prüfen.
+Bearbeitungsschritte der KI wirken sofort, weil sie sich mit Undo zurücknehmen lassen. Einen Export (PNG oder FITS) schlägt die KI als Karte vor, die du mit **Anwenden** bestätigst.
 
-Wenn der optionale PI-Sidecar läuft, ein API-Key für einen Provider vorhanden ist und ein Modell ausgewählt wurde, wird die Chat-Anfrage an dieses Modell gesendet. Der Sidecar erhält:
+Keys werden auf der Seite **KI & MCP** je Angebot gesetzt oder kommen aus der Umgebung. Sie stehen nicht in `tile_compile.yaml`, Config-Revisions, Run-Daten, Bilddateien, Operations-History oder FITS-Headern.
 
-- die Anweisung des Benutzers;
-- die letzten Operationen;
-- regelmäßig eine JPEG-Vision-Preview des aktuellen Bildes (zur Begrenzung der Vision-API-Kosten).
-
-Das Modell liefert eine strukturierte Operation mit Parametern. Das C++-Backend validiert diese Operation, führt sie lokal aus, speichert `live_edit.fits` und liefert die neue Preview zurück. Die KI schreibt niemals direkt in die FITS-Datei.
-
-Wenn kein Modell oder kein API-Key verfügbar ist, verwendet das Backend für unterstützte einfache Befehle einen lokalen Parser. Der Text bestimmt die Operation; für Helligkeit, Kontrast und Sättigung werden konservative Stärken aus Bildstatistiken berechnet. Dafür ist keine Netzwerkverbindung nötig. Bei freien KI-Anweisungen ohne passende lokale Operation zeigt der Chat einen Hinweis auf **Tools → KI & API**.
-
-API-Keys werden über die PI-/Sidecar-Authentifizierung verwaltet und nicht in Bilddateien, Operations-History oder FITS-Header geschrieben.
+Den früheren PI-Sidecar und die Karte „KI & API“ gibt es nicht mehr.
 
 ## Timeline-Presets
 
 Die aktuelle Operationsfolge kann als Preset gespeichert und auf einen anderen Run angewendet werden. Im Preset-Bereich stehen **Sichern unter**, **Sichern**, eine Auswahlliste und **Anwenden** zur Verfügung.
 
-**Sichern unter** fragt einen Namen ab und legt ein neues JSON-Preset an. **Sichern** überschreibt das ausgewählte Preset erst nach einer Bestätigung. Gespeichert werden die aktiven Operationen (also genau der aktuell wirksame Bildstand) sowie die vollständige Timeline zur Nachvollziehbarkeit. Die Dateien liegen global unter `.pi_memory/presets` und können daher für jeden Run verwendet werden. Beim Anwenden führt das Backend die Operationen sequenziell und ohne KI erneut auf dem aktuellen Bild aus; jede angewendete Operation ist anschließend über Undo rückgängig.
+**Sichern unter** fragt einen Namen ab und legt ein neues JSON-Preset an. **Sichern** überschreibt das ausgewählte Preset erst nach einer Bestätigung. Gespeichert werden die aktiven Operationen (also genau der aktuell wirksame Bildstand) sowie die vollständige Timeline zur Nachvollziehbarkeit. Die Dateien liegen global unter `.pi_memory/presets` und können daher für jeden Run verwendet werden. Beim Anwenden führt das Backend die Operationen sequenziell und ohne Modell erneut auf dem aktuellen Bild aus; jede angewendete Operation ist anschließend über Undo rückgängig.
 
 ## Exporte
 

@@ -9,7 +9,7 @@
 - cfitsio
 - yaml-cpp
 - nlohmann-json
-- Node.js >= 22.19 (only for optional PI AI sidecar / `agent_service/`)
+- libcurl (web backend, including its AI layer, and the MCP bridge `tile_compile_mcp`)
 
 ## GPU Acceleration Requirements
 

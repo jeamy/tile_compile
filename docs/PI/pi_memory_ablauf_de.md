@@ -1,5 +1,7 @@
 # PI Memory-Ablauf — Ist-Zustand (Generierung und Verwendung)
 
+> **Hinweis (2026-12-20):** Dieses Dokument beschreibt den Stand vor dem Entfernen der alten KI-Integration. `ai_routes.cpp`, `ai-empfehlung.js` und `agent_service` gibt es nicht mehr ([Vertrag KI & MCP](../api/ki_mcp_contract_de.md), Abschnitt 13): Aus einer angewendeten KI-Empfehlung entsteht kein Memory mehr, Memories fließen in keine Scan-Analyse mehr ein, und die Oberfläche hat keine Review-Knöpfe mehr. Der Memory-Store und die Routen `/api/pi/memories*` bestehen weiter; die Datenbank ist Schema v10 (Vertrag 10.4).
+
 > **Status:** Beschreibung des Ist-Zustands, kein Plan
 > **Datum:** 2026-09-05
 > **Betrifft:**
@@ -12,7 +14,7 @@
 > - `web_backend_cpp/src/routes/pi_routes.cpp` (`POST /api/pi/memories/<id>/review` und weitere Memory-Routen)
 > - `web_frontend_v3/js/pages/ai-empfehlung.js` (`reviewPiMemory`, Accept/Reject/Deprecate-Buttons), `web_frontend_v3/js/api/endpoints.js` (`memoryReview`)
 > - `agent_service/src/services/frameAnalysisService.ts` / `liveImageChatService.ts`
-> **Verwandte Docs:** [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md) (Design/Implementierungsplan, dieses Dokument beschreibt den *aktuellen Laufzustand* daraus), [`scan_ai_parameterstudio.md`](scan_ai_parameterstudio.md), [`prime_agent_bewertung_de.md`](prime_agent_bewertung_de.md)
+> **Verwandte Docs:** [`pi_local_learning_plan_de.md`](pi_local_learning_plan_de.md) (Design/Implementierungsplan, dieses Dokument beschreibt den *aktuellen Laufzustand* daraus), [`scan_ai_parameterstudio.md`](attic/scan_ai_parameterstudio.md), [`prime_agent_bewertung_de.md`](attic/prime_agent_bewertung_de.md)
 
 
 > **Speicher-Nachtrag (2026-10-03):** Der Memory-Speicher läuft inzwischen auf SQLite (`pi_store_v2.sqlite` im
@@ -22,7 +24,7 @@
 > `memory_outcomes` und `memory_shadow` (gleiche Append-only-Semantik, gleiche Merge-Logik im Store); vorhandene
 > JSONL-Dateien und die alte SQLite-Datei werden nicht uebernommen (Nutzerentscheidung: keine sinnvollen
 > Altbestaende). Der neue Speicher startet leer; keine automatische Altbestandsmigration. Siehe
-> [`DECISIONTRACE/pi_decision_trace_plan_de.md`](DECISIONTRACE/pi_decision_trace_plan_de.md) §2.1.
+> [`DECISIONTRACE/pi_decision_trace_plan_de.md`](attic/DECISIONTRACE/pi_decision_trace_plan_de.md) §2.1.
 
 ---
 

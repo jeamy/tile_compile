@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Unified Assistant — Plan (Teil B)
 
 > **Status:** Plan mit umgesetztem ersten Run-Dock-Adapter (globaler Host, UID-Threads, Post-Run-Karten, Parameterkarten mit Resume-Entwurf). Analyse- und Bild-Adapter, Scan-Jev-Merge und gespeicherter Apply-/Reason-Fluss sind **offen**. Umsetzungsstand: [Gesamtplan §7](pi_decision_trace_und_unified_assistant_plan_de.md#7-umsetzungsstand). Aussagen im Text mit „noch offen“ oder „geplant“ beschreiben den Stand des Plans, nicht zwingend den Code.
@@ -8,10 +10,10 @@
 > `run_uid`-Normalisierung, Löschkaskade, Session-Lock, `origin`-Feld), 3. Review 2026-10-02 (Preview-/Plan-IDs,
 > Preview-TTL, Live-Session-Eviction, Redaktion im Overlay, `run_key`, Kontextdrift, Granularität `llm_proposal`).
 > **Betrifft:** `web_frontend_v3/js/{main.js,pages,components,state}`, `web_backend_cpp/src/routes/{pi_routes,runs_routes,app_state_routes}.cpp`, `agent_service/src/services/*`
-> **Verwandt:** [`pi_local_learning_plan_de.md`](../pi_local_learning_plan_de.md),
-> [`pi_memory_ablauf_de.md`](../pi_memory_ablauf_de.md), [`pi_jev_decisions_plan_de.md`](../pi_jev_decisions_plan_de.md),
+> **Verwandt:** [`pi_local_learning_plan_de.md`](../../pi_local_learning_plan_de.md),
+> [`pi_memory_ablauf_de.md`](../../pi_memory_ablauf_de.md), [`pi_jev_decisions_plan_de.md`](../pi_jev_decisions_plan_de.md),
 > [`pi_jev_m0_provider_protocol_de.md`](../pi_jev_m0_provider_protocol_de.md),
-> [`pi_live_image_chat_plan.md`](../pi_live_image_chat_plan.md)
+> [`pi_live_image_chat_plan.md`](../../pi_live_image_chat_plan.md)
 >
 > Paragraphen-Nummern sind über beide Teilpläne eindeutig: `§2.x` steht im [Trace-Plan](pi_decision_trace_plan_de.md), `§3.x` im
 > [Assistant-Plan](pi_unified_assistant_plan_de.md); Verweise ohne Zusatz sind dokumentübergreifend gemeint.
@@ -238,7 +240,7 @@ Dock-Kontextwechsel, Verlauf-/Session-Bezuege und die UI-Anbindung der Vergessen
      werden zentral gesichert; erst danach werden Run-Dateien entfernt. SQLite-Fehler blockieren die Loeschung.
    - Datei-Lifecycle `deletion_pending`/`deleted` ist getrennt vom expliziten Lern-Ausschluss. Loeschen ist keine
      Ablehnung und kein negatives Outcome. Originale Lights/Darks werden nicht archiviert oder geloescht.
-   - [Run-Lernarchiv](pi_run_learning_archive_de.md), Exclusion-Endpunkt und Run-History-Oberflaeche sind implementiert.
+   - [Run-Lernarchiv](../../DECISIONTRACE/pi_run_learning_archive_de.md), Exclusion-Endpunkt und Run-History-Oberflaeche sind implementiert.
      Getrennte, bestaetigte Aktionen fuer Dateiloeschung und Lern-Ausschluss; Erfassungsluecken brauchen eine zweite
      Bestaetigung. Alte Backends ohne Faehigkeitsnachweis werden vor dem Delete blockiert.
      Archive bleiben unter derselben UID lesbar; Vergessen ist backendseitig umgesetzt, aber ohne UI-Anbindung.

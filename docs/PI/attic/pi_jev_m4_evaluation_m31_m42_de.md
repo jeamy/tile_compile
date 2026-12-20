@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Jev M4 — Erste Bewertung an M31 und M42: sind die Empfehlungen verwertbar?
 
 > **Stand:** 2026-09-23. **Art:** explorative Auswertung, keine Freigabe. Reproduzierbar mit

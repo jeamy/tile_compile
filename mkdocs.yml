@@ -93,8 +93,8 @@ nav:
     - Live Image Editor (DE): guides/live_image_editor_de.md
     - Raw Stack GUI (EN): raw_stack_gui_en.md
     - Raw Stack GUI (DE): raw_stack_gui_de.md
-    - PI – AI Recommendations (EN): guides/pi_ai.md
-    - PI – KI-Empfehlungen (DE): guides/pi_ai_de.md
+    - AI & MCP (EN): guides/pi_ai.md
+    - KI & MCP (DE): guides/pi_ai_de.md
     - PI Workflow in GUI3 (EN): PI/pi_workflow_gui3_en.md
     - PI Workflow in GUI3 (DE): PI/pi_workflow_gui3.md
   - Configuration:
@@ -105,17 +105,9 @@ nav:
     - Practical Examples (EN): configuration_examples_practical_en.md
     - Practical Examples (DE): configuration_examples_practical_de.md
   - Professional & Technical:
-    - PI Scan-AI for Parameter Studio (EN): PI/scan_ai_parameter_studio_en.md
-    - PI Recommendations (EN): PI/pi_ai_recommendations_en.md
-    - PI Empfehlungen (DE): PI/pi_ki_empfehlungen_de.md
-    - PI Jev Decisions (DE): PI/pi_jev_decisions_plan_de.md
+    - KI & MCP Migration Plan (DE): PI/mcp_umstellung_plan_2026-12-19_de.md
     - PI Pre-Rules (DE): PI/pi_scan_pre_rules_de.md
-    - PI Decision Trace & Unified Assistant (DE):
-      - Overall Plan: PI/DECISIONTRACE/pi_decision_trace_und_unified_assistant_plan_de.md
-      - Decision Trace (Part A): PI/DECISIONTRACE/pi_decision_trace_plan_de.md
-      - Unified Assistant (Part B): PI/DECISIONTRACE/pi_unified_assistant_plan_de.md
-      - Assistant Dock: PI/DECISIONTRACE/pi_assistant_dock_implementation_de.md
-      - Analysis Context: PI/DECISIONTRACE/pi_analysis_context_implementation_de.md
+    - PI Run Learning & Retention (DE):
       - Run Learning Archive: PI/DECISIONTRACE/pi_run_learning_archive_de.md
       - Retention Policy: PI/DECISIONTRACE/pi_retention_policy_de.md
     - Forward Drizzle v2 Target Architecture (DE): forward_drizzle_v2_zielarchitektur_2026-09-12_de.md
@@ -141,6 +133,7 @@ nav:
   - API & Development:
     - C++ API (Doxygen): api/cpp/index.md
     - REST API: api/rest/index.md
+    - KI & MCP Contract (DE): api/ki_mcp_contract_de.md
     - CLI Reference (Getting Started): getting_started/cli_reference.md
   - History & About:
     - Release Notes: changelog/releases.md

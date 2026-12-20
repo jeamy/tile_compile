@@ -61,8 +61,8 @@ Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy
 - [GUI3 Benutzerhandbuch (DE)](docs/gui3_user_guide_de.md) — Deutsche Schritt-für-Schritt-Anleitung
 - [Workflow & Pipeline Phases](docs/guides/workflow.md) — Typical GUI3 workflow, phase table, registration cascade
 - [Raw Stack GUI](docs/raw_stack_gui_en.md) — Standalone preprocessing pipeline (not optimized, retained for legacy reasons)
-- [PI – AI-Assisted Recommendations](docs/guides/pi_ai.md) — Data-driven parameter recommendations
-- [Live Image Editor (EN)](docs/guides/live_image_editor_en.md) — Non-destructive FITS editing, previews, undo/redo, repeat, and AI/local fallback behavior
+- [AI & MCP](docs/guides/pi_ai.md) — Built-in AI layer (chat window, pointing tool, confirmed write actions) and MCP server
+- [Live Image Editor (EN)](docs/guides/live_image_editor_en.md) — Non-destructive FITS editing, previews, undo/redo, repeat, and how free text is handled by the AI or the built-in text parser
 
 ### Forward Drizzle Pipeline
 
@@ -107,9 +107,6 @@ Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy
 ## Attribution
 
 This project was built with assistance from Windsurf-Devin, Kiro, Antigravity, GPT, Claude, Codex, ***. Babysitting by a human in a virtual environment.
-
-The PI (Parameter Intelligence) module uses:
-
 
 The HyperMetric Stretch (HMS) phase is derived from the VeraLux HyperMetric Stretch Siril script:
 

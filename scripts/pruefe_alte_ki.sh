@@ -40,8 +40,9 @@ ERLAUBT=(
   # an installed copy of an older package is cleared of its agent_service folder
   'packaging/gui3/start_gui3.sh:rm -rf .*agent_service'
   'packaging/gui3/start_gui3.ps1:\$AppDirs = '
-  # this script
+  # this script and its counterpart for the documentation
   'scripts/pruefe_alte_ki.sh:.'
+  'scripts/pruefe_doku_ki.sh:.'
 )
 
 vorhanden=()

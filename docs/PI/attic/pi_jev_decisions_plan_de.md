@@ -1,3 +1,5 @@
+> Abgelöst durch [docs/api/ki_mcp_contract_de.md](../../api/ki_mcp_contract_de.md), 2026-12-20. Die hier beschriebene Integration ist entfernt.
+
 # PI Jev Decisions — Zielbild und verbindliche Entscheidungen
 
 > **Stand:** 2026-10-24, gegen Implementierung und aktuelle Provider-Tests abgeglichen.
@@ -6,9 +8,9 @@
 
 Verknüpfte Dokumente:
 
-- [Pre-Rules und Kandidatenkatalog](pi_scan_pre_rules_de.md)
+- [Pre-Rules und Kandidatenkatalog](../pi_scan_pre_rules_de.md)
 - [Detaillierter Implementierungsplan](pi_jev_implementierungsplan_de.md)
-- [Bestehender lokaler Lernplan](pi_local_learning_plan_de.md)
+- [Bestehender lokaler Lernplan](../pi_local_learning_plan_de.md)
 
 ## 1. Produktziel und Zuständigkeiten
 
