@@ -214,7 +214,7 @@ Pre-built environment, no host dependencies needed:
 Inside the container:
 
 ```bash
-./tile_compile_runner run --config tile_compile.yaml --input-dir /mnt/input --runs-dir /mnt/runs
+./tile_compile_runner reconstruct --config tile_compile.yaml --input-dir /mnt/input --runs-dir /mnt/runs
 ```
 
 ---

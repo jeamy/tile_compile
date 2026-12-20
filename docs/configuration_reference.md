@@ -34,6 +34,7 @@ Diese Dokumentation beschreibt alle Konfigurationsoptionen für `tile_compile.ya
 7. [Normalization](#7-normalization)
 8. [Registration](#8-registration)
 9b. [Chroma Denoise](#chroma-denoise)
+9c. [Luma Denoise](#luma-denoise)
 10. [Global Metrics](#10-global-metrics)
 14. [Reconstruction](#14-reconstruction)
 15. [Debayer](#15-debayer)
@@ -940,6 +941,41 @@ chroma_denoise:
   chroma_bilateral: { enabled: true, sigma_spatial: 1.6, sigma_range: 2.0 }
   blend: { mode: chroma_only, amount: 1.0 }
 ```
+
+---
+
+## 9c. Luma Denoise {#luma-denoise}
+
+Wavelet-Entrauschung der Luminanz auf dem linearen Bild nach dem Stacking, vor `chroma_denoise` (bei `post_stack_linear`), BGE und PCC. Standardmäßig aus. Defaults aus `configuration.hpp` (`LumaDenoiseConfig`); jeder Schlüssel im Detail: [A.4b Luma Denoise](#a4b-luma-denoise).
+
+| Schlüssel `luma_denoise.*` | Default | Bedeutung |
+|---|---|---|
+| `enabled` | `false` | Schaltet die Luma-Wavelet-Entrauschung ein (opt-in). |
+| `luma_guard_strength` | `0.85` | Schutz gegen Detailverlust, [0,1]. |
+| `blend_amount` | `0.85` | Mischung aus Original- und entrauschter Luma, [0,1]. |
+| `star_protection.enabled` | `true` | Sternmaske hält Sternkerne und Halos scharf. |
+| `star_protection.threshold_sigma` | `6.0` | Erkennungsschwelle der Sternmaske (Sigma). |
+| `star_protection.dilate_px` | `8` | Wachstumsradius der Sternmaske. |
+| `star_protection.local_background_px` | `0` | Sternschnitt gegen einen lokalen Hintergrund (0 = bildweiter Himmelsmedian); 12 empfohlen für helle Nebel und Galaxien. |
+| `structure_protection.enabled` | `true` | Schützt Pixel mit steilem lokalem Gradienten. |
+| `structure_protection.gradient_percentile` | `90` | Gradientenschwelle der Strukturmaske. |
+| `extended_source_protection.enabled` | `false` | Schützt breite, diffuse Nebel. |
+| `extended_source_protection.luma_sigma` | `2.5` | Erkennungsschwelle über dem Himmel (Sigma). |
+| `extended_source_protection.dilate_px` | `30` | Dilatation nach der Erkennung. |
+| `wavelet.enabled` | `true` | Wavelet-Soft-Threshold-Entrauschung. |
+| `wavelet.levels` | `3` | Zahl der Wavelet-Ebenen. |
+| `wavelet.threshold_scale` | `1.5` | Schwellen-Multiplikator. |
+| `wavelet.soft_k` | `1.0` | Exponent der Schrumpfung; 1 ist klassisches Soft-Thresholding. |
+| `wavelet.boost` | `0` | Verstärkt Details deutlich über dem Rauschen (0 = nur entrauschen). |
+| `wavelet.local_noise` | `false` | Schwelle je Region nach ihrem eigenen Rauschen. |
+| `wavelet.noise_source` | `effective_support` | Rauschskala der Schwellen: global, image oder effective_support. |
+| `bilateral.enabled` | `false` | Zusätzliche bilaterale Stufe. |
+| `bilateral.sigma_spatial` | `1.5` | Räumliches Sigma (px). |
+| `bilateral.sigma_range` | `2.0` | Wertebereichs-Sigma, Vielfaches des Hintergrund-Luma-Sigmas. |
+| `sharpness_guard.enabled` | `false` | Nimmt zurück, wenn Sterne breiter werden. |
+| `sharpness_guard.max_fwhm_increase_pct` | `1.0` | Erlaubter FWHM-Anstieg (%). |
+| `sharpness_guard.min_matched_stars` | `15` | Nötige Sterne für die Prüfung. |
+| `sharpness_guard.max_backoff_steps` | `2` | Rücknahmeschritte. |
 
 ---
 
@@ -2460,7 +2496,9 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 
 ---
 
-## Beispiel-Konfiguration (Vollständig)
+## Beispiel-Konfiguration (Auszug)
+
+Ein Auszug der wichtigsten Abschnitte. Die vollständige Konfiguration mit allen Defaults gibt `tile_compile_cli dump-default-config` aus.
 
 ```yaml
 # Output
@@ -2643,7 +2681,7 @@ runtime_limits:
 
 ### Abweichungen `tile_compile.yaml` vs. C++ Defaults
 
-Die Datei `tile_compile.yaml` im Repository enthält eine **Beispiel-/Szenario-Konfiguration** und weicht bewusst von den reinen C++ Defaults ab. Zusätzlich enthält sie Workflow-Metadaten wie `run_dir`, `log_level` und `scenario_profile`, die nicht Teil des reinen C++-Schemas sind.
+Die Datei `tile_compile.yaml` im Repository enthält eine **Beispiel-/Szenario-Konfiguration** und weicht bewusst von den reinen C++ Defaults ab.
 
 | Key | `tile_compile.yaml` | C++ Default | Bemerkung |
 |-----|---------------------|-------------|-----------|

@@ -85,7 +85,7 @@ The online help is intentionally split into four levels:
 - [GUI3 Benutzerhandbuch (DE)](gui3_user_guide_de.md)
 - [Workflow & Pipeline Phases](guides/workflow.md)
 - [CFA Forward Drizzle + Multiband](guides/cfa_forward_drizzle_pipeline_en.md)
-- [Raw Stack GUI](guides/raw_stack_gui.md) — not optimized, retained for legacy reasons
+- [Raw Stack GUI](raw_stack_gui_en.md) — not optimized, retained for legacy reasons
 - [PI – AI-Assisted Recommendations](guides/pi_ai.md)
 - [PI Workflow in GUI3 (EN)](PI/pi_workflow_gui3_en.md) / [DE](PI/pi_workflow_gui3.md)
 - [Live Image Editor (EN)](guides/live_image_editor_en.md)

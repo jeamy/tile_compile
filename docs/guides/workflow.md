@@ -34,7 +34,6 @@ detail. The active phase order:
 | BGE | Optional RGB background gradient extraction before PCC |
 | PCC | Photometric color calibration |
 | HYPERMETRIC_STRETCH | Optional VeraLux HyperMetric Stretch after PCC |
-| DONE | Final status (`ok` or `validation_failed`) |
 
 > The *Process Flow* documents describe the current CFA Forward Drizzle +
 > Multiband pipeline, phase by phase.
@@ -61,17 +60,12 @@ detail. The active phase order:
 
 Complete standalone example configs are available under `tile_compile_cpp/examples/`.
 
-- `full_mode.example.yaml`
-- `reduced_mode.example.yaml`
-- `emergency_mode.example.yaml`
-- `smart_telescope_dwarf_seestar.example.yaml`
-- `smart_telescope_very_bright_star.example.yaml`
-- `canon_low_n_high_quality.example.yaml`
-- `very_bright_star_anti_seam.example.yaml`
-- `canon_equatorial_balanced.example.yaml`
-- `mono_full_mode.example.yaml`
-- `mono_small_n_anti_grid.example.yaml` (recommended for MONO low-frame datasets, e.g. ~10..40, to reduce drizzle hole/artifact risk)
-- `mono_small_n_ultra_conservative.example.yaml` (recommended for very small MONO datasets, e.g. ~8..25, when reconstruction stability matters more than aggressive enhancement)
+- `m42_dwarf2_full_frame.example.yaml`, `m31_dwarf2_full_frame.example.yaml`, `ic434_dwarf2_full_frame.example.yaml` — full-frame DWARF II runs (placeholder paths); the `.demo.yaml` variants carry the paths of the reference machine
+- `m42_dwarf2_full_frame_luma.example.yaml`, `m31_dwarf2_full_frame_luma.example.yaml` — the same with luma denoise
+- `mono.example.yaml` — MONO data
+- `reconstruction_tuning.example.yaml` — drizzle/multiband tuning on top of `tile_compile.yaml`
+- `forward_drizzle_streaming.example.yaml` — forward-drizzle streaming (diagnostics)
+- `ic434_AI.yaml` — an IC 434 config written with the AI assistant
 
 See also: [Examples README](https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md) for the intended use case and tuning focus of each profile.
 
@@ -85,7 +79,7 @@ Each bundle contains:
 - Crow backend (`web_backend_cpp/`)
 - native C++ tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend`)
 - launchers for Linux, macOS, and Windows
-- optional PI AI sidecar (`agent_service/`, requires Node.js >= 20)
+- optional PI AI sidecar (`agent_service/`, requires Node.js >= 22.19)
 
 At runtime, GUI3 uses the local Crow/C++ backend as the process adapter for the C++ runner/CLI.
 
@@ -133,7 +127,7 @@ Notes:
 
 - macOS release bundles are built with an explicit deployment target and are intended to run from macOS 15 upward.
 - Linux bundles do not bundle `glibc`, so older distributions than the current build baseline are not guaranteed to work.
-- The optional PI AI sidecar (`agent_service/`) requires **Node.js >= 20**. If Node.js is not installed or too old, the backend starts without the AI sidecar and prints a warning. See [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) for details.
+- The optional PI AI sidecar (`agent_service/`) requires **Node.js >= 22.19**. If Node.js is not installed or too old, the backend starts without the AI sidecar and prints a warning. See [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) for details.
 
 ## Paper Example Data Sources
 

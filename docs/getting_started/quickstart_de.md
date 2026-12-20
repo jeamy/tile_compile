@@ -61,7 +61,7 @@ Phasen-Backends in `runs/<run_id>/artifacts/acceleration_context.json` überprü
 
 ```bash
 ./tile_compile_cpp/build/tile_compile_runner \
-  run \
+  reconstruct \
   --config tile_compile_cpp/tile_compile.yaml \
   --input-dir /pfad/zu/lights \
   --runs-dir ./runs
@@ -71,7 +71,7 @@ Phasen-Backends in `runs/<run_id>/artifacts/acceleration_context.json` überprü
 
 ```bash
 ./tile_compile_cpp/build/tile_compile_runner \
-  resume \
+  resume-reconstruction \
   --run-dir runs/<run_id> \
   --from-phase PCC
 ```

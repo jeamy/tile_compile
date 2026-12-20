@@ -8,7 +8,7 @@ Dieser Leitfaden ergänzt die Konfigurationsreferenz mit praktischen Beispielen,
 
 - Die Pipeline ist fest auf **CFA Forward Drizzle + Multiband** ausgelegt (`tile_compile_runner reconstruct`); es gibt keinen Methoden-Selektor mehr.
 - `method`, `pipeline.mode`, `aqmh.*`, `tile.*`, `tile_denoise.*`, `local_metrics.*`, `synthetic.*`, `validation.*`, `assumptions.*` und die Classic-`stacking.*`-Felder wurden entfernt; die Zuordnung alter auf neue Schluessel steht in der Konfigurationsreferenz §1.
-- Die ehemaligen `aqmh.reconstruction.*`-Tuningwerte leben unter `registration.*` (Prewarp/Debayer) und `reconstruction.drizzle.*` / `reconstruction.clipping.*` weiter.
+- Die ehemaligen `aqmh.reconstruction.*`-Tuningwerte leben unter `reconstruction.drizzle.*` / `reconstruction.clipping.*` weiter; die Prewarp-/Debayer-Schlüssel unter `registration.*` wurden am 2026-11-23 entfernt.
 - `aqmh.pyramid.*` heisst jetzt `reconstruction.quality.pyramid.*`.
 - `stacking.common_overlap_required_fraction` heisst jetzt `reconstruction.common_overlap_required_fraction`.
 
@@ -1178,7 +1178,7 @@ Akkumulatoren pro Frame oder Worker.
 |---|---|---|
 | `reconstruction.drizzle.memory_budget_mb` | MiB, Ganzzahl >=0, Default 0 | 0 übernimmt `runtime_limits.memory_budget`; direkte Bibliotheksaufrufe verwenden 512 MiB. Berücksichtigt zurückgehaltene Ergebnisse/Masken, Quellbild samt temporärer Ladekopie, Arbeitsstreifen und Reserve. Verfügbarer Host-/cgroup-Speicher kann das Budget zusätzlich begrenzen. |
 | `reconstruction.drizzle.chunk_rows` | interne Zielzeilen, Ganzzahl >=0, Default 0 | Auto wählt höchstens 256 Zeilen innerhalb des Budgets. Ein expliziter zu großer Wert wird abgelehnt; passt nicht einmal eine Zeile, erfolgt ein kontrollierter Fehler vor der großen Allokation. |
-| `reconstruction.drizzle.chunk_halo_rows` | Zeilen, Ganzzahl >=-1, Default -1 | Kompatibilitätsfeld. Die exakte Quellfootprint-Aufzählung erfasst auch über Streifengrenzen ragende Droplets; im CPU-Uniform-/Coverage-Pfad werden keine Ausgabe-Halozeilen benötigt. |
+| `reconstruction.drizzle.chunk_halo_rows` | Zeilen, Ganzzahl, -1 oder >= 1 (0 wird abgelehnt), Default -1 | Kompatibilitätsfeld. Die exakte Quellfootprint-Aufzählung erfasst auch über Streifengrenzen ragende Droplets; im CPU-Uniform-/Coverage-Pfad werden keine Ausgabe-Halozeilen benötigt. |
 | `reconstruction.common_overlap_required_fraction` | Anteil, (0,1], Default 1 | Anteil akzeptierter dichter Frame-Footprints für die unabhängige Analysefläche. Keine Schnittmenge aller dünnen R/G/B-Droplets. |
 
 Coverage und Uniform benutzen denselben Polygonkernel. `n_eff=(sum B)^2/sum(B^2)`

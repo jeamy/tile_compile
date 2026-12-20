@@ -90,8 +90,8 @@ nav:
     - Workflow & Pipeline (DE): guides/workflow_de.md
     - Live Image Editor (EN): guides/live_image_editor_en.md
     - Live Image Editor (DE): guides/live_image_editor_de.md
-    - Raw Stack GUI (EN): guides/raw_stack_gui.md
-    - Raw Stack GUI (DE): guides/raw_stack_gui_de.md
+    - Raw Stack GUI (EN): raw_stack_gui_en.md
+    - Raw Stack GUI (DE): raw_stack_gui_de.md
     - PI – AI Recommendations (EN): guides/pi_ai.md
     - PI – KI-Empfehlungen (DE): guides/pi_ai_de.md
     - PI Workflow in GUI3 (EN): PI/pi_workflow_gui3_en.md

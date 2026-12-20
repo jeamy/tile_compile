@@ -73,7 +73,7 @@ After scanning, switch to the **Parameter** sub-tab.
 
 ### Loading Configuration
 
-- **Load example config**: Choose one of the bundled example YAMLs via the configuration selector (e.g., `M42.global_medium.yaml`).
+- **Load example config**: Choose one of the bundled example YAMLs via the configuration selector (e.g., `m42_dwarf2_full_frame.example.yaml` from `tile_compile_cpp/examples/`).
 - **Empty configuration**: Start with default values.
 - **Upload existing config**: Upload your own YAML file.
 
@@ -83,17 +83,19 @@ The Parameter Studio is organized into categories:
 
 | Category | Key Parameters |
 |----------|---------------|
-| **Pipeline** | `pipeline.mode` (production/preview) |
-| **Registration** | `registration.allow_rotation`, `registration.transform_model` (similarity/affine), `registration.engine` |
-| **Reconstruction** | `reconstruction.quality.pyramid.*` (local quality maps: `scales`, `base_window_px`, `sharpness_weight`, `snr_weight`, `score_scale`, `artifact_sigma`, `max_artifact_fraction`), `reconstruction.drizzle.*`, `reconstruction.multiband.*` |
-| **Stacking** | `stacking.method` (sigma_clip/median/average), sigma-clip parameters |
-| **Debayer** | `data.bayer_pattern` (RGGB/BGGR/GBRG/GRBG) |
+| **Data / Output** | `data.color_mode`, `data.bayer_pattern` (RGGB/BGGR/GBRG/GRBG), `output.*` |
+| **Linearity / Calibration** | `linearity.*`; bias/dark/flat directories or masters, dark auto-selection, `calibration.sensor_pattern.*` |
+| **Normalization / Global metrics** | `normalization.*`, `global_metrics.*` (frame weights) |
+| **Registration** | `registration.allow_rotation`, `registration.transform_model` (similarity/affine), `registration.engine`, `registration.use_astrometry` |
+| **Dithering** | `dithering.*` |
+| **Reconstruction** | `reconstruction.quality.pyramid.*` (local quality maps), `reconstruction.drizzle.*`, `reconstruction.multiband.*` |
+| **Stacking** | `stacking.per_frame_cosmetic_correction`, `stacking.per_frame_cosmetic_correction_sigma`, `stacking.static_defect_map.*` |
 | **Astrometry** | `astrometry.astap_bin`, `astrometry.astap_data_dir` |
-| **BGE** | `bge.method` (sole on/off switch, "none" disables BGE), `bge.fit.method`, `bge.autobge`, `bge.autotune` |
+| **BGE** | `bge.method` (sole on/off switch, "none" disables BGE), `bge.auto_detect.*`, `bge.fit.method`, `bge.autobge`, `bge.autotune` |
 | **PCC** | `pcc.source` (auto/siril/vizier_gaia/vizier_apass), `pcc.mag_limit`, `pcc.siril_catalog_dir` |
-| **HyperMetric Stretch** | `hypermetric_stretch.enabled`, color strategy, convergence |
-| **Calibration** | Bias/Dark/Flat paths |
-| **Assumptions** | `frames_min`, `frames_reduced_threshold` |
+| **Chroma / Luma denoise** | `chroma_denoise.*`, `luma_denoise.*` |
+| **HyperMetric Stretch** | `hypermetric_stretch.enabled`, `mode`, `sensor_profile`, `target_bg`, `protect_b`, `convergence_power`, `log_d_mode` |
+| **Annotation** | `annotation.*` (annotated preview after the stretch) |
 | **Runtime Limits** | `hard_abort_hours`, `acceleration_backend` |
 
 ### Workflow
@@ -151,7 +153,7 @@ Below the parameter grid, the **Situation-Assistent** panel offers scenario-base
 
 The Run Monitor displays:
 
-- **Current phase**: Which pipeline phase is running (SCAN_INPUT → REGISTRATION → ... → PCC → DONE)
+- **Current phase**: Which pipeline phase is running (SCAN_INPUT → CHANNEL_SPLIT → NORMALIZATION → REGISTRATION → … → PCC → HYPERMETRIC_STRETCH)
 - **Phase progress**: Status of each phase (pending, running, ok, skipped, error)
 - **Warnings and errors**: Prominently displayed in the warning banner
 - **Run statistics**: Processed frames, estimated time remaining (if available)
@@ -189,7 +191,9 @@ After completion or an abort, a run can be resumed from a selected phase. The
 existing run directory and its intermediate artifacts are reused.
 
 1. In the phase list, click the phase from which processing should continue,
-   for example `ASTROMETRY`, `BGE`, `PCC`, or `HYPERMETRIC_STRETCH`.
+   for example `ASTROMETRY`, `BGE`, `PCC`, or `HYPERMETRIC_STRETCH`. `GLOBAL_QUALITY`
+   and `FORWARD_DRIZZLE` are also entry points; they re-run the reconstruction from the
+   kept intermediate data (the config must be unchanged).
 2. The **Resume** section opens and shows the selected phase in a badge on the
    right.
 3. Review the YAML in **Config YAML**. Use **Load current config** to restore
@@ -255,7 +259,6 @@ the permitted range.
 | **Convergence power** | Controls how quickly RGB channels converge in brighter regions. |
 | **log-D mode** | `Automatic` calculates the stretch strength from the proxy. `Fixed` enables the fixed log-D value. |
 | **Fixed log D** | Manual logarithmic stretch strength. Higher values reveal faint structures more strongly. |
-| **Color strategy** | Selects automatic or fixed color handling. |
 | **Fixed color strategy** | In ready-to-use mode, negative values increase shadow convergence; positive values reduce color grip. |
 | **Color grip** | Controls preservation of the original color ratios in scientific mode. |
 | **Shadow convergence** | Blends dark regions more strongly toward per-channel stretching in scientific mode. |
@@ -468,7 +471,7 @@ Pipeline steps:
 12. HyperMetric Stretch (optional)
 13. Report
 
-> Detailed documentation: [docs/raw_stack_gui_de.md](raw_stack_gui_en.md)
+> Detailed documentation: [docs/raw_stack_gui_en.md](raw_stack_gui_en.md)
 
 ---
 

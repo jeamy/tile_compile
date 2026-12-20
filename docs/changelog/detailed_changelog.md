@@ -2,6 +2,12 @@
 
 ### (unreleased)
 
+**Resume of a CLI-started run, website and docs (2026-12-19/20):**
+
+- **Resume after a CLI start:** a run started outside the GUI has no `run_start` config revision; the GUI saves the original as `resume_previous_config` before writing the resume config, so an HMS/PCC/BGE resume failed with `FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH`. The runner now also accepts a recorded revision whose sha256 equals the run provenance.
+- **Website** [tile-compile.eibrain.org](https://tile-compile.eibrain.org/): every phase on a real M42 run, the GUI, films and 30 raw frames to try; linked from the READMEs and these docs.
+- **Docs brought in line with the code:** runner subcommands `reconstruct` / `resume-reconstruction` in the quick start and installation, the short CLI reference rewritten, `migrate-config`, `scan-metrics`, `--version` and the `pcc-run` options in the CLI reference, the GUI guide's parameter categories and phase order, the example config lists, Node.js >= 22.19 for the AI sidecar, a luma denoise section with its defaults in the configuration reference, the Raw Stack pages in the navigation.
+
 **PCC/HMS without abort, dead keys removed, linearity threshold and per-frame cosmetics in the main run (2026-12-19):**
 
 - **HMS without a successful PCC:** an OSC run no longer aborts with `FORWARD_HMS_REQUIRES_ASTROMETRY_AND_PCC` when `hypermetric_stretch.enabled` is on but `pcc.enabled` or `astrometry.enabled` is off. `hypermetric_stretch.require_successful_pcc` now decides: `true` (default) skips HMS (HYPERMETRIC_STRETCH `skipped`, `reason: pcc_not_successful`, `pcc_reason` `disabled`, `no_wcs`, `no_catalog_stars` or `fit_failed`); a disabled PCC leaves the downstream successful, an enabled PCC that fails still fails the run. `false` stretches the uncalibrated RGB (`input_stage: without_pcc:<reason>`) and a PCC failure is not fatal. The separate `preprocess` command still always skips HMS without a successful PCC.

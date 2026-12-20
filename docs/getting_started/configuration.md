@@ -58,12 +58,13 @@ Get schema:
 
 See `tile_compile_cpp/examples/` for scenario-specific configs:
 
-- `m104.example.yaml` — Alt/Az, strong rotation, poor seeing
-- `large_n.example.yaml` / `medium_n.example.yaml` / `small_n.example.yaml` — frame-count tiers
+- `m42_dwarf2_full_frame.example.yaml` / `m31_…` / `ic434_…` — DWARF II full frame (Alt/Az, rotation)
+- `m42_dwarf2_full_frame_luma.example.yaml` / `m31_…_luma` — with luma denoise
 - `mono.example.yaml` — monochrome workflow
-- `smart_telescope_dwarf_seestar.example.yaml` — smart telescope
-- `canon_equatorial_balanced.example.yaml` — balanced DSLR
 - `reconstruction_tuning.example.yaml` — reconstruction.* tuning reference
+- `forward_drizzle_streaming.example.yaml` — streaming diagnostics
+
+The [examples README](https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md) describes each file.
 
 ## Parameter Studio (GUI3)
 

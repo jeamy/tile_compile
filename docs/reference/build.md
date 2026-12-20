@@ -9,7 +9,7 @@
 - cfitsio
 - yaml-cpp
 - nlohmann-json
-- Node.js >= 20 (only for optional PI AI sidecar / `agent_service/`)
+- Node.js >= 22.19 (only for optional PI AI sidecar / `agent_service/`)
 
 ## GPU Acceleration Requirements
 

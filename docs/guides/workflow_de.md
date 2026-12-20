@@ -34,7 +34,6 @@ aktive Phasenreihenfolge:
 | BGE | Optionale RGB-Hintergrund-Gradient-Extraktion vor PCC |
 | PCC | Photometrische Farbkalibrierung |
 | HYPERMETRIC_STRETCH | Optionaler VeraLux HyperMetric Stretch nach PCC |
-| DONE | Endstatus (`ok` oder `validation_failed`) |
 
 > Die *Process-Flow*-Dokumente beschreiben die aktuelle CFA-Forward-Drizzle-+
 > Multiband-Pipeline, Phase für Phase.
@@ -61,19 +60,14 @@ Detaillierte Phasen-Dokumentation: [Process Flow](../process_flow/phase_0_overvi
 
 ### Beispielprofile
 
-Vollständige eigenständige Beispiel-Konfigurationen unter `tile_compile_cpp/examples/`.
+Vollständige eigenständige Beispiel-Configs liegen unter `tile_compile_cpp/examples/`.
 
-- `full_mode.example.yaml`
-- `reduced_mode.example.yaml`
-- `emergency_mode.example.yaml`
-- `smart_telescope_dwarf_seestar.example.yaml`
-- `smart_telescope_very_bright_star.example.yaml`
-- `canon_low_n_high_quality.example.yaml`
-- `very_bright_star_anti_seam.example.yaml`
-- `canon_equatorial_balanced.example.yaml`
-- `mono_full_mode.example.yaml`
-- `mono_small_n_anti_grid.example.yaml` (empfohlen für MONO-Datensätze mit wenigen Frames, z.B. ~10..40, zur Reduzierung des Drizzle-Loch-/Artefakt-Risikos)
-- `mono_small_n_ultra_conservative.example.yaml` (empfohlen für sehr kleine MONO-Datensätze, z.B. ~8..25, wenn Nahtstabilität wichtiger ist als aggressive Verbesserung)
+- `m42_dwarf2_full_frame.example.yaml`, `m31_dwarf2_full_frame.example.yaml`, `ic434_dwarf2_full_frame.example.yaml` — DWARF-II-Läufe mit vollem Bild (Platzhalterpfade); die `.demo.yaml`-Varianten tragen die Pfade der Referenzmaschine
+- `m42_dwarf2_full_frame_luma.example.yaml`, `m31_dwarf2_full_frame_luma.example.yaml` — dasselbe mit Luma-Entrauschung
+- `mono.example.yaml` — MONO-Daten
+- `reconstruction_tuning.example.yaml` — Drizzle-/Multiband-Tuning auf Basis von `tile_compile.yaml`
+- `forward_drizzle_streaming.example.yaml` — Forward-Drizzle-Streaming (Diagnose)
+- `ic434_AI.yaml` — eine IC-434-Config, mit dem KI-Assistenten erstellt
 
 Siehe auch: [Examples README](https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md) für den vorgesehenen Anwendungsfall und Abstimmungsschwerpunkt jedes Profils.
 
@@ -87,7 +81,7 @@ Jedes Bundle enthält:
 - Crow-Backend (`web_backend_cpp/`)
 - Native C++-Tools (`tile_compile_runner`, `tile_compile_cli`, `tile_compile_web_backend`)
 - Launcher für Linux, macOS und Windows
-- Optionaler PI-AI-Sidecar (`agent_service/`, benötigt Node.js >= 20)
+- Optionaler PI-AI-Sidecar (`agent_service/`, benötigt Node.js >= 22.19)
 
 Zur Laufzeit verwendet GUI3 das lokale Crow/C++-Backend als Prozess-Adapter für den C++-Runner/CLI.
 
@@ -135,7 +129,7 @@ Hinweise:
 
 - macOS-Release-Bundles sind mit einem expliziten Deployment-Target gebaut und sollen ab macOS 15 laufen.
 - Linux-Bundles bündeln keine `glibc`, daher werden ältere Distributionen als die aktuelle Build-Basis nicht garantiert unterstützt.
-- Der optionale PI-AI-Sidecar (`agent_service/`) benötigt **Node.js >= 20**. Wenn Node.js nicht installiert oder zu alt ist, startet das Backend ohne AI-Sidecar und gibt eine Warnung aus. Siehe [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) für Details.
+- Der optionale PI-AI-Sidecar (`agent_service/`) benötigt **Node.js >= 22.19**. Wenn Node.js nicht installiert oder zu alt ist, startet das Backend ohne AI-Sidecar und gibt eine Warnung aus. Siehe [GUI3 README](https://github.com/jeamy/tile_compile/blob/master/packaging/gui3/README.md) für Details.
 
 ## Paper-Beispieldaten
 

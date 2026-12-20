@@ -8,7 +8,7 @@ This guide complements the configuration reference with practical examples, edge
 
 - The pipeline is fixed to **CFA Forward Drizzle + Multiband** (`tile_compile_runner reconstruct`); there is no method selector anymore.
 - `method`, `pipeline.mode`, `aqmh.*`, `tile.*`, `tile_denoise.*`, `local_metrics.*`, `synthetic.*`, `validation.*`, `assumptions.*` and the classic `stacking.*` fields were removed; the old-to-new key mapping is in configuration reference §1.
-- The former `aqmh.reconstruction.*` tuning values live on under `registration.*` (prewarp/debayer) and `reconstruction.drizzle.*` / `reconstruction.clipping.*`.
+- The former `aqmh.reconstruction.*` tuning values live on under `reconstruction.drizzle.*` / `reconstruction.clipping.*`; the prewarp/debayer keys under `registration.*` were removed on 2026-11-23.
 - `aqmh.pyramid.*` is now `reconstruction.quality.pyramid.*`.
 - `stacking.common_overlap_required_fraction` is now `reconstruction.common_overlap_required_fraction`.
 
@@ -1166,7 +1166,7 @@ accumulators per frame or worker.
 |---|---|---|
 | `reconstruction.drizzle.memory_budget_mb` | MiB, integer >=0, default 0 | 0 inherits `runtime_limits.memory_budget`; direct library calls use 512 MiB. Accounts for retained output/masks, one source plus transient load copy, stripe scratch and reserve. Available host/cgroup headroom can further reduce the budget. |
 | `reconstruction.drizzle.chunk_rows` | internal target rows, integer >=0, default 0 | Auto selects at most 256 rows within budget. Oversized explicit values fail; if one row cannot fit, allocation is rejected before large buffers are created. |
-| `reconstruction.drizzle.chunk_halo_rows` | rows, integer >=-1, default -1 | Compatibility field. Exact source-footprint enumeration includes droplets crossing stripe boundaries; CPU Uniform/coverage does not need duplicate output halo rows. |
+| `reconstruction.drizzle.chunk_halo_rows` | rows, integer, -1 or >= 1 (0 is rejected), default -1 | Compatibility field. Exact source-footprint enumeration includes droplets crossing stripe boundaries; CPU Uniform/coverage does not need duplicate output halo rows. |
 | `reconstruction.common_overlap_required_fraction` | fraction, (0,1], default 1 | Fraction of accepted dense frame footprints defining an independent analysis region, not intersection of sparse R/G/B droplets. |
 
 Coverage and Uniform share the polygon kernel. `n_eff=(sum B)^2/sum(B^2)` uses

@@ -33,6 +33,7 @@ This documentation describes all configuration options for `tile_compile.yaml` b
 7. [Normalization](#7-normalization)
 8. [Registration](#8-registration)
 9b. [Chroma Denoise](#chroma-denoise)
+9c. [Luma Denoise](#luma-denoise)
 10. [Global Metrics](#10-global-metrics)
 14. [Reconstruction](#14-reconstruction)
 15. [Debayer](#15-debayer)
@@ -987,6 +988,41 @@ Chroma (color) noise denoise for OSC data. Removes color noise blotches while pr
 | **Default** | `1.0` |
 
 **Purpose:** Fraction of the estimated bias deviation subtracted from the chroma planes.
+
+---
+
+## 9c. Luma Denoise {#luma-denoise}
+
+Wavelet denoise of the luminance on the linear post-stack image, before `chroma_denoise` (at `post_stack_linear`), BGE and PCC. Off by default. Defaults from `configuration.hpp` (`LumaDenoiseConfig`); every key in detail: [A.4b Luma denoise](#a4b-luma-denoise).
+
+| Key `luma_denoise.*` | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turns the luma wavelet denoise stage on (opt-in). |
+| `luma_guard_strength` | `0.85` | Guard against detail loss, [0,1]. |
+| `blend_amount` | `0.85` | Blend between original and denoised luma, [0,1]. |
+| `star_protection.enabled` | `true` | Star mask keeps star cores and halos sharp. |
+| `star_protection.threshold_sigma` | `6.0` | Detection threshold of the star mask (sigma). |
+| `star_protection.dilate_px` | `8` | Growth radius of the star mask. |
+| `star_protection.local_background_px` | `0` | Star cut against a local background (0 = image-wide sky median); 12 recommended for bright nebulae and galaxies. |
+| `structure_protection.enabled` | `true` | Protects pixels with a steep local gradient. |
+| `structure_protection.gradient_percentile` | `90` | Gradient cutoff of the structure mask. |
+| `extended_source_protection.enabled` | `false` | Protects broad, diffuse nebulosity. |
+| `extended_source_protection.luma_sigma` | `2.5` | Detection threshold above the sky (sigma). |
+| `extended_source_protection.dilate_px` | `30` | Dilation after detection. |
+| `wavelet.enabled` | `true` | Wavelet soft-threshold denoise. |
+| `wavelet.levels` | `3` | Number of wavelet levels. |
+| `wavelet.threshold_scale` | `1.5` | Threshold multiplier. |
+| `wavelet.soft_k` | `1.0` | Shrinkage exponent; 1 is classic soft thresholding. |
+| `wavelet.boost` | `0` | Amplifies detail clearly above the noise (0 = pure denoise). |
+| `wavelet.local_noise` | `false` | Threshold per region at its own noise level. |
+| `wavelet.noise_source` | `effective_support` | Noise scale of the thresholds: global, image or effective_support. |
+| `bilateral.enabled` | `false` | Additional bilateral stage. |
+| `bilateral.sigma_spatial` | `1.5` | Spatial sigma (px). |
+| `bilateral.sigma_range` | `2.0` | Range sigma, multiple of the background luma sigma. |
+| `sharpness_guard.enabled` | `false` | Backs off when stars get wider. |
+| `sharpness_guard.max_fwhm_increase_pct` | `1.0` | Allowed FWHM increase (%). |
+| `sharpness_guard.min_matched_stars` | `15` | Stars needed for the check. |
+| `sharpness_guard.max_backoff_steps` | `2` | Back-off steps. |
 
 ---
 

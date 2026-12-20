@@ -17,6 +17,7 @@
 - `--run-id <id>` custom run id for grouping
 - `--project-root <path>` project root directory
 - `--stdin` with `--config -` to read YAML from stdin
+- `--version [--json]` print the build information (also on `tile_compile_cli`)
 
 ### Resume mode
 
@@ -42,8 +43,8 @@ Supported resume phases (case-insensitive; `HMS` is an alias for
   the M1–M3 predecessors are never touched. The config may differ from the
   run-start config **only** in the sections consumed at-or-after the entry
   point (e.g. a HYPERMETRIC_STRETCH resume accepts changes to
-  `hypermetric_stretch` and `runtime_limits`; a PCC resume additionally
-  accepts `pcc` and `chroma_denoise`). Any other changed section aborts
+  `hypermetric_stretch`, `annotation` and `runtime_limits`; a PCC resume
+  additionally accepts `pcc` and `chroma_denoise`). Any other changed section aborts
   with `FORWARD_STAGE_CONFIG_SCOPE_MISMATCH`.
 
 `MULTIBAND` is not a resume entry; it always re-runs with
@@ -61,6 +62,8 @@ resume (downstream resume from persisted outputs still works).
   --runs-dir /path/to/runs
 ```
 
+Options: `--project-root <path>`, `--run-id <id>`, `--stdin` (with `--config -`, JSON from stdin).
+
 ## CLI Scan
 
 ```bash
@@ -75,10 +78,12 @@ resume (downstream resume from persisted outputs still works).
 ./tile_compile_cli dump-default-config                     # Print default config as JSON
 ./tile_compile_cli load-config <path>                    # Load and display config YAML
 ./tile_compile_cli save-config <path> [--stdin]            # Save config YAML
-./tile_compile_cli validate-config (--path P | --yaml Y | --stdin) [--project-root R]
+./tile_compile_cli validate-config (--path P | --yaml Y | --stdin) [--project-root R] [--strict-exit-codes]
 #   JSON: valid, errors, warnings, path_issues. path_issues lists configured paths that do
 #   not exist (key, status, fallback, blocking, message); relative calibration paths resolve
 #   against R (default: project root of --path, else the current directory).
+
+./tile_compile_cli migrate-config <in> <out>                # Rewrite a legacy config (drops removed keys such as method:)
 
 # Run inspection
 ./tile_compile_cli list-runs /path/to/runs
@@ -87,13 +92,19 @@ resume (downstream resume from persisted outputs still works).
 ./tile_compile_cli list-artifacts /path/to/runs/<run_id>
 
 # Input scanning
-./tile_compile_cli scan /path/to/lights [--frames-min N]
+./tile_compile_cli scan /path/to/lights [--frames-min N] [--with-checksums]
+./tile_compile_cli scan-metrics /path/to/lights              # Per-frame metrics of the input
 
 # FITS analysis
 ./tile_compile_cli fits-stats /path/to/image.fits
 
 # Photometric color calibration (PCC)
-./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> [--source vizier|siril]
+./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> [--source siril|vizier_gaia|vizier_apass]
+#   Without --source (or any other value): Siril catalogue, then Gaia, then APASS.
+#   Further options: --siril-catalog-dir, --mag-limit, --mag-bright-limit, --min-stars, --sigma-clip,
+#   --aperture-radius-px, --annulus-inner-px, --annulus-outer-px, --radii-mode, --aperture-fwhm-mult,
+#   --annulus-inner-fwhm-mult, --annulus-outer-fwhm-mult, --min-aperture-px, --background-model,
+#   --chroma-strength, --k-max, --apply-attenuation, --max-condition-number, --max-residual-rms
 ./tile_compile_cli pcc-apply <in.fits> <out.fits> [--r X] [--g Y] [--b Z]
 
 # GUI state (for external tool integration)
