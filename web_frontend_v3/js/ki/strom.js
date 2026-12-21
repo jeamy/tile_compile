@@ -141,6 +141,30 @@ function karteEl(karte, gespeichert = false) {
  * Antwortblock, der die Nachrichten aus /ws/ki aufnimmt: Text als Stream, Werkzeugaufrufe
  * eingeklappt, Karten, Verbrauchszeile, Fehler.
  */
+// Die wenigen Auszeichnungen, die Modelle von sich aus schreiben: **fett**,
+// `Code` und Überschriften. Alles andere bleibt Text, es entsteht kein HTML
+// aus der Antwort.
+export function auszeichnung(text) {
+  const knoten = [];
+  const zeilen = String(text).split("\n");
+  zeilen.forEach((zeile, i) => {
+    const kopf = /^#{1,6}\s+(.*)$/.exec(zeile);
+    const inhalt = kopf ? kopf[1] : zeile;
+    const teile = [];
+    const muster = /\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
+    let ende = 0, m;
+    while ((m = muster.exec(inhalt))) {
+      if (m.index > ende) teile.push(inhalt.slice(ende, m.index));
+      teile.push(m[1] !== undefined ? el("strong", {}, m[1]) : el("code", { class: "tc-mono" }, m[2]));
+      ende = m.index + m[0].length;
+    }
+    if (ende < inhalt.length) teile.push(inhalt.slice(ende));
+    if (kopf) knoten.push(el("strong", {}, ...teile)); else knoten.push(...teile);
+    if (i < zeilen.length - 1) knoten.push("\n");
+  });
+  return knoten;
+}
+
 export function neueAntwort(ziel) {
   const kopf = el("div", { class: "tc-ki-kopf" });
   const node = el("div", { class: "tc-ki-nachricht tc-ki-antwort", "aria-live": "polite" }, kopf);
@@ -148,6 +172,7 @@ export function neueAntwort(ziel) {
   const aufrufe = new Map();
   const summe = { eingabe: 0, ausgabe: 0, kosten: 0, kostenBekannt: true, runden: 0 };
   let verbrauchEl = null;
+  let roh = "";
   haengeAn(ziel, node);
   const rolle = () => { ziel.scrollTop = ziel.scrollHeight; };
 
@@ -161,8 +186,9 @@ export function neueAntwort(ziel) {
       }
     },
     text(stueck) {
-      if (!textEl) textEl = node.appendChild(el("div", { class: "tc-ki-text" }));
-      textEl.append(stueck);
+      if (!textEl) { textEl = node.appendChild(el("div", { class: "tc-ki-text" })); roh = ""; }
+      roh += stueck;
+      textEl.replaceChildren(...auszeichnung(roh));
       rolle();
     },
     aufruf(n) {
@@ -192,7 +218,8 @@ export function neueAntwort(ziel) {
     },
     verbrauch(n) {
       summe.runden += 1;
-      summe.eingabe += Number(n.eingabe_tokens || 0);
+      // Was aus dem Cache kommt oder hineingeht, ist auch Eingabe.
+      summe.eingabe += Number(n.eingabe_tokens || 0) + Number(n.cache_schreiben_tokens || 0) + Number(n.cache_lesen_tokens || 0);
       summe.ausgabe += Number(n.ausgabe_tokens || 0);
       if (typeof n.kosten === "number") summe.kosten += n.kosten; else summe.kostenBekannt = false;
       if (!verbrauchEl) verbrauchEl = el("div", { class: "tc-ki-verbrauch tc-text-sm tc-text-muted" });
