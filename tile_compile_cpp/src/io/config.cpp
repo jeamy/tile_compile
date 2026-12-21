@@ -316,6 +316,7 @@ Config Config::from_yaml(const YAML::Node &node) {
       if (yaml_has_value(sp["star_radius_px"])) d.star_radius_px = sp["star_radius_px"].as<float>();
       if (yaml_has_value(sp["max_shift_density"])) d.max_shift_density = sp["max_shift_density"].as<float>();
       if (yaml_has_value(sp["min_gain"])) d.min_gain = sp["min_gain"].as<float>();
+      if (yaml_has_value(sp["coarse"])) d.coarse = sp["coarse"].as<bool>();
     }
   }
 
@@ -1248,6 +1249,7 @@ YAML::Node Config::to_yaml() const {
     n["star_radius_px"] = d.star_radius_px;
     n["max_shift_density"] = d.max_shift_density;
     n["min_gain"] = d.min_gain;
+    n["coarse"] = d.coarse;
   }
 
   node["normalization"]["enabled"] = normalization.enabled;

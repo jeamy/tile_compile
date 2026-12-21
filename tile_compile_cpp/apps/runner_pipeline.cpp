@@ -262,6 +262,7 @@ bool apply_sensor_pattern(const tile_compile::config::Config &cfg,
       js["gain"] = seg.gain;
       js["object_fraction"] = seg.object_fraction;
       js["star_fraction"] = seg.star_fraction;
+      js["coarse_sigma"] = seg.coarse_sigma;
     }
     std::ostringstream msg;
     msg << "[SCAN_INPUT] sensor_pattern segment " << (si + 1) << " (frames "

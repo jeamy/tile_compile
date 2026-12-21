@@ -15,10 +15,20 @@
 // moved enough (no single position holds more than max_shift_density of the
 // frames within star_radius_px) and when the measured pattern variance is at
 // least min_gain times the noise variance its own estimate adds.
+//
+// The scales above smooth_px (coarse: true) cannot be told from the sky by a
+// median of unmoved frames. They are measured once for the session from the
+// motion itself: sky and pattern are separated in coarse cells, each frame
+// placed by its measured offset. The pattern's box mean of smooth_px is added
+// to the small scales of every corrected segment, and the sky found this way
+// is taken out of the segment's median before the small scales are measured,
+// so a galaxy is no longer left uncorrected under the object mask.
 
 #include "tile_compile/config/configuration.hpp"
 #include "tile_compile/core/types.hpp"
 #include "tile_compile/image/static_defect_map.hpp"
+
+#include <opencv2/core.hpp>
 
 #include <array>
 #include <cstddef>
@@ -41,6 +51,7 @@ struct SensorPatternSegment {
   double gain = 0.0;               // pattern_sigma^2 / estimator_sigma^2
   double object_fraction = 0.0;    // share of pixels masked as extended object
   double star_fraction = 0.0;      // share of pixels masked as star residue
+  double coarse_sigma = 0.0;       // RMS of the coarse part of the pattern (0 without it)
   Matrix2Df pattern;               // to subtract; empty unless applied
 };
 
@@ -70,9 +81,29 @@ struct SensorPatternFromMedian {
 };
 
 /// The small-scale, masked pattern of a temporal median (sensor layout). osc
-/// treats the four 2x2 parity planes separately.
+/// treats the four 2x2 parity planes separately. threshold_from: the median
+/// before a sky model was taken out of it; the object mask then uses the
+/// larger of the two scatters.
 SensorPatternFromMedian sensor_pattern_from_median(
-    const Matrix2Df &median, const config::SensorPatternConfig &cfg, bool osc);
+    const Matrix2Df &median, const config::SensorPatternConfig &cfg, bool osc,
+    const Matrix2Df *threshold_from = nullptr);
+
+struct SensorPatternCoarse {
+  cv::Mat pattern;  // fixed on the sensor, coarse cells, median 0
+  cv::Mat sky;      // the sky at the key frame's position, coarse cells
+  cv::Mat valid;    // CV_8U, 0 where the pattern could not be measured (set to 0)
+};
+
+/// Separates what is fixed on the sensor from what moves with the sky.
+/// `frames` are one parity plane in coarse cells (level removed), `offsets`
+/// the position of the sky in each of them, in cells. The sky is the median
+/// of the frames moved back, the pattern the median of the frames without the
+/// moved sky; starting from no pattern and stopping early keeps what the
+/// motion cannot tell apart in the sky, so a sky that stands still yields no
+/// pattern.
+SensorPatternCoarse sensor_pattern_coarse(
+    const std::vector<cv::Mat> &frames,
+    const std::vector<std::array<double, 2>> &offsets);
 
 /// Measures the pattern of every segment of `source` (frames in session
 /// order). memory_budget_bytes bounds the row band of all frames of a segment

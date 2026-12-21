@@ -30,6 +30,7 @@ calibration:
     star_radius_px: 3
     max_shift_density: 0.4
     min_gain: 5
+    coarse: true
 normalization:
   enabled: true
   mode: background

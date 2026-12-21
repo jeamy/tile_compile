@@ -1,5 +1,14 @@
 ## Changelog
 
+### (2026-12-21)
+
+**After v0.6.1 — sensor pattern: coarse scales and no blanket object mask (2026-12-21):**
+
+- **Sensor pattern, coarse scales (`calibration.sensor_pattern.coarse`, default on):** the correction removed only structure below `smooth_px`; fixed pattern above it stayed and was smeared by the drift into wide, coloured bands, and a larger `smooth_px` made it worse because sky entered the pattern. The scales above `smooth_px` are now measured once for the session from the motion itself (sky and pattern separated in coarse cells, each frame placed by its measured offset) and added to every corrected segment. Measured on M31 (DWARF II, 645 frames, segment 1 stacked against segment 2 so the sky cancels): the variance of the residual fixed pattern in blank sky halves at structure sizes of 14–300 px. `artifacts/sensor_pattern.json` names the RMS of the coarse part as `coarse_sigma`.
+- **Sensor pattern, object mask:** the sky found by the coarse stage is taken out of each segment's median before the small scales are measured, so an extended object is masked only where the model does not explain it. Before, 8–9 % of the M31 frame (the galaxy and the surroundings of bright stars) stayed entirely uncorrected; now about 1 %. In the faint sky of those zones the residual pattern at pixel scale fell from 0.85 to 0.17 ADU, and a hot cluster that had left a trail next to the core is removed.
+- **Fixed: wrong motion in `sensor_pattern.json`.** Two bright objects can give the phase correlation a second peak at their separation; when it won once, every later offset of the segment carried the jump (M31, segment 1: `shift_spread_px` 443 instead of 28). A jump of more than 32 px against the previous frame is now checked against that frame. The offsets of all segments share one origin.
+- **AI chat:** bold, code and headings of an answer are rendered instead of shown as `**` and backticks; the input tokens of an answer include what was read from or written to the cache.
+
 ### (2026-12-20)
 
 **v0.6.1 — built-in KI layer and MCP server, old AI integration removed, AI chat column, Live Image Editor with one command list, resume after a resume (2026-12-20):**
