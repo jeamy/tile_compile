@@ -11,6 +11,10 @@
         <link rel="canonical" href="https://jeamy.github.io/tile_compile/PI/mcp_umstellung_plan_2026-12-19_de/">
       
       
+        <link rel="prev" href="../../configuration_examples_practical_de/">
+      
+      
+        <link rel="next" href="../pi_scan_pre_rules_de/">
       
       
         
@@ -21,7 +25,7 @@
     
     
       
-        <title>Plan: Eingebaute KI-Schicht nach W1-Art und MCP-Server - tile_compile</title>
+        <title>KI & MCP Migration Plan (DE) - tile_compile</title>
       
     
     
@@ -115,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Plan: Eingebaute KI-Schicht nach W1-Art und MCP-Server
+              KI & MCP Migration Plan (DE)
             
           </span>
         </div>
@@ -315,11 +319,13 @@
   
   
   
+    
+  
   
     
     
-      <li class="md-tabs__item">
-        <a href="../scan_ai_parameter_studio_en/" class="md-tabs__link">
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
           
   
   
@@ -1053,7 +1059,7 @@
   <span class="md-ellipsis">
     
   
-    PI – AI Recommendations (EN)
+    AI & MCP (EN)
   
 
     
@@ -1081,7 +1087,7 @@
   <span class="md-ellipsis">
     
   
-    PI – KI-Empfehlungen (DE)
+    KI & MCP (DE)
   
 
     
@@ -1405,16 +1411,12 @@
       
   
   
+    
   
   
+  
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -1452,21 +1454,22 @@
     
     
       
+        
+        
+      
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -1484,7 +1487,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
@@ -1499,17 +1502,44 @@
                 
   
   
+    
   
   
-    <li class="md-nav__item">
-      <a href="../scan_ai_parameter_studio_en/" class="md-nav__link">
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Migration Plan (DE)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
         
   
   
   <span class="md-ellipsis">
     
   
-    PI Scan-AI for Parameter Studio (EN)
+    KI & MCP Migration Plan (DE)
   
 
     
@@ -1518,90 +1548,584 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../pi_ai_recommendations_en/" class="md-nav__link">
+      
         
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
   
   
-  <span class="md-ellipsis">
+  
     
   
-    PI Recommendations (EN)
   
-
-    
-  </span>
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-ziel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Ziel
+      
+    </span>
+  </a>
   
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-entscheidungen-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Entscheidungen (2026-12-20)
+      
+    </span>
+  </a>
   
-
-      </a>
-    </li>
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-ist-stand-gelesen-am-2026-12-1920" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Ist-Stand (gelesen am 2026-12-19/20)
+      
+    </span>
+  </a>
   
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../pi_ki_empfehlungen_de/" class="md-nav__link">
+    <nav class="md-nav" aria-label="3. Ist-Stand (gelesen am 2026-12-19/20)">
+      <ul class="md-nav__list">
         
+          <li class="md-nav__item">
+  <a href="#31-was-heute-ein-modell-aufruft" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Was heute ein Modell aufruft
+      
+    </span>
+  </a>
   
-  
-  <span class="md-ellipsis">
-    
-  
-    PI Empfehlungen (DE)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../pi_jev_decisions_plan_de/" class="md-nav__link">
+</li>
         
+          <li class="md-nav__item">
+  <a href="#32-keys-heute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Keys heute
+      
+    </span>
+  </a>
   
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-kontext-chat-heute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 Kontext-Chat heute
+      
+    </span>
+  </a>
   
-  <span class="md-ellipsis">
-    
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-was-ohne-modell-lauft-und-bleibt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 Was ohne Modell läuft und bleibt
+      
+    </span>
+  </a>
   
-    PI Jev Decisions (DE)
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35-sicherheit-heute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 Sicherheit heute
+      
+    </span>
+  </a>
   
-
-    
-  </span>
+</li>
+        
+      </ul>
+    </nav>
   
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-zielbild" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Zielbild
+      
+    </span>
+  </a>
   
-
-      </a>
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-entwurf" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Entwurf
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Entwurf">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-anbieterschicht-serviceski-vertrag-wie-w1-system-ki" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Anbieterschicht services/ki/ (Vertrag wie w1-system-ki)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-werkzeuge-fur-eingebaute-ki-und-mcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Werkzeuge (für eingebaute KI und MCP)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-rechte-und-schutz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 Rechte und Schutz
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#55-globales-chatfenster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5 Globales Chatfenster
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#56-ki-an-einer-stelle-fragen-pointclick" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.6 „KI an einer Stelle fragen“ (Point&amp;Click)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#57-mcp-protokoll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.7 MCP-Protokoll
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#58-nachvollziehbarkeit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.8 Nachvollziehbarkeit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#59-alte-pi-und-ki-daten-loschen-entscheidung-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.9 Alte PI- und KI-Daten löschen (Entscheidung 2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-phasen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Phasen
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Phasen">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#m0-vertrag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M0: Vertrag
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m1-werkzeugregister-und-mcp-lesewerkzeuge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M1: Werkzeugregister und MCP-Lesewerkzeuge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m2-anbieterschicht-und-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M2: Anbieterschicht und Keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m3-globales-chatfenster-und-pointclick" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M3: Globales Chatfenster und Point&amp;Click
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m4-schreibwerkzeuge-stdio-brucke-prompts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M4: Schreibwerkzeuge, stdio-Brücke, Prompts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m5-altes-entfernen-und-alte-daten-loschen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M5: Altes entfernen und alte Daten löschen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#m6-doku-und-changelog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        M6: Doku und Changelog
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-risiken" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Risiken
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-betroffene-stellen-ubersicht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Betroffene Stellen (Übersicht)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-review-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Review vom 20.12.2026
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="9. Review vom 20.12.2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#91-blocker-fur-m5-gemischte-datenbestande-2-59" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.1 Blocker für M5 – gemischte Datenbestände (2, 5.9)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#92-blocker-fur-m1-lokale-grenze-und-bestatigung-5355" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.2 Blocker für M1 – lokale Grenze und Bestätigung (5.3–5.5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#93-protokollkorrektur-vor-m1-57-m1-m4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.3 Protokollkorrektur vor M1 (5.7, M1, M4)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#94-vor-m2-und-m3-anbieter-und-kontext-51-52-55-56-58" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.4 Vor M2 und M3 – Anbieter und Kontext (5.1, 5.2, 5.5, 5.6, 5.8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#95-abhangigkeiten-und-prufumfang-m1m6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.5 Abhängigkeiten und Prüfumfang (M1–M6)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#96-umsetzung-im-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9.6 Umsetzung im Plan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-code-abgleich-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Code-Abgleich vom 20.12.2026
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Code-Abgleich vom 20.12.2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#101-werkzeug-audit-und-sqlite-fremdschlussel-58-m1-m5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.1 Werkzeug-Audit und SQLite-Fremdschlüssel (5.8, M1, M5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#102-crow-streaming-abbruch-tls-und-budget-4-51-52-m2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.2 Crow-Streaming, Abbruch, TLS und Budget (4, 5.1, 5.2, M2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#103-strenge-lokale-grenze-gegenuber-origin_guardhpp-und-docker-2-35-54-m1-m6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.3 Strenge lokale Grenze gegenüber origin_guard.hpp und Docker (2, 3.5, 5.4, M1, M6)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#104-zwei-schritt-schreibvertrag-und-mcp-details-53-54-55-57-m1-m4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.4 Zwei-Schritt-Schreibvertrag und MCP-Details (5.3, 5.4, 5.5, 5.7, M1, M4)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#105-schnittlinie-in-m5-loschjournal-und-backup-restore-59-m5-8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.5 Schnittlinie in M5, Löschjournal und Backup-Restore (5.9, M5, 8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#106-umsetzung-im-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.6 Umsetzung im Plan
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#107-nachtrag-automatische-bereinigung-entscheidung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.7 Nachtrag: automatische Bereinigung (Entscheidung vom 20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#108-nachtrag-konsistenzprufung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.8 Nachtrag: Konsistenzprüfung vom 20.12.2026
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#109-nachtrag-ki-im-docker-betrieb-entscheidung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.9 Nachtrag: KI im Docker-Betrieb (Entscheidung vom 20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1010-nachtrag-run-learning-von-laufen-mit-ki-config-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.10 Nachtrag: run-learning von Läufen mit KI-Config (20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1011-nachtrag-alte-datenbank-ganz-loschen-entscheidung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.11 Nachtrag: alte Datenbank ganz löschen (Entscheidung vom 20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
     </li>
   
 
@@ -1648,42 +2172,35 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
       
       
         
+          
+          
+        
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
       
         
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_6" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
         
           
-          <label class="md-nav__link" for="__nav_6_6" id="__nav_6_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="">
             
   
   
   <span class="md-ellipsis">
     
   
-    PI Decision Trace & Unified Assistant (DE)
+    PI Run Learning & Retention (DE)
   
 
     
@@ -1694,156 +2211,16 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_6">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
             <span class="md-nav__icon md-icon"></span>
             
   
-    PI Decision Trace & Unified Assistant (DE)
+    PI Run Learning & Retention (DE)
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../DECISIONTRACE/pi_decision_trace_und_unified_assistant_plan_de/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Overall Plan
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../DECISIONTRACE/pi_decision_trace_plan_de/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Decision Trace (Part A)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../DECISIONTRACE/pi_unified_assistant_plan_de/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Unified Assistant (Part B)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../DECISIONTRACE/pi_assistant_dock_implementation_de/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Assistant Dock
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../DECISIONTRACE/pi_analysis_context_implementation_de/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Analysis Context
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -2540,6 +2917,8 @@
       
         
       
+        
+      
     
     
     
@@ -2611,6 +2990,34 @@
     
   
     REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/ki_mcp_contract_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Contract (DE)
   
 
     
@@ -3260,10 +3667,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#59-alte-ki-daten-sofort-entfernen-entscheidung-2" class="md-nav__link">
+  <a href="#59-alte-pi-und-ki-daten-loschen-entscheidung-2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5.9 Alte KI-Daten sofort entfernen (Entscheidung 2)
+        5.9 Alte PI- und KI-Daten löschen (Entscheidung 2)
       
     </span>
   </a>
@@ -3574,6 +3981,39 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#109-nachtrag-ki-im-docker-betrieb-entscheidung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.9 Nachtrag: KI im Docker-Betrieb (Entscheidung vom 20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1010-nachtrag-run-learning-von-laufen-mit-ki-config-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.10 Nachtrag: run-learning von Läufen mit KI-Config (20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1011-nachtrag-alte-datenbank-ganz-loschen-entscheidung-vom-20122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.11 Nachtrag: alte Datenbank ganz löschen (Entscheidung vom 20.12.2026)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3604,7 +4044,7 @@
   <a href="#9-review-vom-20122026">Review vom 20.12.2026</a> und der
   <a href="#10-code-abgleich-vom-20122026">Code-Abgleich vom 20.12.2026</a> sind
   eingearbeitet; 9.6 und 10.6 sagen, wo. Wo 10.7 und 10.8 davon abweichen,
-  gelten sie.</li>
+  gelten sie; für das Löschen der alten Daten gilt 10.11.</li>
 <li>Vorbilder in <code>../W1_SYSTEM</code>:</li>
 <li><code>@werk1/w1-system-ki</code>: neutrale Anbieterschicht mit einem Vertrag. Die
     App reicht die Keys hinein.</li>
@@ -3659,21 +4099,25 @@ gespeicherten alten Modellantworten.</p>
 <ol>
 <li><strong>Jev wird entfernt.</strong> Das betrifft Aufrufe, Einstellungen, Seite, Key,
    Traffic-Log und die Entscheidungsdatensätze samt Export.</li>
-<li><strong>Alte KI-Daten werden sofort und ohne Nachfrage entfernt; die neue
-   KI startet mit einer bereinigten Basis.</strong> Das Backend löscht beim ersten
-   Start nach dem Update alles, was aus der alten KI stammt, endgültig und
-   ohne Papierkorb. Anfragen nimmt es erst nach diesem Durchlauf an. Es gibt keine Probe-Liste
-   und keinen Klick. Was gelöscht wird, steht in 5.9.</li>
-<li>Bleiben: das, was nie ein Modell erzeugt hat. Das sind <code>run-learning</code>,
-     <code>pre_rules</code>, <code>post_run</code>, das Parametermodell, die übrigen <code>memories</code>,
-     Audit sowie die Bildoperationen der Live-Editor-Sitzungen und die
-     Vorgaben.</li>
+<li><strong>Alte PI- und KI-Daten werden sofort und ohne Nachfrage gelöscht; die
+   neue KI startet mit einer leeren Basis.</strong> Erkennt das Backend beim Start
+   eine alte PI-Datenbank oder alte PI-, KI- oder Jev-Daten in seinen
+   Verzeichnissen, löscht es sie endgültig und legt die Datenbank neu an.
+   Anfragen nimmt es erst danach an. Was gelöscht wird, steht in 5.9.</li>
+<li>Das betrifft alle PI-Memory-Daten und alle Jev-Daten, auch die lokal
+     entstandenen: Lern-Archiv, <code>memories</code>, Bewertungen, Lauf-Kennungen,
+     Vorschauen, Chats, Live-Editor-Sitzungen, die gespeicherten Vorgaben
+     des Live Editors und Backups.</li>
+<li>Bleiben: die Lauf-Ordner mit Bildern, Caches und Artefakten, die
+     Configs, das
+     Parametermodell in <code>pi_models/</code> und die Regeldateien in
+     <code>config/pi_decisions/</code>.</li>
 <li><strong>Zugang nur lokal.</strong> stdio sowie HTTP und WebSocket auf <code>127.0.0.1</code> bzw.
    <code>::1</code> mit strenger Host- und Eigen-Origin-Prüfung.</li>
-<li>Im Docker-Betrieb (<code>TILE_COMPILE_HOST=0.0.0.0</code>, <code>start_gui3_docker.*</code>)
-     kommen Host-Anfragen über die Container-Bridge (<code>172.x.x.x</code>) statt über
-     Loopback herein; eingebaute KI, Point&amp;Click und <code>/mcp</code> bleiben dort
-     bewusst ausgeschaltet (5.4).</li>
+<li>Auch im Docker-Betrieb gibt es die KI (Entscheidung vom 2026-12-20).
+     Dort veröffentlicht Docker den Port nur auf <code>127.0.0.1</code> des Hosts, und
+     das Backend läuft im Container-Modus mit Pflicht-Token für <code>/mcp</code>
+     (5.4 „Container-Modus“).</li>
 <li><strong>Schreibrechte werden in den Einstellungen umgeschaltet</strong>: <code>aus | lesen |
    schreiben</code>, Vorgabe <code>lesen</code>. Bei <code>lesen</code> ändert die KI nichts, weder über
    MCP noch eingebaut (5.4).</li>
@@ -4139,16 +4583,59 @@ einheitlicher Zwei-Schritt-Ablauf:
     Bezug, Karten bestätigen, Bereinigung) und <code>/ws/ki</code> aktiv und prüfen
     zusätzlich, dass die tatsächliche Peer-IP der Verbindung eine
     Loopback-Adresse ist (kein Header).</li>
-<li>Lauscht das Backend auf Nicht-Loopback (<code>TILE_COMPILE_HOST=0.0.0.0</code>, LAN,
-    Docker), sind diese Routen und <code>/ws/ki</code> auf diesem Listener abgeschaltet
-    (404). Ein Token ändert daran nichts.</li>
+<li>Lauscht das Backend auf Nicht-Loopback (<code>TILE_COMPILE_HOST=0.0.0.0</code>,
+    LAN), sind diese Routen und <code>/ws/ki</code> auf diesem Listener abgeschaltet
+    (404). Ein Token ändert daran nichts. Die einzige Ausnahme ist der
+    Container-Modus unten.</li>
 <li>Einen zweiten Listener nur für die KI gibt es nicht. Die GUI käme dann
     von der anderen Adresse, und die Prüfung auf die eigene Origin würde jede
     ihrer Anfragen abweisen.</li>
-<li>Im Container (<code>start_gui3_docker.*</code>, <code>docker-compose.yml</code>), wo
-    Host-Zugriffe über die Docker-Bridge (<code>172.x.x.x</code>) eintreffen, bleiben KI,
-    Point&amp;Click und <code>/mcp</code> ganz aus. Der Start protokolliert das, und
-    <code>docs/reference/docker.md</code> benennt diese Einschränkung.</li>
+<li><strong>Container-Modus (Docker):</strong></li>
+<li><strong>Warum ein eigener Modus:</strong> Im Container muss das Backend auf <code>0.0.0.0</code>
+    lauschen, und Anfragen vom Host kommen über die Docker-Bridge
+    (<code>172.x.x.x</code>) an. Die Peer-Adresse sagt dort nicht, ob eine Anfrage vom
+    Host selbst oder aus dem LAN stammt. Die lokale Grenze zieht deshalb
+    Docker, nicht das Backend.</li>
+<li><strong>Portfreigabe nur auf Loopback des Hosts:</strong> <code>start_gui3_docker.sh</code>/<code>.bat</code>
+    und <code>docker-compose.yml</code> veröffentlichen mit
+    <code>127.0.0.1:${HOST_PORT}:8080</code> statt <code>${HOST_PORT}:8080</code>. Das schließt
+    zugleich die heutige Lücke, dass das Backend ohne Anmeldung im LAN
+    erreichbar ist. Wer den Zugriff aus dem LAN braucht, setzt ausdrücklich
+    <code>TILE_COMPILE_DOCKER_BIND=0.0.0.0</code>; dann startet der Container ohne
+    Container-Modus, also ohne KI und <code>/mcp</code>.</li>
+<li><strong>Einschalten:</strong> Die Start-Skripte und die Compose-Datei setzen
+    <code>TILE_COMPILE_KI_CONTAINER=1</code> und <code>TILE_COMPILE_PUBLIC_PORT=${HOST_PORT}</code>,
+    und nur, wenn sie auf <code>127.0.0.1</code> veröffentlichen. Ohne diese Variable
+    bleibt es bei der Regel oben.</li>
+<li><strong>Was das Backend im Container-Modus prüft:</strong><ul>
+<li>Die Peer-Adresse muss eine private Adresse sein (die Bridge), sonst 404.</li>
+<li><code>Host</code> und <code>Origin</code> werden gegen <code>127.0.0.1</code>, <code>localhost</code> und <code>[::1]</code>
+  mit dem <strong>veröffentlichten</strong> Port geprüft (<code>TILE_COMPILE_PUBLIC_PORT</code>),
+  nicht gegen 8080.</li>
+<li><code>/mcp</code> verlangt immer ein Token. Ist <code>TILE_COMPILE_MCP_TOKEN</code> nicht
+  gesetzt, erzeugt das Start-Skript eines, legt es mit Rechten 0600 neben
+  die <code>.env</code> und reicht es in den Container. Die Ausgabe des Skripts
+  nennt die Datei, nicht den Wert.</li>
+</ul>
+</li>
+<li><strong>Brücke:</strong> <code>tile_compile_mcp</code> läuft auf dem Host, nicht im Container. Sie
+    verbindet sich mit <code>127.0.0.1:${HOST_PORT}</code> und liest das Token aus der
+    Umgebung.</li>
+<li><strong>Keys:</strong> Sie kommen über die vorhandene <code>.env</code> als Umgebungsvariablen
+    in den Container (<code>ANTHROPIC_API_KEY</code>, <code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code>). Für
+    Keys aus der GUI, Einstellungen, Verbrauch und <code>ki_gespraeche/</code> bekommt
+    der Container ein eigenes Volume für das Konfigurations- und
+    Datenverzeichnis der KI. Ohne Volume wären sie nach jedem
+    <code>docker rm</code> weg.</li>
+<li><strong>Lokale Modelle:</strong> Ein Server auf dem Host (Ollama, LM Studio) ist aus
+    dem Container unter <code>host.docker.internal</code> erreichbar; die Start-Skripte
+    setzen dafür <code>--add-host=host.docker.internal:host-gateway</code>. Die Regel
+    „Key über <code>http://</code> nur an Loopback“ gilt weiter. Ein Angebot ohne Key
+    darf <code>http://host.docker.internal</code> nutzen.</li>
+<li><strong>Grenze der Zusicherung:</strong> Startet jemand den Container von Hand mit
+    einer offenen Portfreigabe und setzt trotzdem
+    <code>TILE_COMPILE_KI_CONTAINER=1</code>, kann das Backend das nicht erkennen. Die
+    Doku sagt das, und <code>/mcp</code> bleibt auch dann hinter dem Token.</li>
 <li><strong>Prüfreihenfolge wie in <code>w1-system-mcp/src/handler.ts</code> (gilt ebenso im
   <code>onaccept</code> von <code>/ws/ki</code>, da Crow für WebSockets keine HTTP-Middlewares
   ausführt):</strong></li>
@@ -4348,134 +4835,138 @@ einheitlicher Zwei-Schritt-Ablauf:
   <code>source: "mcp"</code> in Revision und Provenienz. Die Lauf-Historie zeigt das
   an.</li>
 </ul>
-<h3 id="59-alte-ki-daten-sofort-entfernen-entscheidung-2">5.9 Alte KI-Daten sofort entfernen (Entscheidung 2)<a class="headerlink" href="#59-alte-ki-daten-sofort-entfernen-entscheidung-2" title="Permanent link">&para;</a></h3>
-<p>Die Bereinigung läuft einmal, automatisch und ohne Nachfrage beim ersten
-Start nach dem Update. Ziel ist eine <strong>bereinigte Basis</strong>: Es bleibt nichts
-übrig, was die alte KI geschrieben oder aus einer ihrer Antworten abgeleitet
-hat. Gemischte Bestände werden nicht Eintrag für Eintrag sortiert, sondern als
-Ganzes entfernt, wenn sie zur alten KI gehören. Lokale Daten werden nur dort
-angefasst, wo sie mit alten KI-Daten in derselben Datei liegen.</p>
-<p>Ein pauschaler Reset der Retention-Kategorie <code>conversations</code> kommt nicht in
-Frage: <code>remove_central_conversations</code> löscht auch die Dateien in
-<code>live_image_chat/</code>, und dort liegen neben dem Chat die Bildoperationen, Redo
-und der Bearbeitungsverlauf der Live-Editor-Sitzungen.</p>
-<p><strong>Was weg ist:</strong></p>
+<h3 id="59-alte-pi-und-ki-daten-loschen-entscheidung-2">5.9 Alte PI- und KI-Daten löschen (Entscheidung 2)<a class="headerlink" href="#59-alte-pi-und-ki-daten-loschen-entscheidung-2" title="Permanent link">&para;</a></h3>
+<p>Die Datenbank <code>pi_store_v2.sqlite</code> enthält nicht nur KI-Daten, sondern den
+ganzen PI-Bestand: Jev, Analysen und Entscheidungen, das Lern-Archiv der
+Läufe, die <code>memories</code> mit Bewertungen, die Lauf-Kennungen, die
+Config-Vorschauen und die Verwaltung. Die Person hat entschieden, dass alles
+davon geht. Damit entfällt jede Auswahl innerhalb der Datenbank: Sie wird
+gelöscht und leer neu angelegt.</p>
+<p><strong>Erkennung, bei jedem Start:</strong></p>
+<ul>
+<li><strong>Alte Datenbank:</strong> <code>pi_store_v2.sqlite</code> mit einer Schema-Version unter
+  der neuen (siehe „Schema“ unten), oder eine Datei, die sich nicht öffnen
+  lässt.</li>
+<li><strong>Alte Daten in Verzeichnissen:</strong> ein Eintrag ist vorhanden, den es nur in
+  der alten Version gab: <code>context_chat/</code>, <code>run_chat/</code>, <code>pi_decisions/</code>,
+  <code>memories.jsonl</code>, <code>shadow_predictions.jsonl</code>, die KI-Analysen,
+  <code>ai_scan_config.json</code>, die Jev-Dateien oder eine der zwei Dateien in einem
+  Lauf-Ordner.</li>
+<li><strong>Nur zusammen mit einer alten Datenbank</strong> werden <code>live_image_chat/</code>,
+  <code>presets/</code>, <code>pi_backups/</code> und die übrigen Dateien des PI-Speicherordners gelöscht. Die
+  neue Version legt diese Ordner wieder an und nutzt sie weiter; ohne alte
+  Datenbank bleiben sie deshalb stehen.</li>
+</ul>
+<p>Trifft nichts zu, tut der Start nichts. Eine eigene Abschlussmarke gibt es
+nicht; der Zustand der Verzeichnisse ist die Marke. Die Prüfung ist dadurch
+wiederholbar und holt nach, was ein früherer Start nicht löschen konnte.</p>
+<p><strong>Was gelöscht wird:</strong></p>
 <table>
 <thead>
 <tr>
-<th>Speicherort</th>
+<th>Ort</th>
 <th>Was weg ist</th>
-<th>Was bleibt</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ai_scan_config.json</code>, der Ordner der KI-Analysen (<code>run_completion_*.json</code>, <code>*.status.json</code>), gespeicherte Scan-Empfehlungen, die alten Traffic-Logs</td>
-<td>die ganzen Dateien</td>
-<td>–</td>
+<td>PI-Speicherordner: <code>&lt;runs&gt;/.pi_memory/</code> und, falls gesetzt, der Ordner aus <code>TILE_COMPILE_PI_STORAGE_DIR</code> bzw. aus <code>ui_state.json</code></td>
+<td>die Datenbank <code>pi_store_v2.sqlite</code> mit <code>-wal</code> und <code>-shm</code>; die Ordner <code>context_chat/</code>, <code>run_chat/</code>, <code>live_image_chat/</code>, <code>pi_decisions/</code>, <code>pi_backups/</code>; die Dateien <code>memories.jsonl</code>, <code>shadow_predictions.jsonl</code>, <code>pi_retention_deletion_journal.jsonl</code>, <code>pi_restore.in_progress.json</code>; der Ordner <code>presets/</code> mit den gespeicherten Vorgaben des Live Editors; jede weitere Datei und jeder weitere Ordner dort</td>
 </tr>
 <tr>
-<td>Jev und Alt-Analyse in Datei und SQLite (<code>pi_store_v2.sqlite</code>): <code>jev_decisions_settings.json</code> (mit Key), Jev-Traffic-Log, <code>jev_documents</code>, <code>jev_events</code>, <code>decision_records</code>, <code>decision_reasons</code>, <code>decision_links</code>, <code>analysis_contexts</code>, <code>analysis_revisions</code>, <code>analysis_proposals</code>, <code>assistant_thread_events</code></td>
-<td>die Dateien; die Tabellen samt ihren Triggern per <code>DROP TABLE</code> in der Migration auf v9 (ein <code>DELETE</code> scheitert an den <code>no_delete</code>-Triggern von <code>decision_records</code> und <code>decision_links</code>)</td>
-<td>lokale Tabellen (<code>memories*</code>, <code>run_index</code>, <code>run_aliases</code>, <code>run_learning_*</code>, <code>action_previews</code>, <code>ki_werkzeug_ereignisse</code>)</td>
+<td>Laufzeitverzeichnis des Backends</td>
+<td><code>ai_scan_config.json</code>, der Ordner der KI-Analysen (<code>run_completion_*.json</code>, <code>*.status.json</code>, gespeicherte Scan-Empfehlungen)</td>
 </tr>
 <tr>
-<td>Run-Chat an allen drei Orten: <code>context_chat/</code>, <code>run_chat/</code> und <code>artifacts/pi_run_chat_history.json</code> in den Lauf-Ordnern</td>
-<td>die ganzen Dateien, auch mit rein lokalen Antworten</td>
-<td>– (Gespräche entstehen neu in <code>ki_gespraeche/</code>)</td>
+<td>Dateien des alten Sidecars</td>
+<td>im PI-Speicherordner und in <code>&lt;projekt&gt;/runs/.pi_memory/</code>: <code>jev_decisions_settings.json</code> (mit dem Jev-Key), <code>jev_decisions.log</code>, <code>pi_agent_traffic.log</code>; dazu der Modell-Cache <code>&lt;projekt&gt;/.tile_compile/pi_model_capabilities.json</code></td>
 </tr>
 <tr>
-<td><code>live_image_chat/</code></td>
-<td>das Feld <code>chat_history</code> jeder Sitzung</td>
-<td><code>operation_history</code>, Redo und Bearbeitungsverlauf; die Datei wird atomar ohne <code>chat_history</code> neu geschrieben</td>
+<td>Jeder Lauf-Ordner aus der Lauf-Liste</td>
+<td><code>artifacts/pi_run_chat_history.json</code> und <code>artifacts/pi_outcome_recorded.json</code></td>
 </tr>
 <tr>
-<td><code>memories</code></td>
-<td>Einträge mit dem Feld <code>source</code> gleich <code>scan_ai_apply</code> (angewendete Scan-Empfehlung) oder <code>pi.run-chat.negative-learning</code> (Rückmeldung zu Vorschlägen des alten Run-Chats)</td>
-<td>alle übrigen <code>memories</code></td>
-</tr>
-<tr>
-<td><code>action_previews</code></td>
-<td>alle Vorschauen im Zustand <code>pending</code> (die Tabelle hat keine Quellen-Spalte; offene Vorschauen laufen ohnehin ab)</td>
-<td>angewendete und verworfene Vorschauen</td>
-</tr>
-<tr>
-<td>PI-Backups <code>pi_backup_*.sqlite</code> von vor der Bereinigung</td>
-<td>die ganzen Dateien</td>
-<td>ein neues Backup, das direkt nach der Bereinigung angelegt wird</td>
-</tr>
-<tr>
-<td>App-Einstellungen, localStorage</td>
-<td>alte KI-Einstellungen (Angebot, Modell, <code>aiEnabled</code>, <code>jevEnabled</code>), Jev- und KI-Zustände der GUI</td>
-<td>alles andere</td>
+<td>App-Einstellungen (<code>ui_state.json</code>) und localStorage der GUI</td>
+<td>alte KI- und Jev-Einstellungen (Angebot, Modell, <code>aiEnabled</code>, <code>jevEnabled</code>) und die PI-Zustände der GUI (angeheftete Läufe und Analysen, Entwürfe)</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Was bleibt:</strong></p>
 <ul>
-<li><strong>Warum ganze Run-Chat-Dateien:</strong> Bei <code>mode == "provider"</code> hat die
-  Modellantwort die lokale überschrieben (<code>merge_provider_run_chat_answer</code>).
-  Die lokalen Antworten der übrigen Einträge hängen an denselben Verläufen.
-  Ein Aussortieren ließe Bruchstücke stehen, die die neue KI nicht braucht.</li>
-<li><strong><code>pi.run-chat.negative-learning</code>:</strong> Diese Einträge halten fest, dass ein
-  Vorschlag des alten Run-Chats nicht geholfen hat. Sie stammen aus einer
-  Rückmeldung der Person, beziehen sich aber auf Vorschläge des alten Chats,
-  auch auf lokale. Für die bereinigte Basis gehen sie mit.</li>
-<li><strong>Nicht geprüft:</strong> ob <code>run-learning</code> Einträge zu Läufen enthält, deren
-  Config aus einer KI-Empfehlung stammt. Solche Einträge beschreiben
-  gemessene Ergebnisse eines Laufs und bleiben.</li>
-<li><strong>Warum die alten Backups gehen:</strong> Sie enthalten die alten Jev-, Analyse-
-  und Decision-Daten. Ein Restore würde die bereinigte Basis wieder
-  verschmutzen. Statt die alten Backups beim Restore nachträglich zu
-  bereinigen (Schema-Migration v8→v9 im Staging, Abspielen einer
-  Journal-Operation), werden sie gelöscht, und direkt nach der Bereinigung
-  entsteht ein frisches Backup. Damit entfallen die Journal-Operation
-  <code>ki_altbestand_bereinigen</code> und die v8→v9-Migration im Restore.</li>
-<li><strong>Bleibt unberührt:</strong> Bilder, Caches, kalibrierte Frames,
-  Drizzle-Artefakte und alle anderen Dateien in Lauf-Ordnern. In einem
-  Lauf-Ordner wird nur <code>artifacts/pi_run_chat_history.json</code> gelöscht. Die
-  Lauf-Wurzeln kommen aus der Lauf-Liste des Backends; es wird kein
-  Dateisystem durchsucht.</li>
+<li><strong>Lauf-Ordner:</strong> Bilder, Caches, kalibrierte Frames, Drizzle-Artefakte und
+  alle übrigen Dateien. Dazu gehören <code>artifacts/pi_run_provenance.json</code>
+  (trägt die <code>run_uid</code> des Laufs), <code>pi_run_quality.json</code> und
+  <code>pi_post_run_star_shape.json</code>; das sind Messwerte des Laufs. Ein Feld
+  <code>jev_proposal_id</code> in einer alten Provenienz-Datei bleibt stehen. Nach M5
+  liest es kein Code mehr.</li>
+<li><strong>Im Repository:</strong> <code>pi_models/</code> und <code>config/pi_decisions/</code> (Regeln für
+  <code>pre_rules</code> und <code>post_run</code>).</li>
+<li><strong><code>~/.pi/agent/auth.json</code>:</strong> Die Datei gehört dem Pi-CLI. Der Changelog
+  sagt, dass dort und in <code>.env</code> gespeicherte alte Keys von Hand entfernt
+  werden können.</li>
+</ul>
+<p><strong>Folgen, die gewollt sind:</strong></p>
+<ul>
+<li>Das Lern-Archiv ist leer. Es füllt sich mit neuen Läufen und beim
+  Fortsetzen alter Läufe wieder; alte Läufe werden nicht von selbst neu
+  erfasst.</li>
+<li>Alle <code>memories</code> und Bewertungen sind weg und nicht wiederherstellbar.</li>
+<li>Die Bearbeitungsschritte alter Live-Editor-Sitzungen und die selbst
+  gespeicherten Vorgaben des Live Editors sind weg. Exportierte
+  Bilder sind davon nicht betroffen.</li>
+<li>Ein alter Lauf behält seine <code>run_uid</code>, weil sie in seiner Provenienz-Datei
+  steht. Wird er wieder erfasst, trägt ihn das Backend mit derselben
+  Kennung neu ein.</li>
+<li>Alte PI-Backups sind weg. Ein Restore auf einen Stand vor dem Update ist
+  nicht möglich.</li>
+</ul>
+<p><strong>Schema:</strong></p>
+<ul>
+<li>M1 fügt <code>ki_werkzeug_ereignisse</code> per Migration hinzu (v9); die alten
+  Tabellen bestehen bis M5 weiter.</li>
+<li>M5 hebt die Version auf v10. Jede Datenbank darunter gilt als alt und wird
+  gelöscht, nicht migriert. Der Migrationscode für die Versionen 2 bis 9
+  entfällt.</li>
+<li>Die neue Datenbank enthält nur noch: <code>memories</code>, <code>memory_outcomes</code>,
+  <code>memory_reviews</code>, <code>memory_shadow</code>, <code>run_index</code>, <code>run_aliases</code>,
+  <code>run_learning_*</code>, <code>action_previews</code>, <code>ki_werkzeug_ereignisse</code>, <code>meta</code> und
+  <code>retention_deletion_journal</code>. Die Tabellen <code>jev_*</code>, <code>analysis_*</code>,
+  <code>decision_*</code> und <code>assistant_thread_events</code> gibt es nicht mehr.</li>
+<li>Die Werkzeug-Ereignisse aus der Zeit zwischen M1 und M5 gehen dabei mit.</li>
 </ul>
 <p><strong>Ablauf:</strong></p>
 <ol>
-<li><strong>Zeitpunkt:</strong> Beim Start, vor dem Öffnen des HTTP-Listeners und vor dem
-   ersten Lauf des 24h-Retention-Threads aus <code>main.cpp</code>. Damit verändert kein
-   anderer Teil des Backends die Daten gleichzeitig, und keine Anfrage sieht
-   einen halben Zustand. Eine Retention-Pause und eine Probe-Liste sind nicht
-   nötig.</li>
+<li><strong>Zeitpunkt:</strong> Beim Start, vor dem Öffnen der Datenbank, vor dem
+   HTTP-Listener und vor dem Retention-Thread aus <code>main.cpp</code>.</li>
 <li><strong>Ausführung:</strong></li>
-<li>Jede JSON-Datei wird atomar umgeschrieben oder gelöscht.</li>
-<li>Die Alt-Tabellen werden in der Migration auf v9 gelöscht (<code>DROP
-     TABLE</code>), die <code>memories</code> und <code>action_previews</code> in einer Transaktion
-     bereinigt. Danach folgt <code>VACUUM</code>, damit gelöschte Inhalte nicht in
-     freien Seiten der Datei liegen bleiben.</li>
-<li>Ein Lauf-Ordner, der nicht erreichbar ist (Platte nicht eingehängt,
-     Ordner gelöscht), wird übersprungen und gemeldet. Er zählt nicht als
-     offenes Ziel: Die Datei dort liest nach M5 kein Code mehr.</li>
-<li>Symlinks und verlinkte Verzeichnisse werden nicht verfolgt, sondern
-     ausgelassen und gemeldet.</li>
-<li><strong>Abschluss:</strong></li>
-<li>Die Marke „erledigt“ im Datenverzeichnis wird erst gesetzt, wenn alle
-     Ziele bearbeitet sind und das neue Backup steht.</li>
-<li>Nach einem Abbruch oder Schreibfehler bleibt eine Liste der offenen
-     Ziele. Der nächste Start bearbeitet gezielt diese.</li>
-<li>Das Backend nimmt Anfragen erst an, wenn der Durchlauf beendet ist. Sind
-     danach Ziele offen, startet es trotzdem; die GUI zeigt einen Hinweis, bis
-     die Bereinigung vollständig ist.</li>
-<li>Das Ergebnis mit Anzahl und Größe je Speicherort geht ins Backend-Log und
-     ins Audit.</li>
+<li>Es wird nur an den festen Orten der Tabelle gelöscht. Es gibt keine
+     Suche im Dateisystem.</li>
+<li>Der PI-Speicherordner wird nur geleert, wenn er als solcher erkennbar
+     ist: Er enthält <code>pi_store_v2.sqlite</code> oder einen der genannten Ordner.
+     Zeigt die Einstellung auf einen Ordner ohne diese Merkmale, etwa auf
+     ein falsch gesetztes Verzeichnis, wird dort nichts gelöscht, und der
+     Start meldet das.</li>
+<li>Symlinks werden nicht verfolgt: Ein Symlink wird als Eintrag entfernt,
+     sein Ziel bleibt.</li>
+<li>Ein Lauf-Ordner, der nicht erreichbar ist, wird übersprungen und
+     gemeldet. Beim nächsten Start mit eingehängter Platte holt die Prüfung
+     ihn nach.</li>
+<li><strong>Danach:</strong> Das Backend legt die Datenbank in v10 leer an und nimmt
+   Anfragen an. Ließ sich etwas nicht löschen, startet es trotzdem, meldet
+   die Reste im Log und in der GUI und versucht es beim nächsten Start
+   wieder. Lässt sich die alte Datenbank selbst nicht löschen, bleibt der
+   PI-Teil aus, bis es gelingt.</li>
+<li><strong>Protokoll:</strong> Anzahl und Größe je Ort gehen ins Backend-Log. Das Audit
+   der neuen Datenbank bekommt einen Eintrag „Altbestand gelöscht“.</li>
 <li><strong>GUI:</strong> Sie bereinigt ihren eigenen localStorage je Browserprofil beim
-   ersten Laden der neuen Version, unabhängig von der Marke des Backends.</li>
+   ersten Laden der neuen Version.</li>
 </ol>
-<p><code>~/.pi/agent/auth.json</code> gehört dem Pi-CLI und wird nicht angefasst. Der
-Changelog sagt, dass dort und in <code>.env</code> gespeicherte alte Keys von Hand
-entfernt werden können.</p>
 <h2 id="6-phasen">6. Phasen<a class="headerlink" href="#6-phasen" title="Permanent link">&para;</a></h2>
 <p>Erst wird das Neue gebaut, dann das Alte entfernt. Bis M5 bleibt die alte KI
 benutzbar. Mit M5 fallen zwei Funktionen als eigene Seiten weg: die
 KI-Empfehlung nach dem Scan und die KI-Analyse nach dem Lauf. An ihre Stelle
 treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
-<code>lauf_analysieren</code>. Im Docker-Betrieb gibt es nach M5 keine KI (7).</p>
+<code>lauf_analysieren</code>.</p>
 <h3 id="m0-vertrag">M0: Vertrag<a class="headerlink" href="#m0-vertrag" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Arbeit:</strong> <code>docs/api/ki_mcp_contract_de.md</code> anlegen. Er beschreibt:</li>
@@ -4486,11 +4977,16 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
 <li>die Fehlercodes,</li>
 <li>Rechte-Modus, Keys, Grenzen, Budget-Reservierung (Eingabe + Ausgabe) und
     Bezugs-Arten,</li>
-<li>das Schema von <code>ki_werkzeug_ereignisse</code> mit der SQLite-Migration v8 → v9
-    und die feste Liste der Speicherorte der Bereinigung (5.9),</li>
+<li>das Schema von <code>ki_werkzeug_ereignisse</code> (v9), das Schema der neuen
+    Datenbank (v10) und die feste Liste der Orte, an denen der Start alte
+    Daten löscht (5.9); dazu gehört, wo der alte Sidecar seine Dateien
+    abgelegt hat,</li>
 <li>die Routen <code>/ws/ki</code>, <code>/api/ki/*</code> und <code>/mcp</code>.</li>
 <li><strong>Prüfung:</strong> Jede Zeile aus 3.1 ist abgedeckt oder als entfallen
   begründet.</li>
+<li><strong>Stand 2026-12-20:</strong> Der Vertrag liegt vor
+  (<code>docs/api/ki_mcp_contract_de.md</code>); die Abdeckung von 3.1 steht dort in
+  Abschnitt 13, die offenen Punkte in Abschnitt 14.</li>
 </ul>
 <h3 id="m1-werkzeugregister-und-mcp-lesewerkzeuge">M1: Werkzeugregister und MCP-Lesewerkzeuge<a class="headerlink" href="#m1-werkzeugregister-und-mcp-lesewerkzeuge" title="Permanent link">&para;</a></h3>
 <ul>
@@ -4502,7 +4998,10 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
     optionaler <code>run_uid</code>).</li>
 <li><code>services/mcp/</code> und <code>routes/mcp_routes.cpp</code>.</li>
 <li>Der Rechte-Modus und der Schutz aus 5.4 (eigener strenger Origin- und
-    Host-Vergleich unabhängig von <code>origin_guard.hpp</code>).</li>
+    Host-Vergleich unabhängig von <code>origin_guard.hpp</code>), einschließlich des
+    Container-Modus: Portfreigabe auf <code>127.0.0.1</code>, <code>TILE_COMPILE_KI_CONTAINER</code>,
+    <code>TILE_COMPILE_PUBLIC_PORT</code>, Token und Volume in <code>start_gui3_docker.*</code> und
+    <code>docker-compose.yml</code>.</li>
 <li><strong>Prüfung (<code>web_backend_cpp/tests/test_werkzeuge_*.cpp</code>, <code>test_mcp_*.cpp</code>):</strong></li>
 <li><strong>Protokoll</strong> über HTTP:<ul>
 <li><code>initialize</code> mit beiden Versionen ergibt dieselbe Version.</li>
@@ -4532,7 +5031,12 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
   <code>GET</code>, <code>POST</code> und <code>DELETE</code> auf <code>/mcp</code> 404.</li>
 <li>Bei Bindung an alle Interfaces sind <code>/mcp</code>, <code>/api/ki/*</code> und <code>/ws/ki</code> von
   einer Nicht-Loopback-Adresse aus nicht erreichbar, auch mit Token.</li>
-<li>Die Docker-Portfreigabe wird gesondert geprüft.</li>
+<li>Container-Modus: Mit <code>TILE_COMPILE_KI_CONTAINER=1</code> sind die Routen von
+  einer privaten Peer-Adresse aus erreichbar; <code>Host</code> und <code>Origin</code> mit dem
+  veröffentlichten Port gehen durch, mit Port 8080 nicht; <code>/mcp</code> ohne
+  Token ergibt 401, und ohne gesetztes Token startet der Modus nicht.</li>
+<li>Die Start-Skripte und die Compose-Datei veröffentlichen auf <code>127.0.0.1</code>
+  und setzen den Modus nur dann (Skript-Test ohne Docker-Start).</li>
 </ul>
 </li>
 <li>Kürzen und Blättern.</li>
@@ -4541,6 +5045,22 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
 <li>Die bestehenden Tests bleiben grün. Der rote Stand von <code>run_start_naming</code>
     (<code>JEV_PROPOSAL_STALE</code>) stammt aus einem früheren Lauf und wird vor M1
     neu geprüft.</li>
+<li><strong>Stand 2026-12-20:</strong> umgesetzt, 38 von 39 Backend-Tests grün.</li>
+<li>Abweichung von der Arbeit oben: Die Lesewerkzeuge ziehen keine Logik aus
+    den Routen-Lambdas heraus, sie rufen die Route im selben Prozess auf
+    (<code>app.handle_full</code>). Werkzeug und Route können so nicht auseinanderlaufen,
+    und die Routen bleiben unberührt. Die Felder der Ergebnisse stehen im
+    Vertrag, Abschnitt 4.4.</li>
+<li><code>tc_kontext</code> meldet bis M3 <code>BEZUG_UNBEKANNT</code>.</li>
+<li><code>run_start_naming</code> ist weiter rot und hängt nicht an M1: Der Test legt
+    einen Jev-Vorschlag mit <code>saved_revision_ids</code> an, setzt aber keine aktive
+    Config-Revision; <code>runs_routes.cpp</code> lehnt dann mit <code>JEV_PROPOSAL_STALE</code>
+    ab. Der Jev-Teil entfällt mit M5, der Test wird dort mit ihm bereinigt.</li>
+<li>Offen für M2: Die Keys aus <code>.env</code> erreichen das Backend im Container
+    noch nicht.</li>
+<li>Docker: Die Start-Skripte veröffentlichen den Port auf <code>127.0.0.1</code>;
+    für das LAN braucht es <code>--bind</code>, und dort ist die KI aus.
+    <code>start_gui3_docker.bat</code> ist unter Windows nicht gelaufen.</li>
 </ul>
 <h3 id="m2-anbieterschicht-und-keys">M2: Anbieterschicht und Keys<a class="headerlink" href="#m2-anbieterschicht-und-keys" title="Permanent link">&para;</a></h3>
 <ul>
@@ -4577,6 +5097,30 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
     ohne Eingabe- oder Ausgabepreis ist bei aktivem Budget gesperrt. Fehlende
     Verbrauchswerte werden als geschätzt gebucht.</li>
 <li>Echte Anbieter werden in Tests nicht aufgerufen.</li>
+<li><strong>Stand 2026-12-20:</strong> umgesetzt, 40 von 41 Backend-Tests grün (rot ist
+  weiter nur <code>run_start_naming</code>, siehe M1).</li>
+<li>Backend: <code>services/ki/ki_einstellungen.*</code> (Einstellungen und Keys),
+    <code>ki_verbrauch.*</code>, <code>ki_anbieter.*</code>, <code>ki_gespraech.*</code>,
+    <code>routes/ki_routes.cpp</code>. Tests: <code>test_ki_gespraech.cpp</code>,
+    <code>test_ki_keys.cpp</code> mit <code>ki_test_support.hpp</code> (Fake-Anbieter mit echtem
+    Chunk-Versand, WebSocket-Client).</li>
+<li>Oberfläche: Tools → „KI &amp; MCP“ (<code>web_frontend_v3/js/pages/ki-mcp.js</code>),
+    Seitentest <code>tests/ki-mcp.browser.mjs</code>. Die alte Karte „KI &amp; API“ bleibt
+    bis M5 daneben.</li>
+<li><code>/ws/ki</code> beantwortet Fragen mit den Lesewerkzeugen. Bezug, Karten und
+    das Chatfenster selbst folgen in M3 und M4; die Routen für gespeicherte
+    Gespräche in M3.</li>
+<li>Zusätzlich zum Plan: <code>TILE_COMPILE_KI_ZEITLIMIT_S</code> als Obergrenze für
+    das Zeitlimit (der Test für das Zeitlimit braucht sie); bekannte Key-Werte
+    werden auch aus gespeicherten Gesprächen gefiltert; die Start-Skripte
+    reichen die Keys der Anbieter dem Namen nach in den Container.</li>
+<li>Von Hand in Chrome gegen eine Testinstanz mit Fake-Anbieter geprüft:
+    Einstellungen speichern, Key setzen, Verbindung prüfen und eine Frage
+    über <code>/ws/ki</code> mit dem Origin der Oberfläche. Dabei fiel auf, dass das
+    Ergebnis der Probe nach dem Neuzeichnen verschwand; behoben, der
+    Seitentest prüft es jetzt.</li>
+<li>Nicht geprüft: ein echter Anbieter (kein Aufruf in Tests, keiner von
+    Hand) und <code>CURLSSLOPT_NATIVE_CA</code> unter Windows und macOS.</li>
 </ul>
 <h3 id="m3-globales-chatfenster-und-pointclick">M3: Globales Chatfenster und Point&amp;Click<a class="headerlink" href="#m3-globales-chatfenster-und-pointclick" title="Permanent link">&para;</a></h3>
 <ul>
@@ -4611,6 +5155,41 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
 <li>Eine Prüfung im Browser übernimmt die Person mit ihrem eigenen Key, nach
     dem Neustart ihres Backends. Der Agent startet dafür kein Backend und
     keinen Lauf.</li>
+<li><strong>Stand 2026-12-20:</strong> umgesetzt bis auf die unten genannten Punkte, 41 von
+  42 Backend-Tests grün (rot ist weiter nur <code>run_start_naming</code>, siehe M1).</li>
+<li>Backend: <code>services/ki/ki_bezug.*</code> (anlegen, auflösen je Art, veraltet,
+    Freigabe für MCP), <code>tc_kontext</code>, <code>frage</code> mit <code>bezug_id</code>, lokale Antworten
+    mit dem Bezug und festen Hinweisen zu Stichworten, die Routen
+    <code>/api/ki/gespraeche</code> und <code>/api/ki/bezug</code>. Test: <code>test_ki_bezug.cpp</code>.</li>
+<li>Oberfläche: <code>web_frontend_v3/js/ki/</code> mit <code>chat.js</code> (Chatfenster, Knopf
+    „KI“ in der Kopfzeile, Alt+K), <code>zeigen.js</code> (Werkzeug, Knopf „Zeigen“,
+    Alt+Z, Escape, lokales Fenster) und <code>strom.js</code> (Stream und Anzeige einer
+    Antwort). <code>data-bezug</code> an Parameterfeldern, Läufen, Phasen, Logzeilen,
+    Artefakten, dem Lauf-Bild und den Scan-Werten. Seitentest
+    <code>tests/ki-chat.browser.mjs</code> mit nachgebildetem <code>/ws/ki</code>.</li>
+<li>Anders als oben geplant:<ul>
+<li><code>assistant/dock.js</code> bleibt bis M5 neben dem neuen Chatfenster stehen;
+  es wird dort mit Jev und dem Run-Chat entfernt. Das Ereignis
+  <code>tc-assistant-context</code> setzt deshalb noch keinen Chip im neuen Fenster.</li>
+<li>Der Bezug <code>live:</code> und der Live-Editor-Freitext über die Schicht folgen
+  in M4: Beide brauchen <code>tc_live_editor</code> und den Zugriff der Schicht auf
+  die Live-Editor-Sitzungen.</li>
+<li>Die Oberfläche kennt keine Zeilennummern und keine <code>run_uid</code>. Eine
+  Logzeile wird über ihren Text gesucht, ein Lauf über seine Kennung
+  (Vertrag 7.1).</li>
+<li>Von den lokalen Regeln des Run-Chats sind die Stichwort-Hinweise
+  übernommen (Ursache und was zu prüfen ist), nicht die Parameter-
+  Vorschläge mit Aktionsplan: Vorschläge sind Karten und folgen in M4.</li>
+<li>Die Karte ist in der Oberfläche fertig und mit nachgebildeten Routen
+  geprüft; die Routen <code>/api/ki/karten/...</code> selbst folgen in M4.</li>
+</ul>
+</li>
+<li>Der Seitentest fand zwei Fehler, die behoben sind: Versteckte Knöpfe
+    blieben sichtbar, und das lokale Fenster ragte bei einer Stelle weit
+    unten aus dem Bild.</li>
+<li>Nicht geprüft: ein Bezug <code>scan:</code> mit einem echten Scan (der Test prüft
+    nur den Fall ohne Scan), die Oberfläche gegen ein laufendes Backend, ein
+    echter Anbieter.</li>
 </ul>
 <h3 id="m4-schreibwerkzeuge-stdio-brucke-prompts">M4: Schreibwerkzeuge, stdio-Brücke, Prompts<a class="headerlink" href="#m4-schreibwerkzeuge-stdio-brucke-prompts" title="Permanent link">&para;</a></h3>
 <ul>
@@ -4648,6 +5227,46 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
 </li>
 <li>Die Person verbindet Claude Code und lässt einen vorhandenen Lauf
     lesen. Das ist ein Handgriff der Person; es wird kein Lauf gestartet.</li>
+<li><strong>Stand 2026-12-20:</strong> umgesetzt bis auf die unten genannten Punkte, 43 von
+  44 Backend-Tests grün (rot ist weiter nur <code>run_start_naming</code> mit
+  <code>JEV_PROPOSAL_STALE</code>, unabhängig von dieser Arbeit; er entfällt mit Jev in
+  M5), 35 von 35 Frontend-Tests, Seitentest <code>ki-chat.browser.mjs</code> grün.</li>
+<li>Schreibvertrag: <code>services/werkzeuge/schreibwerkzeuge.*</code> mit den acht
+    Schreibwerkzeugen, der Einlösung in der Reihenfolge aus Vertrag 6.1 unter
+    einer Sperre, Karten (<code>/api/ki/karten/&lt;id&gt;</code>, <code>/anwenden</code>, <code>/verwerfen</code>)
+    und den Notizen für das Gespräch. Die Vorschauen von Laufsteuerung und
+    Export stehen in <code>action_previews</code> neben denen der Config.</li>
+<li>Herkunft: <code>source</code>, <code>preview_id</code> und <code>gespraech_id</code> an der Config-Revision
+    und in der Provenienz des Laufs; das Protokoll nennt die <code>preview_id</code>,
+    der Klick der Person steht mit <code>akteur: "person"</code> darin.</li>
+<li>Brücke <code>tile_compile_mcp</code> (<code>web_backend_cpp/tools/</code>), in den drei lokalen
+    Paket-Skripten und im Release-Workflow neben dem Backend abgelegt. Die
+    vier Prompts gab es seit M1.</li>
+<li>Oberfläche: Die Karte schickt eine Einmal-Kennung; gespeicherte Karten
+    erscheinen nach dem Neuladen mit ihrem Zustand.</li>
+<li>Handbuch: Abschnitt 9 „KI &amp; MCP“ in <code>docs/gui3_user_guide_de.md</code> und
+    <code>_en.md</code>.</li>
+<li>Tests: <code>test_ki_schreiben.cpp</code> (alle Punkte der Prüfung oben, Läufe nur
+    gegen den Fake-Runner), <code>test_mcp_bruecke.cpp</code>.</li>
+<li>Anders als oben geplant (Vertrag 4.5, 6.1, 6.4 nennen die Einzelheiten):<ul>
+<li><code>tc_hms_vorschau</code> und <code>tc_bge_vorschau</code> nehmen <code>parameter</code> statt
+  <code>yaml</code>; <code>tc_lauf_fortsetzen</code> hat kein <code>umfang</code>; der Export nimmt ein
+  Format statt eines Zielpfads.</li>
+<li>Die Prüfung der Einlösung liegt vor der Apply-Route, weil diese weder
+  Modus noch Ablauf noch Einmal-Kennung kennt.</li>
+<li>Für Läufe ohne <code>pi_run_provenance.json</code> steht der Vermerk in
+  <code>artifacts/ki_aktionen.json</code>.</li>
+<li>Der Live Editor der Oberfläche spricht weiter seinen eigenen Chat; die
+  Schicht kann ihn über <code>tc_live_editor</code> und den Bereich <code>live_editor</code>
+  bedienen, umgestellt wird die Oberfläche mit dem Entfernen des alten
+  Wegs in M5 (dort erledigt; der Bezug <code>live:</code> ist offen).</li>
+</ul>
+</li>
+<li>Nicht geprüft: ein echter Anbieter; die Oberfläche gegen ein laufendes
+    Backend; die Paket-Skripte und der Release-Workflow (nur Syntax
+    geprüft, nicht gebaut); HMS- und BGE-Vorschau über das Werkzeug (es gibt
+    in den Tests keinen Lauf mit den nötigen Bilddaten); der Handgriff der
+    Person mit Claude Code.</li>
 </ul>
 <h3 id="m5-altes-entfernen-und-alte-daten-loschen">M5: Altes entfernen und alte Daten löschen<a class="headerlink" href="#m5-altes-entfernen-und-alte-daten-loschen" title="Permanent link">&para;</a></h3>
 <ul>
@@ -4689,8 +5308,9 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
   <code>test_pi_decision_service.cpp</code>, <code>test_pi_decision_outcome.cpp</code>,
   <code>test_pi_decision_record_store.cpp</code>, <code>test_pi_analysis_context_store.cpp</code>
   und <code>test_pi_assistant_event_store.cpp</code> entfernen.</li>
-<li>Die automatische einmalige Bereinigung aus 5.9 beim Start, vor
-  Listener und Retention-Thread, mit frischem Backup danach.</li>
+<li>Die Erkennung und das Löschen aus 5.9 beim Start, vor Datenbank,
+  Listener und Retention-Thread; Schema v10 ohne die Alt-Tabellen und
+  ohne Migrationscode für ältere Versionen.</li>
 </ul>
 </li>
 <li><strong>GUI:</strong><ul>
@@ -4708,7 +5328,7 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
   <code>test_pi_param_model.cpp</code>), nicht dem Sidecar.</li>
 <li>Den Sidecar-Start aus <code>start_backend.sh</code>/<code>.bat</code>,
   <code>start_gui3_docker.*</code>, <code>docker/ubuntu24.04/*</code> und <code>packaging/gui3/*</code>
-  entfernen; <code>tile_compile_mcp</code> und ggf. das CA-Bundle für libcurl in
+  entfernen; Node fällt aus dem Docker-Image; <code>tile_compile_mcp</code> und ggf. das CA-Bundle für libcurl in
   <code>packaging/gui3/*</code> aufnehmen.</li>
 <li><code>docs/env.example</code>: die alten KI-Variablen raus, <code>ANTHROPIC_API_KEY</code>,
   <code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code>, <code>TILE_COMPILE_KI_MODUS</code> und
@@ -4723,38 +5343,97 @@ treten das Chatfenster und die Schnellfragen <code>config_fuer_scan</code> und
     <code>jev</code>. Ausgenommen sind die Bereinigung selbst und ihre Tests.
     <code>openrouter</code> ist kein Suchbegriff, denn es bleibt ein gültiger Anbieter.</li>
 <li>
-<p>Ein Test der Bereinigung auf einem Fixture-Datenverzeichnis:</p>
+<p>Ein Test des Löschens auf einem Fixture-Datenverzeichnis:</p>
 <ul>
-<li>Run-Chat-Verläufe an allen drei Orten, mit lokalen und Modell-Antworten,</li>
-<li>befüllte Alt-Tabellen in <code>pi_store_v2.sqlite</code> (<code>jev_*</code>, <code>decision_*</code>,
-  <code>analysis_*</code>, <code>assistant_thread_events</code>),</li>
-<li><code>memories</code> aus der Scan-KI und dem Run-Chat neben lokalen <code>memories</code>,</li>
-<li>eine Live-Sitzung mit Chat, Undo und Redo,</li>
-<li>ein altes PI-Backup,</li>
-<li>ein Symlink im Datenverzeichnis,</li>
-<li>ein Schreibfehler mitten im Lauf und ein Neustart danach.</li>
+<li>eine v8-Datenbank mit Zeilen in allen Tabellen, mit <code>-wal</code>-Datei,</li>
+<li>die Ordner <code>context_chat/</code>, <code>run_chat/</code>, <code>live_image_chat/</code>,
+  <code>pi_decisions/</code>, <code>pi_backups/</code> und <code>presets/</code> mit Inhalt,</li>
+<li>die KI-Analysen und <code>ai_scan_config.json</code> im Laufzeitverzeichnis,</li>
+<li>die Jev-Einstellungen mit einem Schein-Key,</li>
+<li>zwei Lauf-Ordner mit <code>pi_run_chat_history.json</code>,
+  <code>pi_outcome_recorded.json</code>, Provenienz, Bildern und Cache; einer davon
+  nicht erreichbar,</li>
+<li>ein Symlink im PI-Speicherordner,</li>
+<li>ein konfigurierter PI-Speicherordner an anderer Stelle und einer, der
+  auf ein fremdes Verzeichnis ohne PI-Merkmale zeigt,</li>
+<li>eine Datei, die sich nicht löschen lässt.</li>
 </ul>
 <p>Danach gilt:
-- Von der alten KI ist nichts mehr lesbar: keine Run-Chat-Datei, keine
-  Alt-Tabelle und keiner ihrer Trigger, keine KI-<code>memories</code>, keine offene
-  Vorschau, kein altes Backup, kein <code>chat_history</code> in Live-Sitzungen.
-- Eine lokale Antwort nach der Bereinigung legt weder <code>context_chat/</code>
-  noch <code>run_chat/</code> neu an.
-- Ein nicht erreichbarer Lauf-Ordner ist gemeldet und hält die Marke
-  nicht auf. In der SQLite-Datei finden sich die
-  Texte der Fixture-Antworten auch roh nicht mehr (nach <code>VACUUM</code>).
-- Erhalten sind <code>run-learning</code>, <code>pre_rules</code>, <code>post_run</code>, die lokalen
-  <code>memories</code>, Audit, die Bildoperationen und der Redo-Stand der
-  Live-Sitzung sowie das Parametermodell.
-- Bilder, Cache und Artefakte im Lauf-Ordner sind unverändert, ebenso das
-  Ziel des Symlinks.
-- Die Marke und das neue Backup stehen erst nach vollem Erfolg; nach dem
-  Schreibfehler bearbeitet der Neustart nur die offenen Ziele, und ein
-  weiterer Start ändert nichts.
+- Die Datenbank ist eine leere v10 ohne die Alt-Tabellen. Der Schein-Key
+  und die Texte der Fixture-Antworten stehen in keiner Datei der
+  geprüften Orte mehr.
+- Der PI-Speicherordner enthält nur noch die neue Datenbank; auch
+  <code>presets/</code> ist weg.
+- In den Lauf-Ordnern fehlen nur die zwei genannten Dateien. Bilder,
+  Cache, Provenienz und Messwerte sind unverändert.
+- Das Ziel des Symlinks und das fremde Verzeichnis sind unverändert.
+- Der nicht erreichbare Lauf-Ordner und die nicht löschbare Datei sind
+  gemeldet; ein zweiter Start mit erreichbarem Ordner holt sie nach.
+- Ein Start ohne alte Daten löscht nichts und ändert die v10-Datenbank
+  nicht. Neue Live-Editor-Sitzungen, neue Vorgaben und neue Backups neben einer
+  v10-Datenbank überstehen den Start.
+- Ein alter Lauf wird beim erneuten Erfassen mit seiner bisherigen
+  <code>run_uid</code> eingetragen.
 - Das Backend nimmt keine Anfrage an, bevor der Durchlauf beendet ist.
+- Eine lokale Antwort danach legt weder <code>context_chat/</code> noch <code>run_chat/</code>
+  neu an.
   - C++-, Backend- und Frontend-Tests sind grün.
-  - Auf den echten Daten läuft die Bereinigung, wenn die Person ihr Backend
-nach dem Update neu startet. Der Agent startet dafür kein Backend.</p>
+  - Auf den echten Daten läuft das Löschen, wenn die Person ihr Backend nach
+dem Update neu startet. Der Agent startet dafür kein Backend.
+- Stand M5 (20.12.2026):
+  - Entfernt: <code>agent_service/</code> samt Start-, Docker-, Paket- und
+Release-Teilen; im Backend <code>services/ai_service.*</code>, <code>routes/ai_routes.*</code>,
+<code>routes/pi_decision_routes.*</code>, die Jev-, Entscheidungs-, Analysekontext-
+und Assistenten-Ereignis-Speicher, <code>tools/pi_decisions_eval.cpp</code> und die
+dazugehörigen Tests, Skripte und Schemas; in der Oberfläche die Seiten
+„AI Empfehlung“ und „Jev-Empfehlungen“, die Karte „AI &amp; API“, die
+KI-Analyse und die Jev-Hinweise im Run-Monitor, das Assistenten-Dock,
+ihre Texte und Stile. <code>scripts/pruefe_alte_ki.sh</code> findet nichts mehr.
+  - Datenbank: Schema v10 mit einem Schema-Text; eine ältere Version wird
+nicht geöffnet und nicht umgebaut.
+  - Löschen beim Start: <code>services/ki/ki_altbestand.*</code>, aufgerufen in
+<code>main.cpp</code> vor den Routen. Bericht unter <code>GET /api/ki/altbestand</code>, im Log
+(<code>[KI Altbestand]</code>) und als Ereignis. Die Oberfläche räumt ihre alten
+<code>localStorage</code>-Einträge beim Laden (<code>js/state/altbestand.js</code>).
+  - Live Editor: Freitext geht an <code>/ws/ki</code> mit <code>bereich: live_editor</code>, wenn
+die KI schreiben darf und ein Modell nutzbar ist; sonst deutet ihn der
+Textparser der Route (Vertrag 4.5).
+  - Tests: <code>test_ki_altbestand.cpp</code> (die Prüfung oben an einer Fixture mit
+alter Datenbank), angepasste Backend-Tests, <code>tests/altbestand.test.mjs</code>,
+<code>tests/live-editor-ki.browser.mjs</code>; ein Durchgang durch alle Seiten
+gegen eine Wegwerf-Instanz ohne Fehler und ohne abgelehnte Anfrage.
+  - Anders als oben geplant:
+- <code>scan_metrics_cache/</code> im PI-Speicher bleibt stehen (Messwerte, keine
+  KI-Daten).
+- Lauf-Ordner findet der Durchlauf, indem er die Lauf-Verzeichnisse
+  abgeht (Tiefe 4, keine Symlinks), nicht über die Lauf-Liste.
+- Die KI-Felder einer Vorschau bleiben im JSON-Feld <code>ki</code>, keine eigenen
+  Spalten.
+- Das Zusammenführen doppelter Erinnerungen legt keine Sicherungskopie
+  mehr an.
+- Die Karte „PI-Speicher“ steht jetzt auf der Seite „KI &amp; MCP“.
+- Die Docker-Startskripte kennen <code>--env-file</code> und <code>--no-agent</code> nicht
+  mehr.
+- Mit den entfernten Dateien entfielen auch <code>/api/pi/assistant/thread</code>,
+  die Entscheidungs- und Analysekontext-Routen und der
+  Entscheidungseintrag samt <code>request_id</code> bei der Bewertung einer
+  Erinnerung.
+- Die Oberfläche schickt beim Speichern der Config kein
+  <code>expected_source_sha256</code> mehr (das tat nur der Jev-Weg); die Prüfung
+  der Route gibt es weiter.
+- <code>ki_anbieter</code> sucht das CA-Bündel wie der Download-Manager.
+  - Offen:
+- Ohne Oberfläche sind jetzt die Verwaltung der Erinnerungen
+  (<code>/api/pi/memories*</code>) und die Audit-Liste; die Routen bleiben.
+- Die lokalen Regelmodule <code>pi_pre_rules</code>, <code>pi_post_run</code>,
+  <code>pi_decision_policy</code> und <code>pi_scan_manifest</code> werden noch gebaut, aber
+  nur von Tests aufgerufen.
+- Der Bezug <code>live:</code> fehlt.
+- 651 Texte in <code>i18n/</code>, die schon vorher niemand benutzte, stehen noch.
+  - Nicht geprüft: das Löschen auf den echten Daten (läuft beim nächsten
+Start des Backends durch die Person); der Live Editor mit einem echten
+Modell; Docker-Image, Paket-Skripte und Release-Workflows (nicht
+gebaut).</p>
 </li>
 </ul>
 <h3 id="m6-doku-und-changelog">M6: Doku und Changelog<a class="headerlink" href="#m6-doku-und-changelog" title="Permanent link">&para;</a></h3>
@@ -4763,13 +5442,150 @@ nach dem Update neu startet. Der Agent startet dafür kein Backend.</p>
 <li>KI-bezogene Pläne in <code>docs/PI/*</code> als abgelöst markieren oder nach
     <code>docs/attic/</code> verschieben.</li>
 <li><code>pi_workflow_gui3*.md</code>, <code>gui3_user_guide_*</code> und <code>docs/reference/docker.md</code>
-    (Hinweis auf deaktivierte KI/MCP im Container-Modus) nachziehen.</li>
+    (Container-Modus: Portfreigabe auf <code>127.0.0.1</code>, Token, Volume, Brücke auf
+    dem Host, lokale Modelle) nachziehen.</li>
 <li>Ein Changelog-Eintrag. Er nennt die gelöschten alten Daten, die neue
     Key-Quelle und die alten Keys, die man von Hand löschen kann.</li>
 <li><strong>Prüfung:</strong> <code>param_texts.test.mjs</code> und der Link-Check der Doku sind grün.
   Eine eigene Prüfung der aktiven Dokumentation (nicht <code>docs/attic/</code>, nicht
   Changelog) stellt sicher, dass keine Anleitung mehr den alten Sidecar
   startet oder Keys auf der alten KI-Karte eingeben lässt.</li>
+<li>Stand M6 (20.12.2026):</li>
+<li>Nachgezogen: <code>gui3_user_guide_de.md</code> und <code>_en.md</code> (der Abschnitt „AI
+    Empfehlung“ und der Run-Chat-Tab sind ersetzt, Abschnitt 9 nennt
+    Angebote, Key-Quellen, Kosten und die Karte „PI-Speicherort“, neu ist
+    „Nach dem Update: alte KI-Daten“), die beiden Live-Image-Editor-Guides,
+    <code>guides/pi_ai.md</code> und <code>pi_ai_de.md</code> (jetzt die Kurzseite „KI &amp; MCP“),
+    <code>pi_workflow_gui3.md</code> und <code>_en.md</code> (neu geschrieben), <code>guides/workflow*</code>,
+    <code>reference/build.md</code>, <code>index.md</code>, <code>about.md</code>, <code>README.md</code>, <code>README_de.md</code>.</li>
+<li><code>docs/reference/docker.md</code>: neuer Abschnitt „KI and MCP in the
+    container“ (Port auf <code>127.0.0.1</code>, Token und <code>.tile_compile_mcp_token</code>,
+    Volume <code>./tmp/docker-ki</code>, HTTP-Befehl mit Token, Brücke auf dem Host,
+    lokale Modelle über <code>host.docker.internal</code>), dazu <code>--bind</code>, <code>--dry-run</code>
+    und der Satz zu den entfallenen Optionen.</li>
+<li>Nach <code>docs/PI/attic/</code> verschoben (<code>git mv</code>), jede Datei mit der Zeile
+    „Abgelöst durch … 2026-12-20“ am Anfang: die Jev-Pläne
+    (<code>pi_jev_decisions_plan_de</code>, <code>pi_jev_implementierungsplan_de</code>,
+    <code>pi_jev_kandidaten_inventar_de</code>, <code>pi_jev_m0_*</code>, <code>pi_jev_m4_evaluation_*</code>),
+    <code>pi_ai_recommendations_en</code>, <code>pi_ki_empfehlungen_de</code>,
+    <code>scan_ai_parameter_studio_en</code>, <code>scan_ai_parameterstudio</code>,
+    <code>pi_context_protocol_compression_plan_de</code>, <code>prime_agent_bewertung_de</code> und
+    aus <code>DECISIONTRACE/</code> die fünf Dokumente zu Decision Trace, Unified
+    Assistant, Assistant Dock und Analyse-Kontext. Die Links in den übrigen
+    Dokumenten zeigen auf den neuen Ort.</li>
+<li>Geblieben mit einem Hinweis vom 20.12.2026 am Anfang:
+    <code>pi_local_learning_plan_de</code>, <code>pi_memory_ablauf_de</code>,
+    <code>pi_scan_pre_rules_de</code>, <code>pi_live_image_chat_plan</code>,
+    <code>DECISIONTRACE/pi_run_learning_archive_de</code> und
+    <code>DECISIONTRACE/pi_retention_policy_de</code>.</li>
+<li><code>mkdocs.yml</code>: die verschobenen Dokumente sind aus der Navigation, Vertrag
+    und Plan sind aufgenommen.</li>
+<li>Changelog: ein Block unter „(2026-12-20)“ in
+    <code>docs/changelog/detailed_changelog.md</code>, als „nach v0.6.0, noch nicht
+    veröffentlicht“ bezeichnet.</li>
+<li>Prüfung: <code>scripts/pruefe_doku_ki.sh</code> (neu) findet nichts; mit einer
+    Probezeile schlägt es an. <code>scripts/pruefe_alte_ki.sh</code> nimmt das neue
+    Skript aus und findet weiter nichts. <code>node --test
+    tests/param_texts.test.mjs</code>: 6 von 6 grün. Alle 297 relativen Links der
+    49 geänderten und verschobenen Markdown-Dateien zeigen auf vorhandene
+    Dateien (Wegwerf-Skript).</li>
+<li>Anders als oben geplant:<ul>
+<li>Das Ziel ist <code>docs/PI/attic/</code>, nicht <code>docs/attic/</code>; dort lagen die
+  älteren PI-Pläne schon.</li>
+<li>Sechs Dokumente mit <code>pi_jev_</code> im Namen bleiben an ihrem Ort, weil sie
+  Messungen und Belege sind, auf die <code>candidates_v1.json</code>,
+  <code>release_policy_v2.json</code> und <code>release_policy_v3_draft.json</code> verweisen:
+  <code>pi_jev_bestaetigung_pixfrac_clip_20260926_de</code> (mit dem Ordner
+  <code>pi_jev_bestaetigung_20260926</code>), die beiden
+  <code>pi_jev_effektgroessen_*</code>, <code>pi_jev_hms_effektgroessen_20260925</code>,
+  <code>pi_jev_m5_evaluation_de</code> (mit seinen zwei JSON-Dateien) und
+  <code>pi_jev_nachgelagert_bestaetigung_vorschlag_de</code>. Jedes trägt einen
+  Hinweis, dass Jev entfernt ist.</li>
+<li><code>docs/changelog/releases.md</code> bekam keinen Eintrag: die Datei führt nur
+  veröffentlichte Versionen, und v0.6.0 liegt vor M5.</li>
+<li>Die Prüfung der Doku lässt Zeilen zu, die nur sagen, dass etwas
+  entfernt ist; die Dokumente mit Hinweis durchsucht sie nicht, verlangt
+  aber den Hinweis.</li>
+</ul>
+</li>
+<li>Offen:<ul>
+<li>Kommentare und Config-Dateien nennen noch die alten Pfade der
+  verschobenen Pläne (<code>candidates_v1.json</code> Feld <code>source</code>, die Schemas
+  unter <code>config/pi_decisions/schemas/</code>,
+  <code>tile_compile_cpp/scripts/prune_evaluation_run.py</code>); M6 ändert keinen
+  Code.</li>
+</ul>
+</li>
+<li>Mit M6 behoben: der Kopf des Vertrags („umgesetzt bis Phase M5“);
+    Abschnitt 13 des Vertrags nennt statt Schnellfragen die Frage im
+    Chatfenster und die MCP-Prompts; die unbenutzten Texte
+    <code>liveImage.summary.missingApiKey</code>, <code>.notConnected</code> und <code>.noModel</code> sind
+    entfernt, <code>.noMatch</code> nennt die Bedingung für die KI im Live Editor.</li>
+<li>Nicht geprüft: <code>mkdocs build --strict</code> ist nicht grün, es bricht mit 191
+    Warnungen ab, alle in drei nicht geänderten Dokumenten
+    (<code>pipeline_optimierungsanalyse_2026-12-08_de</code>,
+    <code>pipeline_entrauschung_analyse_und_umsetzung_2026-12-13_de</code>,
+    <code>frontend_redesign_plan_2026-11-21_de</code>), deren Links auf Quelldateien
+    außerhalb von <code>docs/</code> zeigen; zu den geänderten und verschobenen Dateien
+    meldet der Lauf keine Warnung. Einen eigenen Link-Check hat das
+    Repository nicht. Nicht geprüft sind außerdem die Anzeige der Seiten im
+    Browser und alles, was ein laufendes Backend braucht (die Bedienwege im
+    Handbuch sind gegen den Code und die Texte in <code>i18n/</code> gelesen, nicht
+    durchgeklickt).</li>
+<li>Stand Nacharbeit nach Code-Prüfung (20.12.2026):</li>
+<li>Behoben:<ul>
+<li>Aufbewahrung: <code>conversations</code> (Reset und 90-Tage-Wartung) erfasst
+  <code>ki_gespraeche/</code> samt den Ordnern je Gespräch, auch unter
+  <code>TILE_COMPILE_KI_DATA_DIR</code>.</li>
+<li><code>tc_doku</code> außerhalb des Checkouts: Docker-Image und Pakete enthalten
+  die acht Doku-Dateien; das Backend sucht sie in
+  <code>TILE_COMPILE_DOCS_DIR</code>, <code>&lt;projekt&gt;/docs</code>,
+  <code>&lt;projekt&gt;/web_backend_cpp/docs</code>.</li>
+<li>MCP-Ressource <code>tc://doku/&lt;kennung&gt;</code> (Dokument oder Abschnitt,
+  <code>?sprache=en</code>).</li>
+<li>Pakete: <code>.tangled/workflows/release-linux.yml</code> legt <code>tile_compile_mcp</code>
+  ab; die Windows-Pakete legen das CA-Bündel aus MSYS2 als
+  <code>curl-ca-bundle.crt</code> neben das Backend.</li>
+<li>Zeigen: im Modus <code>aus</code> ausgeblendet (Knopf und Alt+Z); ohne nutzbares
+  Angebot zeigt das lokale Fenster die aufgelösten Werte des Bezugs.</li>
+<li>Live Editor: Freitext geht an die KI, sobald sie nicht aus und ein
+  Angebot nutzbar ist; im Modus <code>lesen</code> schlägt das Modell nur als Text
+  vor. Das Gespräch je Lauf steht nach dem erneuten Öffnen wieder da.</li>
+<li><code>tc_hms_vorschau</code>/<code>tc_bge_vorschau</code>: Bild höchstens 1600 Pixel, JPEG,
+  mit Breite und Höhe für die Token-Schätzung.</li>
+<li>Lauf-Historie: Marke „KI“/„MCP“ am Lauf und Liste der Aktionen
+  (<code>ki_herkunft</code> in Lauf-Liste und Status).</li>
+<li>Seite „KI &amp; MCP“: Modi über der Grenze der Umgebung sind gesperrt;
+  Warnung bei <code>schreiben</code> ohne MCP-Token.</li>
+<li><code>start_gui3_docker.bat</code> reicht jede <code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code>
+  durch.</li>
+</ul>
+</li>
+<li>Weiter offen:<ul>
+<li>(erledigt am 20.12.: Bezug <code>live:&lt;session&gt;:&lt;index&gt;</code>. Der Editor
+  zeigt die Schritte als Liste und hat einen eigenen Knopf „Zeigen“;
+  das Zeige-Werkzeug liegt über dem Editor.)</li>
+<li>(erledigt am 20.12.: <code>effort_feld</code>, <code>eager_input_streaming</code> und die
+  Cache-Preise sind auf der Seite „KI &amp; MCP“ setzbar; Fehlertexte der
+  KI-Schicht erscheinen bei englischer Oberfläche englisch.)</li>
+<li>(erledigt am 20.12.: <code>tc_parameter_erklaeren</code> liefert die Hilfetexte
+  der Oberfläche in der Sprache der Anfrage; die lokalen Antworten und
+  das Zeige-Fenster ebenso.)</li>
+<li>(erledigt am 20.12.: <code>pi_assistant.*</code> und <code>/api/pi/assistant/ask</code>
+  entfernt; 629 unbenutzte Texte entfernt; die Doku-Pfade in
+  <code>config/pi_decisions/</code> zeigen auf <code>docs/PI/attic/</code>, die Jev-Belege
+  liegen dort; <code>mkdocs build --strict</code> läuft ohne Warnung.)</li>
+<li>Bewusst behalten (Abschnitt 10.5): <code>/api/pi/assistant/capabilities</code>,
+  <code>/run-context</code>, <code>/select-context</code>; <code>PiToolRegistry</code> (<code>/api/pi/tools*</code>,
+  von drei Lesewerkzeugen benutzt); <code>/api/pi/memories*</code> ohne Oberfläche;
+  die vier lokalen Regelmodule (<code>pi_pre_rules</code>, <code>pi_post_run</code>,
+  <code>pi_decision_policy</code>, <code>pi_scan_manifest</code>). Werkzeugbeschreibungen für
+  das Modell bleiben deutsch.</li>
+<li>Nicht geprüft bleiben: ein echter Anbieter, Claude Code über
+  <code>tile_compile_mcp</code>, das Löschen auf den echten Daten, der Bau von
+  Docker-Image und Paketen (die Skripte sind nur auf Syntax geprüft).</li>
+</ul>
+</li>
 </ul>
 <h2 id="7-risiken">7. Risiken<a class="headerlink" href="#7-risiken" title="Permanent link">&para;</a></h2>
 <ul>
@@ -4794,24 +5610,34 @@ nach dem Update neu startet. Der Agent startet dafür kein Backend.</p>
 <li><strong>Key-Datei:</strong> Sie liegt im Klartext mit Benutzerrechten, wie
   <code>~/.pi/agent/auth.json</code> heute. Wer das nicht will, nutzt die
   Umgebungsvariable.</li>
-<li><strong>Endgültiges Löschen ohne Nachfrage:</strong> Die alten KI-Daten und die alten
-  PI-Backups sind danach nicht mehr zurückzuholen. Das ist gewollt
-  (Entscheidung 2). Ein Restore auf einen Stand vor dem Update ist damit
-  nicht mehr möglich. Dass dabei nichts Lokales verloren geht, sichern:</li>
-<li>eine feste Liste der Speicherorte statt einer Suche,</li>
-<li>genau eine Datei je Lauf-Ordner, die Lauf-Wurzeln nur aus der
+<li><strong>Endgültiges Löschen ohne Nachfrage:</strong> Der ganze PI-Bestand ist danach
+  nicht mehr zurückzuholen, auch nicht das Lern-Archiv, die <code>memories</code> und
+  die Live-Editor-Sitzungen. Das ist gewollt (Entscheidung 2). Dass nichts
+  außerhalb davon verloren geht, sichern:</li>
+<li>feste Orte statt einer Suche,</li>
+<li>die Merkmalsprüfung vor dem Leeren eines konfigurierten
+    PI-Speicherordners,</li>
+<li>genau zwei Dateien je Lauf-Ordner, die Lauf-Wurzeln nur aus der
     Lauf-Liste, keine verfolgten Symlinks,</li>
-<li>das Ausführen vor Listener und Retention-Thread,</li>
-<li>der Fixture-Test aus M5 mit lokalen Daten neben den alten.</li>
+<li>das Ausführen vor Datenbank, Listener und Retention-Thread,</li>
+<li>der Fixture-Test aus M5.</li>
+<li><strong>Wer noch eine alte Version startet:</strong> Sie fände eine v10-Datenbank vor,
+  die sie nicht kennt, und verweigert den PI-Teil. Ein Zurück auf die alte
+  Version mit den alten Daten gibt es nicht.</li>
 <li><strong>Funktionsverlust:</strong></li>
 <li>Die Seiten „KI-Empfehlung“ und „KI-Analyse“ gibt es nach M5 nicht mehr;
     Ersatz sind Chat und Schnellfragen.</li>
-<li>Im Docker-Betrieb gibt es keine KI. <strong>Offen:</strong> ob Docker stattdessen den
-    Port nur auf <code>127.0.0.1</code> des Hosts veröffentlicht und das Backend die
-    Bridge-Adresse mit Host-, Origin-Prüfung und Pflicht-Token zulässt.</li>
-<li>Unabhängig davon veröffentlicht <code>start_gui3_docker.sh</code> den Port heute mit
-    <code>-p "${HOST_PORT}:8080"</code> auf allen Interfaces des Hosts, und das Backend
-    hat keine Anmeldung. Auch das ist offen.</li>
+<li>Wer den Docker-Port bewusst ins LAN öffnet
+    (<code>TILE_COMPILE_DOCKER_BIND=0.0.0.0</code>), hat dort keine KI.</li>
+<li><strong>Container-Modus:</strong> Die lokale Grenze hängt dort an der Portfreigabe von
+  Docker, die das Backend nicht nachprüfen kann. Dagegen stehen die
+  Start-Skripte, die den Modus nur zusammen mit <code>127.0.0.1</code> setzen, die
+  Host- und Origin-Prüfung gegen den veröffentlichten Port und das
+  Pflicht-Token für <code>/mcp</code>.</li>
+<li><strong>Geänderte Docker-Vorgabe:</strong> Der Port ist nach dem Update nur noch vom
+  Host selbst erreichbar. Wer die GUI bisher von einem anderen Rechner im LAN
+  geöffnet hat, muss <code>TILE_COMPILE_DOCKER_BIND=0.0.0.0</code> setzen. Der Changelog
+  nennt das.</li>
 <li><strong>Lokale Prozesse:</strong> Jedes Programm desselben Benutzers kann <code>/mcp</code> ohne
   <code>Origin</code> aufrufen, so wie die Brücke. Im Modus <code>schreiben</code> schützt davor
   nur das optionale Token. Wer <code>schreiben</code> einschaltet, sollte es setzen; die
@@ -4837,17 +5663,16 @@ nach dem Update neu startet. Der Agent startet dafür kein Backend.</p>
     Karte „KI &amp; MCP“.</li>
 <li>Doku: <code>docs/api/ki_mcp_contract_de.md</code>.</li>
 <li><strong>Geändert:</strong></li>
-<li><code>main.cpp</code> (Routen, CORS je Route, Bereinigung vor Listener und
-    Retention-Thread),
+<li><code>main.cpp</code> (Routen, CORS je Route, Erkennen und Löschen alter Daten
+    vor Datenbank, Listener und Retention-Thread),
     <code>CMakeLists.txt</code>.</li>
 <li><code>pi_routes.cpp</code>, <code>runs_routes.cpp</code>, <code>config_routes.cpp</code> und
     <code>scan_routes.cpp</code> für die gemeinsamen Funktionen sowie das Entfernen der
     Jev-/Decision-Record-Zweige.</li>
-<li><code>pi_database.*</code> (Schema v9: <code>ki_werkzeug_ereignisse</code> neu, die
-    Alt-Tabellen und ihre Trigger per <code>DROP TABLE</code> entfernt) und
+<li><code>pi_database.*</code> (v9 mit <code>ki_werkzeug_ereignisse</code>; v10 als neue Basis
+    ohne Alt-Tabellen und ohne Migrationscode für ältere Versionen) und
     <code>pi_retention_store.*</code> (die Kategorien <code>jev</code> und <code>decision_records</code>
-    entfallen, <code>conversations</code> neu belegt, frisches Backup nach der
-    Bereinigung).</li>
+    entfallen, <code>conversations</code> neu belegt).</li>
 <li><code>pi_decision_policy.*</code> (nur lokale Regeln für <code>pre_rules</code>/<code>post_run</code>
     behalten).</li>
 <li>Die GUI-Seiten mit <code>data-bezug</code>.</li>
@@ -4863,7 +5688,7 @@ nach dem Update neu startet. Der Agent startet dafür kein Backend.</p>
     -Fixtures),</li>
 <li>die alten KI-Seiten und -Komponenten,</li>
 <li><code>test_ai_routes.cpp</code>, <code>fake_sidecar.hpp</code> und die Jev-/Decision-Record-Tests,</li>
-<li>die alten KI-Daten nach 5.9.</li>
+<li>die alten PI-, KI- und Jev-Daten nach 5.9.</li>
 </ul>
 <h2 id="9-review-vom-20122026">9. Review vom 20.12.2026<a class="headerlink" href="#9-review-vom-20122026" title="Permanent link">&para;</a></h2>
 <p>Statische Prüfung gegen <code>tile_compile</code> bei <code>f6d0c171</code>, die lokalen W1-Verträge
@@ -5225,6 +6050,47 @@ wurde:</p>
 </tr>
 </tbody>
 </table>
+<h3 id="109-nachtrag-ki-im-docker-betrieb-entscheidung-vom-20122026">10.9 Nachtrag: KI im Docker-Betrieb (Entscheidung vom 20.12.2026)<a class="headerlink" href="#109-nachtrag-ki-im-docker-betrieb-entscheidung-vom-20122026" title="Permanent link">&para;</a></h3>
+<p>Die Person hat entschieden, dass die KI auch im Docker-Betrieb verfügbar
+ist. Damit ist die Aussage aus 10.3 überholt, dass KI, Point&amp;Click und <code>/mcp</code>
+im Container aus bleiben. Stattdessen gilt der Container-Modus aus 5.4:
+Portfreigabe nur auf <code>127.0.0.1</code> des Hosts, Prüfung von <code>Host</code> und <code>Origin</code>
+gegen den veröffentlichten Port, Pflicht-Token für <code>/mcp</code>, ein Volume für
+Keys und Gespräche, die Brücke auf dem Host. Umgesetzt in 2, 5.4, M1, M5,
+M6 und 7.</p>
+<h3 id="1010-nachtrag-run-learning-von-laufen-mit-ki-config-20122026">10.10 Nachtrag: <code>run-learning</code> von Läufen mit KI-Config (20.12.2026)<a class="headerlink" href="#1010-nachtrag-run-learning-von-laufen-mit-ki-config-20122026" title="Permanent link">&para;</a></h3>
+<p>Geprüft am Code (<code>pi_run_learning_store.cpp</code>, <code>runs_routes.cpp</code>,
+<code>ai_routes.cpp</code>, <code>pi_decision_outcome.cpp</code>): <code>run-learning</code> enthält Einträge
+zu Läufen mit KI-Config, und sie sind über die Provenienz im Snapshot
+zuordenbar. Die Person hat entschieden, dass auch sie entfernt werden.
+Umgesetzt in 2, 5.9 (Erkennung, Ausschlussliste, Reihenfolge), M5 und 8.</p>
+<h3 id="1011-nachtrag-alte-datenbank-ganz-loschen-entscheidung-vom-20122026">10.11 Nachtrag: alte Datenbank ganz löschen (Entscheidung vom 20.12.2026)<a class="headerlink" href="#1011-nachtrag-alte-datenbank-ganz-loschen-entscheidung-vom-20122026" title="Permanent link">&para;</a></h3>
+<p>Die Person hat entschieden: Wird eine alte PI-Datenbank erkannt, wird sie
+gelöscht und neu angelegt, und alte PI-, KI- und Jev-Daten in den
+Verzeichnissen werden ebenfalls gelöscht. Das betrifft alle PI-Memory-Daten,
+auch die lokal entstandenen.</p>
+<p>Damit sind überholt:</p>
+<ul>
+<li>aus 9.1, 10.5 und 10.7: jede Auswahl innerhalb der Datenbank, die
+  Abschlussmarke, die Liste offener Ziele und das frische Backup,</li>
+<li>aus 10.8: <code>DROP TABLE</code> in einer Migration, die Löschlisten für <code>memories</code>
+  und <code>action_previews</code>,</li>
+<li>aus 10.10: die Zuordnung der Läufe mit KI-Config und die Ausschlussliste
+  <code>run_learning_ausschluss</code>. Das Lern-Archiv geht ganz.</li>
+</ul>
+<p>Es gilt 5.9 in der jetzigen Fassung: Erkennung bei jedem Start, feste Orte,
+Schema v10 ohne Migration älterer Versionen. Erhalten bleiben nur die
+Lauf-Ordner bis auf zwei Dateien und die Dateien im Repository. Auch die
+Vorgaben des Live Editors in <code>presets/</code> gehen (Entscheidung vom selben Tag).</p>
+<p>In M0 am Code geklärt (<code>agent_service/src/services/decisionsSettings.ts</code>,
+<code>decisionsLog.ts</code>, <code>trafficLog.ts</code>, <code>modelService.ts</code>): Der alte Sidecar
+schrieb <code>jev_decisions_settings.json</code>, <code>jev_decisions.log</code> und
+<code>pi_agent_traffic.log</code> in den Ordner aus <code>TILE_COMPILE_PI_STORAGE_DIR</code> oder,
+ohne diese Variable, nach <code>&lt;projekt&gt;/runs/.pi_memory/</code>; der Modell-Cache
+liegt in <code>&lt;projekt&gt;/.tile_compile/pi_model_capabilities.json</code>. Der zweite
+Ordner kann vom PI-Speicherordner des Backends abweichen und gehört deshalb
+als eigener fester Ort zur Bereinigung. Die vollständige Liste steht im
+Vertrag <code>docs/api/ki_mcp_contract_de.md</code>, Abschnitt 10.5.</p>
 
 
 
