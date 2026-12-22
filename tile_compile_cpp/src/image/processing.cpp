@@ -245,8 +245,54 @@ Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold
                 replacement_value = local_median;
             }
 
+            // Star protection: the same-colour neighbours sit 2 px away, where a
+            // sharp, undersampled star has little light left, so its core looks
+            // like a hot pixel. A hot pixel stands alone; a star also lights its
+            // direct neighbours of the other colours. Each pixel is taken
+            // relative to its own plane's median, the local level is the median
+            // of the 5x5 ring; two or more direct neighbours above
+            // max(3 sigma, 20 % of the candidate's excess) mark a star.
+            bool star_like = false;
+            const bool hot_candidate =
+                global_candidate_raw || local_candidate || extreme_outlier;
+            if (hot_candidate) {
+                auto rel = [&](int yy, int xx) -> float {
+                    const Stats& t =
+                        stats[(origin_y + yy) & 1][(origin_x + xx) & 1];
+                    return mosaic(yy, xx) - t.median;
+                };
+                std::array<float, 16> ring{};
+                std::size_t ring_count = 0;
+                for (int dy = -2; dy <= 2; ++dy) {
+                    for (int dx = -2; dx <= 2; ++dx) {
+                        if (std::abs(dy) < 2 && std::abs(dx) < 2) continue;
+                        const float r = rel(y + dy, x + dx);
+                        if (std::isfinite(r)) ring[ring_count++] = r;
+                    }
+                }
+                if (ring_count >= 8u) {
+                    const float level = median_inplace_n(ring.data(), ring_count);
+                    const float excess = (v - s.median) - level;
+                    int lit = 0;
+                    for (int dy = -1; dy <= 1; ++dy) {
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            if (dy == 0 && dx == 0) continue;
+                            const Stats& t = stats[(origin_y + y + dy) & 1]
+                                                  [(origin_x + x + dx) & 1];
+                            if (!t.ok) continue;
+                            const float r = rel(y + dy, x + dx);
+                            if (!std::isfinite(r)) continue;
+                            if (r - level > std::max(3.0f * t.sigma, 0.2f * excess)) {
+                                ++lit;
+                            }
+                        }
+                    }
+                    star_like = lit >= 2;
+                }
+            }
+
             const bool should_correct =
-                (global_candidate_raw || local_candidate || extreme_outlier ||
+                ((hot_candidate && !star_like) ||
                  global_candidate_cold || cold_outlier);
 
             if (should_correct) {

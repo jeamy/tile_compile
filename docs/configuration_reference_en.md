@@ -2152,6 +2152,8 @@ of this block act, both in NORMALIZATION before normalization.
 
 **Purpose:** Sigma-based hot-pixel correction **per frame before the warp**: in every frame, single pixels more than `per_frame_cosmetic_correction_sigma` robust sigma above the median (OSC per Bayer position) are replaced from their surroundings.
 
+**Star protection (OSC):** The same-colour neighbours lie 2 px away; a sharp, undersampled star has little light left there, so its core would look like a hot pixel. A real hot pixel stands alone, a star also lights its direct neighbours of the other colours. If two or more of these 8 neighbours (each relative to the median of its Bayer plane and to the local level of the 5×5 ring) lie above max(3 σ, 20 % of the candidate's excess), the pixel is kept. Before v0.6.2 this protection was missing: on M31 (DWARF, 645 × 10 s) the brightest pixel of about half the stars in a single frame was replaced, about 15 % of the star flux was lost, and the stars in the stack were more than half again as wide (half-maximum width 2.8 → 4.4 px, annotation 4.67 → 5.35 px). Isolated hot pixels are still replaced.
+
 **Main run:** In NORMALIZATION, after the static defect map and before normalization (CFA-aware for OSC); the result goes into the normalized-frame cache and so into everything read from it. The value is part of the sampling plan's defect identity; a resume with a changed value (or a changed sigma while it is on) is refused with `PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION`, a new run from NORMALIZATION is needed.
 
 **Preprocessing:** The separate preprocessing pipeline (`tile_compile_runner preprocess`, section 23) applies it in its own prewarp. For fixed hot and cold pixels also use `stacking.static_defect_map`.

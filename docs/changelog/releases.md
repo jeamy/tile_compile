@@ -2,13 +2,15 @@
 
 ## v0.6.2 (2026-12-22)
 
-**Master dark scaled to the lights, sensor pattern above `smooth_px`, wrong motion estimate fixed, AI chat formatting:**
+**Master dark scaled to the lights, sensor pattern above `smooth_px`, star cores kept by the per-frame cosmetic correction, wrong motion estimate fixed, AI chat formatting:**
 
 - New `calibration.dark_scale` (off by default): for a master dark from another day or temperature. It measures at the dark's hot pixels how strong the dark is relative to the lights (up to 40 lights) and scales it before subtraction; the pedestal stays. On M31 with a 10-frame dark the factor was 0.28: coarse colour mottle 21–22 % smaller in the linear stack and 55 % in the stretched image, luminance unchanged. Too few lights or hot pixels, or an implausible factor, leave the dark as it is with a warning; a resume with a changed value is refused (`DARK_SCALE_REQUIRES_NEW_RUN`).
 - `calibration.sensor_pattern.coarse` (on by default): the sensor pattern correction also removes fixed pattern above `smooth_px`, measured once for the session from the motion of the sky; a sky model replaces the blanket object mask, so only about 1 % of the frame (before 8–9 % on M31) stays uncorrected. Stars are left out of the coarse stage, so field rotation leaves no dashes. On M31 colour mottle at 24–200 px about 11 % smaller, luminance streaks along the drift about 4 %.
 - Fixed: two bright objects could give the motion estimate of the sensor pattern a false peak (443 px instead of 28 px on M31); a jump larger than 32 px is now checked against the previous frame.
 - On M31 most of what the sensor pattern correction removed was the noise of the 10-frame dark: its gain falls from 23 to 3–4 without a dark or with `dark_scale`, and it then switches itself off. The practical examples say so now.
 - AI chat: bold, code and headings of an answer are rendered; input tokens include cache reads and writes.
+- Fixed: `stacking.per_frame_cosmetic_correction` replaced the cores of sharp stars as hot pixels on OSC data (it compared only with the same-colour neighbours 2 px away). Since v0.6.0 it acts in the main run, so runs with it on had wider stars: on M31 half-maximum width 4.3 instead of 2.8 px, annotation FWHM 5.35 instead of 4.66 px. A pixel whose direct neighbours of the other colours carry light now counts as a star and is kept; isolated hot pixels are still replaced.
+- Windows build fixed (OpenCV 5 of MSYS2).
 - GUI: the Explain panel of the Parameter page keeps paragraph breaks; `dark_scale` and `coarse` have full descriptions in German and English.
 
 ## v0.6.1 (2026-12-20)

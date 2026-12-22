@@ -9,6 +9,7 @@
  #include <algorithm>
  #include <array>
  #include <cstring>
+ #include <cmath>
  #include <limits>
  #include <random>
  #include <vector>
@@ -328,7 +329,7 @@
      REQUIRE(corrected(3, 7) == Catch::Approx(110.0f).epsilon(1e-5));
  }
 
- TEST_CASE("cosmetic_correction_cfa_corrects_compact_peak_like_outlier") {
+ TEST_CASE("cosmetic_correction_cfa_keeps_compact_star_like_peak") {
      tile_compile::Matrix2Df mosaic = tile_compile::Matrix2Df::Constant(7, 7, 100.0f);
 
      for (int y = 2; y <= 4; ++y) {
@@ -341,9 +342,46 @@
      const auto corrected =
          tile_compile::image::cosmetic_correction_cfa(mosaic, 2.5f, true, 0, 0);
 
-     REQUIRE(corrected(3, 3) == Catch::Approx(100.0f).epsilon(1e-5));
+     // The direct neighbours carry light: a star, not a hot pixel.
+     REQUIRE(corrected(3, 3) == Catch::Approx(150.0f).epsilon(1e-5));
      REQUIRE(corrected(1, 1) == Catch::Approx(100.0f).epsilon(1e-5));
      REQUIRE(corrected(5, 5) == Catch::Approx(100.0f).epsilon(1e-5));
+ }
+
+ TEST_CASE("cosmetic_correction_cfa_keeps_sharp_stars_and_fixes_hot_pixels") {
+     // A noisy CFA background with sharp, undersampled stars (FWHM 2.5 px):
+     // their same-colour neighbours 2 px away hold little light, so before the
+     // star protection their cores were replaced like hot pixels.
+     constexpr int n = 64;
+     tile_compile::Matrix2Df mosaic(n, n);
+     std::mt19937 rng(7);
+     std::normal_distribution<float> noise(0.0f, 10.0f);
+     for (int y = 0; y < n; ++y)
+         for (int x = 0; x < n; ++x)
+             mosaic(y, x) = ((y & 1) == (x & 1) ? 200.0f : 120.0f) + noise(rng);
+     const double sigma_px = 2.5 / 2.3548;
+     const int sy[3] = {16, 32, 47};
+     const int sx[3] = {17, 40, 22};
+     const float amp[3] = {300.0f, 1200.0f, 5000.0f};
+     for (int k = 0; k < 3; ++k)
+         for (int y = sy[k] - 5; y <= sy[k] + 5; ++y)
+             for (int x = sx[k] - 5; x <= sx[k] + 5; ++x) {
+                 const double r2 = (y - sy[k]) * (y - sy[k]) + (x - sx[k]) * (x - sx[k]);
+                 mosaic(y, x) += amp[k] * static_cast<float>(
+                     std::exp(-r2 / (2.0 * sigma_px * sigma_px)));
+             }
+     mosaic(50, 50) += 4000.0f;  // a hot pixel
+     mosaic(8, 52) += 300.0f;    // a weaker one
+
+     const auto corrected =
+         tile_compile::image::cosmetic_correction_cfa(mosaic, 5.0f, true, 0, 0);
+
+     for (int k = 0; k < 3; ++k)
+         for (int y = sy[k] - 1; y <= sy[k] + 1; ++y)
+             for (int x = sx[k] - 1; x <= sx[k] + 1; ++x)
+                 REQUIRE(corrected(y, x) == mosaic(y, x));
+     REQUIRE(corrected(50, 50) < 300.0f);
+     REQUIRE(corrected(8, 52) < 300.0f);
  }
 
  TEST_CASE("cosmetic_correction_cfa_corrects_strong_outlier_near_broad_structure") {

@@ -2214,7 +2214,7 @@
       "properties": {
         "per_frame_cosmetic_correction": {
           "type": "boolean",
-          "description": "Sigma-based per-frame hot-pixel correction before the warp: single pixels more than per_frame_cosmetic_correction_sigma robust sigmas above the median (OSC per Bayer position) are replaced. The main run applies it in NORMALIZATION, after the static defect map and before normalization, so it reaches the normalized-frame cache; a resume with a changed value is refused (PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION). The preprocessing pipeline (tile_compile_runner preprocess) applies it before its prewarp. Default: false.",
+          "description": "Sigma-based per-frame hot-pixel correction before the warp: single pixels more than per_frame_cosmetic_correction_sigma robust sigmas above the median (OSC per Bayer position) are replaced. OSC keeps star cores: a pixel with two or more direct neighbours (the other colours, 1 px away) above max(3 sigma, 20 % of its own excess) counts as a star, not a hot pixel. The main run applies it in NORMALIZATION, after the static defect map and before normalization, so it reaches the normalized-frame cache; a resume with a changed value is refused (PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION). The preprocessing pipeline (tile_compile_runner preprocess) applies it before its prewarp. Default: false.",
           "default": false
         },
         "per_frame_cosmetic_correction_sigma": {

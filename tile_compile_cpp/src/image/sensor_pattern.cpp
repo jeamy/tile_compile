@@ -292,7 +292,12 @@ cv::Mat bin_plane(const Matrix2Df &img, const Plane &p, float level, float lo,
 
 // Content moved by (dx, dy); what comes from outside is NaN.
 cv::Mat shifted(const cv::Mat &m, double dx, double dy) {
-  cv::Mat M = (cv::Mat_<double>(2, 3) << 1.0, 0.0, dx, 0.0, 1.0, dy);
+  // Element by element: OpenCV 5 (MSYS2 on Windows) has no comma initializer.
+  cv::Mat M = cv::Mat::zeros(2, 3, CV_64F);
+  M.at<double>(0, 0) = 1.0;
+  M.at<double>(0, 2) = dx;
+  M.at<double>(1, 1) = 1.0;
+  M.at<double>(1, 2) = dy;
   cv::Mat out;
   cv::warpAffine(m, out, M, m.size(), cv::INTER_LINEAR, cv::BORDER_CONSTANT,
                  cv::Scalar(std::numeric_limits<double>::quiet_NaN()));
