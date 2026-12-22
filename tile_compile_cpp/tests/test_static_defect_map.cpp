@@ -511,6 +511,19 @@ TEST_CASE("sensor_pattern: resume guard refuses a changed sensor pattern") {
   REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
 }
 
+TEST_CASE("dark_scale: resume guard refuses a changed dark scaling") {
+  config::Config a, b;
+  b.calibration.dark_scale = true;
+  try {
+    tile_compile::runner::require_same_static_defect_map(a, b);
+    FAIL("expected a throw");
+  } catch (const std::runtime_error &e) {
+    REQUIRE(std::string(e.what()).rfind("DARK_SCALE_REQUIRES_NEW_RUN", 0) == 0);
+  }
+  a.calibration.dark_scale = true;
+  REQUIRE_NOTHROW(tile_compile::runner::require_same_static_defect_map(a, b));
+}
+
 TEST_CASE("resume: original config of a run started outside the GUI") {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "tile_compile_original_config_test";

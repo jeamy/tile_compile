@@ -259,6 +259,36 @@ source:
 
 **Purpose:** Marks a master dark as already bias-corrected. When `false` and `use_bias: true`, the runner subtracts the bias from the dark internally before applying calibration so the light-frame offset is not removed twice.
 
+### `calibration.dark_scale`
+
+| Property | Value |
+|----------|-------|
+| **Type** | boolean |
+| **Default** | `false` |
+
+**Purpose:** Scales the master dark to the lights before it is subtracted. A dark taken at another sensor temperature holds the same hot pixels and the same thermal structure at another strength and over- or under-corrects them; the rest is fixed on the sensor, and a slow drift smears it in the stack into large colour mottle and colour casts.
+
+**Method:**
+
+1. Per CFA parity plane the excess of a dark pixel is the dark minus its level and large scales (box mean of 31 px of the 5×5-median plane) minus its row and column median.
+2. The lights' excess at the same pixel is the mean of up to 40 lights spread evenly over the session, each minus its 5×5 median, formed in two halves of the sample; the half nearer to zero counts (a star crosses a pixel in one half only).
+3. The factor is the median ratio lights/dark over the pixels whose dark excess is 10 to 50 robust sigma.
+4. Per plane the dark becomes its median level plus the factor times its deviation from it. The level (pedestal) is kept in full; hot pixels, thermal structure and the dark's pixel noise are scaled by the factor.
+
+**Fallback:** With fewer than 8 readable lights (`skipped_few_lights`), fewer than 200 such hot pixels (`skipped_few_hot_pixels`) or a factor outside [0.05, 4] (`skipped_out_of_range`) the dark is left unchanged and the run reports a warning.
+
+**When to switch it on:** when the master dark is not from the same night or was taken at another sensor temperature, for example from a smart telescope's dark library. If the dark is from the same night at a matching temperature, the switch measures a factor near 1 and changes little.
+
+**Scope:** only the calibration of the reconstruction (`tile_compile_runner reconstruct`, SCAN_INPUT). The separate preprocess path (Raw Stack in the GUI) has its own dark subtraction and does not read the switch.
+
+**Resume:** a resume whose `calibration.dark_scale` differs from the original run is refused (`DARK_SCALE_REQUIRES_NEW_RUN`); the scaled dark is part of the calibrated frames.
+
+**Interactions:** Only with `use_dark: true`, after a bias correction of the dark if one applies. If the dark is not bias-corrected, fixed bias structure (row and column offsets) is scaled along; at the measured size of about 0.4 ADU that is negligible. A factor below 1 also shrinks the noise a dark from few frames adds; the gain of `calibration.sensor_pattern` then falls, and that correction may switch itself off with `skipped_low_gain`.
+
+**Artifact:** `calibration.steps.dark.scale` in the SCAN_INPUT event: `status`, `scale` (factor applied), `measured` (measured ratio; 1 when not measured), `scale_pixels`, `light_samples`, `noise_sigma` (robust scatter of the dark's excess before scaling, ADU).
+
+**Measured on M31 (DWARF II, 645 × 10 s, master dark from 10 frames of another day):** factor 0.277 on 20,027 hot pixels, so the dark was about 3.6 times too strong. Against the run with the unscaled dark, normalised to star flux (not a single-switch comparison: in the run with the unscaled dark the sensor pattern correction ran, in the scaled one it switched itself off at a gain of 4.1–4.2): in the linear stack coarse colour mottle (200–800 px) 21–22 % smaller, colour mottle at 24–200 px 7–8 % smaller, colour streaks along the drift 13–14 % smaller, luminance unchanged (±3 %); in the stretched final image coarse colour mottle 55 % smaller, colour mottle at 24–200 px 26–29 % smaller. A run without any dark reaches the same colour figures in the linear stack but keeps the pedestal of about 200 ADU in the image.
+
 ### `calibration.dark_auto_select`
 
 | Property | Value |

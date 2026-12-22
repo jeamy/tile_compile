@@ -1,5 +1,13 @@
 ## Changelog
 
+### (2026-12-22)
+
+**After v0.6.1 — master dark scaled to the lights (2026-12-22):**
+
+- **`calibration.dark_scale` (default off):** a master dark from another day or temperature holds hot pixels and thermal structure at another strength than the lights; subtracted as it is, it leaves a rest fixed on the sensor that a slow drift smears into large colour mottle and colour casts. With `dark_scale` the strength is measured at the dark's hot pixels of 10 to 50 sigma (median ratio of the lights' excess, from up to 40 lights in two halves so that stars do not enter, to the dark's excess), and per CFA parity plane the dark becomes its median level plus that factor times its deviation. With fewer than 8 lights, fewer than 200 such pixels or a factor outside [0.05, 4] the dark stays as it is and the run warns. Artifact: `calibration.steps.dark.scale`. A resume with a changed `dark_scale` is refused (`DARK_SCALE_REQUIRES_NEW_RUN`). Reconstruction only; the separate preprocess/raw-stack path does not read it. In the GUI the Explain panel of the parameter page shows the full description (it now keeps paragraph breaks).
+- **Measured on M31 (DWARF II, 645 × 10 s, master dark from 10 frames):** factor 0.277, so the dark was 3.6 times too strong. Against the run with the unscaled dark, normalised to star flux: coarse colour mottle (200–800 px) 21–22 % smaller in the linear stack and 55 % in the stretched final image, colour mottle at 24–200 px 7–8 % and 26–29 %, luminance unchanged (±3 %). A run without any dark reaches the same colour figures in the linear stack; dropping only the dark's pixel noise (tried, not kept) did not.
+- **Sensor pattern, what its gain on M31 was:** with the unscaled 10-frame dark the pattern correction measured a gain of 23; without a dark it measures 3.0, with the scaled dark 4.1–4.2, and switches itself off (`min_gain: 5`). Most of what it removed on M31 was the dark's own noise. The practical examples say so now.
+
 ### (2026-12-21)
 
 **After v0.6.1 — sensor pattern: coarse scales and no blanket object mask (2026-12-21):**

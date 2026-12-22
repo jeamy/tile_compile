@@ -59,8 +59,8 @@ possible phase. With an unreadable file only `ASTROMETRY` works. For runs
 without the file the runner derives the state from `logs/run_events.jsonl`
 and the revisions in `artifacts/config_revisions/`, else the run-start config
 applies. `stacking.static_defect_map`,
-`stacking.per_frame_cosmetic_correction` and `calibration.sensor_pattern`
-are always compared with the run start.
+`stacking.per_frame_cosmetic_correction`, `calibration.sensor_pattern` and
+`calibration.dark_scale` are always compared with the run start.
 
 `MULTIBAND` is not a resume entry point; it always re-runs together with
 FORWARD_DRIZZLE. Every other phase name is rejected with

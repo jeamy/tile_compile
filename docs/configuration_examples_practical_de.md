@@ -733,7 +733,10 @@ Es braucht mindestens `min_frames_per_segment` Frames (60) und echte Bewegung
 des Himmels auf dem Sensor; geführte Sitzungen mit wenig Dithering bleiben
 unverändert (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`).
 Auf der M31-Referenzsitzung (645 x 10 s, DWARF II) senkte es die
-Streifenamplitude des fertigen Bildes um 40 % und sein Himmelsrauschen um 11 %; auf
+Streifenamplitude des fertigen Bildes um 40 % und sein Himmelsrauschen um 11 %
+(mit einem Master-Dark aus 10 Frames; ein großer Teil davon war das Rauschen
+dieses Darks, das die Korrektur wieder herausnimmt: ohne Dark oder mit
+`dark_scale` fällt der gemessene Gewinn von 23 auf 3 bis 4); auf
 einer Canon-Sitzung mit 30 Frames ließ der Gewinntest die Frames unverändert.
 Auf M42 (Gewinn 6–7) sank das Rauschen um 2–3 %; IC434 (Gewinn 2,8–3,0,
 feine Nebelstruktur) kam mit 3–6 % mehr Rauschen heraus. Deshalb überspringt
@@ -746,6 +749,22 @@ unkorrigiert. Im M31-Endbild wurden die Farbflecken des Himmels bei
 24–200 px dadurch um etwa 11 % kleiner, die Helligkeitsstreifen um etwa 4 %;
 breite Bänder, die danach bleiben, sind kein festes Sensor-Muster.
 `coarse: false` stellt das frühere Verhalten her.
+
+**Dark von einem anderen Tag:** Stammt das Master-Dark nicht aus derselben
+Nacht, passt seine Stärke selten zu den Lights. Dann zusätzlich:
+
+```yaml
+calibration:
+  use_dark: true
+  dark_scale: true
+```
+
+Der Faktor steht als `calibration.steps.dark.scale.scale` im
+SCAN_INPUT-Ereignis. Auf M31 war das Dark 3,6-mal zu stark (Faktor 0,28); mit
+`dark_scale` wurden die großflächigen Farbflecken (200–800 px) im linearen
+Stapel um 21–22 % kleiner, die bei 24–200 px um 7–8 %, bei unveränderter
+Helligkeit; im gestreckten Endbild sind es 55 % und 26–29 %. Der Schalter gilt
+nur für die Rekonstruktion, nicht für den getrennten Raw-Stack.
 
 ---
 

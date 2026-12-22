@@ -60,6 +60,9 @@ struct CalibrationConfig {
   bool bias_use_master = false;
   bool dark_use_master = false;
   bool dark_already_bias_corrected = false;
+  // Scale the master dark to the strength its hot pixels have in the lights
+  // (image/dark_scale.hpp).
+  bool dark_scale = false;
   bool flat_use_master = false;
   bool dark_auto_select = true;
   float dark_match_exposure_tolerance_percent = 5.0f;

@@ -409,6 +409,12 @@ void check_same_static_defect_map(const config::Config &orig,
         "SENSOR_PATTERN_REQUIRES_NEW_RUN: calibration.sensor_pattern differs "
         "from the original run; it is applied to the calibrated frames in "
         "SCAN_INPUT, so a new run is required");
+  // calibration.dark_scale changes the dark subtracted in SCAN_INPUT.
+  if (orig.calibration.dark_scale != cur.calibration.dark_scale)
+    throw std::runtime_error(
+        "DARK_SCALE_REQUIRES_NEW_RUN: calibration.dark_scale differs from the "
+        "original run; it changes the dark subtracted from the calibrated "
+        "frames in SCAN_INPUT, so a new run is required");
 }
 
 config::Config parse_migrated_config(const std::string &yaml_text,

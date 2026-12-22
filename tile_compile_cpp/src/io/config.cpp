@@ -278,6 +278,8 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.calibration.dark_already_bias_corrected =
           c["dark_already_bias_corrected"].as<bool>();
     }
+    if (yaml_has_value(c["dark_scale"]))
+      cfg.calibration.dark_scale = c["dark_scale"].as<bool>();
     if (yaml_has_value(c["flat_use_master"]))
       cfg.calibration.flat_use_master = c["flat_use_master"].as<bool>();
     if (yaml_has_value(c["dark_auto_select"]))
@@ -1224,6 +1226,7 @@ YAML::Node Config::to_yaml() const {
   node["calibration"]["dark_use_master"] = calibration.dark_use_master;
   node["calibration"]["dark_already_bias_corrected"] =
       calibration.dark_already_bias_corrected;
+  node["calibration"]["dark_scale"] = calibration.dark_scale;
   node["calibration"]["flat_use_master"] = calibration.flat_use_master;
   node["calibration"]["dark_auto_select"] = calibration.dark_auto_select;
   node["calibration"]["dark_match_exposure_tolerance_percent"] =

@@ -297,6 +297,38 @@ konfigurierte Quelle:
 
 ---
 
+### `calibration.dark_scale`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | boolean |
+| **Default** | `false` |
+
+**Zweck:** Skaliert das Master-Dark vor dem Abzug auf die Lights. Ein bei anderer Sensortemperatur aufgenommenes Dark enthält dieselben Hotpixel und dieselbe Wärmestruktur in anderer Stärke und über- oder unterkorrigiert sie; der Rest sitzt fest auf dem Sensor, und eine langsame Drift verschmiert ihn im Stapel zu großflächigen Farbflecken und Farbstichen.
+
+**Verfahren:**
+
+1. Je CFA-Paritätsebene ist der Überschuss eines Dark-Pixels das Dark minus Pegel und große Skalen (Boxmittel von 31 px der 5×5-Median-Ebene) minus Zeilen- und Spaltenmedian.
+2. Der Überschuss der Lights am selben Pixel ist das Mittel aus bis zu 40 gleichmäßig über die Sitzung verteilten Lights, jeweils minus ihrem 5×5-Median, in zwei Hälften der Stichprobe gebildet; es zählt die Hälfte näher an null (ein Stern kreuzt ein Pixel nur in einer Hälfte).
+3. Der Faktor ist der Median des Verhältnisses Lights/Dark über die Pixel, deren Dark-Überschuss 10 bis 50 robuste Sigma beträgt.
+4. Das Dark wird je Ebene zu seinem Median-Pegel plus Faktor mal Abweichung davon. Der Pegel (Sockel) bleibt also voll erhalten, Hotpixel, Wärmestruktur und das Pixelrauschen des Darks werden mit dem Faktor skaliert.
+
+**Rückfall:** Bei weniger als 8 lesbaren Lights (`skipped_few_lights`), weniger als 200 passenden Hotpixeln (`skipped_few_hot_pixels`) oder einem Faktor außerhalb von [0,05; 4] (`skipped_out_of_range`) bleibt das Dark unverändert, und der Lauf meldet eine Warnung.
+
+**Wann einschalten:** wenn das Master-Dark nicht aus derselben Nacht stammt oder bei anderer Sensortemperatur aufgenommen wurde, etwa aus der Dark-Bibliothek eines Smart-Teleskops. Stammt das Dark aus derselben Nacht und passt seine Temperatur, misst der Schalter einen Faktor nahe 1 und ändert kaum etwas.
+
+**Geltungsbereich:** nur die Kalibrierung der Rekonstruktion (`tile_compile_runner reconstruct`, SCAN_INPUT). Der getrennte Preprocess-Weg (Raw-Stack in der GUI) hat einen eigenen Dark-Abzug und liest den Schalter nicht.
+
+**Resume:** Ein Resume, dessen `calibration.dark_scale` vom ursprünglichen Lauf abweicht, wird abgelehnt (`DARK_SCALE_REQUIRES_NEW_RUN`); das skalierte Dark steckt in den kalibrierten Frames.
+
+**Wechselwirkungen:** Wirkt nur mit `use_dark: true`, nach einer etwaigen Bias-Korrektur des Darks. Ist das Dark nicht bias-korrigiert, wird auch feste Bias-Struktur (Zeilen-/Spaltenversätze) mitskaliert; bei der gemessenen Größe von etwa 0,4 ADU ist das vernachlässigbar. Ein Faktor unter 1 verkleinert auch das Rauschen, das ein Dark aus wenigen Frames einträgt; der Gewinn von `calibration.sensor_pattern` sinkt dann, und die Korrektur kann sich mit `skipped_low_gain` abschalten.
+
+**Artefakt:** `calibration.steps.dark.scale` im SCAN_INPUT-Ereignis: `status`, `scale` (angewendeter Faktor), `measured` (gemessenes Verhältnis; 1, wenn nicht gemessen), `scale_pixels`, `light_samples`, `noise_sigma` (robuste Streuung des Dark-Überschusses vor der Skalierung, ADU).
+
+**Gemessen an M31 (DWARF II, 645 × 10 s, Master-Dark aus 10 Frames von einem anderen Tag):** Faktor 0,277 an 20 027 Hotpixeln, das Dark war also etwa 3,6-mal zu stark. Gegen den Lauf mit unskaliertem Dark, auf den Sternfluss normiert (kein Vergleich mit nur einem geänderten Schalter: im Lauf mit unskaliertem Dark lief die Sensor-Muster-Korrektur, im skalierten schaltete sie sich mit Gewinn 4,1–4,2 ab): im linearen Stapel grobe Farbflecken (200–800 px) 21–22 % kleiner, Farbflecken bei 24–200 px 7–8 % kleiner, Farbstreifen entlang der Drift 13–14 % kleiner, Helligkeit unverändert (±3 %); im gestreckten Endbild grobe Farbflecken 55 % kleiner, Farbflecken bei 24–200 px 26–29 % kleiner. Ein Lauf ganz ohne Dark erreicht im linearen Stapel dieselben Farbwerte, behält aber den Sockel von etwa 200 ADU im Bild.
+
+---
+
 ### `calibration.dark_auto_select`
 
 | Eigenschaft | Wert |

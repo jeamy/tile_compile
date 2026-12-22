@@ -57,7 +57,7 @@ export function updateExplainPanel(entry) {
   if (entry.description) {
     body.appendChild(el("div", { class: "tc-mt-2" },
       el("div", { class: "tc-label" }, t("ui.label.description", "Beschreibung")),
-      el("div", { class: "tc-text-sm tc-text-muted", style: { lineHeight: "1.5" } }, entry.description),
+      el("div", { class: "tc-text-sm tc-text-muted", style: { lineHeight: "1.5", whiteSpace: "pre-line" } }, entry.description),
     ));
   }
 

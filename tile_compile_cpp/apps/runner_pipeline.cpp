@@ -16,6 +16,7 @@
 #include "tile_compile/image/hypermetric_stretch.hpp"
 #include "tile_compile/image/normalization.hpp"
 #include "tile_compile/image/processing.hpp"
+#include "tile_compile/image/dark_scale.hpp"
 #include "tile_compile/image/sensor_pattern.hpp"
 #include "tile_compile/io/fits_io.hpp"
 #include "tile_compile/metrics/linearity.hpp"
@@ -886,6 +887,30 @@ bool run_scan_input_calibration(
         dark_needs_bias_correction;
     if (dark_needs_bias_correction) {
       dark_master.data -= bias_master.data;
+    }
+    if (cal.dark_scale) {
+      const image::DarkScaleResult scaled = image::scale_master_dark(
+          dark_master.data, detected_mode == ColorMode::OSC, input_frames.size(),
+          [&](std::size_t k) {
+            try {
+              return io::read_fits_float(input_frames[k]).first;
+            } catch (const std::exception &) {
+              return Matrix2Df();
+            }
+          });
+      out.artifact["steps"]["dark"]["scale"] = {
+          {"status", scaled.status},
+          {"scale", scaled.scale},
+          {"measured", scaled.measured},
+          {"scale_pixels", scaled.scale_pixels},
+          {"light_samples", scaled.light_samples},
+          {"noise_sigma", scaled.noise_sigma}};
+      if (scaled.status != "applied") {
+        emitter.warning(run_id,
+                        "Calibration dark: dark_scale left the master dark unchanged (" +
+                            scaled.status + ")",
+                        log_file);
+      }
     }
   }
 

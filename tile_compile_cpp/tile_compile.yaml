@@ -13,6 +13,7 @@ calibration:
   bias_use_master: false
   dark_use_master: false
   dark_already_bias_corrected: false
+  dark_scale: false
   flat_use_master: false
   dark_auto_select: false
   dark_match_exposure_tolerance_percent: 10

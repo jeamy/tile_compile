@@ -721,7 +721,10 @@ It needs at least `min_frames_per_segment` frames (60) and real motion of the
 sky on the sensor; guided sessions with little dither are left unchanged
 (`skipped_insufficient_motion` in `artifacts/sensor_pattern.json`). On the
 M31 reference session (645 x 10 s, DWARF II) it lowered the streak amplitude
-of the final image by 40 % and its sky noise by 11 %; on a Canon session of 30
+of the final image by 40 % and its sky noise by 11 % (with a master dark from
+10 frames; a large part of that was the noise of this dark, which the
+correction takes out again: without a dark or with `dark_scale` the measured
+gain falls from 23 to 3–4); on a Canon session of 30
 frames the gain test left the frames unchanged. On M42 (gain 6–7) noise fell
 by 2–3 %; IC434 (gain 2.8–3.0, fine nebulosity) came out with 3–6 % more
 noise, so the default `min_gain: 5` skips sessions with that little gain
@@ -733,6 +736,22 @@ about 1 % of the image uncorrected (8–9 % on M31 before). In the M31 final
 image the colour mottle of the sky at 24–200 px became about 11 % smaller,
 the luminance streaks about 4 %; wide bands that remain after it are not
 sensor-fixed pattern. `coarse: false` restores the earlier behaviour.
+
+**Dark from another day:** if the master dark is not from the same night, its
+strength rarely matches the lights. Then add:
+
+```yaml
+calibration:
+  use_dark: true
+  dark_scale: true
+```
+
+The factor is `calibration.steps.dark.scale.scale` in the SCAN_INPUT event.
+On M31 the dark was 3.6 times too strong (factor 0.28); with `dark_scale` the
+large colour mottle (200–800 px) in the linear stack became 21–22 % smaller,
+the mottle at 24–200 px 7–8 %, with the luminance unchanged; in the stretched
+final image it is 55 % and 26–29 %. The switch applies to reconstruction only,
+not to the separate raw stack.
 
 ---
 

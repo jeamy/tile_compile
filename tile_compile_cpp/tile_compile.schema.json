@@ -116,6 +116,11 @@
           "description": "Set true only when the master dark already has the bias pedestal removed. When false and use_bias=true, the bias is subtracted from the dark first so the offset is not removed twice. Default: false.",
           "default": false
         },
+        "dark_scale": {
+          "type": "boolean",
+          "description": "Scale the master dark to the lights before it is subtracted. A dark taken at another sensor temperature holds the same hot pixels and glow at another strength and over- or under-corrects them; the rest is fixed on the sensor and a slow drift smears it into mottle. The factor is the median ratio of the lights' excess (mean of up to 40 lights spread over the session, each minus its 5x5 median, the half of the sample nearer to zero) to the dark's excess at the dark's hot pixels of 10 to 50 robust sigma; per CFA parity plane the dark becomes its median level plus the factor times its deviation from it. Left unchanged, with a warning, with fewer than 8 lights, fewer than 200 such pixels or a factor outside [0.05, 4]. Needs use_dark; reconstruction only (the separate preprocess path does not read it); a resume with a changed value is refused (DARK_SCALE_REQUIRES_NEW_RUN). Artifact: calibration.steps.dark.scale (status, scale, measured, scale_pixels, light_samples, noise_sigma). Default: false.",
+          "default": false
+        },
         "flat_use_master": {
           "type": "boolean",
           "description": "When true, calibration.flat_master is tried first and calibration.flats_dir is the fallback; when false, the order is reversed. If only one of them is set, it is used regardless. Default: false.",

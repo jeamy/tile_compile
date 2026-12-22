@@ -436,6 +436,7 @@ set(LIB_SOURCES
     src/image/processing.cpp
     src/image/static_defect_map.cpp
     src/image/sensor_pattern.cpp
+    src/image/dark_scale.cpp
     src/image/cfa_processing.cpp
     src/image/normalization.cpp
     src/image/ensemble_photometry.cpp
@@ -736,6 +737,7 @@ if(BUILD_TESTS)
             tests/test_fits.cpp
             tests/test_static_defect_map.cpp
             tests/test_sensor_pattern.cpp
+            tests/test_dark_scale.cpp
             tests/test_fits_hdu_selection.cpp
             tests/test_debayer.cpp
             tests/test_linearity.cpp

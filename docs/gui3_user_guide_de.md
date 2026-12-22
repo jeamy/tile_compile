@@ -84,7 +84,7 @@ Das Parameter Studio ist in Kategorien gegliedert:
 | Kategorie | Wichtige Parameter |
 |-----------|-------------------|
 | **Data / Output** | `data.color_mode`, `data.bayer_pattern` (RGGB/BGGR/GBRG/GRBG), `output.*` |
-| **Linearity / Calibration** | `linearity.*`; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, `calibration.sensor_pattern.*` |
+| **Linearity / Calibration** | `linearity.*`; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, `calibration.sensor_pattern.*`, `calibration.dark_scale` |
 | **Normalization / Global metrics** | `normalization.*`, `global_metrics.*` (Bildgewichte) |
 | **Registration** | `registration.allow_rotation`, `registration.transform_model` (similarity/affine), `registration.engine`, `registration.use_astrometry` |
 | **Dithering** | `dithering.*` |
