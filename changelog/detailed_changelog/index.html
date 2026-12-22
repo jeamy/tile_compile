@@ -2625,6 +2625,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3609,6 +3620,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4315,6 +4337,14 @@
   <h1>Detailed Changelog</h1>
 
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
+<h3 id="2026-12-21">(2026-12-21)<a class="headerlink" href="#2026-12-21" title="Permanent link">&para;</a></h3>
+<p><strong>After v0.6.1 — sensor pattern: coarse scales and no blanket object mask (2026-12-21):</strong></p>
+<ul>
+<li><strong>Sensor pattern, coarse scales (<code>calibration.sensor_pattern.coarse</code>, default on):</strong> the correction removed only structure below <code>smooth_px</code>; fixed pattern above it stayed and was smeared by the drift into wide, coloured bands, and a larger <code>smooth_px</code> made it worse because sky entered the pattern. The scales above <code>smooth_px</code> are now measured once for the session from the motion itself (sky and pattern separated in coarse cells, each frame placed by its measured offset) and added to every corrected segment. Cells under a frame's star mask enter neither the sky nor the pattern (the offsets are translations only; under field rotation stars left bright dashes in the pattern and, through the fill of border cells, a bar at the image border in a first full run), and border cells a segment never saw are filled from the sky without compact sources. Measured on M31 (DWARF II, 645 frames, full run against the run before the change): in the final image the colour mottle of the sky at 24–200 px is about 11 % smaller (standard deviation of R−G 0.00448 → 0.00398, of B−G 0.00481 → 0.00428), the luminance streaks along the drift about 4 % (0.00308 → 0.00294). Most of the mottle at these sizes is therefore not sensor-fixed pattern above <code>smooth_px</code>. <code>artifacts/sensor_pattern.json</code> names the RMS of the coarse part as <code>coarse_sigma</code>.</li>
+<li><strong>Sensor pattern, object mask:</strong> the sky found by the coarse stage is taken out of each segment's median before the small scales are measured, so an extended object is masked only where the model does not explain it. Before, 8–9 % of the M31 frame (the galaxy and the surroundings of bright stars) stayed entirely uncorrected; now about 1 %. In the faint sky of those zones the residual pattern at pixel scale fell from 0.85 to 0.17 ADU, and a hot cluster that had left a trail next to the core is removed.</li>
+<li><strong>Fixed: wrong motion in <code>sensor_pattern.json</code>.</strong> Two bright objects can give the phase correlation a second peak at their separation; when it won once, every later offset of the segment carried the jump (M31, segment 1: <code>shift_spread_px</code> 443 instead of 28). A jump of more than 32 px against the previous frame is now checked against that frame. The offsets of all segments share one origin.</li>
+<li><strong>AI chat:</strong> bold, code and headings of an answer are rendered instead of shown as <code>**</code> and backticks; the input tokens of an answer include what was read from or written to the cache.</li>
+</ul>
 <h3 id="2026-12-20">(2026-12-20)<a class="headerlink" href="#2026-12-20" title="Permanent link">&para;</a></h3>
 <p><strong>v0.6.1 — built-in KI layer and MCP server, old AI integration removed, AI chat column, Live Image Editor with one command list, resume after a resume (2026-12-20):</strong></p>
 <ul>

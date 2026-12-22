@@ -4194,6 +4194,13 @@ einer Canon-Sitzung mit 30 Frames ließ der Gewinntest die Frames unverändert.
 Auf M42 (Gewinn 6–7) sank das Rauschen um 2–3 %; IC434 (Gewinn 2,8–3,0,
 feine Nebelstruktur) kam mit 3–6 % mehr Rauschen heraus. Deshalb überspringt
 der Default <code>min_gain: 5</code> Sitzungen mit so kleinem Gewinn (<code>skipped_low_gain</code>).</p>
+<p><code>coarse</code> (Default an) nimmt zusätzlich das feste Muster oberhalb von
+<code>smooth_px</code> heraus, gemessen einmal für die Sitzung aus der Bewegung des
+Himmels, und lässt nur noch etwa 1 % des Bildes (statt 8–9 % auf M31)
+unkorrigiert. Im M31-Endbild wurden die Farbflecken des Himmels bei
+24–200 px dadurch um etwa 11 % kleiner, die Helligkeitsstreifen um etwa 4 %;
+breite Bänder, die danach bleiben, sind kein festes Sensor-Muster.
+<code>coarse: false</code> stellt das frühere Verhalten her.</p>
 <hr />
 <h2 id="audit-hinweis-zu-entfernten-parametern">Audit-Hinweis zu entfernten Parametern<a class="headerlink" href="#audit-hinweis-zu-entfernten-parametern" title="Permanent link">&para;</a></h2>
 <p>Mit dem Single-Method-Cutover wurden die Bloecke <code>aqmh.*</code>, <code>tile.*</code>,

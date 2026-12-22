@@ -4182,6 +4182,12 @@ frames the gain test left the frames unchanged. On M42 (gain 6–7) noise fell
 by 2–3 %; IC434 (gain 2.8–3.0, fine nebulosity) came out with 3–6 % more
 noise, so the default <code>min_gain: 5</code> skips sessions with that little gain
 (<code>skipped_low_gain</code>).</p>
+<p><code>coarse</code> (default on) also takes out the fixed pattern above <code>smooth_px</code>,
+measured once for the session from the motion of the sky, and leaves only
+about 1 % of the image uncorrected (8–9 % on M31 before). In the M31 final
+image the colour mottle of the sky at 24–200 px became about 11 % smaller,
+the luminance streaks about 4 %; wide bands that remain after it are not
+sensor-fixed pattern. <code>coarse: false</code> restores the earlier behaviour.</p>
 <hr />
 <h2 id="audit-note-on-removed-parameters">Audit Note on Removed Parameters<a class="headerlink" href="#audit-note-on-removed-parameters" title="Permanent link">&para;</a></h2>
 <p>With the single-method cutover the blocks <code>aqmh.*</code>, <code>tile.*</code>,
