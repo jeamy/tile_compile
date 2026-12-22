@@ -13101,6 +13101,11 @@ resume path. Exceeding the limit aborts the run with
 <td><code>true</code></td>
 </tr>
 <tr>
+<td><code>calibration.dark_scale</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>calibration.dark_match_use_temp</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
@@ -13429,6 +13434,7 @@ resume path. Exceeding the limit aborts the run with
 <li><code>calibration.use_bias</code>, <code>use_dark</code>, <code>use_flat</code>: activate master-frame correction stages.</li>
 <li><code>calibration.bias_use_master</code>, <code>dark_use_master</code>, <code>flat_use_master</code>: order of the sources (master first, otherwise directory first; the other one is the fallback).</li>
 <li><code>calibration.dark_auto_select</code>: automatic dark selection by gain, exposure (and optional temperature); without a match all darks.</li>
+<li><code>calibration.dark_scale</code>: scales the master dark to the strength its hot pixels have in the lights (for a dark from another day or temperature); reconstruction only.</li>
 <li><code>calibration.dark_match_exposure_tolerance_percent</code>: allowed exposure mismatch for dark matching.</li>
 <li><code>calibration.dark_match_use_temp</code>: toggles temperature-aware dark matching.</li>
 <li><code>calibration.dark_match_temp_tolerance_c</code>: allowed temperature mismatch when temp matching is active.</li>

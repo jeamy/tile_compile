@@ -13437,6 +13437,11 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 <td><code>true</code></td>
 </tr>
 <tr>
+<td><code>calibration.dark_scale</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>calibration.dark_match_use_temp</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
@@ -13765,6 +13770,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 <li><code>calibration.use_bias</code>, <code>use_dark</code>, <code>use_flat</code>: schaltet jeweilige Master-Kalibrierstufe ein.</li>
 <li><code>calibration.bias_use_master</code>, <code>dark_use_master</code>, <code>flat_use_master</code>: Reihenfolge der Quellen (Master zuerst, sonst Verzeichnis zuerst; die jeweils andere ist Ersatz).</li>
 <li><code>calibration.dark_auto_select</code>: automatische Dark-Auswahl nach Gain, Belichtungszeit (optional Temperatur); ohne Treffer alle Darks.</li>
+<li><code>calibration.dark_scale</code>: skaliert das Master-Dark auf die Stärke, die seine Hotpixel in den Lights haben (für ein Dark von einem anderen Tag oder anderer Temperatur); nur Rekonstruktion.</li>
 <li><code>calibration.dark_match_exposure_tolerance_percent</code>: erlaubte Belichtungsabweichung beim Dark-Matching.</li>
 <li><code>calibration.dark_match_use_temp</code>: aktiviert temperaturbasiertes Dark-Matching.</li>
 <li><code>calibration.dark_match_temp_tolerance_c</code>: erlaubte Temperaturabweichung bei aktivem Temp-Matching.</li>
