@@ -112,12 +112,29 @@ Matrix2Df normalize_frame(const Matrix2Df& frame, float target_background,
     return result;
 }
 
+namespace {
+
+void record_cosmetic_change(CosmeticCorrectionStats &stats, float before,
+                            float after) {
+    if (after < before) {
+        ++stats.lowered;
+        stats.value_removed += static_cast<double>(before) - after;
+    } else if (after > before) {
+        ++stats.raised;
+        stats.value_added += static_cast<double>(after) - before;
+    }
+}
+
+} // namespace
+
 /// @brief Implements cosmetic correction cfa.
 /// @details Part of general image processing, cosmetic correction, and tile extraction helpers; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
 Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold,
-                                 bool correct_hot, int origin_x, int origin_y) {
+                                 bool correct_hot, int origin_x, int origin_y,
+                                 CosmeticCorrectionStats* diagnostics) {
+    if (diagnostics) *diagnostics = {};
     if (mosaic.size() == 0) return mosaic;
     Matrix2Df result = mosaic;
     const int h = mosaic.rows();
@@ -185,6 +202,7 @@ Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold
 
             const float v = mosaic(y, x);
             if (!std::isfinite(v)) continue;
+            if (diagnostics) ++diagnostics->examined;
 
             std::array<float, 8> same_color_neighbors{};
             std::size_t same_color_count = 0;
@@ -291,6 +309,7 @@ Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold
                 }
             }
 
+            if (diagnostics && star_like) ++diagnostics->star_like_hot_candidates;
             const bool should_correct =
                 ((hot_candidate && !star_like) ||
                  global_candidate_cold || cold_outlier);
@@ -314,6 +333,7 @@ Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold
                         result(y, x) = sum / static_cast<float>(n);
                     }
                 }
+                if (diagnostics) record_cosmetic_change(*diagnostics, v, result(y, x));
             }
         }
     }
@@ -325,7 +345,9 @@ Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold
 /// @details Part of general image processing, cosmetic correction, and tile extraction helpers; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
-Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold, bool correct_hot) {
+Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold, bool correct_hot,
+                              CosmeticCorrectionStats* diagnostics) {
+    if (diagnostics) *diagnostics = {};
     if (frame.size() == 0) return frame;
     Matrix2Df result = frame;
     int h = frame.rows();
@@ -342,6 +364,7 @@ Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold, boo
     if (correct_hot) {
         for (int y = 1; y < h - 1; ++y) {
             for (int x = 1; x < w - 1; ++x) {
+                if (diagnostics && std::isfinite(frame(y, x))) ++diagnostics->examined;
                 if (frame(y, x) > threshold) {
                     int hot_neighbor_count = 0;
                     for (int dy = -1; dy <= 1; ++dy) {
@@ -366,6 +389,7 @@ Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold, boo
                                                frame(y, x-1) + frame(y, x+1)) / 4.0f;
                             result(y, x) = neighbors;
                         }
+                        if (diagnostics) record_cosmetic_change(*diagnostics, frame(y, x), result(y, x));
                     }
                 }
             }

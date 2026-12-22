@@ -1,3 +1,4 @@
+#include "runner_compare.hpp"
 #include "runner_forward_drizzle.hpp"
 #include "runner_pipeline.hpp"
 #include "runner_preprocess.hpp"
@@ -20,6 +21,7 @@ void print_usage() {
             << "  reconstruct Run the CFA forward-drizzle + multiband pipeline to the final reconstruction image\n"
             << "  resume-reconstruction Resume from GLOBAL_QUALITY, FORWARD_DRIZZLE,\n"
             << "                        ASTROMETRY, BGE, PCC or HYPERMETRIC_STRETCH\n"
+            << "  compare --reference <run> --candidate <run> [--region x,y,w,h]\n"
             << "  preprocess Run the separate raw-preprocessing pipeline\n"
             << "\nOptions:\n"
             << "  --config <path>       Path to config.yaml (reconstruct)\n"
@@ -41,6 +43,28 @@ void print_usage() {
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
 int main(int argc, char *argv[]) {
+  if (argc > 1 && std::string(argv[1]) == "compare") {
+    std::string reference, candidate, region;
+    for (int i = 2; i < argc; ++i) {
+      const std::string key = argv[i];
+      if (key == "--help" || key == "-h") {
+        std::cout << "Usage: tile_compile_runner compare --reference <run> "
+                     "--candidate <run> [--region x,y,width,height]\n";
+        return 0;
+      }
+      if (i + 1 >= argc || (key != "--reference" && key != "--candidate" && key != "--region")) {
+        std::cerr << "compare: invalid argument " << key << '\n';
+        return 1;
+      }
+      auto &target = key == "--reference" ? reference : key == "--candidate" ? candidate : region;
+      target = argv[++i];
+    }
+    if (reference.empty() || candidate.empty()) {
+      std::cerr << "compare: --reference and --candidate are required\n";
+      return 1;
+    }
+    return compare_runs(reference, candidate, region);
+  }
   bool version_requested = false;
   bool json_requested = false;
   for (int i = 1; i < argc; ++i) {

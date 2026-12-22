@@ -243,7 +243,9 @@ Matrix2Df box17(const Matrix2Df &m) {
 }  // namespace
 
 TEST_CASE("sensor_pattern: the coarse stage finds a pattern above smooth_px and leaves the moving sky") {
-  auto session = make_coarse_session(96, 21u);
+  auto session = make_coarse_session(97, 21u);
+  const Matrix2Df held_out = std::move(session.frames.back());
+  session.frames.pop_back();
   config::SensorPatternConfig c = test_config();
   const Matrix2Df want = box17(session.blobs);
 
@@ -269,6 +271,29 @@ TEST_CASE("sensor_pattern: the coarse stage finds a pattern above smooth_px and 
   CHECK(seg.coarse_sigma < 2.6);
   // The white pattern is still there.
   CHECK(seg.pattern_sigma == Catch::Approx(3.0).margin(1.0));
+
+  // Measure the change on a separate exposure containing the same sensor
+  // pattern and the moving diffuse source at a position unseen by the fit.
+  const Matrix2Df before = box17(held_out);
+  const Matrix2Df after = box17(held_out - seg.pattern);
+  const Matrix2Df measured = before - after;
+  const Matrix2Df residual = want - measured;
+  const auto interior = [](const Matrix2Df &m) { return m.block(48, 48, 160, 160); };
+  CHECK(interior(residual).norm() < 0.7 * interior(want).norm());
+  // Recover the source contrast against an annulus in the known-input frame.
+  const auto contrast = [&](const Matrix2Df &m) {
+    double core = 0, ring = 0;
+    int ncore = 0, nring = 0;
+    for (int y = 8; y < m.rows() - 8; ++y)
+      for (int x = 8; x < m.cols() - 8; ++x) {
+        const double r = std::hypot(x - (100 + 0.6 * 96), y - (90 + 0.9 * 96));
+        if (r < 12) { core += m(y, x); ++ncore; }
+        if (r > 43 && r < 53) { ring += m(y, x); ++nring; }
+      }
+    return core / ncore - ring / nring;
+  };
+  const Matrix2Df expected_sky = before - want;
+  CHECK(contrast(after) == Catch::Approx(contrast(expected_sky)).margin(1.0));
 }
 
 TEST_CASE("sensor_pattern: coarse cells of a sky that does not move yield no pattern") {

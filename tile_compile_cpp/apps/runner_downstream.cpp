@@ -1209,6 +1209,14 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     return true;
   };
 
+  const auto star_profiles_json = [](const astro::StarProfileSummary &p) -> core::json {
+    if (p.count == 0) return {{"status", "insufficient_stars"}, {"sample_size", 0}};
+    return {{"status", "measured"}, {"method", "halfmax_area_v1"},
+        {"sample_size", p.count}, {"halfmax_diameter_px", p.halfmax_px},
+        {"halfmax_p25_px", p.halfmax_p25_px}, {"halfmax_p75_px", p.halfmax_p75_px},
+        {"moment_fwhm_px", p.moment_fwhm_px}};
+  };
+
   // Annotated preview from the stretched rgb (after HMS) and the linear
   // luminance kept from before it. Never fails the phase: every problem is a
   // status in the returned summary.
@@ -1340,6 +1348,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         {"limit_capped_by_catalog", ar.limit_capped_by_catalog},
         {"object_catalog", ar.object_catalog_dir.empty() ? "none" : ar.object_catalog_dir},
         {"objects", objects.size()}};
+    if (ar.status == "ok") summary["star_profiles"] = star_profiles_json(ar.star_profiles);
     if (!ar.error.empty()) summary["error"] = ar.error;
     try {
       core::json full = summary;
@@ -2097,6 +2106,24 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     }
     if (outcome) outcome->pcc_output_written = true;
     pcc_lap("write_outputs_s");
+    try {
+      const auto &r = have_pcc_predenoise ? pcc_predenoise_R : rgb.R;
+      const auto &g = have_pcc_predenoise ? pcc_predenoise_G : rgb.G;
+      const auto &b = have_pcc_predenoise ? pcc_predenoise_B : rgb.B;
+      const Matrix2Df luminance = (r + g + b) / 3.0f;
+      const auto *mask = pcc_cfg.common_valid_mask.size() ==
+                                 static_cast<std::size_t>(luminance.size())
+                             ? &pcc_cfg.common_valid_mask
+                             : &pcc_cfg.output_valid_mask;
+      const auto detection = astro::detail::detect_stars(luminance, mask, 10.0);
+      const core::json quality = {{"schema_version", 1},
+          {"stage", have_pcc_predenoise ? "pcc_predenoise" : "pcc"},
+          {"star_profiles", star_profiles_json(detection.star_profiles)}};
+      core::write_text_atomic(run_dir / "artifacts" / "image_quality.json", quality.dump(2));
+    } catch (const std::exception &e) {
+      emitter.warning(run_id, std::string("image quality: ") + e.what(), log_file);
+    }
+    pcc_lap("image_quality_s");
 
     core::json matrix_json = core::json::array();
     for (int r = 0; r < 3; ++r) {

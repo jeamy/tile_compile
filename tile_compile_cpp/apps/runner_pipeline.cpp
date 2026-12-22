@@ -905,6 +905,28 @@ bool run_scan_input_calibration(
           {"scale_pixels", scaled.scale_pixels},
           {"light_samples", scaled.light_samples},
           {"noise_sigma", scaled.noise_sigma}};
+      auto &diagnostics = out.artifact["steps"]["dark"]["scale"];
+      const auto nullable = [](std::optional<double> x) -> core::json {
+        return x ? core::json(*x) : core::json(nullptr);
+      };
+      diagnostics["ratio_mad_sigma"] = nullable(scaled.ratio_mad_sigma);
+      diagnostics["ratio_p16"] = nullable(scaled.ratio_p16);
+      diagnostics["ratio_p84"] = nullable(scaled.ratio_p84);
+      diagnostics["parity"] = core::json::array();
+      for (std::size_t i = 0; i < scaled.parity.size(); ++i) {
+        const auto &p = scaled.parity[i];
+        diagnostics["parity"].push_back({{"y", i / 2}, {"x", i % 2},
+            {"pixels", p.pixels}, {"factor", nullable(p.factor)}});
+      }
+      diagnostics["chronological"] = core::json::array();
+      for (std::size_t i = 0; i < scaled.chronological.size(); ++i) {
+        const auto &p = scaled.chronological[i];
+        diagnostics["chronological"].push_back({{"half", i == 0 ? "first" : "second"},
+            {"lights", scaled.chronological_lights[i]}, {"pixels", p.pixels},
+            {"factor", nullable(p.factor)}});
+      }
+      fs::create_directories(run_dir / "artifacts");
+      core::write_text_atomic(run_dir / "artifacts" / "dark_scale.json", diagnostics.dump(2));
       if (scaled.status != "applied") {
         emitter.warning(run_id,
                         "Calibration dark: dark_scale left the master dark unchanged (" +

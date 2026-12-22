@@ -28,10 +28,21 @@ Matrix2Df reassemble_cfa_mosaic(const Matrix2Df& R, const Matrix2Df& G, const Ma
 Matrix2Df normalize_frame(const Matrix2Df& frame, float target_background,
                           float target_scale, NormalizationMode mode);
 
-Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold, bool correct_hot);
+struct CosmeticCorrectionStats {
+  std::size_t examined = 0;
+  std::size_t star_like_hot_candidates = 0;
+  std::size_t lowered = 0;
+  std::size_t raised = 0;
+  double value_removed = 0;
+  double value_added = 0;
+};
+
+Matrix2Df cosmetic_correction(const Matrix2Df& frame, float sigma_threshold,
+                              bool correct_hot, CosmeticCorrectionStats* stats = nullptr);
 
 Matrix2Df cosmetic_correction_cfa(const Matrix2Df& mosaic, float sigma_threshold,
-                                  bool correct_hot, int origin_x, int origin_y);
+                                  bool correct_hot, int origin_x, int origin_y,
+                                  CosmeticCorrectionStats* stats = nullptr);
 
 struct ChromaSpeckleSuppressionStats {
   int candidate_pixels = 0;

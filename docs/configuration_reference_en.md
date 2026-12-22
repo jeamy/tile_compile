@@ -23,6 +23,43 @@ This documentation describes all configuration options for `tile_compile.yaml` b
 
 **💡 For practical examples and use cases, see:** [Configuration Examples & Best Practices](configuration_examples_practical_en.md)
 
+## Image quality and run comparison
+
+Successful PCC writes `artifacts/image_quality.json` from the saved pre-denoise
+PCC planes when available and from the final linear PCC planes otherwise.
+It records the median half-maximum diameter, its quartiles and the
+moment-based width for the same valid stellar windows. The measurements use
+a 13×13 window, a local ring background and fourfold bilinear sampling of
+the half-maximum area. The existing annotation FWHM retains its definition.
+When per-frame cosmetic correction is enabled, `artifacts/cosmetic_correction.json`
+records examined, raised and lowered pixels and star-like hot candidates per
+normalization input frame. Pixel value sums describe the correction applied
+to the frame. Stellar flux is measured separately in apertures in the run
+comparison. `artifacts/dark_scale.json` reports the fitted scale, the spread
+of hot-pixel ratios and factors and counts by CFA parity and chronological
+half. The additional factors are diagnostic and the runner still applies
+one session-wide scale.
+
+Compare two finished runs with the same target and pixel scale:
+
+```sh
+tile_compile_runner compare --reference /path/to/reference --candidate /path/to/candidate
+```
+
+The command reads both runs and prints JSON to standard output. It prefers
+the same pre-denoise PCC stage in both runs and uses the final linear PCC
+stage in both if either pre-denoise image is unavailable. Widths and flux
+are measured on native pixels. The report counts unmatched sources and
+includes the tails of the paired differences and coordinates of the largest
+aperture losses. Flux and peak comparisons use a median matched-star flux
+ratio, so they describe departures from the common photometric scale.
+Sky statistics use a common mask and 8×8 median bins with 24–200 px and
+200–800 px bandpasses. Where needed, the candidate sky is interpolated onto
+the reference grid using WCS. For diffuse structure, pass
+`--region x,y,width,height` in reference pixels. The report gives the
+sky-subtracted RGB distribution in that region, including foreground stars
+inside it. Choose a region that represents the structure being checked.
+
 ## Table of Contents
 
 1. [Pipeline](#1-pipeline)

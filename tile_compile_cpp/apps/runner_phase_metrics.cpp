@@ -308,16 +308,18 @@ bool run_phase_channel_split_normalization_global_metrics(
   const float per_frame_cosmetic_sigma =
       cfg.stacking.per_frame_cosmetic_correction_sigma;
   const bool per_frame_cosmetic_cfa = (detected_mode == ColorMode::OSC);
-  auto repair_defects = [&](Matrix2Df &img) {
+  std::vector<image::CosmeticCorrectionStats> cosmetic_stats(
+      per_frame_cosmetic ? frames.size() : 0);
+  auto repair_defects = [&](Matrix2Df &img, image::CosmeticCorrectionStats *stats = nullptr) {
     if (!out.static_defect_pixels.empty() && img.size() > 0)
       image::apply_static_defect_map_inplace(img, out.static_defect_pixels,
                                              out.static_defect_osc);
     if (per_frame_cosmetic && img.size() > 0) {
       img = per_frame_cosmetic_cfa
                 ? image::cosmetic_correction_cfa(img, per_frame_cosmetic_sigma,
-                                                 true, 0, 0)
+                                                 true, 0, 0, stats)
                 : image::cosmetic_correction(img, per_frame_cosmetic_sigma,
-                                             true);
+                                             true, stats);
     }
   };
 
@@ -376,7 +378,7 @@ bool run_phase_channel_split_normalization_global_metrics(
       const auto &path = frames[i];
       try {
         Matrix2Df img = io::read_fits_pixels_float(path);
-        repair_defects(img);
+        repair_defects(img, per_frame_cosmetic ? &cosmetic_stats[i] : nullptr);
 
         image::NormalizationScales s;
         {
@@ -868,6 +870,32 @@ bool run_phase_channel_split_normalization_global_metrics(
         "Otherwise clip adaptive weights to [0.1,0.7] and renormalize.";
     core::write_text(run_dir / "artifacts" / "global_metrics.json",
                      artifact.dump(2));
+  }
+
+  if (per_frame_cosmetic) {
+    const auto stats_json = [](const image::CosmeticCorrectionStats &s) {
+      return core::json{{"examined", s.examined}, {"star_like_hot_candidates", s.star_like_hot_candidates},
+          {"lowered", s.lowered}, {"raised", s.raised},
+          {"value_removed", s.value_removed}, {"value_added", s.value_added}};
+    };
+    image::CosmeticCorrectionStats total;
+    auto per_frame = core::json::array();
+    for (std::size_t i = 0; i < cosmetic_stats.size(); ++i) {
+      const auto &s = cosmetic_stats[i];
+      auto row = stats_json(s);
+      row["frame_index"] = i;
+      per_frame.push_back(std::move(row));
+      total.examined += s.examined;
+      total.star_like_hot_candidates += s.star_like_hot_candidates;
+      total.lowered += s.lowered;
+      total.raised += s.raised;
+      total.value_removed += s.value_removed;
+      total.value_added += s.value_added;
+    }
+    const core::json artifact = {{"schema_version", 1}, {"stage", "normalization_input"},
+        {"sigma", per_frame_cosmetic_sigma}, {"cfa", per_frame_cosmetic_cfa},
+        {"totals", stats_json(total)}, {"frames", std::move(per_frame)}};
+    core::write_text_atomic(run_dir / "artifacts" / "cosmetic_correction.json", artifact.dump(2));
   }
 
   return true;

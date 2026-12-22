@@ -437,6 +437,7 @@ set(LIB_SOURCES
     src/image/static_defect_map.cpp
     src/image/sensor_pattern.cpp
     src/image/dark_scale.cpp
+    src/image/star_profile.cpp
     src/image/cfa_processing.cpp
     src/image/normalization.cpp
     src/image/ensemble_photometry.cpp
@@ -615,6 +616,7 @@ endif()
 # CLI Runner executable
 set(_tile_compile_runner_sources
     apps/runner_main.cpp
+    apps/runner_compare.cpp
     apps/runner_pipeline.cpp
     apps/runner_phase_metrics.cpp
     apps/runner_forward_drizzle.cpp

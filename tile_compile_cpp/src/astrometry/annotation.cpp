@@ -1,3 +1,5 @@
+#include "tile_compile/image/star_profile.hpp"
+#include "tile_compile/core/utils.hpp"
 #include "tile_compile/astrometry/annotation.hpp"
 
 #include "tile_compile/astrometry/gaia_catalog.hpp"
@@ -331,9 +333,23 @@ DetectionResult detect_stars(const Matrix2Df &L, const std::vector<uint8_t> *val
     // FWHM from second moments of bright, unsaturated-enough stars.
     constexpr int kRad = 6;
     std::vector<double> fw;
+    std::vector<float> halfmax, moments;
     for (const auto &s : res.stars) {
         if (s.snr <= 30.0) continue;
         if (s.x < kRad || s.y < kRad || s.x >= cols - kRad || s.y >= rows - kRad) continue;
+        bool full_window = true;
+        for (int dy = -kRad; dy <= kRad && full_window; ++dy)
+            for (int dx = -kRad; dx <= kRad; ++dx)
+                if (!ok[static_cast<std::size_t>(s.y + dy) * cols + s.x + dx]) {
+                    full_window = false;
+                    break;
+                }
+        if (full_window) {
+            if (const auto p = image::measure_star_profile(L, s.x, s.y)) {
+                halfmax.push_back(p->halfmax_px);
+                moments.push_back(p->moment_fwhm_px);
+            }
+        }
         double sum = 0, sx = 0, sy = 0;
         for (int dy = -kRad; dy <= kRad; ++dy)
             for (int dx = -kRad; dx <= kRad; ++dx) {
@@ -352,6 +368,13 @@ DetectionResult detect_stars(const Matrix2Df &L, const std::vector<uint8_t> *val
         if (var > 0) fw.push_back(2.3548 * std::sqrt(var));
     }
     res.fwhm_px = median_of(std::move(fw));
+    if (!halfmax.empty()) {
+        std::sort(halfmax.begin(), halfmax.end());
+        res.star_profiles = {halfmax.size(), core::median_of(halfmax),
+            core::percentile_from_sorted(halfmax, 25),
+            core::percentile_from_sorted(halfmax, 75),
+            core::median_of(std::move(moments))};
+    }
     return res;
 }
 
@@ -484,6 +507,7 @@ AnnotationResult render_annotated_preview(const AnnotationInputs &in,
         res.background = det.background;
         res.noise_sigma = det.sigma;
         res.fwhm_px = det.fwhm_px;
+        res.star_profiles = det.star_profiles;
 
         // Gaia stars in the field.
         const std::string gaia_dir = opt.gaia_catalog_dir.empty()

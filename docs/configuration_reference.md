@@ -24,6 +24,41 @@ Diese Dokumentation beschreibt alle Konfigurationsoptionen für `tile_compile.ya
 
 **💡 Für praktische Beispiele und Anwendungsfälle siehe:** [Konfigurationsbeispiele & Best Practices](configuration_examples_practical_de.md)
 
+## Bildqualität und Vergleich zweier Läufe
+
+Nach erfolgreicher PCC schreibt der Runner `artifacts/image_quality.json`,
+gemessen an den gespeicherten PCC-Ebenen vor dem Entrauschen, sonst an den
+endgültigen linearen PCC-Ebenen: Median und Quartile des Halbwertsdurchmessers
+und die Momentenbreite derselben gültigen Sternfenster (13×13 Pixel, lokaler
+Ringhintergrund, vierfache bilineare Abtastung der Halbwertsfläche). Die FWHM
+der Annotation behält ihre Definition. Mit eingeschalteter Kosmetik-Korrektur
+pro Frame hält `artifacts/cosmetic_correction.json` je Frame fest, wie viele
+Pixel geprüft, gesenkt und angehoben wurden und wie viele Hotpixel-Kandidaten
+als Stern stehen blieben. `artifacts/dark_scale.json` enthält den Faktor, die
+Streuung der Hotpixel-Verhältnisse sowie Faktoren und Anzahlen je CFA-Parität
+und je zeitlicher Hälfte. Diese zusätzlichen Faktoren dienen nur der Diagnose;
+angewendet wird weiterhin ein Faktor für die ganze Sitzung.
+
+Zwei fertige Läufe mit demselben Ziel und demselben Pixelmaßstab vergleichen:
+
+```sh
+tile_compile_runner compare --reference /pfad/zur/referenz --candidate /pfad/zum/kandidaten
+```
+
+Der Befehl liest beide Läufe nur und gibt JSON auf der Standardausgabe aus. Er
+nimmt aus beiden dieselbe PCC-Stufe: die vor dem Entrauschen, oder die
+endgültige lineare, wenn sie in einem der Läufe fehlt. Breiten und Fluss werden
+auf den Originalpixeln gemessen. Der Bericht zählt Quellen ohne Gegenstück und
+nennt die Ausläufer der paarweisen Unterschiede und die Koordinaten der größten
+Flussverluste. Fluss und Spitze sind auf das mittlere (Median) Flussverhältnis
+der gemeinsamen Sterne bezogen, zeigen also Abweichungen vom gemeinsamen
+Maßstab. Die Himmelswerte nutzen eine gemeinsame Maske und 8×8-Median-Zellen
+bei 24–200 px und 200–800 px. Falls nötig, wird der Himmel des Kandidaten über
+das WCS auf das Raster der Referenz interpoliert. Für ausgedehnte Strukturen
+`--region x,y,breite,höhe` in Pixeln der Referenz angeben: Der Bericht zeigt
+dann die RGB-Verteilung dieses Bereichs über dem Himmel, einschließlich der
+Vordergrundsterne darin.
+
 ## Inhaltsverzeichnis
 
 1. [Pipeline](#1-pipeline)

@@ -97,11 +97,29 @@ DarkScaleResult scale_master_dark(Matrix2Df &dark, bool osc, std::size_t light_c
   // Two halves of the sample: a star crosses a pixel in one of them only.
   std::vector<cv::Mat> half[2] = {std::vector<cv::Mat>(planes.size()),
                                   std::vector<cv::Mat>(planes.size())};
+  struct HotPixel {
+    int y, x;
+    float excess;
+    std::array<std::array<float, 2>, 2> temporal{};
+  };
+  std::vector<std::vector<HotPixel>> hot(planes.size());
+  for (std::size_t i = 0; i < planes.size(); ++i) {
+    for (int y = 0; y < excess[i].rows; ++y) {
+      const float *row = excess[i].ptr<float>(y);
+      for (int x = 0; x < excess[i].cols; ++x)
+        if (row[x] > 10.0f * sigma[i] && row[x] < 50.0f * sigma[i])
+          hot[i].push_back({y, x, row[x]});
+    }
+  }
+  std::array<std::array<int, 2>, 2> temporal_counts{};
   int used = 0, in_half[2] = {0, 0};
   for (std::size_t s = 0; s < n; ++s) {
     const std::size_t k = (n == 1) ? 0 : s * (light_count - 1) / (n - 1);
     const Matrix2Df light = read_light(k);
     if (light.rows() != dark.rows() || light.cols() != dark.cols()) continue;
+    const int group = k < light_count / 2 ? 0 : 1;
+    const int subset = res.chronological_lights[group]++ % 2;
+    ++temporal_counts[group][subset];
     for (std::size_t i = 0; i < planes.size(); ++i) {
       const cv::Mat plane = extract(light, planes[i]);
       cv::Mat med;
@@ -110,6 +128,8 @@ DarkScaleResult scale_master_dark(Matrix2Df &dark, bool osc, std::size_t light_c
       cv::Mat &acc = half[used % 2][i];
       if (acc.empty()) acc = hp;
       else acc += hp;
+      for (auto &pixel : hot[i])
+        pixel.temporal[group][subset] += hp.at<float>(pixel.y, pixel.x);
     }
     ++in_half[used % 2];
     ++used;
@@ -118,24 +138,41 @@ DarkScaleResult scale_master_dark(Matrix2Df &dark, bool osc, std::size_t light_c
   if (used < kDarkScaleMinLights) return res;
 
   std::vector<float> ratios;
+  std::array<std::vector<float>, 2> chronological;
+  const auto summarize = [](std::vector<float> &values) {
+    DarkScaleSample sample;
+    sample.pixels = values.size();
+    if (sample.pixels >= kDarkScaleMinPixels) sample.factor = median_of(values);
+    return sample;
+  };
   for (std::size_t i = 0; i < planes.size(); ++i) {
-    const float lo = 10.0f * sigma[i], hi = 50.0f * sigma[i];
-    const float n0 = static_cast<float>(in_half[0]), n1 = static_cast<float>(in_half[1]);
-    for (int y = 0; y < excess[i].rows; ++y) {
-      const float *d = excess[i].ptr<float>(y);
-      const float *a = half[0][i].ptr<float>(y);
-      const float *b = half[1][i].ptr<float>(y);
-      for (int x = 0; x < excess[i].cols; ++x) {
-        if (d[x] > lo && d[x] < hi) ratios.push_back(std::min(a[x] / n0, b[x] / n1) / d[x]);
+    std::vector<float> plane_ratios;
+    for (const auto &pixel : hot[i]) {
+      const auto a = half[0][i].at<float>(pixel.y, pixel.x) / in_half[0];
+      const auto b = half[1][i].at<float>(pixel.y, pixel.x) / in_half[1];
+      plane_ratios.push_back(std::min(a, b) / pixel.excess);
+      for (int g = 0; g < 2; ++g) {
+        if (res.chronological_lights[g] < kDarkScaleMinLights) continue;
+        const auto first = pixel.temporal[g][0] / temporal_counts[g][0];
+        const auto second = pixel.temporal[g][1] / temporal_counts[g][1];
+        chronological[g].push_back(std::min(first, second) / pixel.excess);
       }
     }
+    ratios.insert(ratios.end(), plane_ratios.begin(), plane_ratios.end());
+    res.parity.push_back(summarize(plane_ratios));
   }
-  if (static_cast<int>(ratios.size()) < kDarkScaleMinPixels) {
+  for (int g = 0; g < 2; ++g) res.chronological[g] = summarize(chronological[g]);
+  res.scale_pixels = static_cast<int>(ratios.size());
+  if (res.scale_pixels < kDarkScaleMinPixels) {
     res.status = "skipped_few_hot_pixels";
     return res;
   }
-  res.scale_pixels = static_cast<int>(ratios.size());
   res.measured = median_of(ratios);
+  std::sort(ratios.begin(), ratios.end());
+  res.ratio_p16 = ratios[static_cast<std::size_t>(0.16 * (ratios.size() - 1))];
+  res.ratio_p84 = ratios[static_cast<std::size_t>(0.84 * (ratios.size() - 1))];
+  for (auto &ratio : ratios) ratio = std::abs(ratio - res.measured);
+  res.ratio_mad_sigma = 1.4826 * median_of(ratios);
   if (!(res.measured >= kDarkScaleMin && res.measured <= kDarkScaleMax)) {
     res.status = "skipped_out_of_range";
     return res;

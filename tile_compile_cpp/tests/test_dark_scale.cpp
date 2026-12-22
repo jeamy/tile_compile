@@ -76,6 +76,19 @@ TEST_CASE("dark_scale: a dark three times too warm is scaled to the lights") {
     CHECK(r.scale_pixels >= image::kDarkScaleMinPixels);
     CHECK(r.scale == Catch::Approx(1.0 / 3.0).margin(0.04));
     CHECK(r.noise_sigma == Catch::Approx(2.0).margin(0.4));
+    REQUIRE(r.parity.size() == (osc ? 4u : 1u));
+    std::size_t count = 0;
+    for (const auto &plane : r.parity) count += plane.pixels;
+    CHECK(count == static_cast<std::size_t>(r.scale_pixels));
+    REQUIRE(r.ratio_p16);
+    REQUIRE(r.ratio_p84);
+    CHECK(*r.ratio_p16 <= r.measured);
+    CHECK(*r.ratio_p84 >= r.measured);
+    for (int half = 0; half < 2; ++half) {
+      CHECK(r.chronological_lights[half] == 20);
+      REQUIRE(r.chronological[half].factor);
+      CHECK(*r.chronological[half].factor == Catch::Approx(1.0 / 3.0).margin(0.06));
+    }
     // glow and hot pixels now match the lights, the dark's noise shrank with them
     CHECK(thermal_error(dark, s) < 0.35 * before);
     // the level stays
@@ -107,4 +120,19 @@ TEST_CASE("dark_scale: without enough lights or hot pixels the dark is left as i
       dark2, true, 40, [&](std::size_t k) { return make_light(t, static_cast<unsigned>(k + 1)); });
   CHECK(r.status == "skipped_few_hot_pixels");
   CHECK((dark2 - t.dark).cwiseAbs().maxCoeff() == 0.0f);
+}
+
+TEST_CASE("dark_scale: chronological diagnostics detect changing thermal strength") {
+  Scene s = make_scene(256, 256, 2.0f, 800, 21);
+  Matrix2Df dark = s.dark;
+  const auto r = image::scale_master_dark(dark, true, 48, [&](std::size_t k) {
+    Matrix2Df light = make_light(s, static_cast<unsigned>(k + 1));
+    if (k >= 24) light.array() += 0.25f * (s.dark.array() - s.level);
+    return light;
+  });
+  REQUIRE(r.status == "applied");
+  REQUIRE(r.chronological[0].factor);
+  REQUIRE(r.chronological[1].factor);
+  CHECK(*r.chronological[1].factor - *r.chronological[0].factor ==
+        Catch::Approx(0.25).margin(0.07));
 }

@@ -70,6 +70,12 @@ struct AnnotatedObject {
     std::string catalog;
 };
 
+struct StarProfileSummary {
+    std::size_t count = 0;
+    double halfmax_px = 0, halfmax_p25_px = 0, halfmax_p75_px = 0;
+    double moment_fwhm_px = 0;
+};
+
 struct AnnotationResult {
     std::string status = "not_run";  // ok | no_wcs | no_image | write_failed | error
     std::string error;
@@ -85,6 +91,7 @@ struct AnnotationResult {
     double zero_point = 0.0;         // G = zero_point - 2.5 log10(flux)
     double zero_point_scatter = 0.0; // robust sigma of the zero point
     int zero_point_stars = 0;
+    StarProfileSummary star_profiles;
     double fwhm_px = 0.0;
     int gaia_stars = 0;
     double gaia_faintest_mag = 0.0;  // the catalog's depth in this field
@@ -141,6 +148,7 @@ struct DetectionResult {
     // image's noise is correlated (drizzle, interpolation), so it is well
     // above sigma * 9.
     double flux_noise = 0.0;
+    StarProfileSummary star_profiles;
     double fwhm_px = 0.0;     // median of stars with S/N > 30, 0 if none
 };
 

@@ -21,7 +21,10 @@
 
 #include "tile_compile/core/types.hpp"
 
+#include <array>
 #include <cstddef>
+#include <optional>
+#include <vector>
 #include <functional>
 #include <string>
 
@@ -32,6 +35,11 @@ inline constexpr int kDarkScaleMinLights = 8;
 inline constexpr double kDarkScaleMin = 0.05;
 inline constexpr double kDarkScaleMax = 4.0;
 
+struct DarkScaleSample {
+  std::size_t pixels = 0;
+  std::optional<double> factor;
+};
+
 struct DarkScaleResult {
   // applied | skipped_few_lights | skipped_few_hot_pixels | skipped_out_of_range
   std::string status = "skipped_few_lights";
@@ -39,6 +47,10 @@ struct DarkScaleResult {
   double measured = 1.0;    // median ratio lights/dark at the hot pixels (1: not measured)
   int scale_pixels = 0;     // hot pixels the ratio was measured on
   int light_samples = 0;    // lights read
+  std::vector<DarkScaleSample> parity;
+  std::array<DarkScaleSample, 2> chronological;
+  std::array<int, 2> chronological_lights{};
+  std::optional<double> ratio_mad_sigma, ratio_p16, ratio_p84;
   double noise_sigma = 0.0; // robust sigma of the dark's pixel residual before scaling
 };
 

@@ -372,9 +372,18 @@
              }
      mosaic(50, 50) += 4000.0f;  // a hot pixel
      mosaic(8, 52) += 300.0f;    // a weaker one
+     mosaic(10, 10) -= 4000.0f; // a cold defect
 
+     tile_compile::image::CosmeticCorrectionStats diagnostics;
      const auto corrected =
-         tile_compile::image::cosmetic_correction_cfa(mosaic, 5.0f, true, 0, 0);
+         tile_compile::image::cosmetic_correction_cfa(mosaic, 5.0f, true, 0, 0, &diagnostics);
+     const auto plain = tile_compile::image::cosmetic_correction_cfa(mosaic, 5.0f, true, 0, 0);
+     CHECK((corrected.array() == plain.array()).all());
+     CHECK(diagnostics.examined == (n - 4) * (n - 4));
+     CHECK(diagnostics.star_like_hot_candidates > 0);
+     CHECK(diagnostics.lowered == static_cast<std::size_t>((corrected.array() < mosaic.array()).count()));
+     CHECK(diagnostics.raised == static_cast<std::size_t>((corrected.array() > mosaic.array()).count()));
+     CHECK(corrected(10, 10) > mosaic(10, 10));
 
      for (int k = 0; k < 3; ++k)
          for (int y = sy[k] - 1; y <= sy[k] + 1; ++y)

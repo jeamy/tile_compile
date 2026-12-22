@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "tile_compile/astrometry/annotation.hpp"
+#include "tile_compile/image/star_profile.hpp"
 
 #include <opencv2/imgcodecs.hpp>
 
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <limits>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -231,4 +233,26 @@ TEST_CASE("annotation confirms a saturated star on its noisy plateau, not in a n
   REQUIRE(astro::detail::confirm_bright_star(det, 130.0, 100.0) < 0.0);
   // Empty sky.
   REQUIRE(astro::detail::confirm_bright_star(det, 15.0, 150.0) < 0.0);
+}
+
+TEST_CASE("star profile measures the core on the linear image and rejects invalid support") {
+    Matrix2Df star(27, 27);
+    for (int y = 0; y < star.rows(); ++y)
+        for (int x = 0; x < star.cols(); ++x)
+            star(y, x) = 400 + 200 * std::exp(-((x - 13) * (x - 13) +
+                                                (y - 13) * (y - 13)) / 8.0);
+    const auto p = tile_compile::image::measure_star_profile(star, 13, 13);
+    REQUIRE(p);
+    CHECK(p->halfmax_px == Catch::Approx(4.71).margin(0.25));
+    // The finite window and its ring background reduce the measured second moment.
+    CHECK(p->moment_fwhm_px == Catch::Approx(4.496).margin(0.02));
+    const Matrix2Df rescaled = 2 * star.array() + 55;
+    const auto q = tile_compile::image::measure_star_profile(rescaled, 13, 13);
+    REQUIRE(q);
+    CHECK(q->halfmax_px == p->halfmax_px);
+    CHECK(q->moment_fwhm_px == Catch::Approx(p->moment_fwhm_px));
+    CHECK(q->aperture_flux == Catch::Approx(2 * p->aperture_flux));
+    CHECK_FALSE(tile_compile::image::measure_star_profile(star, 2, 13));
+    star(13, 13) = std::numeric_limits<float>::quiet_NaN();
+    CHECK_FALSE(tile_compile::image::measure_star_profile(star, 13, 13));
 }
