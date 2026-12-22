@@ -352,6 +352,39 @@ void fill_nan_from_neighbours(cv::Mat &m) {
   cv::patchNaNs(m, 0.0);
 }
 
+// The sky without its compact sources: NaN cells take the median of the
+// finite ones, then a median of 5 x 5 cells.
+cv::Mat without_compact_sources(const cv::Mat &sky) {
+  std::vector<float> v;
+  for (int y = 0; y < sky.rows; ++y)
+    for (int x = 0; x < sky.cols; ++x)
+      if (std::isfinite(sky.ptr<float>(y)[x])) v.push_back(sky.ptr<float>(y)[x]);
+  const float level = static_cast<float>(median_inplace(v));
+  cv::Mat patched = sky.clone();
+  for (int y = 0; y < patched.rows; ++y) {
+    float *r = patched.ptr<float>(y);
+    for (int x = 0; x < patched.cols; ++x)
+      if (!std::isfinite(r[x])) r[x] = level;
+  }
+  cv::Mat out;
+  cv::medianBlur(patched, out, 5);
+  return out;
+}
+
+// 1 where the sky holds a compact source (more than 5 robust sigma above its
+// surroundings), widened by two cells; 0 elsewhere. CV_32F, so it can be
+// moved like the sky.
+cv::Mat compact_sources(const cv::Mat &sky) {
+  cv::Mat excess = sky - without_compact_sources(sky);
+  cv::patchNaNs(excess, 0.0);
+  const double sigma = robust_median_sigma(excess).second;
+  cv::Mat mask = excess > (5.0 * std::max(sigma, 1e-6));
+  cv::dilate(mask, mask, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(5, 5)));
+  cv::Mat out;
+  mask.convertTo(out, CV_32F, 1.0 / 255.0);
+  return out;
+}
+
 // Coarse cells back on the plane grid (rows x cols), each cell repeated.
 cv::Mat cells_to_plane(const cv::Mat &cells, int rows, int cols) {
   cv::Mat out(rows, cols, CV_32F);
@@ -378,9 +411,22 @@ SensorPatternCoarse sensor_pattern_coarse(
     for (std::size_t k = 0; k < n; ++k)
       stack[k] = shifted(frames[k] - P, -offsets[k][0], -offsets[k][1]);
     out.sky = stack_median(stack);
-    // The pattern: what stays on the sensor once the sky is taken away.
-    for (std::size_t k = 0; k < n; ++k)
+    // The pattern: what stays on the sensor once the sky is taken away. A
+    // frame does not count where a star of the sky sits in it: the offsets
+    // are translations only, under field rotation a star is not exactly
+    // where the moved sky has it, and the difference of the two would settle
+    // in the pattern as a dash along every star's path.
+    cv::Mat stars = compact_sources(out.sky);
+    for (std::size_t k = 0; k < n; ++k) {
       stack[k] = frames[k] - shifted(out.sky, offsets[k][0], offsets[k][1]);
+      const cv::Mat near_star = shifted(stars, offsets[k][0], offsets[k][1]);
+      for (int y = 0; y < stack[k].rows; ++y) {
+        float *r = stack[k].ptr<float>(y);
+        const float *m = near_star.ptr<float>(y);
+        for (int x = 0; x < stack[k].cols; ++x)
+          if (!(m[x] < 0.01f)) r[x] = std::numeric_limits<float>::quiet_NaN();
+      }
+    }
     // Where the sky is known for less than half of the frames (the border the
     // motion swept over) the pattern is not measured.
     P = stack_median(stack, 0.5);
@@ -643,7 +689,22 @@ SensorPatternResult build_sensor_pattern(PilotFrameSource &source,
         }
         if (stack.empty()) continue;
         cv::Mat sky_cells = stack_median(stack);
-        fill_nan_from_neighbours(sky_cells);
+        // Where the segment never saw the sky (the border the motion swept
+        // over) the model continues what is extended, not the stars next to
+        // it: a star written on along the border would be taken out of a
+        // median that does not hold it.
+        {
+          cv::Mat extended_only = without_compact_sources(sky_cells);
+          for (int y = 0; y < sky_cells.rows; ++y)
+            for (int x = 0; x < sky_cells.cols; ++x)
+              if (!std::isfinite(sky_cells.ptr<float>(y)[x]))
+                extended_only.ptr<float>(y)[x] = std::numeric_limits<float>::quiet_NaN();
+          fill_nan_from_neighbours(extended_only);
+          for (int y = 0; y < sky_cells.rows; ++y)
+            for (int x = 0; x < sky_cells.cols; ++x)
+              if (!std::isfinite(sky_cells.ptr<float>(y)[x]))
+                sky_cells.ptr<float>(y)[x] = extended_only.ptr<float>(y)[x];
+        }
         // The object is smooth at this scale; the mean of 3 x 3 cells keeps
         // the noise of the estimate out of the small scales.
         cv::Mat extended;

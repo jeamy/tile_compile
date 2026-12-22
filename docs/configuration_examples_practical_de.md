@@ -739,6 +739,14 @@ Auf M42 (Gewinn 6–7) sank das Rauschen um 2–3 %; IC434 (Gewinn 2,8–3,0,
 feine Nebelstruktur) kam mit 3–6 % mehr Rauschen heraus. Deshalb überspringt
 der Default `min_gain: 5` Sitzungen mit so kleinem Gewinn (`skipped_low_gain`).
 
+`coarse` (Default an) nimmt zusätzlich das feste Muster oberhalb von
+`smooth_px` heraus, gemessen einmal für die Sitzung aus der Bewegung des
+Himmels, und lässt nur noch etwa 1 % des Bildes (statt 8–9 % auf M31)
+unkorrigiert. Im M31-Endbild wurden die Farbflecken des Himmels bei
+24–200 px dadurch um etwa 11 % kleiner, die Helligkeitsstreifen um etwa 4 %;
+breite Bänder, die danach bleiben, sind kein festes Sensor-Muster.
+`coarse: false` stellt das frühere Verhalten her.
+
 ---
 
 ## Audit-Hinweis zu entfernten Parametern

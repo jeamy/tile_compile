@@ -727,6 +727,13 @@ by 2–3 %; IC434 (gain 2.8–3.0, fine nebulosity) came out with 3–6 % more
 noise, so the default `min_gain: 5` skips sessions with that little gain
 (`skipped_low_gain`).
 
+`coarse` (default on) also takes out the fixed pattern above `smooth_px`,
+measured once for the session from the motion of the sky, and leaves only
+about 1 % of the image uncorrected (8–9 % on M31 before). In the M31 final
+image the colour mottle of the sky at 24–200 px became about 11 % smaller,
+the luminance streaks about 4 %; wide bands that remain after it are not
+sensor-fixed pattern. `coarse: false` restores the earlier behaviour.
+
 ---
 
 ## Audit Note on Removed Parameters
