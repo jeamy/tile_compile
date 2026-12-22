@@ -3206,8 +3206,8 @@ possible phase. With an unreadable file only <code>ASTROMETRY</code> works. For 
 without the file the runner derives the state from <code>logs/run_events.jsonl</code>
 and the revisions in <code>artifacts/config_revisions/</code>, else the run-start config
 applies. <code>stacking.static_defect_map</code>,
-<code>stacking.per_frame_cosmetic_correction</code> and <code>calibration.sensor_pattern</code>
-are always compared with the run start.</p>
+<code>stacking.per_frame_cosmetic_correction</code>, <code>calibration.sensor_pattern</code> and
+<code>calibration.dark_scale</code> are always compared with the run start.</p>
 <p><code>MULTIBAND</code> is not a resume entry point; it always re-runs together with
 FORWARD_DRIZZLE. Every other phase name is rejected with
 <code>FORWARD_STAGE_UNSUPPORTED_RESUME_PHASE</code> — there is no in-place full

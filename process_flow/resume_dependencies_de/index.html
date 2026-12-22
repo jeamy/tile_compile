@@ -3211,7 +3211,8 @@ Für Läufe ohne diese Datei leitet der Runner den Stand aus
 <code>logs/run_events.jsonl</code> und den Revisionen in <code>artifacts/config_revisions/</code>
 ab, sonst gilt die Run-Start-Config. <code>stacking.static_defect_map</code> und
 <code>stacking.per_frame_cosmetic_correction</code> sowie
-<code>calibration.sensor_pattern</code> werden immer mit dem Run-Start verglichen.</p>
+<code>calibration.sensor_pattern</code> und <code>calibration.dark_scale</code> werden immer mit
+dem Run-Start verglichen.</p>
 <p><code>MULTIBAND</code> ist kein Resume-Einstiegspunkt; es läuft immer zusammen mit
 FORWARD_DRIZZLE erneut. Jeder andere Phasenname wird mit
 <code>FORWARD_STAGE_UNSUPPORTED_RESUME_PHASE</code> abgelehnt.</p>
