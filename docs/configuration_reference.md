@@ -2795,6 +2795,7 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | `calibration.use_flat` | boolean | `false` |
 | `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`, `darkflat_use_master` | boolean | `false` |
 | `calibration.dark_auto_select` | boolean | `true` |
+| `calibration.dark_scale` | boolean | `false` |
 | `calibration.dark_match_use_temp` | boolean | `false` |
 | `calibration.dark_match_exposure_tolerance_percent` | number | `8.0` |
 | `calibration.dark_match_temp_tolerance_c` | number | `3.0` |
@@ -2898,6 +2899,7 @@ Dieser Anhang beschreibt pro Schlüssel explizit das **Laufzeitverhalten** (Wirk
 - `calibration.use_bias`, `use_dark`, `use_flat`: schaltet jeweilige Master-Kalibrierstufe ein.
 - `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: Reihenfolge der Quellen (Master zuerst, sonst Verzeichnis zuerst; die jeweils andere ist Ersatz).
 - `calibration.dark_auto_select`: automatische Dark-Auswahl nach Gain, Belichtungszeit (optional Temperatur); ohne Treffer alle Darks.
+- `calibration.dark_scale`: skaliert das Master-Dark auf die Stärke, die seine Hotpixel in den Lights haben (für ein Dark von einem anderen Tag oder anderer Temperatur); nur Rekonstruktion.
 - `calibration.dark_match_exposure_tolerance_percent`: erlaubte Belichtungsabweichung beim Dark-Matching.
 - `calibration.dark_match_use_temp`: aktiviert temperaturbasiertes Dark-Matching.
 - `calibration.dark_match_temp_tolerance_c`: erlaubte Temperaturabweichung bei aktivem Temp-Matching.

@@ -2402,6 +2402,7 @@ The process shares code and algorithms with Tile-Compile but does not appear in 
 | `calibration.use_flat` | boolean | `false` |
 | `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`, `darkflat_use_master` | boolean | `false` |
 | `calibration.dark_auto_select` | boolean | `true` |
+| `calibration.dark_scale` | boolean | `false` |
 | `calibration.dark_match_use_temp` | boolean | `false` |
 | `calibration.dark_match_exposure_tolerance_percent` | number | `8.0` |
 | `calibration.dark_match_temp_tolerance_c` | number | `3.0` |
@@ -2505,6 +2506,7 @@ This appendix provides a compact but explicit **runtime behavior** description f
 - `calibration.use_bias`, `use_dark`, `use_flat`: activate master-frame correction stages.
 - `calibration.bias_use_master`, `dark_use_master`, `flat_use_master`: order of the sources (master first, otherwise directory first; the other one is the fallback).
 - `calibration.dark_auto_select`: automatic dark selection by gain, exposure (and optional temperature); without a match all darks.
+- `calibration.dark_scale`: scales the master dark to the strength its hot pixels have in the lights (for a dark from another day or temperature); reconstruction only.
 - `calibration.dark_match_exposure_tolerance_percent`: allowed exposure mismatch for dark matching.
 - `calibration.dark_match_use_temp`: toggles temperature-aware dark matching.
 - `calibration.dark_match_temp_tolerance_c`: allowed temperature mismatch when temp matching is active.
