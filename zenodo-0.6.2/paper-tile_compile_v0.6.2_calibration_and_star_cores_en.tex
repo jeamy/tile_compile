@@ -1,0 +1,696 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{siunitx}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\captionsetup{hypcap=false}
+
+% Values of the v0.6.2 run with the per-frame cosmetic correction on, as written by
+% scripts/build_summary.py to results/values_fixed_run.tex
+\newcommand{\fixhm}{2.81}
+\newcommand{\fixann}{4.83}
+\newcommand{\fixmin}{36.4}
+
+\title{\textbf{tile\_compile v0.6.2: Reducing Walking Noise and Preserving Stellar Cores in CFA Drizzle Stacking}\\
+\large Calibration Methods and Experimental Evaluation on 645 M31 Exposures}
+\author{Jeamy Lee$^{1}$ \\ \small $^{1}$Independent Researcher / tile\_compile project}
+\date{December 22, 2026}
+
+\begin{document}
+\raggedbottom
+\twocolumn[
+\maketitle
+
+\begin{center}
+\begin{minipage}{0.88\textwidth}
+\small
+\textbf{Abstract}\par
+\vspace{0.35em}
+tile\_compile is an open-source pipeline that reconstructs deep-sky images from hundreds of short
+exposures taken with smart telescopes and other one-shot-colour (OSC) or monochrome cameras. Its
+single reconstruction method is a CFA-aware forward drizzle with dense per-frame quality maps and a
+multiband fusion. Astrometry, background extraction, photometric colour calibration and a stretch
+follow. This paper documents the release line v0.6.0 to v0.6.2, with the emphasis on v0.6.2. That
+release changes the calibration of the raw frames in two places and fixes a defect that widened
+stars.
+
+(1) \texttt{calibration.dark\_scale} measures, at the dark's own hot pixels, how strongly a master
+dark acquired under other conditions matches the lights, and scales the dark before subtraction.
+The test data were 645 exposures of \SI{10}{s} of M31 with a DWARF~II. There the factor was 0.277.
+The large-scale colour mottle of the sky in the linear stack was 21--22\,\% lower in the run with
+dark scaling than in the run without it. The sensor-pattern correction acted in only one of the two
+runs, so the share of dark scaling alone is not quantified. Luminance structure changed by less than
+5\,\% across the measured scales.
+
+(2) The sensor-pattern correction against walking noise (v0.6.0) now also covers scales above its
+smoothing length. A sky model replaces its blanket object mask. The share of pixels whose
+stored correction is exactly zero fell from 8--9\,\% to about 1\,\%. A jump check stops a false motion peak.
+
+(3) The per-frame cosmetic correction compared each pixel only with same-colour neighbours
+\SI{2}{px} away, so it replaced the cores of sharp, undersampled stars as hot pixels. Since v0.6.0
+it acts in the main run. With it on, stars were about 55\,\% wider: the median half-maximum width
+was 4.31 against 2.78\,px on the same 1\,180 stars. v0.6.2 keeps a pixel when the direct neighbours
+of the other colours also carry light. With the correction on, the v0.6.2 code gives a median of
+\fixhm\,px, 1.03\,\% above the median of a run without the correction. Star by star the median change
+is $+$1.64\,\%, and 154 of the 1\,180 stars stay more than 10\,\% wider. Isolated hot pixels are still
+replaced.
+
+The single-frame figures come from the C++ functions themselves. All comparisons are full runs on
+the same data, measured on the same stars and normalised to star flux. The measurement scripts and
+their outputs are part of this bundle. The results come from one data set and one instrument.
+\end{minipage}
+\end{center}
+
+\vspace{0.35cm}
+\noindent \textbf{Keywords:} astrophotography, image stacking, CFA forward drizzle, dark
+calibration, fixed-pattern noise, walking noise, hot-pixel correction, star profile, smart telescope
+\vspace{0.6cm}
+]
+
+\section{Introduction}
+
+Smart telescopes and small OSC cameras record a deep-sky target as hundreds or thousands of
+exposures, each a few seconds long. Each frame is noisy and undersampled, and it carries the fixed
+pattern of its sensor. During the night the mount or the field rotation moves the sky across the
+sensor. The image of the object is built by calibrating, registering, weighting and combining these
+frames. Each of these steps can add structure that is not on the sky.
+
+tile\_compile~\cite{repo} does all of this, from a folder of FITS frames to a calibrated,
+plate-solved and stretched colour image. It runs through a browser interface (GUI3) or a
+command-line runner. Earlier versions of the method are documented on Zenodo: the tile-based quality
+reconstruction v3.3.9~\cite{v339}, and Adaptive Quality Map Hyperstacking (AQMH)~\cite{aqmh}, the
+precursor of the quality maps used today.
+
+This paper documents releases v0.6.0, v0.6.1 and v0.6.2 (all December 2026). The sections cover:
+\begin{itemize}
+\item what the program does (Section~\ref{sec:function});
+\item the order in which a run processes the data (Section~\ref{sec:flow});
+\item what the three releases add (Section~\ref{sec:line});
+\item the calibration changes of v0.6.2 in detail (Section~\ref{sec:new});
+\item how these changes were developed and checked (Section~\ref{sec:method});
+\item what they do on one data set (Section~\ref{sec:results}).
+\end{itemize}
+The website~\cite{site} shows every phase of the pipeline on a real M42 run. The
+documentation~\cite{docs} describes every parameter.
+
+\section{Function}
+\label{sec:function}
+
+tile\_compile takes light frames, a YAML configuration and, optionally, calibration frames (bias,
+dark, flat or their masters). It produces:
+\begin{itemize}
+\item a linear stack;
+\item a colour-calibrated linear image;
+\item a stretched image;
+\item an annotated preview with catalogue stars;
+\item artifacts that record every decision of the run (JSON and FITS for each phase).
+\end{itemize}
+
+Its parts are:
+
+\begin{itemize}
+\item \textbf{Calibration} of every raw frame: bias, dark (optionally scaled to the lights), flat,
+  the sensor-pattern correction against walking noise, a static defect map and an optional
+  per-frame cosmetic correction.
+\item \textbf{Registration}: star triangle matching with affine and local refinement, a
+  plausibility gate and an astrometric fallback. A field-rotation model checks every warp.
+\item \textbf{Quality}: global frame metrics (FWHM, roundness, background, noise, gradient) and
+  dense per-frame quality maps.
+\item \textbf{Reconstruction}: CFA forward drizzle with the quality maps as weights and a robust
+  sigma clip, then a multiband fusion. It runs on CPU or CUDA and can resume at band boundaries.
+\item \textbf{Downstream}: astrometric solution against Gaia, background gradient extraction
+  (BGE), photometric colour calibration (PCC), the HyperMetric Stretch (HMS), and optional
+  luminance and chroma denoise.
+\item \textbf{Operation}: a browser interface (GUI3) for scanning, parameters, run monitor,
+  results and a live image editor. A run can resume from several phases, with guards against
+  changed settings. A built-in AI chat and an MCP server are optional.
+\end{itemize}
+
+The program is written in C++20 (runner and backend) with a browser front end. It runs on Linux,
+macOS and Windows and is released under the GNU General Public License v3~\cite{repo}.
+
+\section{Processing flow}
+\label{sec:flow}
+
+A run passes through the phases of Figure~\ref{fig:phases}, in this order:
+
+\begin{enumerate}
+\item \texttt{SCAN\_INPUT}: read the frames, check their geometry and Bayer pattern, apply the
+  calibration and write calibrated CFA frames.
+\item \texttt{CHANNEL\_SPLIT}, \texttt{NORMALIZATION}: static defect map and per-frame cosmetic
+  correction, then photometric normalisation of each frame.
+\item \texttt{REGISTRATION}: global and sequential alignment, with residual checks for each frame.
+\item \texttt{NORMALIZED\_CACHE}, \texttt{SAMPLING\_GEOMETRY}, \texttt{COMMON\_OVERLAP}: a cache of
+  normalised frames, the drizzle geometry, and the area that every frame covers.
+\item \texttt{SOURCE\_QUALITY\_MAPS}, \texttt{GLOBAL\_QUALITY}: dense quality maps and global
+  frame weights.
+\item \texttt{FORWARD\_DRIZZLE}, \texttt{MULTIBAND}, \texttt{STACKING}: the reconstruction.
+\item \texttt{ASTROMETRY}, \texttt{BGE}, \texttt{PCC}, \texttt{HYPERMETRIC\_STRETCH}: plate
+  solution, background, colour, stretch and the annotated preview.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_phases_pipeline.png}
+\caption{Phases of the M31 run with the v0.6.2 code and the per-frame cosmetic correction on, with
+their wall time on one workstation (8 CPU cores, CUDA). Source: \texttt{logs/run\_events.jsonl}
+of the run, \texttt{results/pipeline\_phases.json}.}
+\label{fig:phases}
+\end{figure*}
+
+The calibration changes of v0.6.2 act in \texttt{SCAN\_INPUT} (dark scaling, sensor pattern) and in
+\texttt{NORMALIZATION} (cosmetic correction). Every later phase reads their result, so changing
+these settings needs a new run. A resume refuses such a change with a named error.
+
+\section{The release line v0.6.0 to v0.6.2}
+\label{sec:line}
+
+\textbf{v0.6.0} (2026-12-20) makes these changes:
+\begin{itemize}
+\item It introduces \texttt{calibration.sensor\_pattern} (off by default). The step measures the
+  fixed sensor pattern from the session's own lights and subtracts it before registration. Its
+  \texttt{min\_gain} of 5 skips sessions where it would not pay off.
+\item The per-frame cosmetic correction now also acts in the main run. This is the step whose
+  side effect v0.6.2 repairs (Section~\ref{sec:cosm}).
+\item An OSC run no longer aborts when the stretch is on but colour calibration or astrometry is
+  off or fails. \texttt{hypermetric\_stretch.\allowbreak require\_successful\_pcc} decides between skipping
+  the stretch and stretching the uncalibrated colours.
+\item A linearity warning appears when too few frames are linear.
+\item The configuration is checked against the code: validation is stricter, four keys without
+  effect are removed with a migration warning, and the CLI's schema is embedded at build time.
+\item The GUI has a label, tooltip and explanation for every parameter in German and English, a run
+  monitor that follows the backend, and live editor presets.
+\item A run started from the CLI can resume from HMS, PCC and BGE.
+\end{itemize}
+
+\textbf{v0.6.1} (2026-12-20) moves the optional AI layer into the C++ backend:
+\begin{itemize}
+\item Permissions are off, read or write; read is the default.
+\item It works with Anthropic or OpenAI-compatible offerings, including local model servers, with
+  a monthly budget.
+\item An MCP server at \texttt{127.0.0.1:8080/mcp} and the stdio bridge \texttt{tile\_compile\_mcp}
+  offer the same tools as the chat. A write takes a preview and a redemption.
+\item The chat is a column beside the page, with a pointing tool that makes a parameter, phase, log
+  line, artifact or editor step the subject of a question.
+\item The Live Image Editor was reworked into one list of commands.
+\item A downstream resume is compared with the configuration of the files it reuses, so a resume
+  after a resume works.
+\item The Node.js sidecar is removed; neither building nor running the application needs Node.js.
+\end{itemize}
+The AI layer and the MCP server answer only on loopback.
+
+\textbf{v0.6.2} (2026-12-22) makes three calibration changes (Section~\ref{sec:new}). It also
+repairs the Windows build: the OpenCV~5 of MSYS2 has no comma initializer for \texttt{cv::Mat\_},
+so one matrix is now set element by element.
+
+\section{What v0.6.2 changes}
+\label{sec:new}
+
+\subsection{Dark scaling to the lights}
+
+A master dark from another day, temperature or session length holds hot pixels and thermal
+structure at a different strength than the lights. If it is subtracted unchanged, the excess or the
+deficit stays fixed on the sensor. The slow drift of the field over the night then smears it into
+large colour mottle and a colour cast.
+
+\texttt{calibration.dark\_scale} (default off) measures the strength at the dark's own hot pixels,
+separately for each CFA parity plane:
+\begin{enumerate}
+\item The excess of a pixel is its value minus a smoothed level (median of 5, blur of 31), minus
+  its row and column medians.
+\item The lights' excess is the mean of up to 40 lights, taken in two halves. The smaller half is
+  kept, so that a star crossing a hot pixel in one half does not enter.
+\item The factor is the median of light excess over dark excess, taken at the dark pixels of 10 to
+  50 robust sigma.
+\item The dark becomes its median level plus the factor times its deviation from that level.
+\end{enumerate}
+With fewer than 8 lights, fewer than 200 such pixels, or a factor outside $[0.05, 4]$, the dark
+stays unchanged and the run warns. The artifact records status, factor and counts.
+
+\subsection{Sensor pattern above the smoothing scale}
+
+The sensor-pattern correction (v0.6.0) estimates, for each segment of the night, the pattern that
+stays fixed on the sensor while the sky moves, and subtracts it. Before v0.6.2 it removed only
+structure below its smoothing scale \texttt{smooth\_px}.
+
+v0.6.2 adds a coarse stage (\texttt{sensor\_pattern.coarse}, default on). The scales above
+\texttt{smooth\_px} are measured once for the session from the motion of the sky itself. Sky and
+pattern are separated in coarse cells, with each frame placed by its measured offset. Cells under
+a star mask enter neither.
+
+A sky model now replaces the blanket object mask, so a much smaller part of the frame has a
+correction value of zero (Section~\ref{sec:res-sp}).
+
+The motion estimate also gained a jump check. A false peak of the phase correlation between two
+bright objects had once moved the estimate far off. Now a jump of more than \SI{32}{px} is checked
+against the previous frame.
+
+\subsection{Per-frame cosmetic correction keeps star cores}
+\label{sec:cosm}
+
+\texttt{stacking.per\_frame\_cosmetic\_correction} (default off) replaces single hot or cold pixels in
+every frame. For OSC data it works per Bayer position.
+
+\textbf{Hot branch.} A pixel is a candidate in either of two cases:
+\begin{itemize}
+\item it lies \texttt{per\_frame\_cosmetic\_correction\_sigma} robust sigmas (default 5) above the
+  median of its plane;
+\item it lies clearly above the median of its 8 same-colour neighbours.
+\end{itemize}
+It is replaced by that median if at most one of these neighbours supports it. A pixel far above
+the local level counts in any case.
+
+\textbf{Cold branch.} A matching test treats pixels below the local level.
+
+\textbf{The defect.} The same-colour neighbours lie \SI{2}{px} away. A sharp, undersampled star has
+little light left there, so its core met the hot conditions and was replaced. Before v0.6.0 the
+switch did not act in the main run. Since v0.6.0 it does, and every run with it on had wider stars.
+
+\textbf{The star test of v0.6.2.} A real hot pixel stands alone. A star also lights the pixel's
+direct neighbours, which in a Bayer mosaic are the other colours. The test runs only for hot
+candidates:
+\begin{enumerate}
+\item Each of the 8 direct neighbours is taken relative to the median of its own Bayer plane and to
+  the local level (the median of the $5\times5$ ring).
+\item A neighbour counts as lit if it lies above $\max(3\sigma, 0.2\,e)$. Here $\sigma$ is the
+  robust sigma of the neighbour's plane and $e$ is the excess of the candidate.
+\item If two or more neighbours are lit, the candidate is kept.
+\end{enumerate}
+The relative term $0.2\,e$ stops noise from protecting strong hot pixels. The absolute term
+$3\sigma$ protects faint stars. The cold branch is unchanged.
+
+\section{Method}
+\label{sec:method}
+
+Each change was developed in the same loop:
+\begin{enumerate}
+\item find a defect in a full run;
+\item state a cause;
+\item change one thing;
+\item compare full runs of the same 645 frames.
+\end{enumerate}
+
+\textbf{What the comparisons can show.} In a \emph{single-switch configuration} comparison the two
+\texttt{config.yaml} files differ only in the switch under test, or not at all when the code is
+under test. This controls the configuration, not the program: the runs were made during development
+with different builds, whose trees had different local changes. The summary JSON lists for each
+comparison the configuration lines that differ, and for each run the build with its dirty-tree
+digest and the status of the sensor-pattern correction. A difference between two such runs is
+therefore a result of the two pipeline runs. Only the test of the cosmetic correction on a single
+frame, which runs the old and the new C++ function on the same input, isolates one piece of code.
+
+A \emph{historical reference} is the run of 2026-12-19 shown on the
+website. It came from another build, without dark scaling and with denoise on. It shows what users
+saw before the defect acted; it does not isolate any cause.
+
+The rules of the comparisons:
+
+\begin{itemize}
+\item \textbf{Same data, same stars.} Star widths are measured at the same positions in every run:
+  1\,180 stars above SNR 30, detected once. Colour mottle is measured on a common sky mask that
+  excludes the objects of every run.
+\item \textbf{Two star-width measures.} Both are taken in a $13\times13$\,px box around each star
+  in the linear colour-calibrated luminance:
+  \begin{itemize}
+  \item The \emph{half-maximum width} is $D_{50} = 2\sqrt{A_{50}/\pi}$. $A_{50}$ is the area above
+    half the peak after subtracting the median of the box border and upsampling 4$\times$
+    bilinearly.
+  \item The \emph{moment FWHM} is that of the annotation: $2.3548$ times the root of the second
+    moments of the residual clipped at zero.
+  \end{itemize}
+  Clipping at zero widens the moment width in noise, so the half-maximum width is less sensitive to
+  background noise. The annotation's own FWHM, over its own star sample, is reported separately.
+\item \textbf{Normalised to star flux.} Runs differ in overall scale (dark level, normalisation),
+  and a smaller scale looks like less noise. Each run is therefore divided by its median flux ratio
+  over about 1\,700 matched stars. A first attempt normalised to the galaxy's ring and suggested
+  that the scaled dark made things worse. The galaxy signal itself differed by about 10\,\% between
+  runs, and that conclusion was withdrawn.
+\item \textbf{Mottle at three scales.} The image is median-binned $8\times8$ and measured at three
+  scales: 24--200\,px; ``streaks'', which are the first scale smoothed along the drift; and
+  200--800\,px. This is done for L, R$-$G and B$-$G.
+\item \textbf{Locate before fixing.} For the wider stars the comparison went through the stages in
+  turn: the denoise (same width before and after), the PCC, the unweighted drizzle (already wide),
+  the registration (warps of both runs within 0.2\,px on a common reference), the global weights
+  (about 4\,\%), and only then the calibration of the frames. A run with the switch off confirmed
+  the cause.
+\item \textbf{The C++ code, not a model, for single frames.} A numpy model of the hot branch
+  (\texttt{scripts/measure\_cosmetic\_frame.py}) found the mechanism. The single-frame figures of
+  this paper come from a driver that runs the C++ function of v0.6.1 (taken from the parent of
+  commit e5012814, hot and cold branches and border handling) and that of v0.6.2 on the same frame
+  (\texttt{scripts/cosmetic\_driver}, \texttt{scripts/measure\_cosmetic\_frame\_cpp.py}). The model
+  replaces 285\,974 pixels where the C++ hot branch replaces 285\,271, and it gives the same share
+  of replaced star peaks in every SNR bin.
+\item \textbf{Ideas that did not hold are dropped.} Removing only the pixel noise of the master dark
+  (``dark\_clean'') gave no gain and was not kept.
+\item \textbf{Tests and guards.} Each change has unit tests (Catch2, 615 tests in total). A
+  cosmetic-correction test used to require a compact $3\times3$ peak to be flattened; it now
+  requires the peak to be kept. A new test is a small reproducible example: on a synthetic noisy
+  $64\times64$ CFA frame, three Gaussian stars of FWHM 2.5\,px keep their $3\times3$ cores, and two
+  hot pixels are removed
+  (\texttt{cosmetic\_correction\_cfa\_\allowbreak keeps\_sharp\_stars\_\allowbreak and\_fixes\_hot\_pixels} in
+  \texttt{tests/test\_utils.cpp}). Settings that change the calibrated frames are part of the
+  resume guard.
+\end{itemize}
+
+\section{Results on M31}
+\label{sec:results}
+
+\textbf{Data.} M31 with a DWARF~II smart telescope: 645 exposures of \SI{10}{s} at gain 80 in one
+night, with field rotation and drift. The master dark of 10 frames came from another day. The
+canvas is $3924\times2312$\,px. Every run is listed in \texttt{m31\_v062\_run\_summary.json}
+with run ID, sha256 of its configuration, and build.
+
+\subsection{Dark scaling}
+
+\textbf{The factor.} It was 0.277 from 20\,027 hot pixels, so the master dark's hot-pixel
+amplitudes were about 3.6 times those of the lights. The ratios of single pixels scatter with a
+robust sigma of 0.085, so the median itself is statistically sharp. The factor's systematic
+dependence is larger:
+\begin{itemize}
+\item per Bayer plane it is 0.271--0.281;
+\item from the first or the second half of the night alone it is 0.269 and 0.265;
+\item with other amplitude windows it ranges from 0.248 (5--50\,$\sigma$) to 0.304
+  (30--100\,$\sigma$).
+\end{itemize}
+The factor rises with the hot-pixel amplitude, so one factor per session is an approximation
+(\texttt{results/dark\_scale.txt}, from \texttt{scripts/measure\_dark\_scale.py}, which reproduces
+the runner's factor exactly).
+
+\textbf{The sky.} Table~\ref{tab:dark} compares the sky with the run that subtracts the dark
+unchanged. The only configuration difference is \texttt{dark\_scale}. Both runs have the
+sensor-pattern correction switched on; it acted in the unscaled run and skipped itself in the
+scaled one (see below). The builds differ as well: c64b8b54 and 1db62084, each with its own local changes.
+Figure~\ref{fig:dark} shows the stretched images.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Sky structure relative to the run with the unscaled master dark (= 1), normalised to star
+flux. mid: 24--200\,px; streaks: mid smoothed along the drift; big: 200--800\,px. Source:
+\texttt{results/colour\_mottle.txt}.}
+\label{tab:dark}
+\begin{tabular}{lccc}
+\toprule
+ & no dark & \texttt{dark\_scale} & \texttt{dark\_scale} \\
+ & linear & linear & stretched \\
+\midrule
+L mid      & 0.99 & 1.01 & 1.00 \\
+L streaks  & 1.02 & 1.03 & 1.02 \\
+L big      & 1.05 & 0.97 & 0.96 \\
+R$-$G mid  & 0.93 & 0.93 & 0.71 \\
+B$-$G mid  & 0.92 & 0.92 & 0.74 \\
+R$-$G big  & 0.80 & 0.78 & 0.44 \\
+B$-$G big  & 0.81 & 0.79 & 0.45 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_dark_scale.png}
+\caption{Stretched final images, $4\times4$ binned. For this figure each colour channel is
+stretched on its own: its sky median is set to 0.35 and one robust sigma of the binned sky to
+1/14 of the range, so that colour mottle becomes visible. This is not the pipeline's stretch. Top:
+master dark subtracted unchanged. Bottom: \texttt{calibration.dark\_scale}.}
+\label{fig:dark}
+\end{figure}
+
+\textbf{Main result.} In the linear stack of the run with the scaled dark the large-scale colour
+mottle was 21--22\,\% lower (R$-$G and B$-$G at 200--800\,px). That is close to the run without any
+dark (19--20\,\% lower), and the scaled dark keeps the dark's correction of hot pixels.
+
+\textbf{What this figure is.} It compares two pipeline runs. Between them changed the dark scaling,
+the build, and whether the sensor-pattern correction was applied. The contribution of dark scaling
+alone cannot be derived from it; that would need runs of one build with the sensor-pattern
+correction switched off in both.
+
+\textbf{After the stretch.} The same comparison after the nonlinear stretch gives about 55\,\%.
+That figure depends on the stretch and is secondary.
+
+\textbf{Luminance.} Luminance structure changed by less than 5\,\% across the measured scales:
+between $-$4.1\,\% (stretched, big) and $+$3.2\,\% (linear, streaks).
+
+\textbf{The sensor-pattern step.} It measures its own gain, and the gain depended on the dark:
+\begin{itemize}
+\item 23 with the unscaled dark;
+\item 3.0 without a dark;
+\item 4.1--4.2 with the scaled dark, below the threshold of 5, so the step switched itself off.
+\end{itemize}
+This suggests that most of what it had removed on M31 came from the dark itself.
+
+\subsection{Sensor pattern above the smoothing scale}
+\label{sec:res-sp}
+
+Two runs compare the code before the coarse stage (4504a60a) with the code after it (c64b8b54).
+Their configuration files are byte-identical, both with the unscaled dark
+(\texttt{results/sensor\_pattern.json}).
+
+\textbf{Pixels without a correction value.} The share of pixels whose value in the stored correction
+pattern is exactly zero fell from 8.1--8.9\,\% to 0.8--1.2\,\% of the frame in the three segments
+(Figure~\ref{fig:sp}). At these pixels nothing is subtracted. The figure counts zero values in the
+stored pattern; no object mask was evaluated for it.
+
+\textbf{Motion estimate.} In the first segment the spread of the measured frame offsets fell from
+443 to 28\,px. The other segments were unaffected (15 and 17--18\,px).
+
+\textbf{Sky structure.} The effect is small in the linear stack, where no measure changed by more
+than about 4\,\%. Luminance streaks fell by 4.1\,\% and the colour mottle at 24--200\,px by 1--1.3\,\%. After
+the stretch the colour mottle at 24--200\,px fell by 12\,\% (R$-$G 0.88, B$-$G 0.88), the luminance
+streaks by 5\,\%, while R$-$G at 200--800\,px rose by 6\,\%
+(\texttt{results/colour\_mottle\_sensor\_pattern.txt}). On this data set the gain of the coarse
+stage is the larger corrected area, not a large change of the overall sky noise.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sensor_pattern.png}
+\caption{Sensor pattern of the first segment, before and after the coarse stage, $4\times4$
+subsampled. Red: pixels whose stored correction value is exactly zero, so that nothing is
+subtracted there; the percentages count these pixels. Source: \texttt{artifacts/sensor\_pattern*.fits} of both
+runs, \texttt{scripts/measure\_sensor\_pattern.py}.}
+\label{fig:sp}
+\end{figure}
+
+\subsection{Star cores on one frame}
+
+The C++ functions ran on one calibrated frame (Figure~\ref{fig:cosmetic},
+\texttt{results/cosmetic\_frame\_cpp.json}). The frame has 346 extended stars above 15\,$\sigma$.
+
+\textbf{v0.6.1.} The function replaced the brightest pixel of 182 of the 346 stars (38--55\,\% per
+SNR bin). The flux loss within $7\times7$\,px had a median of 15.2\,\% and a 95th percentile of
+32.2\,\%.
+
+\textbf{v0.6.2.} The function replaces the brightest pixel of 5 stars, all below 100\,$\sigma$. The
+median measured flux loss was zero; its 95th percentile is 1.75\,\% and its maximum 25.6\,\%.
+
+\textbf{Isolated hot pixels.} Of the isolated pixels above 8\,$\sigma$ (3\,527 on this frame),
+99.6\,\% are still corrected, against 99.7\,\% before. Of those above 20\,$\sigma$, 99.9\,\% are
+corrected in both versions.
+
+\textbf{Background.} In all, v0.6.1 changes 490\,999 pixels of this frame (5.9\,\%): 285\,271 hot
+and 205\,728 cold. v0.6.2 keeps 5\,347 of the hot ones and changes nothing in the cold branch.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_cosmetic_frame.png}
+\caption{Per-frame cosmetic correction on one calibrated M31 frame (\texttt{cal\_00300}), by peak
+SNR of the extended stars. The C++ function of v0.6.1 is compared with that of v0.6.2. Flux loss is
+measured within $7\times7$\,px of the brightest CFA pixel, relative to the star's flux above the
+plane median. Source: \texttt{results/cosmetic\_frame\_cpp.json}.}
+\label{fig:cosmetic}
+\end{figure*}
+
+\subsection{Star width in the stack}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Median width of the same 1\,180 stars in the linear colour-calibrated image, both
+measures on that sample, and the annotation's own FWHM (its own star sample). Source:
+\texttt{results/star\_width.json}, \texttt{annotation.json} of each run.}
+\label{tab:stars}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Cosmetic correction & $D_{50}$ & moment & annot. \\
+ & [px] & [px] & [px] \\
+\midrule
+\multicolumn{4}{l}{\emph{historical reference}} \\
+2026-12-19 (not acting) & 2.75 & 4.60 & 4.67 \\
+\multicolumn{4}{l}{\emph{single-switch configuration}} \\
+on, v0.6.1 code & 4.31 & 5.35 & 5.35 \\
+off & 2.78 & 4.67 & 4.66 \\
+on, v0.6.2 code & \fixhm & 4.84 & \fixann \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_star_width.png}
+\caption{The same field (linear PCC luminance, one stretch for all) and the distribution of the
+half-maximum width of the same 1\,180 stars in four runs.}
+\label{fig:stars}
+\end{figure*}
+
+Table~\ref{tab:stars} and Figure~\ref{fig:stars} compare the stack. The configurations of
+the last three runs are identical except for the switch, and those of ``on, v0.6.1 code'' and ``on,
+v0.6.2 code'' are identical files. The three runs come from three builds. All three measured the
+same dark factor and skipped the sensor-pattern correction with the same gains. The one calibrated
+frame compared (\texttt{cal\_00300}) is bit-identical in the two runs with the correction on.
+
+\textbf{v0.6.1.} With the correction on, the half-maximum width was 55\,\% above the run without
+it (4.31 against 2.78\,px), and the moment width was 15\,\% above. The widening is uniform over the
+field and round (ellipticity 0.17 against 0.16). It is already present in the unweighted drizzle
+(4.40 against 2.82\,px), so it is neither a geometric error nor a weighting effect.
+
+\textbf{v0.6.2.} With the correction on, the median half-maximum width is \fixhm\,px, 1.03\,\%
+above the median of the run without the correction (2.86 against 2.82\,px in the unweighted drizzle).
+This is the ratio of two group medians. Star by star the median change is $+$1.64\,\%, with 5th and
+95th percentiles of $-$7.9 and $+$15.0\,\%: 154 of the 1\,180 stars (13\,\%) stay more than 10\,\% wider
+and 21 are more than 10\,\% narrower. With the v0.6.1 code 1\,165 stars were more than 10\,\% wider.
+The typical width is thus restored, that of every single star is not. The moment width is
+3.7\,\% above. The moment is sensitive to the faint wings and the background, where the correction
+still replaces noise (Section~\ref{sec:limits}). This difference was not examined further.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_m31_final.png}
+\caption{M31, $645\times\SI{10}{s}$, DWARF~II, tile\_compile v0.6.2 with the per-frame cosmetic
+correction on: HyperMetric Stretch after PCC, $2\times2$ binned for this page.}
+\label{fig:final}
+\end{figure*}
+
+\subsection{The final image}
+
+Figure~\ref{fig:final} shows the result of the v0.6.2 run with the cosmetic correction on. The run
+took \fixmin\,min from the frames to the stretched image (Figure~\ref{fig:phases}).
+
+\section{Benefit for users}
+
+\begin{itemize}
+\item Dark scaling can improve the applicability of master darks acquired under different
+  conditions. Switch on \texttt{dark\_scale} and read the factor in the run's calibration artifact.
+  A factor near unity indicates comparable hot-pixel amplitudes.
+\item The sensor-pattern correction now covers scales above its old smoothing length and the faint
+  sky around extended objects, without further settings. On the evaluated data set, walking noise
+  was reduced mainly through the larger corrected area.
+\item Users who had the per-frame cosmetic correction on since v0.6.0 get most of their star
+  sharpness back. On this data set the median half-maximum width falls from 4.31 to \fixhm\,px and the annotated
+  FWHM from 5.35 to \fixann\,px (4.66\,px without the correction). A run made with v0.6.0 or v0.6.1
+  and the switch on is worth repeating.
+\item The run artifacts state what each of these steps did (factor, gain, counts, the
+  stored pattern), so a user can see whether a step helped instead of trusting a default.
+\end{itemize}
+
+\section{Limitations}
+\label{sec:limits}
+
+\textbf{Scope.} All numbers come from one data set of one instrument, with one run for each
+configuration. They are not a statistic across targets, cameras or seeing. Several runs were made
+from source trees with local changes (\texttt{git\_dirty}). For these the summary records the
+runner's digest of the dirty tree and the sha256 of the binary. The tree of the v0.6.2 run is the
+one committed as e5012814, but the dirty trees themselves are not archived.
+
+\textbf{Dark scaling.} Its share in the lower colour mottle was not isolated: the build and the status
+of the sensor-pattern correction changed as well. One factor per session is assumed. On M31 the factor depends on the
+hot-pixel amplitude by about $\pm10$\,\%. A dark with a different spatial structure, such as amp
+glow at another temperature, is not modelled. The results here concern sky mottle and stars. That
+faint galaxy structure is preserved was not shown: the galaxy signal itself differed by about
+10\,\% between the runs, so a ring-based comparison was not conclusive.
+
+\textbf{Sensor pattern.} With the scaled dark the step switched itself off on M31 (gain below 5),
+so its coarse stage was evaluated only with the unscaled dark.
+
+\textbf{The star test.} It is a heuristic built on the light of direct neighbours. It may fail:
+\begin{itemize}
+\item for very red or very blue stars, whose light falls mostly in one Bayer colour;
+\item for narrowband data from OSC cameras, where some colour planes are nearly empty;
+\item for extremely undersampled stars, whose light falls almost entirely into one pixel;
+\item for saturated stars, whose clipped cores are not modelled;
+\item for clusters of hot pixels, which light each other's neighbours and can be kept;
+\item for a hot pixel next to a star, which is kept because the star lights its neighbours.
+\end{itemize}
+In the stack 13\,\% of the stars stay more than 10\,\% wider than without the correction. On the frame
+examined, 5 of 346 star peaks are still replaced and 0.1\,\% of the isolated pixels
+above 8\,$\sigma$ are no longer corrected.
+
+\textbf{Background noise.} The cosmetic correction changes 5.9\,\% of all pixels of a frame,
+mostly background pixels just beyond its local floor, upward and downward. This clips noise; the
+behaviour is older than v0.6.2 and was not changed. It may explain why the moment width of the
+v0.6.2 run stays 3.7\,\% above the run without the correction. Users who do not need the per-frame
+correction can leave it off, its default: the master dark and the static defect map already remove
+fixed hot pixels.
+
+\section{Conclusion}
+
+v0.6.2 makes three calibration steps measure what they correct:
+\begin{itemize}
+\item the dark against the lights;
+\item the sensor pattern across all scales, from the motion of the sky;
+\item hot pixels against the light of their neighbours.
+\end{itemize}
+On the evaluated M31 data set, the large-scale colour mottle of the linear stack was about a fifth
+lower in the run with the scaled dark; how much of this is due to the scaling alone remains open.
+The hot-pixel rule had increased the median star width by about 55\,\% since v0.6.0. The star test
+brought it back to within about 1\,\% of the median without the correction, while 13\,\% of the stars
+stay more than 10\,\% wider. The direct test of both C++ functions on one frame supports the star
+test independently of the run comparisons. The way these defects were found is part of the release as scripts
+and outputs: full runs on the same data, one configuration switch at a time, measurements on the
+same stars, normalised to star flux.
+
+
+\section*{Code and Data Availability}
+
+\textbf{Code.} Repository: \href{https://github.com/jeamy/tile_compile}{github.com/jeamy/tile\_compile}.
+The code examined in this paper is commit
+\href{https://github.com/jeamy/tile_compile/commit/e50128144812122b00a9541d1709f4ffafce9beb}{e5012814},
+which contains the fix of the cosmetic correction. Release v0.6.2 is built from a later commit, which
+adds a command for comparing runs and diagnostic artifacts. Builds are offered on the
+\href{https://github.com/jeamy/tile_compile/releases}{releases page}; the releases are archived on
+Zenodo~\cite{sw}.
+
+\textbf{Website and documentation.} \href{https://tile-compile.eibrain.org/}{tile-compile.eibrain.org}
+shows every phase on a real M42 run, in German and English.
+\href{https://jeamy.github.io/tile_compile/}{jeamy.github.io/tile\_compile} has the parameter
+reference and the changelog.
+
+\textbf{This paper.} The bundle is in
+\href{https://github.com/jeamy/tile_compile/tree/master/docs/zenodo-0.6.2}{docs/zenodo-0.6.2}. It
+holds the figures, \texttt{m31\_v062\_run\_summary.json}, the measurement scripts in
+\texttt{scripts/} (with the C++ driver of the cosmetic correction) and their outputs in
+\texttt{results/}.
+
+\textbf{Provenance.} Each run records its binary (sha256), build id, source commit, dirty flag and
+dirty-tree digest in \texttt{artifacts/run\_provenance.json}. The summary JSON lists them for every
+run, together with the sha256 of each configuration and the configuration lines that differ in each
+comparison. The v0.6.2 run was built from the working tree that was committed as e5012814; the run
+records it as 7f2a7ee5 with local changes.
+
+\textbf{Run data.} The raw frames and the full run directories (about 70\,GB each) are kept locally
+and are not part of the bundle.
+
+\begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
+\bibitem{repo} J.~Lee, \emph{tile\_compile}, source repository,
+  \url{https://github.com/jeamy/tile_compile}.
+\bibitem{site} \emph{tile\_compile website}, \url{https://tile-compile.eibrain.org/}.
+\bibitem{docs} \emph{tile\_compile documentation}, \url{https://jeamy.github.io/tile_compile/}.
+\bibitem{v339} J.~Lee, \emph{Tile-Based Quality Reconstruction for DSO}, Version 3.3.9, Zenodo,
+  \href{https://doi.org/10.5281/zenodo.19437794}{doi:10.5281/zenodo.19437794}.
+\bibitem{aqmh} J.~Lee, \emph{Adaptive Quality Mask Harvesting for Pixel-Wise Quality-Weighted Deep-Sky
+  Reconstruction}, Version 4.0.1 (AQMH v0.2.0), Zenodo,
+  \href{https://doi.org/10.5281/zenodo.21492395}{doi:10.5281/zenodo.21492395}.
+\bibitem{sw} J.~Lee, \emph{jeamy/tile\_compile}, software releases archived on Zenodo (all versions),
+  \href{https://doi.org/10.5281/zenodo.25382999}{doi:10.5281/zenodo.25382999}.
+\end{thebibliography}
+
+\end{document}

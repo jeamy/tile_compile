@@ -1358,6 +1358,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#image-quality-and-run-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Image quality and run comparison
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#table-of-contents" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5320,6 +5331,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#image-quality-and-run-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Image quality and run comparison
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#table-of-contents" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7775,6 +7797,37 @@
 - <code>bge.tile_weight_lambda_structure</code> is aligned with the current default <code>1.0</code>.
 - The classic/AQMH stacking parameters were removed; <code>stacking.common_overlap_required_fraction</code> lives on as <code>reconstruction.common_overlap_required_fraction</code> (§1, §14).</p>
 <p><strong>💡 For practical examples and use cases, see:</strong> <a href="../configuration_examples_practical_en/">Configuration Examples &amp; Best Practices</a></p>
+<h2 id="image-quality-and-run-comparison">Image quality and run comparison<a class="headerlink" href="#image-quality-and-run-comparison" title="Permanent link">&para;</a></h2>
+<p>Successful PCC writes <code>artifacts/image_quality.json</code> from the saved pre-denoise
+PCC planes when available and from the final linear PCC planes otherwise.
+It records the median half-maximum diameter, its quartiles and the
+moment-based width for the same valid stellar windows. The measurements use
+a 13×13 window, a local ring background and fourfold bilinear sampling of
+the half-maximum area. The existing annotation FWHM retains its definition.
+When per-frame cosmetic correction is enabled, <code>artifacts/cosmetic_correction.json</code>
+records examined, raised and lowered pixels and star-like hot candidates per
+normalization input frame. Pixel value sums describe the correction applied
+to the frame. Stellar flux is measured separately in apertures in the run
+comparison. <code>artifacts/dark_scale.json</code> reports the fitted scale, the spread
+of hot-pixel ratios and factors and counts by CFA parity and chronological
+half. The additional factors are diagnostic and the runner still applies
+one session-wide scale.</p>
+<p>Compare two finished runs with the same target and pixel scale:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tile_compile_runner<span class="w"> </span>compare<span class="w"> </span>--reference<span class="w"> </span>/path/to/reference<span class="w"> </span>--candidate<span class="w"> </span>/path/to/candidate
+</span></code></pre></div>
+<p>The command reads both runs and prints JSON to standard output. It prefers
+the same pre-denoise PCC stage in both runs and uses the final linear PCC
+stage in both if either pre-denoise image is unavailable. Widths and flux
+are measured on native pixels. The report counts unmatched sources and
+includes the tails of the paired differences and coordinates of the largest
+aperture losses. Flux and peak comparisons use a median matched-star flux
+ratio, so they describe departures from the common photometric scale.
+Sky statistics use a common mask and 8×8 median bins with 24–200 px and
+200–800 px bandpasses. Where needed, the candidate sky is interpolated onto
+the reference grid using WCS. For diffuse structure, pass
+<code>--region x,y,width,height</code> in reference pixels. The report gives the
+sky-subtracted RGB distribution in that region, including foreground stars
+inside it. Choose a region that represents the structure being checked.</p>
 <h2 id="table-of-contents">Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="#1-pipeline">Pipeline</a></li>
@@ -12580,6 +12633,7 @@ of this block act, both in NORMALIZATION before normalization.</p>
 </tbody>
 </table>
 <p><strong>Purpose:</strong> Sigma-based hot-pixel correction <strong>per frame before the warp</strong>: in every frame, single pixels more than <code>per_frame_cosmetic_correction_sigma</code> robust sigma above the median (OSC per Bayer position) are replaced from their surroundings.</p>
+<p><strong>Star protection (OSC):</strong> The same-colour neighbours lie 2 px away; a sharp, undersampled star has little light left there, so its core would look like a hot pixel. A real hot pixel stands alone, a star also lights its direct neighbours of the other colours. If two or more of these 8 neighbours (each relative to the median of its Bayer plane and to the local level of the 5×5 ring) lie above max(3 σ, 20 % of the candidate's excess), the pixel is kept. Before v0.6.2 this protection was missing: on M31 (DWARF, 645 × 10 s) the brightest pixel of about half the stars in a single frame was replaced, about 15 % of the star flux was lost, and the stars in the stack were more than half again as wide (half-maximum width 2.8 → 4.4 px, annotation 4.67 → 5.35 px). Isolated hot pixels are still replaced.</p>
 <p><strong>Main run:</strong> In NORMALIZATION, after the static defect map and before normalization (CFA-aware for OSC); the result goes into the normalized-frame cache and so into everything read from it. The value is part of the sampling plan's defect identity; a resume with a changed value (or a changed sigma while it is on) is refused with <code>PER_FRAME_COSMETIC_REQUIRES_NORMALIZATION</code>, a new run from NORMALIZATION is needed.</p>
 <p><strong>Preprocessing:</strong> The separate preprocessing pipeline (<code>tile_compile_runner preprocess</code>, section 23) applies it in its own prewarp. For fixed hot and cold pixels also use <code>stacking.static_defect_map</code>.</p>
 <hr />

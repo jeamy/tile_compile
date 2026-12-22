@@ -1,0 +1,13 @@
+factor 0.2772 from 20027 pixels (runner: 0.2772 from 20027); ratio spread (MAD sigma) 0.085, p16-p84 0.189-0.365
+  plane 00: 0.2711 (4960 px)
+  plane 01: 0.2813 (5235 px)
+  plane 10: 0.2756 (4851 px)
+  plane 11: 0.2801 (4981 px)
+  window 5-50 sigma: 0.2481 (42803 px)
+  window 10-30 sigma: 0.2621 (13725 px)
+  window 20-50 sigma: 0.2916 (10111 px)
+  window 10-100 sigma: 0.2840 (22716 px)
+  window 30-100 sigma: 0.3039 (8991 px)
+  first_half_of_night: 0.2689 (20027 px, frames [0, 321])
+  second_half_of_night: 0.2647 (20027 px, frames [322, 644])
+{"frames": 645, "light_samples": 40, "plane_sigma": [6.575282135009766, 6.888470526123046, 6.5999634796142574, 6.647742581176757], "factor": 0.2771618366241455, "pixels": 20027, "ratio_mad_sigma": 0.0845312811434269, "ratio_p16_p84": [0.1889849603176117, 0.3650526702404022], "factor_per_plane": {"00": {"factor": 0.2711312770843506, "pixels": 4960}, "01": {"factor": 0.2813168466091156, "pixels": 5235}, "10": {"factor": 0.27560994029045105, "pixels": 4851}, "11": {"factor": 0.2801107168197632, "pixels": 4981}}, "sigma_windows": {"5-50": {"factor": 0.24814842641353607, "pixels": 42803}, "10-30": {"factor": 0.2621222734451294, "pixels": 13725}, "20-50": {"factor": 0.2915675938129425, "pixels": 10111}, "10-100": {"factor": 0.2840317189693451, "pixels": 22716}, "30-100": {"factor": 0.3039384186267853, "pixels": 8991}}, "first_half_of_night": {"factor": 0.2689201533794403, "pixels": 20027, "frames": [0, 321]}, "second_half_of_night": {"factor": 0.2647433876991272, "pixels": 20027, "frames": [322, 644]}}
