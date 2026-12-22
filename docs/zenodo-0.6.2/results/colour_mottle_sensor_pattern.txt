@@ -1,0 +1,6 @@
+stacked_rgb.fits
+  before     starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000
+  after      starflux 1.007 | L mid 0.992 vert 0.959 big 0.965 | R-G mid 0.987 vert 0.995 big 1.006 | B-G mid 0.990 vert 0.971 big 0.989
+stacked_rgb_hms.fits
+  before     starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000
+  after      starflux 1.020 | L mid 0.985 vert 0.948 big 0.967 | R-G mid 0.881 vert 0.942 big 1.057 | B-G mid 0.877 vert 0.907 big 0.999

@@ -1,0 +1,1041 @@
+{
+ "data": {
+  "target": "M31",
+  "instrument": "DWARF II",
+  "frames": 645,
+  "exposure_s": 10,
+  "gain": 80,
+  "master_dark_frames": 10
+ },
+ "runs": {
+  "web": {
+   "run_id": "20261219_172734_32687d69",
+   "config_sha256": "ae068c50617c1687dd8612113a581407ce43823ffcf49931a7f2c0d61ff2178f",
+   "config": {
+    "dark_scale": false,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": true,
+    "chroma_denoise": true
+   },
+   "annotation": {
+    "fwhm_px": 4.6691591543571285,
+    "gaia_stars": 3896
+   },
+   "build": {
+    "version": "1.0.0",
+    "git_sha": "3248cb1f11337359ce74138ba4a26dc92e44cf48",
+    "git_describe": "v0.5.4",
+    "git_dirty": true,
+    "dirty_tree_digest": "734dfaf0fa228e5aa1d25a1c25d7769a6ed0968277fac04dff7899a81b39c045",
+    "source_tree_digest": "ce3b28e5b1b1e2245fc88862bd086a8666a7cc14101447d3bc5f909e99c86946",
+    "build_id": "6162f4df4d73ab4eb59c70cd7a2fcb05d3d4505791210318165a64f28f34d6bc",
+    "binary_sha256": "4046364cd46aa0f65570792f9cb6def88783c98d660ca6ca6f0a0541ada91fdd"
+   },
+   "dark_scale_artifact": null
+  },
+  "bug": {
+   "run_id": "m31x_darkscale_20261222_140222",
+   "config_sha256": "5e2d2c08eb09fcad82876b4fe181b60f0258b0f03c58040464f5c23553830154",
+   "config": {
+    "dark_scale": true,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 5.350852367153677,
+    "gaia_stars": 3898
+   },
+   "build": {
+    "version": "0.6.1",
+    "git_sha": "1db62084eb13bd10ca26a100d652a129b05be143",
+    "git_describe": "v0.6.1-6-g1db62084",
+    "git_dirty": true,
+    "dirty_tree_digest": "ac96eb90700e9bc7e6648f8065e180386b82ef229ef51218a7205cda2d1c8506",
+    "source_tree_digest": "2cf372ce0cccf281249e09f6eed831fdd252730b87335160c31b20194b0fe031",
+    "build_id": "903c9e500293b2ae1acf869afc680f4b6235fac50439bf44bc2a4c12dc6b7174",
+    "binary_sha256": "52ec5ee4a31861045c9649b4f48070c036b6b270140063f4ce2363b0df18f743"
+   },
+   "dark_scale_artifact": {
+    "light_samples": 40,
+    "measured": 0.2771618366241455,
+    "noise_sigma": 6.6778644323349,
+    "scale": 0.2771618366241455,
+    "scale_pixels": 20027,
+    "status": "applied"
+   }
+  },
+  "off": {
+   "run_id": "m31x_nocosm_20261222_171012",
+   "config_sha256": "4c04e018a0b142b18310d05e25a39252e25c5bdc0541eafbd5e9b36f72328dd7",
+   "config": {
+    "dark_scale": true,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": false,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 4.657316229154045,
+    "gaia_stars": 3897
+   },
+   "build": {
+    "version": "0.6.2",
+    "git_sha": "7f2a7ee59883178697c3e6b3f97ed07bfdd8ae86",
+    "git_describe": "v0.6.1-11-g7f2a7ee5",
+    "git_dirty": true,
+    "dirty_tree_digest": "a90453623e838040080dce930cc78eb18dd9d1ea4c3f97a47535599680afaf55",
+    "source_tree_digest": "e1ceecec0bcf61db77e037338a323a8ba04abaffa10909741f687523b719fb30",
+    "build_id": "ce532a2fdd1d7de2e61f0ff9a471fcc8f921e51293f60e19ec67fcce3ac8c8b8",
+    "binary_sha256": "920ed8f89e40981cc958d7ca1cd03677c300bdf73bcb0d7f03d1ec8dec37e20a"
+   },
+   "dark_scale_artifact": {
+    "light_samples": 40,
+    "measured": 0.2771618366241455,
+    "noise_sigma": 6.6778644323349,
+    "scale": 0.2771618366241455,
+    "scale_pixels": 20027,
+    "status": "applied"
+   }
+  },
+  "fixed": {
+   "run_id": "m31x_cosmfix_20261222_181403",
+   "config_sha256": "5e2d2c08eb09fcad82876b4fe181b60f0258b0f03c58040464f5c23553830154",
+   "config": {
+    "dark_scale": true,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 4.834405906893892,
+    "gaia_stars": 3896
+   },
+   "build": {
+    "version": "0.6.2",
+    "git_sha": "7f2a7ee59883178697c3e6b3f97ed07bfdd8ae86",
+    "git_describe": "v0.6.1-11-g7f2a7ee5",
+    "git_dirty": true,
+    "dirty_tree_digest": "8417837586370f173c74715acf9e278ef137d7940f64bf28d27b7e390d43db76",
+    "source_tree_digest": "a9dc886b03ddae402a53cf28f4952a6a9244a437191029bf299539d9d661cb07",
+    "build_id": "161879202cd369eb2a1c6f1cb26495bd08b6fb9db448e8ca7e07223d1d34d43b",
+    "binary_sha256": "addf874a9201970d2a3391706455e79d3054ea71a05895bfa132ca6c3dbb2726"
+   },
+   "dark_scale_artifact": {
+    "light_samples": 40,
+    "measured": 0.2771618366241455,
+    "noise_sigma": 6.6778644323349,
+    "scale": 0.2771618366241455,
+    "scale_pixels": 20027,
+    "status": "applied"
+   }
+  },
+  "rawdark": {
+   "run_id": "m31x_coarse2_20261221_211404",
+   "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+   "config": {
+    "dark_scale": false,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 5.225586960425653,
+    "gaia_stars": 3898
+   },
+   "build": {
+    "version": "0.6.1",
+    "git_sha": "c64b8b5481e5c987c32c2dc46b36aaeeb6d55259",
+    "git_describe": "v0.6.1-5-gc64b8b54",
+    "git_dirty": true,
+    "dirty_tree_digest": "8d2ad8ddb7703cb86ce9ad1c07bbd584c4b6affe18290d96a8f805eb6baae5a7",
+    "source_tree_digest": "0611458448d9bea7a56868fb5fb78d2badf256054244b0ab308f841dc1c25945",
+    "build_id": "32e56e033ebac85d1c9a150ef90948a87891b9cfd1249433368f16ab5fbafb90",
+    "binary_sha256": "4286c4429ad2df50bfdf8edc75721ccbe0dc3f8955ef143107bf5026e5dfe76e"
+   },
+   "dark_scale_artifact": null
+  },
+  "nodark": {
+   "run_id": "m31x_nodark_20261222_105718",
+   "config_sha256": "003fbc7449c56d385c5e90fab6983091484c96a6339ab31778ddf897145a2ba9",
+   "config": {
+    "dark_scale": false,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 5.361465485240275,
+    "gaia_stars": 3897
+   },
+   "build": {
+    "version": "0.6.1",
+    "git_sha": "c64b8b5481e5c987c32c2dc46b36aaeeb6d55259",
+    "git_describe": "v0.6.1-5-gc64b8b54",
+    "git_dirty": true,
+    "dirty_tree_digest": "3b7dbb6a3627a86ff38ac43c99dffcb36359d0270fdf72ba2c30ec3fd36e5db8",
+    "source_tree_digest": "0b00d6bee7af340081d54c64a6f002b8a290166dd44f2df4f2664ad506200d98",
+    "build_id": "9ae1eafe3c23a71de6204ebce79cf4f2b6049808257d6448b79d71e0469845c8",
+    "binary_sha256": "50fc992d49fc05570c6584370859cfd97ab95de13a4240bd335f07beefdf841c"
+   },
+   "dark_scale_artifact": null
+  },
+  "sp_before": {
+   "run_id": "m31x_20261220_224629",
+   "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+   "config": {
+    "dark_scale": false,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 5.213968275822611,
+    "gaia_stars": 3898
+   },
+   "build": {
+    "version": "0.6.1",
+    "git_sha": "4504a60a4077a1e1f5a8c8e93598bbf73fc026ba",
+    "git_describe": "v0.6.0-20-g4504a60a",
+    "git_dirty": true,
+    "dirty_tree_digest": "6a85ab8464042347ab1349c8eec9aa863092cfb26f4d159d095066e3189ef0f7",
+    "source_tree_digest": "d45f2ff925a3303bb9c9517747878e476e8b3273cffe11772f43a6f638efed52",
+    "build_id": "755bcb9b69bc45df1a3635eb0b7da5a43d78318b3d981e7c1f3c26d477c97ce4",
+    "binary_sha256": "f93559b64a2731f8a4f11c4171abcdd31f826f5207d0043c21e35e8abb55e323"
+   },
+   "dark_scale_artifact": null
+  },
+  "sp_after": {
+   "run_id": "m31x_coarse2_20261221_211404",
+   "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+   "config": {
+    "dark_scale": false,
+    "sensor_pattern_coarse": null,
+    "per_frame_cosmetic_correction": true,
+    "luma_denoise": false,
+    "chroma_denoise": false
+   },
+   "annotation": {
+    "fwhm_px": 5.225586960425653,
+    "gaia_stars": 3898
+   },
+   "build": {
+    "version": "0.6.1",
+    "git_sha": "c64b8b5481e5c987c32c2dc46b36aaeeb6d55259",
+    "git_describe": "v0.6.1-5-gc64b8b54",
+    "git_dirty": true,
+    "dirty_tree_digest": "8d2ad8ddb7703cb86ce9ad1c07bbd584c4b6affe18290d96a8f805eb6baae5a7",
+    "source_tree_digest": "0611458448d9bea7a56868fb5fb78d2badf256054244b0ab308f841dc1c25945",
+    "build_id": "32e56e033ebac85d1c9a150ef90948a87891b9cfd1249433368f16ab5fbafb90",
+    "binary_sha256": "4286c4429ad2df50bfdf8edc75721ccbe0dc3f8955ef143107bf5026e5dfe76e"
+   },
+   "dark_scale_artifact": null
+  }
+ },
+ "star_width_same_stars": {
+  "stars": 1180,
+  "web": {
+   "forward_drizzle_raw": {
+    "moment_median_px": 4.570246122388658,
+    "halfmax_median_px": 2.806807738882166,
+    "halfmax_p25_px": 2.7057581899030048,
+    "halfmax_p75_px": 2.9043436408025913
+   },
+   "pcc": {
+    "moment_median_px": 4.595020852724751,
+    "halfmax_median_px": 2.749519921161698,
+    "halfmax_p25_px": 2.676186174229157,
+    "halfmax_p75_px": 2.862949452790358
+   }
+  },
+  "bug": {
+   "forward_drizzle_raw": {
+    "moment_median_px": 5.37490442815885,
+    "halfmax_median_px": 4.39742260712628,
+    "halfmax_p25_px": 4.126691036512523,
+    "halfmax_p75_px": 4.762308199874835
+   },
+   "pcc": {
+    "moment_median_px": 5.350757059705128,
+    "halfmax_median_px": 4.305990114968427,
+    "halfmax_p25_px": 4.03898275150059,
+    "halfmax_p75_px": 4.72877040089824
+   }
+  },
+  "off": {
+   "forward_drizzle_raw": {
+    "moment_median_px": 4.712969887038815,
+    "halfmax_median_px": 2.8209479177387813,
+    "halfmax_p25_px": 2.720423653362309,
+    "halfmax_p75_px": 2.9316150714175193
+   },
+   "pcc": {
+    "moment_median_px": 4.665199260563836,
+    "halfmax_median_px": 2.7783114908082074,
+    "halfmax_p25_px": 2.676186174229157,
+    "halfmax_p75_px": 2.876813695875796
+   }
+  },
+  "fixed": {
+   "forward_drizzle_raw": {
+    "moment_median_px": 4.884214395777286,
+    "halfmax_median_px": 2.862949452790358,
+    "halfmax_p25_px": 2.749519921161698,
+    "halfmax_p75_px": 3.0119481662601757
+   },
+   "pcc": {
+    "moment_median_px": 4.8394737228444775,
+    "halfmax_median_px": 2.806807738882166,
+    "halfmax_p25_px": 2.7057581899030048,
+    "halfmax_p75_px": 2.945156090686586
+   }
+  }
+ },
+ "cosmetic_single_frame": {
+  "plane_sigma": [
+   17.452606338500974,
+   14.23756145324707,
+   14.503830404663086,
+   17.541355114746093
+  ],
+  "pixels": 8294400,
+  "replaced_before": 285974,
+  "replaced_after": 280603,
+  "stars_extended": 350,
+  "bins": [
+   {
+    "snr_lo": 15,
+    "snr_hi": 30,
+    "n": 155,
+    "peak_replaced_before": 0.5161290322580645,
+    "flux_removed_before": 0.19003378431514412,
+    "peak_replaced_after": 0.025806451612903226,
+    "flux_removed_after": 0.0
+   },
+   {
+    "snr_lo": 30,
+    "snr_hi": 100,
+    "n": 139,
+    "peak_replaced_before": 0.5539568345323741,
+    "flux_removed_before": 0.1499374599243563,
+    "peak_replaced_after": 0.007194244604316547,
+    "flux_removed_after": 0.0
+   },
+   {
+    "snr_lo": 100,
+    "snr_hi": 300,
+    "n": 36,
+    "peak_replaced_before": 0.5277777777777778,
+    "flux_removed_before": 0.126806922862655,
+    "peak_replaced_after": 0.0,
+    "flux_removed_after": 0.0
+   },
+   {
+    "snr_lo": 300,
+    "snr_hi": null,
+    "n": 16,
+    "peak_replaced_before": 0.375,
+    "flux_removed_before": 0.016332923145010964,
+    "peak_replaced_after": 0.0,
+    "flux_removed_after": 0.0
+   }
+  ],
+  "isolated_above_8sigma": {
+   "n": 3527,
+   "corrected_before": 0.998298837538985,
+   "corrected_after": 0.9974482563084774
+  },
+  "isolated_above_20sigma": {
+   "n": 1434,
+   "corrected_before": 1.0,
+   "corrected_after": 1.0
+  }
+ },
+ "pipeline_phases_fixed_run": {
+  "phases": [
+   {
+    "name": "SCAN_INPUT",
+    "minutes": 3.03
+   },
+   {
+    "name": "CHANNEL_SPLIT",
+    "minutes": 0.0
+   },
+   {
+    "name": "NORMALIZATION",
+    "minutes": 5.8
+   },
+   {
+    "name": "REGISTRATION",
+    "minutes": 3.54
+   },
+   {
+    "name": "NORMALIZED_CACHE",
+    "minutes": 0.51
+   },
+   {
+    "name": "SAMPLING_GEOMETRY",
+    "minutes": 4.21
+   },
+   {
+    "name": "COMMON_OVERLAP",
+    "minutes": 0.0
+   },
+   {
+    "name": "SOURCE_QUALITY_MAPS",
+    "minutes": 7.79
+   },
+   {
+    "name": "GLOBAL_QUALITY",
+    "minutes": 0.0
+   },
+   {
+    "name": "FORWARD_DRIZZLE",
+    "minutes": 10.08
+   },
+   {
+    "name": "MULTIBAND",
+    "minutes": 1.03
+   },
+   {
+    "name": "STACKING",
+    "minutes": 0.02
+   },
+   {
+    "name": "ASTROMETRY",
+    "minutes": 0.1
+   },
+   {
+    "name": "BGE",
+    "minutes": 0.01
+   },
+   {
+    "name": "PCC",
+    "minutes": 0.25
+   },
+   {
+    "name": "HYPERMETRIC_STRETCH",
+    "minutes": 0.03
+   }
+  ],
+  "total_minutes": 36.42
+ },
+ "comparisons": {
+  "cosmetic_isolated_switch": {
+   "from": "off",
+   "to": "bug",
+   "config_diff": [
+    "-  per_frame_cosmetic_correction: false",
+    "+  per_frame_cosmetic_correction: true"
+   ]
+  },
+  "cosmetic_isolated_code": {
+   "from": "bug",
+   "to": "fixed",
+   "config_diff": [],
+   "note": "same config; v0.6.1 code (1db62084) against v0.6.2 code (7f2a7ee5 + the changes committed as e5012814)"
+  },
+  "cosmetic_historical_reference": {
+   "from": "web",
+   "to": "fixed",
+   "config_diff": [
+    "-# M31 (Andromeda Galaxy), DWARF II, OSC -- 645 x 10 s lights, gain 80. DEMO config.",
+    "-#",
+    "-# Ready-to-run copy of m31_dwarf2_full_frame.example.yaml with the machine-specific",
+    "-# paths of the development box filled in (dark master, astap and siril data).",
+    "-# It started as the config of the NVIDIA/CUDA validation run 20260927_171335_41a5eabd",
+    "-# (2026-09-27, backend cuda_v2). Since 2026-12-14 it uses the settings of the",
+    "-# run M31_F2_20261123_182507 (pixfrac 1, clip bounds 5/5, luma_denoise and",
+    "-# chroma_denoise on) with target_bg 0.12; see m31_dwarf2_full_frame.example.yaml",
+    "-# for the measurements.",
+    "-#",
+    "-# Run (reconstruct):",
+    "-#   tile_compile_runner reconstruct --config examples/m31_dwarf2_full_frame.demo.yaml \\",
+    "-#     --input-dir /media/tc_ssd/M31_ligths_all --runs-dir <ssd runs dir>",
+    "-#",
+    "-# On another machine use m31_dwarf2_full_frame.example.yaml and adapt its",
+    "-# /path/to/... placeholders instead; the paths below exist only on this host.",
+    "-#",
+    "+  flat_master: \"\"",
+    "+  flats_dir: \"\"",
+    "+  darks_dir: \"\"",
+    "+  bias_master: \"\"",
+    "+  bias_dir: \"\"",
+    "+  dark_scale: true",
+    "+  sensor_pattern:",
+    "+    enabled: true",
+    "+    segments: 3",
+    "+    min_frames_per_segment: 60",
+    "+    smooth_px: 30",
+    "+    object_sigma: 5",
+    "+    star_radius_px: 3",
+    "+    max_shift_density: 0.4",
+    "+    min_gain: 5",
+    "-  sensor_pattern:",
+    "-    enabled: true",
+    "+  photometric_scale: ensemble_star_flux",
+    "+  model_prediction_max_residual_px: 0.7",
+    "-  max_blind_chain_depth: 0",
+    "-  blind_chain_strong_anchor_cc: 0.05",
+    "+  noise_variance_weighting: capped",
+    "-luma_denoise:",
+    "-  enabled: true",
+    "-  luma_guard_strength: 0.85",
+    "-  blend_amount: 0.85",
+    "-  star_protection:",
+    "-    enabled: true",
+    "-    threshold_sigma: 6",
+    "-    dilate_px: 8",
+    "-    local_background_px: 0",
+    "-  structure_protection:",
+    "-    enabled: true",
+    "-    gradient_percentile: 90",
+    "-  wavelet:",
+    "-    enabled: true",
+    "-    levels: 3",
+    "-    threshold_scale: 1.5",
+    "-    soft_k: 1",
+    "-    local_noise: false",
+    "-  enabled: true",
+    "+  enabled: false",
+    "+  mode: manual",
+    "+  auto_min_excess: 0.5",
+    "+  auto_full_excess: 1",
+    "-  preserve_luminance: hms_profile # color_space | hms_profile (the luminance HMS stretches)",
+    "-  excess_from_pre_denoise: true # measure the excess without the earlier luma_denoise",
+    "+  preserve_luminance: hms_profile",
+    "+  excess_from_pre_denoise: true",
+    "+  chroma_guided:",
+    "+    enabled: false",
+    "+    radius: 4",
+    "+    eps_sigma_scale: 2",
+    "+luma_denoise:",
+    "+  enabled: false",
+    "+  luma_guard_strength: 0.85",
+    "+  blend_amount: 0.85",
+    "+  star_protection:",
+    "+    enabled: true",
+    "+    threshold_sigma: 6",
+    "+    dilate_px: 8",
+    "+    local_background_px: 0",
+    "+  structure_protection:",
+    "+    enabled: true",
+    "+    gradient_percentile: 90",
+    "+  extended_source_protection:",
+    "+    enabled: false",
+    "+    luma_sigma: 2.5",
+    "+    dilate_px: 30",
+    "+  wavelet:",
+    "+    enabled: true",
+    "+    levels: 3",
+    "+    threshold_scale: 1.5",
+    "+    soft_k: 1",
+    "+    local_noise: false",
+    "+    noise_source: effective_support",
+    "+  bilateral:",
+    "+    enabled: false",
+    "+    sigma_spatial: 1.5",
+    "+    sigma_range: 2",
+    "+  sharpness_guard:",
+    "+    enabled: false",
+    "+    max_fwhm_increase_pct: 1",
+    "+    min_matched_stars: 15",
+    "+    max_backoff_steps: 2",
+    "-  astap_data_dir: /media/data/Astro/astap",
+    "+  astap_data_dir: /home/lux/.local/share/tile_compile/astap",
+    "+  static_defect_map:",
+    "+    enabled: false",
+    "+    sigma_threshold: 3.8",
+    "+    min_presence_fraction: 0.6",
+    "+    isolation_ratio_min: 4",
+    "+    isolation_ratio_slow_drift: 8",
+    "+    min_drift_px: 2",
+    "+    min_frames: 8",
+    "+    max_probe_frames: 32",
+    "+    max_defect_fraction: 0.005",
+    "+    max_defect_density: 0.25",
+    "+    correct_cold: true",
+    "+  highlight_protection: auto",
+    "+  highlight_knee: 0.85",
+    "+  highlight_color: ring",
+    "-  apply_attenuation: true",
+    "-  params_from_pre_denoise: true # stretch parameters from the state without denoise",
+    "-  target_bg: 0.12",
+    "+  params_from_pre_denoise: true",
+    "+  target_bg: 0.11",
+    "-  color_strategy: fixed",
+    "-  # Adaptive average-neutral colour-cast correction (Siril SCNR \"average neutral\",",
+    "-  # made automatic), applied to the stretched RGB AFTER HMS. HMS itself can raise",
+    "-  # the green share, so correcting before HMS only removes about half of a cast.",
+    "-  # Per pixel G is pulled back towards the mean of R and B measured ABOVE the",
+    "-  # per-channel sky level (the sky level is kept). The strength is not a constant:",
+    "-  # it is chosen so that the median G/((R+B)/2) over the object pixels (blurred",
+    "-  # luminance clearly above the sky, brightest 1 % = stars excluded) reaches",
+    "-  # target_ratio, capped at max_amount. The strength depends on the brightness:",
+    "-  # the object pixels are split into brightness_bins classes, the strength is",
+    "-  # chosen per class and interpolated over the pixel brightness, so a cast that",
+    "-  # differs between faint arms and a bright core is corrected in both. A class",
+    "-  # whose measured ratio is already <= min_excess is left unchanged, which",
+    "-  # protects genuinely green/teal objects.",
+    "-  # M31 (full-frame run, 8 brightness classes, mean strength 0.49): green excess",
+    "-  # ABOVE the sky (G/((R+B)/2) after subtracting the sky level) arms 1.73 -> 1.19,",
+    "-  # core 1.30 -> 1.02; the raw ratio (what the stretched image shows) arms 1.055 ->",
+    "-  # 0.974, core 1.148 -> 0.988, sky 0.937 unchanged WITHOUT neutralize_sky. The",
+    "-  # excess correction leaves the sky level alone, so a slightly magenta sky",
+    "-  # (0.937 here) stays and pulls the raw ratio of faint areas below 1.",
+    "-  # neutralize_sky: true additionally shifts G by (skyR+skyB)/2 - skyG so the sky",
+    "-  # is neutral and the raw ratio of sky, arms and core moves towards 1.",
+    "-    enabled: false  # off since 2026-12-14, see the file header",
+    "-    max_amount: 1.0      # cap of the automatic strength, (0, 1]",
+    "-    target_ratio: 1.0    # median G/((R+B)/2) on object pixels to reach (1.0 = neutral)",
+    "-    min_excess: 1.02     # no change when the measured ratio is <= this",
+    "-    object_sigma: 3.0    # object = blurred luminance > sky + 3 sigma",
+    "-    brightness_bins: 8   # strength chosen per brightness class (1 = one global strength)",
+    "-    neutralize_sky: false  # also shift G so the SKY is neutral: G += (skyR+skyB)/2 - skyG",
+    "+    enabled: false",
+    "+    max_amount: 1",
+    "+    target_ratio: 1",
+    "+    min_excess: 1.02",
+    "+    object_sigma: 3",
+    "+    brightness_bins: 8",
+    "+    neutralize_sky: false",
+    "+  highlight_ceiling_percentile: 100",
+    "+  local_contrast:",
+    "+    enabled: false",
+    "+    radius_px: 40",
+    "+    strength: 0.6",
+    "+    local_noise_shrink: false",
+    "+    detail_noise_k: 1",
+    "+    protect_highlights: true",
+    "+annotation:",
+    "+  output: annotated_preview.jpg",
+    "+  max_width: 2400",
+    "+  bright_stars: 12",
+    "+  faint_stars: 8",
+    "+  object_catalog_dir: ~",
+    "-    # See docs/dynamic_boost_implementierungsplan_2026-09-19_de.md: a coherent",
+    "-    # minority of frames with a small real registration/tracking offset can",
+    "-    # otherwise survive the wide clip bounds and show as a faint double star."
+   ],
+   "note": "2026-12-19 run: other build, no dark scaling, denoise on; a reference, not an isolated comparison"
+  },
+  "dark_scale": {
+   "from": "rawdark",
+   "to": "bug",
+   "config_diff": [
+    "+  dark_scale: true"
+   ]
+  },
+  "no_dark": {
+   "from": "rawdark",
+   "to": "nodark",
+   "config_diff": [
+    "-  use_dark: true",
+    "+  use_dark: false",
+    "-  dark_use_master: true",
+    "+  dark_use_master: false",
+    "-  dark_master: /media/data/Astro/DwarfII/Astronomy/DWARF_DARK/dark_exp_10.000000_gain_80_bin_1_stack_10.fits",
+    "+  dark_master: \"\""
+   ]
+  },
+  "sensor_pattern_coarse": {
+   "from": "sp_before",
+   "to": "sp_after",
+   "config_diff": [],
+   "note": "same config; code 4504a60a against c64b8b54 (coarse stage, sky model, jump check)"
+  }
+ },
+ "cosmetic_single_frame_cpp": {
+  "frame": "/media/tc_500/m31x_darkscale_20261222_140222/outputs/calibrated/cal_00300.fit",
+  "sigma": 5.0,
+  "pixels": 8294400,
+  "plane_sigma": [
+   17.452606338500974,
+   14.23756145324707,
+   14.503830404663086,
+   17.541355114746093
+  ],
+  "stars_extended": 350,
+  "versions": {
+   "v061": {
+    "replaced": 490999,
+    "replaced_hot": 285271,
+    "replaced_cold": 205728,
+    "stars_measured": 346,
+    "star_peaks_replaced": 182,
+    "flux_loss_median": 0.1519645424404871,
+    "flux_loss_p95": 0.3216020463297548,
+    "flux_loss_max": 0.580146129056902,
+    "bins": [
+     {
+      "snr_lo": 15,
+      "snr_hi": 30,
+      "n": 155,
+      "peak_replaced": 0.5161290322580645,
+      "flux_loss_median": 0.1751073386537651,
+      "flux_loss_p95": 0.3642032296519194
+     },
+     {
+      "snr_lo": 30,
+      "snr_hi": 100,
+      "n": 139,
+      "peak_replaced": 0.5539568345323741,
+      "flux_loss_median": 0.14843504446306505,
+      "flux_loss_p95": 0.27722925811402915
+     },
+     {
+      "snr_lo": 100,
+      "snr_hi": 300,
+      "n": 36,
+      "peak_replaced": 0.5277777777777778,
+      "flux_loss_median": 0.126806922862655,
+      "flux_loss_p95": 0.2384038037702484
+     },
+     {
+      "snr_lo": 300,
+      "snr_hi": null,
+      "n": 16,
+      "peak_replaced": 0.375,
+      "flux_loss_median": 0.016332923145010964,
+      "flux_loss_p95": 0.2686862951535626
+     }
+    ],
+    "isolated_above_8sigma": {
+     "n": 3527,
+     "corrected": 0.9971647292316416
+    },
+    "isolated_above_20sigma": {
+     "n": 1434,
+     "corrected": 0.99860529986053
+    },
+    "numpy_model_replaced": 285974
+   },
+   "v062": {
+    "replaced": 485652,
+    "replaced_hot": 279924,
+    "replaced_cold": 205728,
+    "stars_measured": 346,
+    "star_peaks_replaced": 5,
+    "flux_loss_median": 0.0,
+    "flux_loss_p95": 0.017494169728423836,
+    "flux_loss_max": 0.25606891533480614,
+    "bins": [
+     {
+      "snr_lo": 15,
+      "snr_hi": 30,
+      "n": 155,
+      "peak_replaced": 0.025806451612903226,
+      "flux_loss_median": 0.0,
+      "flux_loss_p95": 0.03387349208722994
+     },
+     {
+      "snr_lo": 30,
+      "snr_hi": 100,
+      "n": 139,
+      "peak_replaced": 0.007194244604316547,
+      "flux_loss_median": 0.0,
+      "flux_loss_p95": 0.011847784859498315
+     },
+     {
+      "snr_lo": 100,
+      "snr_hi": 300,
+      "n": 36,
+      "peak_replaced": 0.0,
+      "flux_loss_median": 0.0,
+      "flux_loss_p95": 0.0
+     },
+     {
+      "snr_lo": 300,
+      "snr_hi": null,
+      "n": 16,
+      "peak_replaced": 0.0,
+      "flux_loss_median": 0.0,
+      "flux_loss_p95": 0.0
+     }
+    ],
+    "isolated_above_8sigma": {
+     "n": 3527,
+     "corrected": 0.9963141480011342
+    },
+    "isolated_above_20sigma": {
+     "n": 1434,
+     "corrected": 0.99860529986053
+    },
+    "numpy_model_replaced": 280603
+   }
+  }
+ },
+ "sensor_pattern": {
+  "runs": {
+   "before": {
+    "run_id": "m31x_20261220_224629",
+    "git_sha": "4504a60a4077a1e1f5a8c8e93598bbf73fc026ba",
+    "git_dirty": true,
+    "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+    "segments": [
+     {
+      "segment": 1,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.08135175540123457,
+      "object_fraction": 0.08131618923611111,
+      "shift_spread_px": 443.33481254217025,
+      "pattern_sigma": 6.118105481495409,
+      "coarse_sigma": null
+     },
+     {
+      "segment": 2,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.0889134837962963,
+      "object_fraction": 0.08707971643518518,
+      "shift_spread_px": 14.833563118568575,
+      "pattern_sigma": 6.1185653239005235,
+      "coarse_sigma": null
+     },
+     {
+      "segment": 3,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.08729877989969136,
+      "object_fraction": 0.08707911361882716,
+      "shift_spread_px": 16.61077375799092,
+      "pattern_sigma": 6.115494466608809,
+      "coarse_sigma": null
+     }
+    ]
+   },
+   "after": {
+    "run_id": "m31x_coarse2_20261221_211404",
+    "git_sha": "c64b8b5481e5c987c32c2dc46b36aaeeb6d55259",
+    "git_dirty": true,
+    "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+    "segments": [
+     {
+      "segment": 1,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.010647183641975309,
+      "object_fraction": 0.013101369598765433,
+      "shift_spread_px": 28.444001952814958,
+      "pattern_sigma": 6.120231451424846,
+      "coarse_sigma": 0.3499535910574425
+     },
+     {
+      "segment": 2,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.008499590084876543,
+      "object_fraction": 0.006975429205246913,
+      "shift_spread_px": 14.843410210646097,
+      "pattern_sigma": 6.122054363479423,
+      "coarse_sigma": 0.34995334855716426
+     },
+     {
+      "segment": 3,
+      "frames": 215,
+      "status": "applied",
+      "uncorrected_fraction": 0.011924430941358024,
+      "object_fraction": 0.014079378858024691,
+      "shift_spread_px": 17.940587933328924,
+      "pattern_sigma": 6.117057146622235,
+      "coarse_sigma": 0.34995334855716426
+     }
+    ]
+   }
+  },
+  "config_identical": true,
+  "colour_mottle": {
+   "runs": {
+    "before": "/media/tc_500/m31x_20261220_224629/outputs/",
+    "after": "/media/tc_500/m31x_coarse2_20261221_211404/outputs/"
+   },
+   "images": {
+    "stacked_rgb.fits": {
+     "before": {
+      "starflux": 1.0,
+      "std": {
+       "L mid": 0.42269280552864075,
+       "L vert": 0.1967618316411972,
+       "L big": 0.14041489362716675,
+       "R-G mid": 0.4237191677093506,
+       "R-G vert": 0.21666260063648224,
+       "R-G big": 0.12883977591991425,
+       "B-G mid": 0.4439060389995575,
+       "B-G vert": 0.23098285496234894,
+       "B-G big": 0.14324991405010223
+      },
+      "ratio": {
+       "L mid": 1.0,
+       "L vert": 1.0,
+       "L big": 1.0,
+       "R-G mid": 1.0,
+       "R-G vert": 1.0,
+       "R-G big": 1.0,
+       "B-G mid": 1.0,
+       "B-G vert": 1.0,
+       "B-G big": 1.0
+      }
+     },
+     "after": {
+      "starflux": 1.007419839360697,
+      "std": {
+       "L mid": 0.41925956537949916,
+       "L vert": 0.18876951450168747,
+       "L big": 0.13552637997587733,
+       "R-G mid": 0.4181755915939293,
+       "R-G vert": 0.21567168962832875,
+       "R-G big": 0.12956045651713646,
+       "B-G mid": 0.4392564884729139,
+       "B-G vert": 0.22422244179423478,
+       "B-G big": 0.14165252400179917
+      },
+      "ratio": {
+       "L mid": 0.9918776943817442,
+       "L vert": 0.9593807545251762,
+       "L big": 0.9651852198508976,
+       "R-G mid": 0.9869168625403704,
+       "R-G vert": 0.9954264787497126,
+       "R-G big": 1.0055936188345298,
+       "B-G mid": 0.9895258227684345,
+       "B-G vert": 0.9707319698285999,
+       "B-G big": 0.988848928399745
+      }
+     }
+    },
+    "stacked_rgb_hms.fits": {
+     "before": {
+      "starflux": 1.0,
+      "std": {
+       "L mid": 0.006385525222867727,
+       "L vert": 0.0030236318707466125,
+       "L big": 0.0021929058711975813,
+       "R-G mid": 0.0044968691654503345,
+       "R-G vert": 0.0030343597754836082,
+       "R-G big": 0.0017213658429682255,
+       "B-G mid": 0.004858572967350483,
+       "B-G vert": 0.0033511039800941944,
+       "B-G big": 0.0019503759685903788
+      },
+      "ratio": {
+       "L mid": 1.0,
+       "L vert": 1.0,
+       "L big": 1.0,
+       "R-G mid": 1.0,
+       "R-G vert": 1.0,
+       "R-G big": 1.0,
+       "B-G mid": 1.0,
+       "B-G vert": 1.0,
+       "B-G big": 1.0
+      }
+     },
+     "after": {
+      "starflux": 1.0197673293059737,
+      "std": {
+       "L mid": 0.006289154883357622,
+       "L vert": 0.0028652472912133395,
+       "L big": 0.0021213389133265884,
+       "R-G mid": 0.0039621926183697155,
+       "R-G vert": 0.0028588459557630595,
+       "R-G big": 0.0018203440655370847,
+       "B-G mid": 0.004259180609630893,
+       "B-G vert": 0.003038765560816073,
+       "B-G big": 0.0019491677164904366
+      },
+      "ratio": {
+       "L mid": 0.9849080011202547,
+       "L vert": 0.9476177701837215,
+       "L big": 0.9673643274839202,
+       "R-G mid": 0.8811002661165761,
+       "R-G vert": 0.9421578742446334,
+       "R-G big": 1.0574998179342205,
+       "B-G mid": 0.8766320148431453,
+       "B-G vert": 0.9067953662036646,
+       "B-G big": 0.9993805029802457
+      }
+     }
+    }
+   }
+  }
+ },
+ "dark_scale_factor_uncertainty": {
+  "frames": 645,
+  "light_samples": 40,
+  "plane_sigma": [
+   6.575282135009766,
+   6.888470526123046,
+   6.5999634796142574,
+   6.647742581176757
+  ],
+  "factor": 0.2771618366241455,
+  "pixels": 20027,
+  "ratio_mad_sigma": 0.0845312811434269,
+  "ratio_p16_p84": [
+   0.1889849603176117,
+   0.3650526702404022
+  ],
+  "factor_per_plane": {
+   "00": {
+    "factor": 0.2711312770843506,
+    "pixels": 4960
+   },
+   "01": {
+    "factor": 0.2813168466091156,
+    "pixels": 5235
+   },
+   "10": {
+    "factor": 0.27560994029045105,
+    "pixels": 4851
+   },
+   "11": {
+    "factor": 0.2801107168197632,
+    "pixels": 4981
+   }
+  },
+  "sigma_windows": {
+   "5-50": {
+    "factor": 0.24814842641353607,
+    "pixels": 42803
+   },
+   "10-30": {
+    "factor": 0.2621222734451294,
+    "pixels": 13725
+   },
+   "20-50": {
+    "factor": 0.2915675938129425,
+    "pixels": 10111
+   },
+   "10-100": {
+    "factor": 0.2840317189693451,
+    "pixels": 22716
+   },
+   "30-100": {
+    "factor": 0.3039384186267853,
+    "pixels": 8991
+   }
+  },
+  "first_half_of_night": {
+   "factor": 0.2689201533794403,
+   "pixels": 20027,
+   "frames": [
+    0,
+    321
+   ]
+  },
+  "second_half_of_night": {
+   "factor": 0.2647433876991272,
+   "pixels": 20027,
+   "frames": [
+    322,
+    644
+   ]
+  }
+ },
+ "colour_mottle": "stacked_rgb.fits\n  dark+pat   starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000\n  nodark     starflux 1.078 | L mid 0.987 vert 1.021 big 1.054 | R-G mid 0.933 vert 0.903 big 0.802 | B-G mid 0.920 vert 0.894 big 0.809\n  scaled     starflux 1.079 | L mid 1.005 vert 1.032 big 0.972 | R-G mid 0.929 vert 0.861 big 0.779 | B-G mid 0.917 vert 0.873 big 0.794\nstacked_rgb_hms.fits\n  dark+pat   starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000\n  nodark     starflux 0.524 | L mid 0.969 vert 1.004 big 1.081 | R-G mid 0.893 vert 0.803 big 0.587 | B-G mid 0.912 vert 0.825 big 0.601\n  scaled     starflux 1.078 | L mid 0.998 vert 1.018 big 0.959 | R-G mid 0.712 vert 0.605 big 0.442 | B-G mid 0.740 vert 0.662 big 0.451\n"
+}

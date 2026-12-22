@@ -1,0 +1,16 @@
+v061: replaced 490999 (hot 285271, cold 205728); star peaks replaced 182/346; flux loss median 15.20% p95 32.16% max 58.0%
+   SNR 15-30: n=155 peak replaced 52% flux loss median 17.5% p95 36.4%
+   SNR 30-100: n=139 peak replaced 55% flux loss median 14.8% p95 27.7%
+   SNR 100-300: n=36 peak replaced 53% flux loss median 12.7% p95 23.8%
+   SNR 300-inf: n=16 peak replaced 38% flux loss median 1.6% p95 26.9%
+v062: replaced 485652 (hot 279924, cold 205728); star peaks replaced 5/346; flux loss median 0.00% p95 1.75% max 25.6%
+   SNR 15-30: n=155 peak replaced 3% flux loss median 0.0% p95 3.4%
+   SNR 30-100: n=139 peak replaced 1% flux loss median 0.0% p95 1.2%
+   SNR 100-300: n=36 peak replaced 0% flux loss median 0.0% p95 0.0%
+   SNR 300-inf: n=16 peak replaced 0% flux loss median 0.0% p95 0.0%
+v061: isolated pixels > 8 sigma: n=3527 corrected 99.7%
+v062: isolated pixels > 8 sigma: n=3527 corrected 99.6%
+v061: isolated pixels > 20 sigma: n=1434 corrected 99.9%
+v062: isolated pixels > 20 sigma: n=1434 corrected 99.9%
+v061: numpy hot model replaces 285974, C++ hot 285271
+v062: numpy hot model replaces 280603, C++ hot 279924

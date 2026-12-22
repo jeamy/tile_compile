@@ -1,0 +1,8 @@
+web        forward_drizzle_raw_   n=1180 moment 4.570 halfmax 2.807
+web        pcc_                   n=1180 moment 4.595 halfmax 2.750
+bug        forward_drizzle_raw_   n=1180 moment 5.375 halfmax 4.397
+bug        pcc_                   n=1180 moment 5.351 halfmax 4.306
+off        forward_drizzle_raw_   n=1180 moment 4.713 halfmax 2.821
+off        pcc_                   n=1180 moment 4.665 halfmax 2.778
+fixed      forward_drizzle_raw_   n=1180 moment 4.884 halfmax 2.863
+fixed      pcc_                   n=1180 moment 4.839 halfmax 2.807

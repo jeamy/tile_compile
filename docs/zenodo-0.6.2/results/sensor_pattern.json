@@ -1,0 +1,193 @@
+{
+  "runs": {
+    "before": {
+      "run_id": "m31x_20261220_224629",
+      "git_sha": "4504a60a4077a1e1f5a8c8e93598bbf73fc026ba",
+      "git_dirty": true,
+      "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+      "segments": [
+        {
+          "segment": 1,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.08135175540123457,
+          "object_fraction": 0.08131618923611111,
+          "shift_spread_px": 443.33481254217025,
+          "pattern_sigma": 6.118105481495409,
+          "coarse_sigma": null
+        },
+        {
+          "segment": 2,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.0889134837962963,
+          "object_fraction": 0.08707971643518518,
+          "shift_spread_px": 14.833563118568575,
+          "pattern_sigma": 6.1185653239005235,
+          "coarse_sigma": null
+        },
+        {
+          "segment": 3,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.08729877989969136,
+          "object_fraction": 0.08707911361882716,
+          "shift_spread_px": 16.61077375799092,
+          "pattern_sigma": 6.115494466608809,
+          "coarse_sigma": null
+        }
+      ]
+    },
+    "after": {
+      "run_id": "m31x_coarse2_20261221_211404",
+      "git_sha": "c64b8b5481e5c987c32c2dc46b36aaeeb6d55259",
+      "git_dirty": true,
+      "config_sha256": "2ae5eb8be5388e18f8f8629e16b8de07a37b6c3d245a42aa915d28499af3ebdf",
+      "segments": [
+        {
+          "segment": 1,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.010647183641975309,
+          "object_fraction": 0.013101369598765433,
+          "shift_spread_px": 28.444001952814958,
+          "pattern_sigma": 6.120231451424846,
+          "coarse_sigma": 0.3499535910574425
+        },
+        {
+          "segment": 2,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.008499590084876543,
+          "object_fraction": 0.006975429205246913,
+          "shift_spread_px": 14.843410210646097,
+          "pattern_sigma": 6.122054363479423,
+          "coarse_sigma": 0.34995334855716426
+        },
+        {
+          "segment": 3,
+          "frames": 215,
+          "status": "applied",
+          "uncorrected_fraction": 0.011924430941358024,
+          "object_fraction": 0.014079378858024691,
+          "shift_spread_px": 17.940587933328924,
+          "pattern_sigma": 6.117057146622235,
+          "coarse_sigma": 0.34995334855716426
+        }
+      ]
+    }
+  },
+  "config_identical": true,
+  "colour_mottle": {
+    "runs": {
+      "before": "/media/tc_500/m31x_20261220_224629/outputs/",
+      "after": "/media/tc_500/m31x_coarse2_20261221_211404/outputs/"
+    },
+    "images": {
+      "stacked_rgb.fits": {
+        "before": {
+          "starflux": 1.0,
+          "std": {
+            "L mid": 0.42269280552864075,
+            "L vert": 0.1967618316411972,
+            "L big": 0.14041489362716675,
+            "R-G mid": 0.4237191677093506,
+            "R-G vert": 0.21666260063648224,
+            "R-G big": 0.12883977591991425,
+            "B-G mid": 0.4439060389995575,
+            "B-G vert": 0.23098285496234894,
+            "B-G big": 0.14324991405010223
+          },
+          "ratio": {
+            "L mid": 1.0,
+            "L vert": 1.0,
+            "L big": 1.0,
+            "R-G mid": 1.0,
+            "R-G vert": 1.0,
+            "R-G big": 1.0,
+            "B-G mid": 1.0,
+            "B-G vert": 1.0,
+            "B-G big": 1.0
+          }
+        },
+        "after": {
+          "starflux": 1.007419839360697,
+          "std": {
+            "L mid": 0.41925956537949916,
+            "L vert": 0.18876951450168747,
+            "L big": 0.13552637997587733,
+            "R-G mid": 0.4181755915939293,
+            "R-G vert": 0.21567168962832875,
+            "R-G big": 0.12956045651713646,
+            "B-G mid": 0.4392564884729139,
+            "B-G vert": 0.22422244179423478,
+            "B-G big": 0.14165252400179917
+          },
+          "ratio": {
+            "L mid": 0.9918776943817442,
+            "L vert": 0.9593807545251762,
+            "L big": 0.9651852198508976,
+            "R-G mid": 0.9869168625403704,
+            "R-G vert": 0.9954264787497126,
+            "R-G big": 1.0055936188345298,
+            "B-G mid": 0.9895258227684345,
+            "B-G vert": 0.9707319698285999,
+            "B-G big": 0.988848928399745
+          }
+        }
+      },
+      "stacked_rgb_hms.fits": {
+        "before": {
+          "starflux": 1.0,
+          "std": {
+            "L mid": 0.006385525222867727,
+            "L vert": 0.0030236318707466125,
+            "L big": 0.0021929058711975813,
+            "R-G mid": 0.0044968691654503345,
+            "R-G vert": 0.0030343597754836082,
+            "R-G big": 0.0017213658429682255,
+            "B-G mid": 0.004858572967350483,
+            "B-G vert": 0.0033511039800941944,
+            "B-G big": 0.0019503759685903788
+          },
+          "ratio": {
+            "L mid": 1.0,
+            "L vert": 1.0,
+            "L big": 1.0,
+            "R-G mid": 1.0,
+            "R-G vert": 1.0,
+            "R-G big": 1.0,
+            "B-G mid": 1.0,
+            "B-G vert": 1.0,
+            "B-G big": 1.0
+          }
+        },
+        "after": {
+          "starflux": 1.0197673293059737,
+          "std": {
+            "L mid": 0.006289154883357622,
+            "L vert": 0.0028652472912133395,
+            "L big": 0.0021213389133265884,
+            "R-G mid": 0.0039621926183697155,
+            "R-G vert": 0.0028588459557630595,
+            "R-G big": 0.0018203440655370847,
+            "B-G mid": 0.004259180609630893,
+            "B-G vert": 0.003038765560816073,
+            "B-G big": 0.0019491677164904366
+          },
+          "ratio": {
+            "L mid": 0.9849080011202547,
+            "L vert": 0.9476177701837215,
+            "L big": 0.9673643274839202,
+            "R-G mid": 0.8811002661165761,
+            "R-G vert": 0.9421578742446334,
+            "R-G big": 1.0574998179342205,
+            "B-G mid": 0.8766320148431453,
+            "B-G vert": 0.9067953662036646,
+            "B-G big": 0.9993805029802457
+          }
+        }
+      }
+    }
+  }
+}

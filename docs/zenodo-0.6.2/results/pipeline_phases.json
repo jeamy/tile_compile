@@ -1,0 +1,69 @@
+{
+ "phases": [
+  {
+   "name": "SCAN_INPUT",
+   "minutes": 3.03
+  },
+  {
+   "name": "CHANNEL_SPLIT",
+   "minutes": 0.0
+  },
+  {
+   "name": "NORMALIZATION",
+   "minutes": 5.8
+  },
+  {
+   "name": "REGISTRATION",
+   "minutes": 3.54
+  },
+  {
+   "name": "NORMALIZED_CACHE",
+   "minutes": 0.51
+  },
+  {
+   "name": "SAMPLING_GEOMETRY",
+   "minutes": 4.21
+  },
+  {
+   "name": "COMMON_OVERLAP",
+   "minutes": 0.0
+  },
+  {
+   "name": "SOURCE_QUALITY_MAPS",
+   "minutes": 7.79
+  },
+  {
+   "name": "GLOBAL_QUALITY",
+   "minutes": 0.0
+  },
+  {
+   "name": "FORWARD_DRIZZLE",
+   "minutes": 10.08
+  },
+  {
+   "name": "MULTIBAND",
+   "minutes": 1.03
+  },
+  {
+   "name": "STACKING",
+   "minutes": 0.02
+  },
+  {
+   "name": "ASTROMETRY",
+   "minutes": 0.1
+  },
+  {
+   "name": "BGE",
+   "minutes": 0.01
+  },
+  {
+   "name": "PCC",
+   "minutes": 0.25
+  },
+  {
+   "name": "HYPERMETRIC_STRETCH",
+   "minutes": 0.03
+  }
+ ],
+ "total_minutes": 36.42
+}

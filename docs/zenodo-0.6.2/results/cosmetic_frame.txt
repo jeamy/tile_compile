@@ -1,0 +1,7 @@
+SNR 15-30: n=155 peak replaced 52% -> 3%, flux removed 19.0% -> 0.0%
+SNR 30-100: n=139 peak replaced 55% -> 1%, flux removed 15.0% -> 0.0%
+SNR 100-300: n=36 peak replaced 53% -> 0%, flux removed 12.7% -> 0.0%
+SNR 300-inf: n=16 peak replaced 38% -> 0%, flux removed 1.6% -> 0.0%
+isolated pixels > 8 sigma: n=3527 corrected 99.8% -> 99.7%
+isolated pixels > 20 sigma: n=1434 corrected 100.0% -> 100.0%
+replaced pixels: 285974 -> 280603 of 8294400

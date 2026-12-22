@@ -1,0 +1,8 @@
+stacked_rgb.fits
+  dark+pat   starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000
+  nodark     starflux 1.078 | L mid 0.987 vert 1.021 big 1.054 | R-G mid 0.933 vert 0.903 big 0.802 | B-G mid 0.920 vert 0.894 big 0.809
+  scaled     starflux 1.079 | L mid 1.005 vert 1.032 big 0.972 | R-G mid 0.929 vert 0.861 big 0.779 | B-G mid 0.917 vert 0.873 big 0.794
+stacked_rgb_hms.fits
+  dark+pat   starflux 1.000 | L mid 1.000 vert 1.000 big 1.000 | R-G mid 1.000 vert 1.000 big 1.000 | B-G mid 1.000 vert 1.000 big 1.000
+  nodark     starflux 0.524 | L mid 0.969 vert 1.004 big 1.081 | R-G mid 0.893 vert 0.803 big 0.587 | B-G mid 0.912 vert 0.825 big 0.601
+  scaled     starflux 1.078 | L mid 0.998 vert 1.018 big 0.959 | R-G mid 0.712 vert 0.605 big 0.442 | B-G mid 0.740 vert 0.662 big 0.451
