@@ -14,11 +14,11 @@ v0.6.1 moved the optional AI layer into the C++ backend, with an MCP server on l
 
 v0.6.2 makes three calibration changes:
 
-(1) Dark scaling. calibration.dark_scale measures, at the master dark's own hot pixels, how strongly a dark acquired under other conditions matches the lights, and scales it before subtraction. On M31 the factor was 0.277. It varies by about +/-10 % with the hot-pixel amplitude window and by less than 2 % between Bayer planes. In the linear stack the large-scale colour mottle of the sky (200-800 px) fell by 21-22 %; after the nonlinear stretch the reduction was about 55 %. Luminance structure changed by less than 5 % across the measured scales.
+(1) Dark scaling. calibration.dark_scale measures, at the master dark's own hot pixels, how strongly a dark acquired under other conditions matches the lights, and scales it before subtraction. On M31 the factor was 0.277. It varies by about +/-10 % with the hot-pixel amplitude window and by less than 2 % between Bayer planes. In the linear stack the large-scale colour mottle of the sky (200-800 px) was 21-22 % lower in the run with dark scaling, after the nonlinear stretch about 55 %. This is the result of two pipeline runs: the build differed too, and the sensor-pattern correction acted in only one of them, so the share of dark scaling alone is not quantified. Luminance structure changed by less than 5 % across the measured scales.
 
-(2) Sensor pattern. The correction against walking noise now also covers scales above its smoothing length. A sky model replaces its blanket object mask, so the uncorrected share of the frame fell from 8-9 % to about 1 %. A jump check stops a false motion peak: in one segment the offset spread fell from 443 to 28 px. Its effect on the sky noise of the linear stack is small on this data set: at most about 4 %.
+(2) Sensor pattern. The correction against walking noise now also covers scales above its smoothing length. A sky model replaces its blanket object mask; the share of pixels whose stored correction is exactly zero fell from 8-9 % to about 1 %. A jump check stops a false motion peak: in one segment the offset spread fell from 443 to 28 px. Its effect on the sky noise of the linear stack is small on this data set: at most about 4 %.
 
-(3) Star cores. The per-frame cosmetic correction compared each pixel only with same-colour neighbours 2 px away, so it replaced the cores of sharp, undersampled stars as hot pixels. Since v0.6.0 it acts in the main run. With it on, stars were about 55 % wider: the median half-maximum width was 4.31 against 2.78 px on the same 1,180 stars. v0.6.2 keeps a pixel when the direct neighbours of the other colours also carry light. With the correction on, the width is 2.81 px, 1.03 % above a run without the correction.
+(3) Star cores. The per-frame cosmetic correction compared each pixel only with same-colour neighbours 2 px away, so it replaced the cores of sharp, undersampled stars as hot pixels. Since v0.6.0 it acts in the main run. With it on, stars were about 55 % wider: the median half-maximum width was 4.31 against 2.78 px on the same 1,180 stars. v0.6.2 keeps a pixel when the direct neighbours of the other colours also carry light. With the correction on, the median width is 2.81 px, 1.03 % above the median of a run without the correction. Star by star the median change is +1.64 %, and 154 of the 1,180 stars stay more than 10 % wider.
 
 On one frame the C++ functions themselves were run:
 - v0.6.1 replaced the brightest pixel of 182 of 346 stars;
@@ -26,7 +26,7 @@ On one frame the C++ functions themselves were run:
 - the median measured flux loss fell from 15.2 % to zero, the 95th percentile from 32.2 % to 1.75 %;
 - isolated hot pixels are still corrected (99.6 % above 8 sigma).
 
-Each change was found and checked with full runs of the same frames. An isolated comparison differs only in the setting under test; the earlier run shown on the website serves only as a historical reference. Star widths were measured on the same stars, and sky statistics were normalised to star flux.
+Each change was found and checked with full runs of the same frames. The configurations compared differ only in the setting under test, but the runs come from different development builds; the test of both C++ functions on the same frame is independent of that. The earlier run shown on the website serves only as a historical reference. Star widths were measured on the same stars, and sky statistics were normalised to star flux.
 
 Limits: all numbers come from one data set of one instrument, with one run for each configuration. They are not a statistic across targets, cameras or seeing. Preservation of faint galaxy structure under dark scaling was not shown. The star test is a heuristic and may fail for very red or blue stars, OSC narrowband data, extremely undersampled or saturated stars, clusters of hot pixels, and hot pixels next to stars. The moment FWHM of the v0.6.2 run stays 3.7 % above the run without the correction; the correction still replaces background noise in both directions.
 
@@ -37,7 +37,8 @@ This bundle contains:
 The raw frames and run directories are not published.
 
 Code: https://github.com/jeamy/tile_compile
-Release v0.6.2: https://github.com/jeamy/tile_compile/releases/tag/v0.6.2
+Code examined: https://github.com/jeamy/tile_compile/commit/e50128144812122b00a9541d1709f4ffafce9beb
+Releases: https://github.com/jeamy/tile_compile/releases
 All software versions: https://doi.org/10.5281/zenodo.25382999
 Website, with every phase on a real M42 run (English and German): https://tile-compile.eibrain.org
 Documentation: https://jeamy.github.io/tile_compile/

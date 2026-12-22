@@ -32,7 +32,21 @@
     "build_id": "6162f4df4d73ab4eb59c70cd7a2fcb05d3d4505791210318165a64f28f34d6bc",
     "binary_sha256": "4046364cd46aa0f65570792f9cb6def88783c98d660ca6ca6f0a0541ada91fdd"
    },
-   "dark_scale_artifact": null
+   "dark_scale_artifact": null,
+   "sensor_pattern_segments": [
+    {
+     "status": "applied",
+     "gain": 23.308498465453535
+    },
+    {
+     "status": "applied",
+     "gain": 23.312002373263756
+    },
+    {
+     "status": "applied",
+     "gain": 23.288608043379742
+    }
+   ]
   },
   "bug": {
    "run_id": "m31x_darkscale_20261222_140222",
@@ -65,7 +79,21 @@
     "scale": 0.2771618366241455,
     "scale_pixels": 20027,
     "status": "applied"
-   }
+   },
+   "sensor_pattern_segments": [
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.124554252067329
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.095499083316385
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.234565389466525
+    }
+   ]
   },
   "off": {
    "run_id": "m31x_nocosm_20261222_171012",
@@ -98,7 +126,21 @@
     "scale": 0.2771618366241455,
     "scale_pixels": 20027,
     "status": "applied"
-   }
+   },
+   "sensor_pattern_segments": [
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.124554252067329
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.095499083316385
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.234565389466525
+    }
+   ]
   },
   "fixed": {
    "run_id": "m31x_cosmfix_20261222_181403",
@@ -131,7 +173,21 @@
     "scale": 0.2771618366241455,
     "scale_pixels": 20027,
     "status": "applied"
-   }
+   },
+   "sensor_pattern_segments": [
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.124554252067329
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.095499083316385
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 4.234565389466525
+    }
+   ]
   },
   "rawdark": {
    "run_id": "m31x_coarse2_20261221_211404",
@@ -157,7 +213,21 @@
     "build_id": "32e56e033ebac85d1c9a150ef90948a87891b9cfd1249433368f16ab5fbafb90",
     "binary_sha256": "4286c4429ad2df50bfdf8edc75721ccbe0dc3f8955ef143107bf5026e5dfe76e"
    },
-   "dark_scale_artifact": null
+   "dark_scale_artifact": null,
+   "sensor_pattern_segments": [
+    {
+     "status": "applied",
+     "gain": 23.324700139831357
+    },
+    {
+     "status": "applied",
+     "gain": 23.338596741461355
+    },
+    {
+     "status": "applied",
+     "gain": 23.30051134643987
+    }
+   ]
   },
   "nodark": {
    "run_id": "m31x_nodark_20261222_105718",
@@ -183,7 +253,21 @@
     "build_id": "9ae1eafe3c23a71de6204ebce79cf4f2b6049808257d6448b79d71e0469845c8",
     "binary_sha256": "50fc992d49fc05570c6584370859cfd97ab95de13a4240bd335f07beefdf841c"
    },
-   "dark_scale_artifact": null
+   "dark_scale_artifact": null,
+   "sensor_pattern_segments": [
+    {
+     "status": "skipped_low_gain",
+     "gain": 3.0447479492734466
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 3.0501673989705713
+    },
+    {
+     "status": "skipped_low_gain",
+     "gain": 2.9075292399562835
+    }
+   ]
   },
   "sp_before": {
    "run_id": "m31x_20261220_224629",
@@ -209,7 +293,21 @@
     "build_id": "755bcb9b69bc45df1a3635eb0b7da5a43d78318b3d981e7c1f3c26d477c97ce4",
     "binary_sha256": "f93559b64a2731f8a4f11c4171abcdd31f826f5207d0043c21e35e8abb55e323"
    },
-   "dark_scale_artifact": null
+   "dark_scale_artifact": null,
+   "sensor_pattern_segments": [
+    {
+     "status": "applied",
+     "gain": 23.308498465453535
+    },
+    {
+     "status": "applied",
+     "gain": 23.312002373263756
+    },
+    {
+     "status": "applied",
+     "gain": 23.288608043379742
+    }
+   ]
   },
   "sp_after": {
    "run_id": "m31x_coarse2_20261221_211404",
@@ -235,7 +333,21 @@
     "build_id": "32e56e033ebac85d1c9a150ef90948a87891b9cfd1249433368f16ab5fbafb90",
     "binary_sha256": "4286c4429ad2df50bfdf8edc75721ccbe0dc3f8955ef143107bf5026e5dfe76e"
    },
-   "dark_scale_artifact": null
+   "dark_scale_artifact": null,
+   "sensor_pattern_segments": [
+    {
+     "status": "applied",
+     "gain": 23.324700139831357
+    },
+    {
+     "status": "applied",
+     "gain": 23.338596741461355
+    },
+    {
+     "status": "applied",
+     "gain": 23.30051134643987
+    }
+   ]
   }
  },
  "star_width_same_stars": {
@@ -427,19 +539,30 @@
   "total_minutes": 36.42
  },
  "comparisons": {
-  "cosmetic_isolated_switch": {
+  "cosmetic_switch": {
    "from": "off",
    "to": "bug",
    "config_diff": [
     "-  per_frame_cosmetic_correction: false",
     "+  per_frame_cosmetic_correction: true"
-   ]
+   ],
+   "builds_differ": true
   },
-  "cosmetic_isolated_code": {
+  "cosmetic_code": {
    "from": "bug",
    "to": "fixed",
    "config_diff": [],
+   "builds_differ": true,
    "note": "same config; v0.6.1 code (1db62084) against v0.6.2 code (7f2a7ee5 + the changes committed as e5012814)"
+  },
+  "cosmetic_switch_v062": {
+   "from": "off",
+   "to": "fixed",
+   "config_diff": [
+    "-  per_frame_cosmetic_correction: false",
+    "+  per_frame_cosmetic_correction: true"
+   ],
+   "builds_differ": true
   },
   "cosmetic_historical_reference": {
    "from": "web",
@@ -623,14 +746,17 @@
     "-    # minority of frames with a small real registration/tracking offset can",
     "-    # otherwise survive the wide clip bounds and show as a faint double star."
    ],
-   "note": "2026-12-19 run: other build, no dark scaling, denoise on; a reference, not an isolated comparison"
+   "builds_differ": true,
+   "note": "2026-12-19 run: other build, no dark scaling, denoise on; a reference only"
   },
   "dark_scale": {
    "from": "rawdark",
    "to": "bug",
    "config_diff": [
     "+  dark_scale: true"
-   ]
+   ],
+   "builds_differ": true,
+   "note": "builds c64b8b54 and 1db62084, both dirty; the sensor-pattern correction was applied in the first run and skipped itself in the second: the result is that of the two pipeline runs, not of dark scaling alone"
   },
   "no_dark": {
    "from": "rawdark",
@@ -642,13 +768,44 @@
     "+  dark_use_master: false",
     "-  dark_master: /media/data/Astro/DwarfII/Astronomy/DWARF_DARK/dark_exp_10.000000_gain_80_bin_1_stack_10.fits",
     "+  dark_master: \"\""
-   ]
+   ],
+   "builds_differ": true
   },
   "sensor_pattern_coarse": {
    "from": "sp_before",
    "to": "sp_after",
    "config_diff": [],
+   "builds_differ": true,
    "note": "same config; code 4504a60a against c64b8b54 (coarse stage, sky model, jump check)"
+  }
+ },
+ "star_width_paired_against_off": {
+  "web": {
+   "stars": 1180,
+   "ratio_of_medians_pct": -1.0362973965217348,
+   "median_change_pct": 0.0,
+   "p05_pct": -7.226794618659259,
+   "p95_pct": 6.428091423597321,
+   "wider_over_10pct": 17,
+   "narrower_over_10pct": 10
+  },
+  "bug": {
+   "stars": 1180,
+   "ratio_of_medians_pct": 54.985865667489286,
+   "median_change_pct": 56.23891921764262,
+   "p05_pct": 30.57824106297807,
+   "p95_pct": 82.16648159393507,
+   "wider_over_10pct": 1165,
+   "narrower_over_10pct": 2
+  },
+  "fixed": {
+   "stars": 1180,
+   "ratio_of_medians_pct": 1.0256678622334592,
+   "median_change_pct": 1.6442451420029869,
+   "p05_pct": -7.8707755274252715,
+   "p95_pct": 14.983339175085446,
+   "wider_over_10pct": 154,
+   "narrower_over_10pct": 21
   }
  },
  "cosmetic_single_frame_cpp": {
@@ -783,7 +940,7 @@
       "segment": 1,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.08135175540123457,
+      "zero_correction_fraction": 0.08135175540123457,
       "object_fraction": 0.08131618923611111,
       "shift_spread_px": 443.33481254217025,
       "pattern_sigma": 6.118105481495409,
@@ -793,7 +950,7 @@
       "segment": 2,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.0889134837962963,
+      "zero_correction_fraction": 0.0889134837962963,
       "object_fraction": 0.08707971643518518,
       "shift_spread_px": 14.833563118568575,
       "pattern_sigma": 6.1185653239005235,
@@ -803,7 +960,7 @@
       "segment": 3,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.08729877989969136,
+      "zero_correction_fraction": 0.08729877989969136,
       "object_fraction": 0.08707911361882716,
       "shift_spread_px": 16.61077375799092,
       "pattern_sigma": 6.115494466608809,
@@ -821,7 +978,7 @@
       "segment": 1,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.010647183641975309,
+      "zero_correction_fraction": 0.010647183641975309,
       "object_fraction": 0.013101369598765433,
       "shift_spread_px": 28.444001952814958,
       "pattern_sigma": 6.120231451424846,
@@ -831,7 +988,7 @@
       "segment": 2,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.008499590084876543,
+      "zero_correction_fraction": 0.008499590084876543,
       "object_fraction": 0.006975429205246913,
       "shift_spread_px": 14.843410210646097,
       "pattern_sigma": 6.122054363479423,
@@ -841,7 +998,7 @@
       "segment": 3,
       "frames": 215,
       "status": "applied",
-      "uncorrected_fraction": 0.011924430941358024,
+      "zero_correction_fraction": 0.011924430941358024,
       "object_fraction": 0.014079378858024691,
       "shift_spread_px": 17.940587933328924,
       "pattern_sigma": 6.117057146622235,

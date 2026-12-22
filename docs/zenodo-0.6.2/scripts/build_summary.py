@@ -8,6 +8,7 @@ here), the configuration differences to its comparison run, and its build (binar
 build id, git sha, dirty flag and the digest of the dirty tree as written by the runner).
 """
 import difflib, hashlib, json, os, sys
+import numpy as np
 
 bundle = sys.argv[1]; runs = dict(a.split("=", 1) for a in sys.argv[2:]); res = f"{bundle}/results"
 sw = json.load(open(f"{res}/star_width.json")); cf = json.load(open(f"{res}/cosmetic_frame.json"))
@@ -49,6 +50,21 @@ def prov(r):
             "binary_sha256": b.get("binary", {}).get("sha256")}
 
 
+def pattern(r):
+    p = f"{r}/artifacts/sensor_pattern.json"
+    if not os.path.exists(p):
+        return None
+    return [{"status": s["status"], "gain": s["gain"]} for s in json.load(open(p))["segments"]]
+
+
+def paired(a, b):  # change of the half-maximum width star by star, b against a
+    x, y = (np.array(sw["runs"][k]["pcc"]["halfmax_all_px"], float) for k in (a, b))
+    c = 100 * (y / x - 1)
+    return {"stars": len(c), "ratio_of_medians_pct": 100 * (sw["runs"][b]["pcc"]["halfmax_median_px"] / sw["runs"][a]["pcc"]["halfmax_median_px"] - 1), "median_change_pct": float(np.median(c)),
+            "p05_pct": float(np.percentile(c, 5)), "p95_pct": float(np.percentile(c, 95)),
+            "wider_over_10pct": int((c > 10).sum()), "narrower_over_10pct": int((c < -10).sum())}
+
+
 def cfg_sha(r):
     return hashlib.sha256(open(f"{r}/config.yaml", "rb").read()).hexdigest()
 
@@ -64,15 +80,19 @@ summary = {"data": {"target": "M31", "instrument": "DWARF II", "frames": 645, "e
            "pipeline_phases_fixed_run": ph}
 for k, r in runs.items():
     summary["runs"][k] = {"run_id": os.path.basename(r.rstrip("/")), "config_sha256": cfg_sha(r), "config": cfg(r),
-                          "annotation": annotation(r), "build": prov(r), "dark_scale_artifact": calib(r)}
-# Which comparison isolates what: the config lines that differ (empty = identical file).
-pairs = {"cosmetic_isolated_switch": ("off", "bug"), "cosmetic_isolated_code": ("bug", "fixed"),
+                          "annotation": annotation(r), "build": prov(r), "dark_scale_artifact": calib(r), "sensor_pattern_segments": pattern(r)}
+# The config lines that differ (empty = identical file). The builds differ in every pair, also where
+# the config is the same: see builds_differ and runs.*.build.
+pairs = {"cosmetic_switch": ("off", "bug"), "cosmetic_code": ("bug", "fixed"), "cosmetic_switch_v062": ("off", "fixed"),
          "cosmetic_historical_reference": ("web", "fixed"), "dark_scale": ("rawdark", "bug"), "no_dark": ("rawdark", "nodark"),
          "sensor_pattern_coarse": ("sp_before", "sp_after")}
-summary["comparisons"] = {n: {"from": a, "to": b, "config_diff": cfg_diff(runs[a], runs[b])} for n, (a, b) in pairs.items()
+summary["comparisons"] = {n: {"from": a, "to": b, "config_diff": cfg_diff(runs[a], runs[b]),
+                              "builds_differ": summary["runs"][a]["build"]["binary_sha256"] != summary["runs"][b]["build"]["binary_sha256"]} for n, (a, b) in pairs.items()
                           if a in runs and b in runs}
-summary["comparisons"]["cosmetic_isolated_code"]["note"] = "same config; v0.6.1 code (1db62084) against v0.6.2 code (7f2a7ee5 + the changes committed as e5012814)"
-summary["comparisons"]["cosmetic_historical_reference"]["note"] = "2026-12-19 run: other build, no dark scaling, denoise on; a reference, not an isolated comparison"
+summary["comparisons"]["dark_scale"]["note"] = "builds c64b8b54 and 1db62084, both dirty; the sensor-pattern correction was applied in the first run and skipped itself in the second: the result is that of the two pipeline runs, not of dark scaling alone"
+summary["star_width_paired_against_off"] = {k: paired("off", k) for k in ("web", "bug", "fixed")}
+summary["comparisons"]["cosmetic_code"]["note"] = "same config; v0.6.1 code (1db62084) against v0.6.2 code (7f2a7ee5 + the changes committed as e5012814)"
+summary["comparisons"]["cosmetic_historical_reference"]["note"] = "2026-12-19 run: other build, no dark scaling, denoise on; a reference only"
 summary["comparisons"]["sensor_pattern_coarse"]["note"] = "same config; code 4504a60a against c64b8b54 (coarse stage, sky model, jump check)"
 summary["cosmetic_single_frame_cpp"] = {k: v for k, v in json.load(open(f"{res}/cosmetic_frame_cpp.json")).items() if k != "numpy_model"}
 summary["sensor_pattern"] = json.load(open(f"{res}/sensor_pattern.json"))
