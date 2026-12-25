@@ -50,6 +50,40 @@ async function ensureRunsDir() {
 
 export function getScanData() { return inputStore.getState().scanData; }
 function setScanData(patch) { inputStore.setState({ scanData: { ...getScanData(), ...patch } }); }
+
+// The backend creates the final run directory as <runs_dir>/<run_name>_<timestamp>.
+// Keep the form's runs_dir at the configured root when a new input is selected;
+// otherwise a previous run directory would be reused as the parent of the next run.
+export function inferRunNameFromInput(inputDir) {
+  const normalized = String(inputDir || "").replace(/[\\\\/]+$/, "");
+  const leaf = normalized.split(/[\\\\/]/).filter(Boolean).pop() || "";
+  return leaf.replace(/(?:[_ -]?lights?)$/i, "").trim() || leaf;
+}
+
+function updateRunsDirField(value) {
+  const runsInput = document.querySelector('input[data-field="runs_dir"]');
+  if (runsInput) runsInput.value = value;
+}
+
+async function selectInputDirectory(value) {
+  const inputDir = String(value || "").trim();
+  // Clear the old generated/selected directory immediately. ensureRunsDir()
+  // fills the configured root once the app state has been read.
+  setScanData({
+    input_dir: inputDir,
+    run_name: inferRunNameFromInput(inputDir),
+    runs_dir: backendRunsDir || "",
+  });
+  const rnInput = document.getElementById("run-name-input");
+  if (rnInput) rnInput.value = inferRunNameFromInput(inputDir);
+  updateRunsDirField(backendRunsDir || "");
+
+  const root = await ensureRunsDir();
+  if (root && getScanData().input_dir === inputDir) {
+    setScanData({ runs_dir: root });
+    updateRunsDirField(root);
+  }
+}
 export function getQueueItems() { return inputStore.getState().queueItems; }
 function setQueueItems(items) { inputStore.setState({ queueItems: items }); }
 export function getCalValues() { return inputStore.getState().calValues; }
@@ -103,11 +137,7 @@ export function createInputScanPage() {
       label: t("ui.field.input_dirs", "Eingabeordner"),
       placeholder: "/data/M31/lights",
       value: getScanData().input_dir,
-      onInput: (v) => {
-        setScanData({ input_dir: v, run_name: "" });
-        const rnInput = document.getElementById("run-name-input");
-        if (rnInput) rnInput.value = "";
-      },
+      onInput: (v) => { selectInputDirectory(v); },
     }),
     el("div", { class: "tc-mt-2" },
       el("label", { class: "tc-label" }, t("ui.field.pattern", "Dateimuster")),
@@ -117,6 +147,7 @@ export function createInputScanPage() {
     el("div", { class: "tc-mt-2" },
       createPathInput({
         label: t("ui.field.runs_dir", "Ausgabeordner"),
+        field: "runs_dir",
         placeholder: "/data/runs",
         value: getScanData().runs_dir,
         onInput: (v) => setScanData({ runs_dir: v }),

@@ -10,6 +10,7 @@ export function createPathInput(opts = {}) {
     placeholder = "",
     mode = "dir",
     filter = "",
+    field = "",
     onInput = null,
     onBrowse = null,
   } = opts;
@@ -19,6 +20,7 @@ export function createPathInput(opts = {}) {
     class: "tc-input",
     value,
     placeholder,
+    ...(field ? { "data-field": field } : {}),
     ...(onInput ? { oninput: (e) => onInput(e.target.value) } : {}),
   });
 
