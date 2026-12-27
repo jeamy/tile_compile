@@ -69,6 +69,8 @@ export const API_ENDPOINTS = {
     applyPreset: "/api/config/presets/apply",
     validate: "/api/config/validate",
     save: "/api/config/save",
+    revisions: "/api/config/revisions",
+    restoreRevision: (revisionId) => `/api/config/revisions/${encodeURIComponent(String(revisionId || ""))}/restore`,
   },
   runs: {
     list: "/api/runs",

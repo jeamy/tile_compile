@@ -867,7 +867,7 @@ std::vector<Werkzeug> schreibwerkzeuge() {
                                 json::array({"lauf"})),
                   tc_bge_vorschau),
         schreiben("tc_lauf_starten", "vorschau", {"ki", "mcp"},
-                  std::string("Startet einen neuen Lauf über Eingabe-Ordner innerhalb der freigegebenen Verzeichnisse.") + kVorschauSatz,
+                  std::string("Startet einen neuen Lauf über Eingabe-Ordner innerhalb der freigegebenen Verzeichnisse. Eine optionale yaml wird als Config für diesen neuen Lauf verwendet und dort als unveränderlicher Snapshot gespeichert; bestehende Lauf-Ordner werden nicht geändert.") + kVorschauSatz,
                   objekt_schema(mit_bestaetigung({{"name", text_feld("Name des Laufs", 200)},
                                                   {"eingabe_ordner", {{"type", "array"}, {"description", "Ordner mit den Frames"}, {"items", text_feld("Ordner", 2000)}}},
                                                   {"muster", text_feld("Dateimuster, etwa *.fits", 200)},

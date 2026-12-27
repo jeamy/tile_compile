@@ -48,13 +48,21 @@ export function createParameterPage() {
     el("div", { class: "tc-flex-col tc-gap-3", id: "param-editor-body" },
       el("div", { class: "tc-text-muted tc-text-sm" }, t("ui.state.loading", "Lädt...")),
     ),
-    el("div", { class: "tc-mt-4 tc-flex tc-items-center tc-gap-2" },
+    el("div", { class: "tc-mt-4 tc-flex tc-items-center tc-gap-2 tc-flex-wrap" },
       el("span", { class: "tc-text-sm tc-text-muted" }, "Preset:"),
       el("select", { class: "tc-select", style: { width: "180px" }, id: "param-preset-select" },
         el("option", {}, "—"),
       ),
       el("button", { class: "tc-btn tc-btn-sm", onclick: () => loadPresets() }, t("ui.button.reload", "Reload")),
       el("button", { class: "tc-btn tc-btn-sm", onclick: () => applyPreset() }, t("ui.button.apply", "Apply")),
+    ),
+    el("div", { class: "tc-mt-2 tc-flex tc-items-center tc-gap-2 tc-flex-wrap" },
+      el("span", { class: "tc-text-sm tc-text-muted" }, "Config-Version:"),
+      el("select", { class: "tc-select", style: { width: "280px" }, id: "param-config-revision-select" },
+        el("option", {}, "—"),
+      ),
+      el("button", { class: "tc-btn tc-btn-sm", onclick: () => loadConfigRevisions() }, "Aktualisieren"),
+      el("button", { class: "tc-btn tc-btn-sm", onclick: () => restoreConfigRevision() }, "Version laden"),
     ),
     el("div", { class: "tc-mt-4 tc-flex tc-gap-3 tc-flex-wrap tc-items-center" },
       el("button", { class: "tc-btn tc-btn-primary", onclick: () => doValidate() }, t("ui.button.validate", "Validate")),
@@ -128,6 +136,7 @@ async function initParameterData() {
   const savedCat = getUiState().selectedCategory || "all";
   renderEditorForCategory(savedCat);
   loadPresets();
+  loadConfigRevisions();
   // Warn early about configured paths that do not exist on this machine
   // (e.g. a config copied from another computer).
   refreshPathCheck();
@@ -937,6 +946,43 @@ async function loadPresets() {
     select.onchange = () => setUiState({ selectedPreset: select.value });
   } catch (e) {
     toastError("Presets load failed", e.message);
+  }
+}
+
+async function loadConfigRevisions() {
+  try {
+    const data = await api.get(API_ENDPOINTS.config.revisions);
+    const select = document.getElementById("param-config-revision-select");
+    if (!select) return;
+    clear(select);
+    select.appendChild(el("option", { value: "" }, "—"));
+    for (const item of (data?.items || [])) {
+      const id = item.revision_id || "";
+      if (!id) continue;
+      const source = item.source ? ` · ${item.source}` : "";
+      const created = item.created_at ? ` · ${item.created_at}` : "";
+      select.appendChild(el("option", { value: id }, `${id}${source}${created}`));
+    }
+    if (data?.active_revision_id) select.value = data.active_revision_id;
+  } catch (e) {
+    toastError("Config-Versionen konnten nicht geladen werden", e.message || String(e));
+  }
+}
+
+async function restoreConfigRevision() {
+  const select = document.getElementById("param-config-revision-select");
+  if (!select?.value) return;
+  try {
+    await api.post(API_ENDPOINTS.config.restoreRevision(select.value), {});
+    await loadConfig();
+    resetSituationCheckboxes();
+    renderCategories();
+    renderEditorForCategory(getUiState().selectedCategory || "all");
+    updateDiff();
+    toastSuccess(`Config-Version ${select.value} geladen`);
+    refreshGuardrails();
+  } catch (e) {
+    toastError("Config-Version konnte nicht geladen werden", e.message || String(e));
   }
 }
 

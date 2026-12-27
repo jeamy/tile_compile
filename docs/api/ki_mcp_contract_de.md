@@ -438,7 +438,12 @@ mit `ab` und `anzahl` geblättert.
 - `tc_lauf_starten` übernimmt weder Programmpfade noch Datenverzeichnisse
   externer Programme (`astap_bin`, `astap_data_dir`); die kommen aus den
   Einstellungen. `eingabe_ordner` muss innerhalb freigegebener Wurzeln
-  liegen.
+  liegen. Eine mitgegebene `yaml` wird als unveränderlicher Config-Snapshot
+  im neu gestarteten Lauf gespeichert; abgeschlossene Lauf-Ordner werden nie
+  nachträglich geändert.
+- Nach Bestätigung von `tc_config_vorschlag` wird die globale Config als neue
+  Revision gespeichert. Diese Revision kann im Parameter-Editor ausgewählt
+  und wiederhergestellt werden.
 - Die Jev-Felder der Start-Route entfallen mit M5.
 - Stand M4, Abweichungen vom Entwurf:
   - `tc_hms_vorschau` und `tc_bge_vorschau` nehmen `parameter` (das Objekt,
