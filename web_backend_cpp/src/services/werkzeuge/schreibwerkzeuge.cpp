@@ -9,6 +9,7 @@
 #include "services/werkzeuge/schreibwerkzeuge.hpp"
 
 #include "routes/route_utils.hpp"
+#include "runner_commands.hpp"
 #include "services/ki/ki_einstellungen.hpp"
 #include "services/ki/ki_ereignis_speicher.hpp"
 #include "services/ki/ki_modus.hpp"
@@ -389,13 +390,31 @@ Beschreibung beschreibe_stop(const std::shared_ptr<AppState>&, CrowApp& app, con
     return b;
 }
 
+/// Der Ordner des Laufs, den die Stop-Route genau treffen soll. Leer, wenn der Status den Lauf nur
+/// ueber den Anfang seiner Kennung gefunden hat: Der ist nicht genannt worden.
+std::string stop_ordner(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& lauf) {
+    const json status = lauf_status(app, lauf);
+    if (!status.is_object()) return "";
+    const fs::path ordner = canonical_run_dir(status.value("run_dir", std::string()), state->runtime.project_root);
+    if (ordner.empty()) return "";
+    try {
+        if (same_run_dir(canonical_run_dir(state->runtime.resolve_run_dir(lauf, "", false)), ordner)) return ordner.string();
+    } catch (const std::exception&) {}
+    // Ein Lauf in einem eigenen runs_dir: Der Ordner endet genau auf die Kennung.
+    const std::string kennung = "/" + normalized_run_id(lauf), pfad = ordner.generic_string();
+    return pfad.size() > kennung.size() && pfad.compare(pfad.size() - kennung.size(), kennung.size(), kennung) == 0 ? ordner.string() : "";
+}
+
 WerkzeugErgebnis fuehre_stop(const std::shared_ptr<AppState>& state, CrowApp& app, const json& a, const json& herkunft) {
     const std::string lauf = a.value("lauf", std::string());
-    auto out = aus_route(rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/stop", {}, "{}"), "RUN_NOT_FOUND");
+    json body = json::object();
+    if (const std::string ordner = stop_ordner(state, app, lauf); !ordner.empty()) body["run_dir"] = ordner;
+    auto out = aus_route(rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/stop", {}, body.dump()), "RUN_NOT_FOUND");
     if (!out.ok) return out;
     std::string run_uid;
-    const bool vermerkt = vermerke_im_lauf(state, lauf, "stop", herkunft, &run_uid);
-    out.ergebnis = {{"lauf", lauf}, {"gestoppt", out.ergebnis.value("ok", false)},
+    const bool gestoppt = out.ergebnis.value("ok", false);
+    const bool vermerkt = gestoppt && vermerke_im_lauf(state, lauf, "stop", herkunft, &run_uid);
+    out.ergebnis = {{"lauf", lauf}, {"gestoppt", gestoppt},
                     {"beendete_jobs", out.ergebnis.value("cancelled_jobs", json::array())}, {"herkunft_vermerkt", vermerkt}};
     out.run_uid = run_uid;
     return out;

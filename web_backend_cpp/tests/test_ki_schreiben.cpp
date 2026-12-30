@@ -4,6 +4,10 @@
 #include "ki_test_support.hpp"
 #include "mcp_test_support.hpp"
 
+#include <csignal>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
 #include <fitsio.h>
 
 #include <chrono>
@@ -101,6 +105,35 @@ void richte_anbieter_ein(const BackendHarness& h, const FakeAnbieter& fa) {
         {"adresse", fa.adresse()}, {"modelle", json::array({"modell-a"})}}})}, {"wahl", {{"angebot", "fa"}, {"modell", "modell-a"}, {"effort", ""}}}})["_http_status"].get<long>(),
         200L, "offering saved");
     expect_equal(ki_put(h, "/api/ki/key/fa", {{"key", "sk-schein-ABCDEFGH12345678"}})["zustand"].get<std::string>(), "gespeichert", "key stored");
+}
+
+/// Eine schlafende Runner-Attrappe ohne Job des Backends.
+pid_t runner_attrappe(const std::string& runner, std::vector<std::string> args) {
+    args.insert(args.begin(), runner);
+    const pid_t pid = fork();
+    if (pid == 0) {
+        setpgid(0, 0);
+        ::setenv("FAKE_TILE_COMPILE_RUNNER_SLEEP_MS", "60000", 1);
+        std::vector<char*> argv;
+        for (auto& arg : args) argv.push_back(arg.data());
+        argv.push_back(nullptr);
+        execv(argv[0], argv.data());
+        _exit(127);
+    }
+    setpgid(pid, pid);
+    for (int i = 0; i < 200 && slurp_file("/proc/" + std::to_string(pid) + "/cmdline").rfind(runner, 0) != 0; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    return pid;
+}
+/// Ob sie noch lief; danach ist sie auf jeden Fall beendet.
+bool lief_noch(pid_t pid) {
+    const bool lief = waitpid(pid, nullptr, WNOHANG) == 0;
+    if (lief) {
+        kill(pid, SIGKILL);
+        waitpid(pid, nullptr, 0);
+    }
+    return lief;
 }
 
 int laeufe(char** argv) {
@@ -332,8 +365,13 @@ int laeufe(char** argv) {
         const json stop = {{"lauf", "ruhig"}};
         const auto s1 = werkzeug(harness, "tc_lauf_stoppen", stop);
         expect_equal(code(s1), "REVIEW_REQUIRED", "stop asks for review");
+        // Ein fremder Lauf gleicher Kennung in einem anderen Ordner geht den Stopp nichts an.
+        const pid_t fremd = runner_attrappe(argv[3], {"reconstruct", "--runs-dir", (harness.fixture_root() / "anderswo").string(), "--run-id", "ruhig"});
         const auto s2 = bestaetige(harness, "tc_lauf_stoppen", stop, s1["details"], "einmal-stop-1");
+        expect_true(lief_noch(fremd), "a run of the same id elsewhere goes on");
         expect_equal(code(s2), "OK", "stop: " + s2.dump());
+        expect_true(!s2["ergebnis"]["gestoppt"].get<bool>() && !s2["ergebnis"]["herkunft_vermerkt"].get<bool>(), "an idle run is not stopped: " + s2.dump());
+        expect_true(!fs::exists(harness.fixture_root() / "runs" / "ruhig" / "artifacts" / "ki_aktionen.json"), "and no stop is noted");
         expect_equal(code(bestaetige(harness, "tc_lauf_stoppen", stop, s1["details"], "einmal-stop-2")), "PREVIEW_APPLIED", "stop is not repeated");
     }
 
@@ -451,7 +489,9 @@ int laeufe(char** argv) {
         expect_equal(gesperrt["_http_status"].get<long>(), 403L, "mode changed after the card: " + gesperrt.dump());
         modus(harness, "schreiben");
         expect_equal(harness.get_json(pfad)["zustand"].get<std::string>(), "wartet", "card still waits");
+        const pid_t gemeint = runner_attrappe(argv[3], {"resume-reconstruction", "--run-dir", (harness.fixture_root() / "runs" / "karte").string()});
         const auto ok = harness.post_json(pfad + "/anwenden", {{"einmal_id", "einmal-karte-1"}});
+        expect_true(!lief_noch(gemeint), "the named run was stopped: " + ok.dump());
         expect_equal(ok["_http_status"].get<long>(), 200L, "card applied: " + ok.dump());
         const auto wieder = harness.post_json(pfad + "/anwenden", {{"einmal_id", "einmal-karte-1"}});
         expect_true(wieder["_http_status"].get<long>() == 200L && wieder["ergebnis"].value("wiederholt", false), "double click replays: " + wieder.dump());

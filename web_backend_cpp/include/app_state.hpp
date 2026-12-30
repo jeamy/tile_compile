@@ -3,10 +3,52 @@
 #include "job_store.hpp"
 #include "subprocess_manager.hpp"
 #include "ui_event_store.hpp"
+#include "runner_commands.hpp"
 #include "services/config_revisions.hpp"
+#include <algorithm>
+#include <filesystem>
 #include <string>
 #include <mutex>
+#include <vector>
 #include <nlohmann/json.hpp>
+
+/// @brief Run directories whose files are being removed. Nothing may begin in them meanwhile.
+/// @details Has a mutex of its own, so the removal itself needs no lock that a start waits for.
+class RunDirsInDeletion {
+public:
+    /// Marks a canonical directory for as long as it lives.
+    class Mark {
+    public:
+        Mark(RunDirsInDeletion& owner, std::filesystem::path dir) : _owner(owner), _dir(std::move(dir)) {
+            std::lock_guard<std::mutex> lk(_owner._mutex);
+            _owner._dirs.push_back(_dir);
+        }
+        ~Mark() {
+            std::lock_guard<std::mutex> lk(_owner._mutex);
+            const auto it = std::find(_owner._dirs.begin(), _owner._dirs.end(), _dir);
+            if (it != _owner._dirs.end()) _owner._dirs.erase(it);
+        }
+        Mark(const Mark&) = delete;
+        Mark& operator=(const Mark&) = delete;
+
+    private:
+        RunDirsInDeletion& _owner;
+        std::filesystem::path _dir;
+    };
+
+    /// True if `dir` (canonical) is marked, lies in a marked directory or contains one.
+    bool overlaps(const std::filesystem::path& dir) const {
+        std::lock_guard<std::mutex> lk(_mutex);
+        return std::any_of(_dirs.begin(), _dirs.end(), [&](const std::filesystem::path& marked) {
+            const auto [a, b] = std::mismatch(marked.begin(), marked.end(), dir.begin(), dir.end());
+            return a == marked.end() || b == dir.end() || same_run_dir(marked, dir);
+        });
+    }
+
+private:
+    mutable std::mutex _mutex;
+    std::vector<std::filesystem::path> _dirs;
+};
 
 /// @brief Shared mutable state for all HTTP, WebSocket, and background-job handlers.
 /// @details The backend passes one AppState instance to every route group so runtime paths,
@@ -22,8 +64,10 @@ struct AppState {
     mutable std::mutex state_mutex;
     mutable std::mutex config_write_mutex;
     /// Held from the check that nothing works in a run directory until the new job is registered
-    /// (start, queue item, resume, delete). Never taken while state_mutex is held.
+    /// (start, queue item, resume) or the directory is marked for deletion. Never taken while
+    /// state_mutex is held.
     mutable std::mutex run_activity_mutex;
+    mutable RunDirsInDeletion run_dirs_in_deletion;
     std::string current_run_id;
     std::string current_run_dir;  // absolute path, if known (e.g. network drive / non-default runs_dir)
     std::string active_config_revision_id;

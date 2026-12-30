@@ -2,6 +2,7 @@
 // Which runs are being computed, by run directory: the jobs of this backend and the
 // runner processes of the machine (also those a former backend left behind).
 #include "app_state.hpp"
+#include "proc_scan.hpp"
 #include "runner_commands.hpp"
 
 #include <filesystem>
@@ -14,6 +15,9 @@ struct RunnerProcess {
     int pid{-1};
     std::string subcommand;
     RunnerTarget target;
+#ifndef _WIN32
+    ProcessIdentity identity;  ///< to be sure, before a signal, that the pid still is this process
+#endif
 };
 
 /// @brief The runner processes of the machine. Empty where /proc does not exist (macOS, Windows).
@@ -24,7 +28,7 @@ bool is_run_writing_job_type(const std::string& type);
 
 /// @brief What keeps a run directory busy.
 struct RunActivity {
-    std::string reason;  ///< job_active, job_stopping or process_running
+    std::string reason;  ///< job_active, job_stopping, process_running or being_deleted
     std::string job_id;
     std::string job_type;
     std::optional<int> pid;
@@ -45,8 +49,10 @@ struct StopSelection {
     bool ambiguous() const { return run_dirs.size() > 1; }
 };
 
-/// @brief Selects what computes the run `run_id`: the same run id or the same directory, never a part of it.
-/// @param run_dir When given, the directory alone counts, not the id.
+/// @brief Selects what computes the run `run_id`, never by a part of its name.
+/// @details A job of this backend is selected by the same id or the same directory. A process without
+/// a job is selected by its directory alone: another backend may compute a run of the same id elsewhere.
+/// @param run_dir When given, the directory alone counts, also for jobs.
 StopSelection select_run_to_stop(const AppState& state, const std::string& run_id,
                                  const std::filesystem::path& run_dir);
 

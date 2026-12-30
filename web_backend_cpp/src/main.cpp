@@ -120,7 +120,7 @@ void cleanup_orphan_backend_processes(const BackendRuntime& runtime) {
     int failed = 0;
     for_each_process([&](int pid, const fs::path& proc_dir, const std::vector<std::string>& argv) {
         if (!is_backend_managed_process(argv, runtime, read_parent_pid(proc_dir))) return true;
-        if (terminate_pid_group(static_cast<pid_t>(pid))) {
+        if (terminate_process_group({static_cast<pid_t>(pid), read_process_stat(proc_dir).start_time, argv})) {
             ++killed;
         } else {
             ++failed;

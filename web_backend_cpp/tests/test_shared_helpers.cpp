@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <sys/wait.h>
 
 namespace fs = std::filesystem;
 
@@ -87,6 +88,44 @@ int main() {
     check(same_run_dir(canonical_run_dir(root / "link"), canonical_run_dir(root / "real")), "a link names the same directory");
     check(!same_run_dir({}, {}), "no directory equals none");
     fs::remove_all(root);
+
+    // A signal goes to the process that was found, not to whatever has its pid now.
+    const auto sleeper = [](const char* script) {
+        const pid_t pid = fork();
+        if (pid == 0) {
+            setpgid(0, 0);
+            execl("/bin/sh", "sh", "-c", script, static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        setpgid(pid, pid);
+        for (int i = 0; i < 100 && read_process_identity(pid).argv.size() < 3; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        return pid;
+    };
+    const pid_t child = sleeper("sleep 60 & wait");
+    const ProcessIdentity found = read_process_identity(child);
+    check(found.start_time > 0 && is_same_process(found), "a process is recognised");
+    ProcessIdentity earlier = found;
+    earlier.start_time -= 1;
+    check(!terminate_process_group(earlier) && is_same_process(found), "another start time: not signalled");
+    ProcessIdentity other = found;
+    other.argv.back() += " ";
+    check(!terminate_process_group(other) && is_same_process(found), "other arguments: not signalled");
+    std::vector<pid_t> group;
+    for_each_process([&](int pid, const fs::path& dir, const std::vector<std::string>&) {
+        if (read_process_stat(dir).group == child) group.push_back(pid);
+        return true;
+    });
+    check(group.size() == 2, "the shell and its sleep");
+    check(terminate_process_group(found), "the process itself is ended");
+    for (const pid_t pid : group) check(read_process_argv(fs::path("/proc") / std::to_string(pid)).empty(), "the whole group is ended");
+    waitpid(child, nullptr, 0);
+    check(!terminate_process_group(found), "a process that is gone");
+    const pid_t stubborn = sleeper("trap '' TERM; while :; do sleep 1; done");
+    check(terminate_process_group(read_process_identity(stubborn)), "SIGKILL after an ignored SIGTERM");
+    int status = 0;
+    waitpid(stubborn, &status, 0);
+    check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "killed");
 
     if (failures == 0) std::cout << "shared helpers: all checks passed\n";
     return failures == 0 ? 0 : 1;

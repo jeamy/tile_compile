@@ -47,6 +47,7 @@ public:
                          const std::optional<std::string>& body = std::nullopt,
                          const std::vector<std::string>& headers = {}) const;
     int port() const { return _port; }
+    pid_t pid() const { return _pid; }
     nlohmann::json get_json(const std::string& path) const;
     nlohmann::json post_json(const std::string& path, const nlohmann::json& payload) const;
     nlohmann::json patch_json(const std::string& path, const nlohmann::json& payload) const;

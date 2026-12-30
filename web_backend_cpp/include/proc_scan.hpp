@@ -14,6 +14,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -75,23 +77,77 @@ inline bool argv_is_runner_exe(const std::vector<std::string>& argv, const std::
     return exe_name == runner_name || exe_name.find("tile_compile_runner") != std::string::npos;
 }
 
-inline bool pid_exists(pid_t pid) {
-    if (pid <= 0) return false;
-    if (kill(pid, 0) == 0) return true;
-    return errno == EPERM;
+/// A process as it was found. The kernel gives a pid out again: only the same start time and the
+/// same arguments mean the same process.
+struct ProcessIdentity {
+    pid_t pid{-1};
+    unsigned long long start_time{0};  ///< clock ticks since boot, 0 if unreadable
+    std::vector<std::string> argv;
+};
+
+struct ProcessStat {
+    pid_t group{-1};
+    unsigned long long start_time{0};
+};
+
+/// Process group and start time from /proc/<pid>/stat.
+inline ProcessStat read_process_stat(const std::filesystem::path& proc_dir) {
+    std::ifstream in(proc_dir / "stat");
+    const std::string stat((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // "pid (comm) state ppid pgrp ... starttime": comm may contain spaces and parentheses.
+    const auto close = stat.rfind(')');
+    if (close == std::string::npos) return {};
+    std::istringstream rest(stat.substr(close + 1));
+    std::string field;
+    ProcessStat out;
+    for (int number = 3; number <= 22 && rest >> field; ++number) {
+        try {
+            if (number == 5) out.group = static_cast<pid_t>(std::stol(field));
+            if (number == 22) out.start_time = std::stoull(field);
+        } catch (const std::exception&) {
+            return {};
+        }
+    }
+    return out;
 }
 
-/// SIGTERM to the process group (pgid == pid, falling back to the process),
-/// SIGKILL after 2 s. False if no signal could be sent.
-inline bool terminate_pid_group(pid_t pid) {
-    if (pid <= 0) return false;
-    if (kill(-pid, SIGTERM) != 0 && kill(pid, SIGTERM) != 0) return false;
+inline ProcessIdentity read_process_identity(pid_t pid) {
+    const std::filesystem::path proc_dir = std::filesystem::path("/proc") / std::to_string(pid);
+    return {pid, read_process_stat(proc_dir).start_time, read_process_argv(proc_dir)};
+}
+
+/// True while the process found then still runs. A zombie has no arguments and counts as ended.
+inline bool is_same_process(const ProcessIdentity& found) {
+    if (found.pid <= 0 || found.start_time == 0 || found.argv.empty()) return false;
+    const ProcessIdentity now = read_process_identity(found.pid);
+    return now.start_time == found.start_time && now.argv == found.argv;
+}
+
+/// Ends the process and the group it leads: SIGTERM, after 2 s SIGKILL. Before each signal it looks
+/// whether the pid still belongs to the process found then. False if that one was gone already or
+/// could not be signalled.
+inline bool terminate_process_group(const ProcessIdentity& found) {
+    if (!is_same_process(found)) return false;
+    std::vector<ProcessIdentity> members{found};
+    for_each_process([&](int pid, const std::filesystem::path& proc_dir, const std::vector<std::string>& argv) {
+        const ProcessStat stat = read_process_stat(proc_dir);
+        if (pid != found.pid && stat.group == found.pid) members.push_back({static_cast<pid_t>(pid), stat.start_time, argv});
+        return true;
+    });
+    auto signal_members = [&](int signal) {
+        bool sent = false;
+        for (const auto& member : members) {
+            if (is_same_process(member) && kill(member.pid, signal) == 0) sent = true;
+        }
+        return sent;
+    };
+    if (!signal_members(SIGTERM)) return false;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
     while (std::chrono::steady_clock::now() < deadline) {
-        if (!pid_exists(pid)) return true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (std::none_of(members.begin(), members.end(), is_same_process)) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
-    if (kill(-pid, SIGKILL) != 0 && kill(pid, SIGKILL) != 0) return false;
+    signal_members(SIGKILL);
     return true;
 }
 

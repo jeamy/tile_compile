@@ -1212,7 +1212,7 @@ static std::vector<int> terminate_runner_processes(const std::vector<RunnerProce
     std::vector<int> killed;
 #ifndef _WIN32
     for (const auto& process : processes) {
-        if (terminate_pid_group(static_cast<pid_t>(process.pid))) killed.push_back(process.pid);
+        if (terminate_process_group(process.identity)) killed.push_back(process.pid);
     }
 #else
     (void)processes;
@@ -1224,6 +1224,7 @@ static std::vector<int> terminate_runner_processes(const std::vector<RunnerProce
 static crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const fs::path& run_dir) {
     const std::string why = activity.reason == "job_stopping"
         ? "The run was stopped, but its process has not ended yet"
+        : activity.reason == "being_deleted" ? "The run's files are being deleted"
         : "The run is still being computed or resumed";
     return err_resp("RUN_ACTIVE", why + ": " + run_dir.string(), 409, {
         {"run_id", run_id},
@@ -1396,7 +1397,7 @@ void register_runs_routes(CrowApp& app,
             std::string effective_run_id = queue_items.front().value("run_id", base_run_id);
             auto queue_payload = queue_job_payload(queue_items, 0, effective_run_id, runs_dir);
             queue_payload["config_revision_id"] = revision_id;
-            std::string job_id = tile_compile::routes::spawn_job_thread(state, "run_queue", effective_run_id, queue_payload,
+            auto run_queue =
                 [queue_items, runs_dir, prepared_config_yaml, revision_id, prior_active_config_revision_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
                 fs::path staging_root = fs::path(runs_dir) / ".queue_staging" / job_id;
                 std::error_code ec;
@@ -1573,14 +1574,22 @@ void register_runs_routes(CrowApp& app,
                 state->job_store.update_state(job_id, JobState::ok,
                     queue_job_payload(queue, static_cast<int>(queue.size()) - 1, final_run_id, runs_dir));
                 fs::remove_all(staging_root, ec);
-            });
+            };
+            std::string job_id;
+            try {
+                job_id = tile_compile::routes::spawn_job_thread(state, "run_queue", effective_run_id, queue_payload, std::move(run_queue));
+            } catch (const std::exception& e) {
+                return err_resp("RUN_LAUNCH_FAILED", e.what(), 500,
+                                {{"run_id", effective_run_id}, {"runs_dir", runs_dir}});
+            }
             state->ui_event_store.push(
                 "run.start.queue",
                 "runs.run_start",
                 {{"revision_id", revision_id}, {"queue_size", static_cast<int>(queue_items.size())}},
                 effective_run_id,
                 job_id);
-            return json_resp({{"job_id", job_id}, {"run_id", effective_run_id}}, 202);
+            return json_resp({{"job_id", job_id}, {"run_id", effective_run_id},
+                              {"run_dir", canonical_run_dir(fs::path(runs_dir) / effective_run_id).string()}}, 202);
         }
 
         std::string effective_run_id = sanitize_run_id(run_id.empty() ? "run" : run_id);
@@ -1644,7 +1653,8 @@ void register_runs_routes(CrowApp& app,
             {{"input_dir", input_dirs.front()}, {"runs_dir", runs_dir}, {"revision_id", revision_id}},
             effective_run_id,
             job_id);
-        return json_resp({{"job_id", job_id}, {"run_id", effective_run_id}}, 202);
+        return json_resp({{"job_id", job_id}, {"run_id", effective_run_id},
+                          {"run_dir", canonical_run_dir(fs::path(runs_dir) / effective_run_id).string()}}, 202);
     });
 
     CROW_ROUTE(app, "/api/runs/<string>/status").methods("GET"_method)
@@ -1759,9 +1769,17 @@ void register_runs_routes(CrowApp& app,
         const std::string runs_dir_hint = req.url_params.get("runs_dir") ? req.url_params.get("runs_dir") : "";
 
         fs::path resolved_run_dir;
-        if (!run_dir_hint.empty()) resolved_run_dir = state->runtime.resolve_input_path(fs::path(run_dir_hint)).path;
+        if (!run_dir_hint.empty()) resolved_run_dir = fs::path(run_dir_hint);
         else if (fs::path(run_id).is_absolute()) resolved_run_dir = fs::path(run_id);
         else if (!runs_dir_hint.empty() && run_id != "pending") resolved_run_dir = fs::path(runs_dir_hint) / run_id;
+        if (!resolved_run_dir.empty()) {
+            const auto resolved = state->runtime.resolve_input_path(resolved_run_dir);
+            if (resolved.status == PathStatus::not_allowed) {
+                return nothing_stopped_resp(run_id, 403, "PATH_NOT_ALLOWED", "Path not allowed: " + resolved.path.string(),
+                                            {{"path", resolved.path.string()}});
+            }
+            resolved_run_dir = resolved.path;
+        }
         const fs::path requested_dir = resolved_run_dir;
         StopSelection selection = select_run_to_stop(*state, run_id, requested_dir);
         if (run_id == "pending" && selection.run_dirs.empty() && requested_dir.empty())
@@ -2021,13 +2039,18 @@ void register_runs_routes(CrowApp& app,
         };
         try { capture_pi_learning(state, run_id, run_dir, "resume_start", "running"); }
         catch (const std::exception& e) { std::cerr << "PI resume snapshot failed: " << e.what() << '\n'; }
-        std::string job_id = state->subprocess_manager.launch("resume", args,
-                                                               state->runtime.project_root.string(),
-                                                               run_id, resume_job_data, "",
-                                                               [state, run_id, run_dir](const std::string&, JobState final_state) {
-            record_completed_pi_outcomes(state, run_id, run_dir,
-                final_state == JobState::ok ? "completed" : final_state == JobState::cancelled ? "cancelled" : "failed");
-        });
+        std::string job_id;
+        try {
+            job_id = state->subprocess_manager.launch("resume", args,
+                                                      state->runtime.project_root.string(),
+                                                      run_id, resume_job_data, "",
+                                                      [state, run_id, run_dir](const std::string&, JobState final_state) {
+                record_completed_pi_outcomes(state, run_id, run_dir,
+                    final_state == JobState::ok ? "completed" : final_state == JobState::cancelled ? "cancelled" : "failed");
+            });
+        } catch (const std::exception& e) {
+            return err_resp("RUN_LAUNCH_FAILED", e.what(), 500, {{"run_id", run_id}, {"run_dir", run_dir.string()}});
+        }
         activity_lock.unlock();
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
@@ -2197,10 +2220,13 @@ void register_runs_routes(CrowApp& app,
             fs::path run_dir;
             if (auto error = resolve_request_run_dir(state, run_id, body->value("run_dir", std::string()), run_dir))
                 return std::move(*error);
-            // Held to the end: no run may begin in a directory that is being removed.
-            std::lock_guard<std::mutex> activity_lock(state->run_activity_mutex);
+            // Marked to the end, also when this throws: no run may begin in a directory that is being
+            // removed. The lock itself is only held for the check, other runs don't wait for the removal.
+            std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
             if (find_run_activity(*state, run_dir, "", true))
                 return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
+            const RunDirsInDeletion::Mark deleting(state->run_dirs_in_deletion, canonical_run_dir(run_dir));
+            activity_lock.unlock();
             auto jobs = state->job_store.list(500);
             for (const auto& job : jobs) {
                 if (job.state != JobState::running || is_run_writing_job_type(job.type)) continue;

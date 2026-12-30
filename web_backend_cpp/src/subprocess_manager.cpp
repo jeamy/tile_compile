@@ -7,6 +7,7 @@
 #include <iostream>
 #include <sstream>
 #include <array>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 #include <chrono>
@@ -18,6 +19,7 @@
 #  include <sys/wait.h>
 #  include <fcntl.h>
 #  include <signal.h>
+#  include <poll.h>
 #endif
 
 namespace {
@@ -228,12 +230,24 @@ CapturedText drain_fd(int fd, size_t capture_limit_bytes) {
     return out;
 }
 
+/// @brief A pipe that no other program started meanwhile inherits: a foreign copy of its end would keep
+/// the output open after the process it belongs to has ended. dup2 in the child clears the flag.
+bool open_private_pipe(int fds[2]) {
+#ifdef __linux__
+    return pipe2(fds, O_CLOEXEC) == 0;
+#else
+    if (pipe(fds) != 0) return false;
+    for (int i = 0; i < 2; ++i) fcntl(fds[i], F_SETFD, FD_CLOEXEC);
+    return true;
+#endif
+}
+
 /// @brief Creates the three stdio pipes, or none: on a partial failure the
 /// pipes already created are closed again.
 bool open_stdio_pipes(int out[2], int err[2], int in[2]) {
     int* pipes[] = {out, err, in};
     for (int i = 0; i < 3; ++i) {
-        if (pipe(pipes[i]) == 0) continue;
+        if (open_private_pipe(pipes[i])) continue;
         for (int j = 0; j < i; ++j) { close(pipes[j][0]); close(pipes[j][1]); }
         return false;
     }
@@ -301,40 +315,92 @@ void terminate_spawned_process(int pid, int signal) {
     }
 }
 
-/// @brief Implements wait for process.
-/// @details This implementation captures subprocess output and coordinates asynchronous cancellable jobs; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-int wait_for_process(BackgroundProcess& proc) {
-    int status = 0;
-    bool term_sent = false;
-    int term_wait_cycles = 0;
-    // Allow up to ~3 s for graceful shutdown after SIGTERM before sending SIGKILL.
-    constexpr int SIGKILL_AFTER_CYCLES = 20; // 20 * 150 ms = 3 s
-    while (true) {
-        const pid_t pid = static_cast<pid_t>(proc.pid.load());
-        pid_t rc = waitpid(pid, &status, WNOHANG);
-        if (rc == pid) {
-            // Reaped: the pid may be reused from now on, so nothing may signal it.
-            proc.pid.store(-1);
-            return status;
-        }
-        if (rc < 0 && errno == EINTR) continue;
-        if (rc < 0) {
-            proc.pid.store(-1);
-            return -1;
-        }
+/// @brief One end of a job's output, read as it comes.
+struct OutputReader {
+    int fd{-1};
+    size_t limit{0};
+    CapturedText text;
 
-        if (proc.cancelled.load()) {
-            if (!term_sent) {
-                terminate_spawned_process(proc.pid.load(), SIGTERM);
-                term_sent = true;
-                term_wait_cycles = 0;
-            } else if (++term_wait_cycles >= SIGKILL_AFTER_CYCLES) {
-                terminate_spawned_process(proc.pid.load(), SIGKILL);
+    /// Reads once. Returns false at the end, or when nothing is there on a non-blocking end.
+    bool read_some() {
+        char buf[16384];
+        ssize_t n = 0;
+        do { n = read(fd, buf, sizeof(buf)); } while (n < 0 && errno == EINTR);
+        if (n <= 0) {
+            if (n == 0 || errno != EAGAIN) finish();
+            return false;
+        }
+        const size_t count = static_cast<size_t>(n);
+        text.total_bytes += count;
+        const size_t room = text.text.size() < limit ? limit - text.text.size() : 0;
+        text.text.append(buf, std::min(count, room));
+        if (count > room) text.truncated = true;
+        return true;
+    }
+    void finish() {
+        if (fd >= 0) close(fd);
+        fd = -1;
+    }
+};
+
+/// @brief Waits for the process, reads its output and carries a stop out. Returns its wait status, -1 if unknown.
+/// @details The process decides when the job is over, not its output: a program it started may live on
+/// and hold the output open. Such programs are ended with it. Until that is done the process is
+/// not reaped, so its pid, and with it the group's number, can't belong to anything else.
+int supervise_process(BackgroundProcess& proc, OutputReader& out, OutputReader& err) {
+    using clock = std::chrono::steady_clock;
+    constexpr auto kKillAfter = std::chrono::seconds(3);        // SIGTERM of a stop -> SIGKILL
+    constexpr auto kStragglerGrace = std::chrono::seconds(2);   // SIGTERM of what is left -> SIGKILL
+    const pid_t pid = static_cast<pid_t>(proc.pid.load());
+    std::optional<clock::time_point> stopped, ended;
+    int status = -1;
+    bool known = true;
+    while (true) {
+        pollfd fds[2] = {{out.fd, POLLIN, 0}, {err.fd, POLLIN, 0}};  // a negative fd is skipped
+        if (poll(fds, 2, 100) > 0) {
+            if (fds[0].revents) out.read_some();
+            if (fds[1].revents) err.read_some();
+        }
+        if (!ended) {
+            siginfo_t info{};
+            const int rc = waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOHANG | WNOWAIT);
+            if (rc == 0 && info.si_pid == pid) {
+                ended = clock::now();
+                kill(-pid, SIGTERM);
+            } else if (rc < 0 && errno != EINTR) {
+                known = false;  // reaped elsewhere: the pid may be reused, so nothing is signalled any more
+                break;
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(term_sent ? 150 : 100));
+        if (ended) {
+            if ((out.fd < 0 && err.fd < 0) || clock::now() - *ended >= kStragglerGrace) break;
+        } else if (proc.cancelled.load()) {
+            if (!stopped) {
+                terminate_spawned_process(pid, SIGTERM);
+                stopped = clock::now();
+            } else if (clock::now() - *stopped >= kKillAfter) {
+                terminate_spawned_process(pid, SIGKILL);
+            }
+        }
     }
+    if (known) {
+        kill(-pid, SIGKILL);
+        while (waitpid(pid, &status, 0) < 0) {
+            if (errno == EINTR) continue;
+            status = -1;
+            break;
+        }
+    }
+    proc.pid.store(-1);
+    proc.alive.store(false);
+    // What was already written, but no longer than that: something outside the group may still hold it.
+    for (OutputReader* reader : {&out, &err}) {
+        if (reader->fd < 0) continue;
+        fcntl(reader->fd, F_SETFL, fcntl(reader->fd, F_GETFL) | O_NONBLOCK);
+        for (int i = 0; i < 64 && reader->read_some(); ++i) {}
+        reader->finish();
+    }
+    return status;
 }
 #endif
 
@@ -557,7 +623,7 @@ std::string SubprocessManager::launch(const std::string& type,
         _procs[job_id] = proc;
     }
 
-    proc->thread = std::thread([this, job_id, type, args, cwd, stdin_text, proc, on_complete]() {
+    auto work = [this, job_id, type, args, cwd, stdin_text, proc, on_complete]() {
         SubprocessResult res;
 #ifdef _WIN32
         res = run_subprocess(args, cwd, stdin_text, &_limits);
@@ -570,18 +636,11 @@ std::string SubprocessManager::launch(const std::string& type,
             proc->pid.store(static_cast<int>(spawned.pid));
             _store.set_pid(job_id, static_cast<int>(spawned.pid));
 
-            CapturedText stdout_capture;
-            CapturedText stderr_capture;
-            std::thread stdout_thread([&stdout_capture, fd = spawned.stdout_fd, capture_limit = _limits.subprocess_capture_bytes]() {
-                stdout_capture = drain_fd(fd, capture_limit);
-            });
-            std::thread stderr_thread([&stderr_capture, fd = spawned.stderr_fd, capture_limit = _limits.subprocess_capture_bytes]() {
-                stderr_capture = drain_fd(fd, capture_limit);
-            });
-
-            int status = wait_for_process(*proc);
-            stdout_thread.join();
-            stderr_thread.join();
+            OutputReader out{spawned.stdout_fd, _limits.subprocess_capture_bytes, {}};
+            OutputReader err{spawned.stderr_fd, _limits.subprocess_capture_bytes, {}};
+            const int status = supervise_process(*proc, out, err);
+            CapturedText stdout_capture = std::move(out.text);
+            CapturedText stderr_capture = std::move(err.text);
             res.stdout_str = std::move(stdout_capture.text);
             res.stderr_str = std::move(stderr_capture.text);
             res.stdout_bytes = stdout_capture.total_bytes;
@@ -643,8 +702,19 @@ std::string SubprocessManager::launch(const std::string& type,
         }
         std::lock_guard<std::mutex> lk(_procs_mutex);
         _procs.erase(job_id);
-    });
-    proc->thread.detach();
+    };
+    try {
+        proc->thread = std::thread(std::move(work));
+        proc->thread.detach();
+    } catch (const std::exception& e) {
+        // Nobody works on this job: it must not stay `running` and keep its run directory busy.
+        {
+            std::lock_guard<std::mutex> lk(_procs_mutex);
+            _procs.erase(job_id);
+        }
+        _store.update_state(job_id, JobState::error, nullptr, std::string("cannot start the job's thread: ") + e.what());
+        throw;
+    }
     return job_id;
 }
 
@@ -664,10 +734,14 @@ bool SubprocessManager::cancel(const std::string& job_id) {
     // The worker thread that waits for the process sends SIGTERM (and later
     // SIGKILL) once the flag is set. It alone may signal: only it knows the
     // pid has not been reaped and reused yet.
-    std::thread([proc]() {
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    try {
+        std::thread([proc]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            proc->cancelled.store(true);
+        }).detach();
+    } catch (const std::exception&) {
         proc->cancelled.store(true);
-    }).detach();
+    }
 #else
     proc->cancelled.store(true);
 #endif

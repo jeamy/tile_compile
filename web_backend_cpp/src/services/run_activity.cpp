@@ -1,5 +1,4 @@
 #include "services/run_activity.hpp"
-#include "proc_scan.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -114,7 +113,8 @@ std::vector<RunnerProcess> list_runner_processes(const std::string& runner_exe) 
         if (subcommand == argv.end()) return true;
         std::error_code ec;
         const fs::path cwd = fs::read_symlink(proc_dir / "cwd", ec);
-        found.push_back({pid, *subcommand, runner_target_from_argv(argv, ec ? fs::path() : cwd)});
+        found.push_back({pid, *subcommand, runner_target_from_argv(argv, ec ? fs::path() : cwd),
+                         {static_cast<pid_t>(pid), read_process_stat(proc_dir).start_time, argv}});
         return true;
     });
 #else
@@ -134,6 +134,7 @@ std::optional<RunActivity> find_run_activity(const AppState& state, const fs::pa
     auto works_there = [&](const fs::path& dir) {
         return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
     };
+    if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt};
     for (const auto& job : all_jobs(state)) {
         if (!is_run_writing_job_type(job.type) || job.job_id == own_job_id) continue;
         // A stopped job is over for the job store at once; its process needs a moment to end.
@@ -161,9 +162,9 @@ StopSelection select_run_to_stop(const AppState& state, const std::string& run_i
         try { known_dir = canonical_run_dir(state.runtime.resolve_run_dir(run_id, "", false)); }
         catch (const std::exception&) {}
     }
-    auto matches = [&](const std::string& id, const fs::path& dir) {
-        if (!known_dir.empty() && same_run_dir(dir, known_dir)) return true;
-        return given_dir.empty() && normalized_run_id(id) == wanted_id;
+    auto in_known_dir = [&](const fs::path& dir) { return same_run_dir(dir, known_dir); };
+    auto matches_job = [&](const JobTarget& target) {
+        return in_known_dir(target.run_dir) || (given_dir.empty() && normalized_run_id(target.run_id) == wanted_id);
     };
 
     RunGroups groups;
@@ -173,7 +174,7 @@ StopSelection select_run_to_stop(const AppState& state, const std::string& run_i
             if (!is_active(job) || !is_run_writing_job_type(job.type)) continue;
             const auto targets = job_targets(job, state.runtime, open_only);
             const bool hit = std::any_of(targets.begin(), targets.end(), [&](const JobTarget& target) {
-                return matches(target.run_id, target.run_dir) ||
+                return matches_job(target) ||
                        (job.type == "run_queue" && is_queue_root(run_id, given_dir, target));
             });
             if (!hit) continue;
@@ -184,7 +185,7 @@ StopSelection select_run_to_stop(const AppState& state, const std::string& run_i
     select_jobs(true);
     for (const auto& process : list_runner_processes(state.runtime.runner_exe)) {
         // Preprocessing has its own way to stop; only its job is selected above.
-        if (process.subcommand == "preprocess" || !matches(process.target.run_id, process.target.run_dir)) continue;
+        if (process.subcommand == "preprocess" || !in_known_dir(process.target.run_dir)) continue;
         if (groups.contains(process.target.run_dir)) continue;  // the process of a job selected above
         selection.processes.push_back(process);
         groups.add({process.target.run_dir});

@@ -172,6 +172,18 @@ std::optional<nlohmann::json> parse_yaml_text(const std::string& yaml_text);
 /// @return Parsed JSON, or nullopt if the file cannot be read or parsed
 std::optional<nlohmann::json> parse_yaml_file(const std::filesystem::path& path);
 
+/// @brief Runs the work of a job on a thread of its own. Without a thread the job ends as an error
+/// and the failure is thrown on: a job that nobody works on must not stay `running`.
+template <typename F>
+void detach_job_thread(AppState& state, const std::string& job_id, F&& work) {
+    try {
+        std::thread(std::forward<F>(work)).detach();
+    } catch (const std::exception& e) {
+        state.job_store.update_state(job_id, JobState::error, nullptr, std::string("cannot start the job's thread: ") + e.what());
+        throw;
+    }
+}
+
 /// @brief Creates a job, sets its state to running, and spawns a detached thread running `task(state, job_id)`.
 /// @details Centralizes the boilerplate repeated by every route that launches a background job.
 /// The task is responsible for all state updates and exception handling.
@@ -184,9 +196,9 @@ std::string spawn_job_thread(std::shared_ptr<AppState> state,
                              F&& task) {
     std::string job_id = state->job_store.create(job_type, run_id);
     state->job_store.update_state(job_id, JobState::running, initial_data);
-    std::thread([state, job_id, task = std::forward<F>(task)]() mutable {
+    detach_job_thread(*state, job_id, [state, job_id, task = std::forward<F>(task)]() mutable {
         task(state, job_id);
-    }).detach();
+    });
     return job_id;
 }
 
@@ -202,7 +214,7 @@ std::string spawn_job(std::shared_ptr<AppState> state,
                       F&& task) {
     std::string job_id = state->job_store.create(job_type, run_id);
     state->job_store.update_state(job_id, JobState::running, initial_data);
-    std::thread([state, job_id, task = std::forward<F>(task)]() mutable {
+    detach_job_thread(*state, job_id, [state, job_id, task = std::forward<F>(task)]() mutable {
         try {
             nlohmann::json result = task();
             if (result.value("ok", false)) {
@@ -222,7 +234,7 @@ std::string spawn_job(std::shared_ptr<AppState> state,
                 {"error", "unknown job error"}
             }, "unknown job error");
         }
-    }).detach();
+    });
     return job_id;
 }
 

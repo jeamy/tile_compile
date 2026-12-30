@@ -1,6 +1,7 @@
 // One run directory, one runner: resume, start and delete refuse a directory something works in, and
 // stop ends exactly the run it names. The runner is the harmless fake of the fixtures; it only sleeps.
 #include "backend_test_harness.hpp"
+#include "services/pi/pi_database.hpp"
 
 #include <chrono>
 #include <csignal>
@@ -8,6 +9,8 @@
 #include <cstdlib>
 #include <fcntl.h>
 #include <functional>
+#include <random>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -18,6 +21,17 @@ using json = nlohmann::json;
 namespace {
 
 std::string g_runner;
+
+/// Run ids that no run of this machine has: a stop here must never mean a real one.
+std::string own_id(const std::string& name) {
+    static const std::string suffix = [] {
+        std::random_device random;
+        char text[24];
+        std::snprintf(text, sizeof(text), "%08x%08x", random(), random());
+        return std::string(text);
+    }();
+    return "guardtest_" + name + "_" + suffix;
+}
 
 /// A runner that no backend started (or whose backend is gone).
 class Runner {
@@ -130,45 +144,45 @@ void expect_nothing_stopped(const json& answer, long status, const std::string& 
 }
 
 void resume_while_running(BackendHarness& harness, const std::string& input) {
-    const auto dir = resumable(harness, "runs/busy");
-    const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", "busy"}, {"color_mode", "OSC"}});
+    const auto dir = resumable(harness, "runs/" + own_id("busy"));
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id("busy")}, {"color_mode", "OSC"}});
     expect_equal(http(started), 202L, "start: " + started.dump());
     const std::string config = slurp_file(dir / "config.yaml");
 
-    const auto refused = resume(harness, "busy");
+    const auto refused = resume(harness, own_id("busy"));
     expect_equal(http(refused), 409L, "resume of a running run: " + refused.dump());
     expect_equal(error_code(refused), "RUN_ACTIVE", "resume of a running run");
     expect_equal(refused["error"]["details"]["reason"].get<std::string>(), "job_active", "reason");
     expect_equal(refused["error"]["details"]["job_id"].get<std::string>(), started["job_id"].get<std::string>(), "names the job");
-    const auto probe = resume(harness, "busy", {{"dry_run", true}});
+    const auto probe = resume(harness, own_id("busy"), {{"dry_run", true}});
     expect_equal(http(probe), 409L, "dry_run of a running run");
     expect_equal(error_code(probe), "RUN_ACTIVE", "dry_run says the same");
     expect_equal(slurp_file(dir / "config.yaml"), config, "the running run's config is untouched");
     const auto linked = harness.fixture_root() / "runs_link";
     fs::create_directory_symlink(harness.fixture_root() / "runs", linked);
-    expect_equal(error_code(resume(harness, "busy", {{"run_dir", (linked / "busy").string()}})), "RUN_ACTIVE", "the same directory under another name");
-    const auto again = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", "busy"}, {"color_mode", "OSC"}});
+    expect_equal(error_code(resume(harness, own_id("busy"), {{"run_dir", (linked / own_id("busy")).string()}})), "RUN_ACTIVE", "the same directory under another name");
+    const auto again = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id("busy")}, {"color_mode", "OSC"}});
     expect_equal(error_code(again), "RUN_ACTIVE", "second start into the directory: " + again.dump());
-    expect_equal(error_code(harness.post_json("/api/runs/busy/delete", json::object())), "RUN_ACTIVE", "delete of a running run");
+    expect_equal(error_code(harness.post_json("/api/runs/" + own_id("busy") + "/delete", json::object())), "RUN_ACTIVE", "delete of a running run");
     expect_equal(static_cast<long>(active_jobs(harness).size()), 1L, "still one job");
 
     // Stopped, the job is over at once, its process is not.
-    expect_true(stop(harness, "busy")["ok"].get<bool>(), "stop");
-    expect_equal(error_code(resume(harness, "busy")), "RUN_ACTIVE", "resume while the stopped process still lives");
+    expect_true(stop(harness, own_id("busy"))["ok"].get<bool>(), "stop");
+    expect_equal(error_code(resume(harness, own_id("busy"))), "RUN_ACTIVE", "resume while the stopped process still lives");
     json later;
-    wait_until([&] { later = resume(harness, "busy"); return http(later) == 202; }, "resume after the process ended");
-    expect_equal(error_code(resume(harness, "busy")), "RUN_ACTIVE", "resume during a resume");
-    expect_true(stop(harness, "busy")["ok"].get<bool>(), "stop the resume");
+    wait_until([&] { later = resume(harness, own_id("busy")); return http(later) == 202; }, "resume after the process ended");
+    expect_equal(error_code(resume(harness, own_id("busy"))), "RUN_ACTIVE", "resume during a resume");
+    expect_true(stop(harness, own_id("busy"))["ok"].get<bool>(), "stop the resume");
     wait_until_free(harness);
 }
 
 void two_resumes_at_once(BackendHarness& harness) {
-    const auto dir = resumable(harness, "runs/twice");
+    const auto dir = resumable(harness, "runs/" + own_id("twice"));
     constexpr int kRequests = 6;
     std::vector<json> answers(kRequests);
     std::vector<std::thread> threads;
     for (int i = 0; i < kRequests; ++i) threads.emplace_back([&, i] {
-        try { answers[i] = resume(harness, "twice", {{"config_yaml", kNewConfig + "# request " + std::to_string(i) + "\n"}}); }
+        try { answers[i] = resume(harness, own_id("twice"), {{"config_yaml", kNewConfig + "# request " + std::to_string(i) + "\n"}}); }
         catch (const std::exception& e) { answers[i] = {{"_http_status", 0}, {"what", e.what()}}; }
     });
     for (auto& thread : threads) thread.join();
@@ -184,88 +198,121 @@ void two_resumes_at_once(BackendHarness& harness) {
     expect_true(accepted >= 0, "one resume is accepted");
     expect_equal(static_cast<long>(active_jobs(harness).size()), 1L, "exactly one job");
     expect_equal(slurp_file(dir / "config.yaml"), kNewConfig + "# request " + std::to_string(accepted) + "\n", "config of the accepted request");
-    const json revisions = harness.get_json("/api/runs/twice/config-revisions")["items"];
+    const json revisions = harness.get_json("/api/runs/" + own_id("twice") + "/config-revisions")["items"];
     long selected = 0;
     for (const auto& revision : revisions) selected += revision.dump().find("resume_selected_config") != std::string::npos;
     expect_equal(selected, 1L, "config.yaml replaced once: " + revisions.dump());
-    expect_true(stop(harness, "twice")["ok"].get<bool>(), "stop");
+    expect_true(stop(harness, own_id("twice"))["ok"].get<bool>(), "stop");
     wait_until_free(harness);
 }
 
-void same_id_in_two_directories(BackendHarness& harness) {
-    const auto a = resumable(harness, "runs_a/same");
-    const auto b = resumable(harness, "runs_b/same");
-    Runner in_a({"reconstruct", "--runs-dir", a.parent_path().string(), "--run-id", "same"});
-    Runner in_b({"reconstruct", "--runs-dir", b.parent_path().string(), "--run-id", "same"});
-    const auto ambiguous = stop(harness, "same");
+void same_id_in_two_directories(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("same");
+    // Two jobs of this backend: the id alone is not enough.
+    std::vector<std::string> dirs;
+    for (const char* runs : {"runs_a", "runs_b"}) {
+        const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"},
+            {"runs_dir", (harness.fixture_root() / runs).string()}});
+        expect_equal(http(started), 202L, "start: " + started.dump());
+        expect_equal(started["run_dir"].get<std::string>(), fs::weakly_canonical(harness.fixture_root() / runs / id).string(), "start names the directory");
+        dirs.push_back(started["run_dir"].get<std::string>());
+    }
+    const auto ambiguous = stop(harness, id);
     expect_nothing_stopped(ambiguous, 409, "RUN_STOP_AMBIGUOUS", "one id, two running directories");
     expect_equal(static_cast<long>(ambiguous["error"]["details"]["run_dirs"].size()), 2L, "names both");
-    expect_true(in_a.alive() && in_b.alive(), "both go on");
-    const auto one = stop(harness, "same", {{"run_dir", a.string()}});
-    expect_true(one["ok"].get<bool>(), "stop by run_dir: " + one.dump());
+    expect_equal(static_cast<long>(active_jobs(harness).size()), 2L, "both go on");
+    expect_true(stop(harness, id, {{"run_dir", dirs[0]}})["ok"].get<bool>(), "stop by run_dir");
+    expect_equal(static_cast<long>(active_jobs(harness).size()), 1L, "only the named one was stopped");
+    expect_true(stop(harness, id)["ok"].get<bool>(), "the id is enough for the only job");
+    wait_until_free(harness);
+
+    // Runners without a job: the directory decides, not the id. a gets free, b does not.
+    const auto a = resumable(harness, "ext_a/" + id);
+    const auto b = resumable(harness, "ext_b/" + id);
+    Runner in_a({"reconstruct", "--runs-dir", a.parent_path().string(), "--run-id", id});
+    Runner in_b({"reconstruct", "--runs-dir", b.parent_path().string(), "--run-id", id});
+    expect_true(stop(harness, id, {{"run_dir", a.string()}})["ok"].get<bool>(), "stop by run_dir");
     expect_true(in_a.ends(), "the named one ended");
     expect_true(in_b.alive(), "the other one goes on");
-    // The directory decides, not the id: a is free, b is not.
-    expect_equal(error_code(resume(harness, "same_b", {{"run_dir", b.string()}})), "RUN_ACTIVE", "resume of the busy directory");
-    expect_equal(http(resume(harness, "same", {{"run_dir", a.string()}, {"dry_run", true}})), 200L, "resume of the free directory");
-    expect_nothing_stopped(stop(harness, "same", json::object(), "?runs_dir=" + a.parent_path().string()), 200, "RUN_NOT_ACTIVE", "stop by runs_dir");
+    expect_equal(error_code(resume(harness, own_id("same_b"), {{"run_dir", b.string()}})), "RUN_ACTIVE", "resume of the busy directory");
+    expect_equal(http(resume(harness, own_id("same_a"), {{"run_dir", a.string()}, {"dry_run", true}})), 200L, "resume of the free directory");
+    expect_nothing_stopped(stop(harness, id, json::object(), "?runs_dir=" + a.parent_path().string()), 200, "RUN_NOT_ACTIVE", "stop by runs_dir");
     expect_true(in_b.alive(), "the other one still goes on");
-    expect_true(stop(harness, "same", json::object(), "?runs_dir=" + b.parent_path().string())["ok"].get<bool>(), "stop by the right runs_dir");
+    expect_true(stop(harness, id, json::object(), "?runs_dir=" + b.parent_path().string())["ok"].get<bool>(), "stop by the right runs_dir");
     expect_true(in_b.ends(), "ended");
 }
 
-void stop_is_exact(BackendHarness& harness) {
-    const auto dir = resumable(harness, "runs/M66-2");
-    const std::string runs = dir.parent_path().string();
-    Runner longer({"reconstruct", "--input-dir", "/lights/M66", "--runs-dir", runs, "--run-id", "M66-2"});
-    Runner resumed({"resume-reconstruction", "--run-dir", (dir.parent_path() / "M66-3").string(), "--from-phase", "BGE"});
+/// Another backend, a container or a person computes a run of the same id somewhere else.
+void foreign_run_of_the_same_id(BackendHarness& harness) {
+    const std::string id = own_id("foreign");
+    const std::string elsewhere = (harness.fixture_root() / "elsewhere").string();
+    fs::create_directories(fs::path(elsewhere) / id);
+    Runner foreign({"reconstruct", "--runs-dir", elsewhere, "--run-id", id});
+    expect_nothing_stopped(stop(harness, id), 404, "NOT_FOUND", "no directory of our own");
+    resumable(harness, "runs/" + id);
+    expect_nothing_stopped(stop(harness, id), 200, "RUN_NOT_ACTIVE", "our own directory is idle");
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "our own directory is free");
+    expect_true(foreign.alive(), "the foreign run goes on");
+    const auto outside = stop(harness, id, {{"run_dir", "/usr/share/" + id}});
+    expect_nothing_stopped(outside, 403, "PATH_NOT_ALLOWED", "a directory outside the allowed roots");
+    expect_equal(error_code(outside), "PATH_NOT_ALLOWED", "as the other routes say it");
+    expect_nothing_stopped(stop(harness, id, json::object(), "?runs_dir=/usr/share"), 403, "PATH_NOT_ALLOWED", "a runs directory outside");
+    expect_true(foreign.alive(), "the foreign run still goes on");
+}
 
-    // Only M66-2 begins with "M66": the lookup by prefix must not stand for it here.
-    expect_nothing_stopped(stop(harness, "M66"), 404, "NOT_FOUND", "a part of an id, no directory");
-    resumable(harness, "runs/M66");
-    expect_nothing_stopped(stop(harness, "M66"), 200, "RUN_NOT_ACTIVE", "a part of an id, idle directory");
-    expect_nothing_stopped(stop(harness, "no_such_run"), 404, "NOT_FOUND", "unknown run");
+void stop_is_exact(BackendHarness& harness) {
+    const std::string id = own_id("M66"), longer_id = id + "-2", third_id = id + "-3";
+    const auto dir = resumable(harness, "runs/" + longer_id);
+    const std::string runs = dir.parent_path().string();
+    Runner longer({"reconstruct", "--input-dir", "/lights/" + id, "--runs-dir", runs, "--run-id", longer_id});
+    Runner resumed({"resume-reconstruction", "--run-dir", runs + "/" + third_id, "--from-phase", "BGE"});
+
+    // Only the longer id begins with this one: the lookup by prefix must not stand for it here.
+    expect_nothing_stopped(stop(harness, id), 404, "NOT_FOUND", "a part of an id, no directory");
+    resumable(harness, "runs/" + id);
+    expect_nothing_stopped(stop(harness, id), 200, "RUN_NOT_ACTIVE", "a part of an id, idle directory");
+    expect_nothing_stopped(stop(harness, own_id("none")), 404, "NOT_FOUND", "unknown run");
     expect_nothing_stopped(stop(harness, "%20"), 400, "BAD_REQUEST", "empty id");
     expect_nothing_stopped(stop(harness, "%2F"), 400, "BAD_REQUEST", "root");
-    expect_nothing_stopped(stop(harness, "reconstruct"), 404, "NOT_FOUND", "another argument of the runner");
     expect_nothing_stopped(stop(harness, "pending"), 200, "RUN_NOT_ACTIVE", "pending without a job");
     expect_true(longer.alive() && resumed.alive(), "no runner was ended");
 
     // The same search decides about status, resume and delete.
-    harness.make_file("runs/M66/logs/run_events.jsonl", json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "BGE"}}).dump() + "\n");
-    harness.make_file("runs/M66-2/logs/run_events.jsonl", json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "BGE"}}).dump() + "\n");
-    expect_equal(harness.get_json("/api/runs/M66/status")["status"].get<std::string>(), "aborted", "M66 is not alive because M66-2 is");
-    expect_equal(harness.get_json("/api/runs/M66-2/status")["status"].get<std::string>(), "running", "M66-2 is alive");
-    expect_equal(http(resume(harness, "M66", {{"dry_run", true}})), 200L, "M66 can be resumed");
-    const auto refused = resume(harness, "M66-2");
+    const std::string began = json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "BGE"}}).dump() + "\n";
+    harness.make_file("runs/" + id + "/logs/run_events.jsonl", began);
+    harness.make_file("runs/" + longer_id + "/logs/run_events.jsonl", began);
+    expect_equal(harness.get_json("/api/runs/" + id + "/status")["status"].get<std::string>(), "aborted", "not alive because the longer one is");
+    expect_equal(harness.get_json("/api/runs/" + longer_id + "/status")["status"].get<std::string>(), "running", "the longer one is alive");
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "the idle one can be resumed");
+    const auto refused = resume(harness, longer_id);
     expect_equal(error_code(refused), "RUN_ACTIVE", "a runner without a job counts");
     expect_equal(refused["error"]["details"]["reason"].get<std::string>(), "process_running", "reason");
     expect_equal(slurp_file(dir / "config.yaml"), kConfig, "config untouched");
-    expect_equal(error_code(harness.post_json("/api/runs/M66-2/delete", json::object())), "RUN_ACTIVE", "delete is refused too");
+    expect_equal(error_code(harness.post_json("/api/runs/" + longer_id + "/delete", json::object())), "RUN_ACTIVE", "delete is refused too");
     expect_true(fs::exists(dir / "config.yaml"), "files kept");
 
-    expect_true(stop(harness, "M66-2")["ok"].get<bool>(), "the exact id");
+    expect_true(stop(harness, longer_id)["ok"].get<bool>(), "the exact id");
     expect_true(longer.ends(), "ended");
-    expect_true(resumed.alive(), "M66-3 goes on");
-    expect_equal(http(harness.post_json("/api/runs/M66/delete", {{"allow_incomplete_snapshot", true}})), 200L, "the idle one can be deleted");
+    expect_true(resumed.alive(), "the third one goes on");
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}})), 200L, "the idle one can be deleted");
 }
 
 void orphan_after_restart(BackendHarness& harness) {
-    const auto dir = resumable(harness, "runs/orphan");
+    const auto dir = resumable(harness, "runs/" + own_id("orphan"));
     const std::string runs = dir.parent_path().string();
     // Started here and not by the backend: a runner inherits its backend's listening socket, and the
     // next backend could not take the port while it lives.
-    Runner orphan({"reconstruct", "--runs-dir", runs, "--run-id", "orphan"});
-    Runner other({"resume-reconstruction", "--run-dir", runs + "/orphan-2"});
+    Runner orphan({"reconstruct", "--runs-dir", runs, "--run-id", own_id("orphan")});
+    Runner other({"resume-reconstruction", "--run-dir", runs + "/" + own_id("orphan2")});
     harness.restart();
     expect_true(active_jobs(harness).empty(), "the new backend knows no job");
-    expect_equal(error_code(resume(harness, "orphan")), "RUN_ACTIVE", "the orphan is seen");
-    const auto stopped = stop(harness, "orphan");
+    expect_equal(error_code(resume(harness, own_id("orphan"))), "RUN_ACTIVE", "the orphan is seen");
+    const auto stopped = stop(harness, own_id("orphan"));
     expect_true(stopped["ok"].get<bool>(), "the orphan is ended: " + stopped.dump());
     expect_equal(static_cast<long>(stopped["killed_pids"].size()), 1L, "exactly one process");
     expect_true(orphan.ends() && other.alive(), "only the named one");
-    expect_nothing_stopped(stop(harness, "orphan"), 200, "RUN_NOT_ACTIVE", "it is gone");
-    const auto second = stop(harness, "orphan-2", {{"run_dir", runs + "/orphan-2"}});
+    expect_nothing_stopped(stop(harness, own_id("orphan")), 200, "RUN_NOT_ACTIVE", "it is gone");
+    const auto second = stop(harness, own_id("orphan2"), {{"run_dir", runs + "/" + own_id("orphan2")}});
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
@@ -274,31 +321,163 @@ void pending_and_queue(BackendHarness& harness, const std::string& input) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}});
         expect_equal(http(started), 202L, "start: " + started.dump());
     };
-    start("one");
-    start("two");
+    start(own_id("one"));
+    start(own_id("two"));
     expect_nothing_stopped(stop(harness, "pending"), 409, "RUN_STOP_AMBIGUOUS", "pending with two runs");
     expect_equal(static_cast<long>(active_jobs(harness).size()), 2L, "both go on");
-    expect_true(stop(harness, "one")["ok"].get<bool>(), "stop one");
+    expect_true(stop(harness, own_id("one"))["ok"].get<bool>(), "stop one");
     const auto pending = stop(harness, "pending");
     expect_true(pending["ok"].get<bool>(), "pending with one run: " + pending.dump());
     wait_until_free(harness);
 
+    const std::string night = own_id("night");
     // A queue: its items count from the start on, and it is one run for "pending".
-    const auto queued = harness.post_json("/api/runs/start", {{"run_id", "night"}, {"color_mode", "OSC"}, {"queue", json::array({
+    const auto queued = harness.post_json("/api/runs/start", {{"run_id", night}, {"color_mode", "OSC"}, {"queue", json::array({
         {{"input_dir", input}, {"filter", "L"}}, {{"input_dir", input}, {"filter", "R"}}})}});
     expect_equal(http(queued), 202L, "queue: " + queued.dump());
-    const auto waiting = resumable(harness, "runs/night/R");
-    const auto refused = resume(harness, "night%2FR", {{"run_dir", waiting.string()}});
-    expect_equal(http(harness.post_json("/api/runs/start", {{"run_id", "night"}, {"color_mode", "OSC"}, {"queue", json::array({
+    const auto waiting = resumable(harness, "runs/" + night + "/R");
+    const auto refused = resume(harness, night + "%2FR", {{"run_dir", waiting.string()}});
+    expect_equal(http(harness.post_json("/api/runs/start", {{"run_id", night}, {"color_mode", "OSC"}, {"queue", json::array({
         {{"input_dir", input}, {"filter", "R"}}})}})), 409L, "second queue over a waiting item");
-    expect_equal(error_code(harness.post_json("/api/runs/night/delete", json::object())), "RUN_ACTIVE", "delete of the queue's root");
+    expect_equal(error_code(harness.post_json("/api/runs/" + night + "/delete", json::object())), "RUN_ACTIVE", "delete of the queue's root");
     wait_until([&] { return active_jobs(harness).size() == 2; }, "the queue's first run");
     const auto stopped = stop(harness, "pending");
     expect_true(stopped["ok"].get<bool>(), "a queue and its run are one: " + stopped.dump());
     wait_until_free(harness);
-    expect_true(refused["_http_status"].get<long>() == 409 || refused["_http_status"].get<long>() == 404, "waiting item: " + refused.dump());
+    expect_equal(http(refused), 409L, "resume of a waiting item: " + refused.dump());
+    expect_equal(error_code(refused), "RUN_ACTIVE", "resume of a waiting item");
+    expect_equal(refused["error"]["details"]["job_id"].get<std::string>(), queued["job_id"].get<std::string>(), "the queue holds it");
     expect_equal(slurp_file(waiting / "config.yaml"), kConfig, "the waiting item was neither resumed nor begun");
     expect_equal(harness.get_json("/api/jobs/" + queued["job_id"].get<std::string>())["state"].get<std::string>(), "cancelled", "queue stopped");
+}
+
+long process_in(const fs::path& file) {
+    const std::string text = slurp_file(file);
+    return text.empty() ? 0 : std::stol(text);
+}
+bool lives(long pid) {
+    const std::string stat = slurp_file("/proc/" + std::to_string(pid) + "/stat");
+    const auto close = stat.rfind(')');
+    return pid > 0 && close != std::string::npos && stat.compare(close, 3, ") Z") != 0;
+}
+
+/// A program the runner started outlives it and holds its output open.
+void program_left_behind(BackendHarness& harness) {
+    for (const std::string kind : {"same_group", "own_session"}) {
+        const std::string id = own_id(kind);
+        const auto dir = resumable(harness, "runs/" + id);
+        harness.make_file("runs/" + id + "/LEAVE_CHILD_MARKER", kind + "\n");
+        const auto started = resume(harness, id);
+        expect_equal(http(started), 202L, "resume: " + started.dump());
+        long child = 0;
+        wait_until([&] { return (child = process_in(dir / "child.pid")) > 0; }, "the program is started");
+        json job;
+        try {
+            job = harness.wait_for_job(started["job_id"].get<std::string>(), 8.0);
+        } catch (const std::exception&) {
+            kill(static_cast<pid_t>(child), SIGKILL);
+            throw TestFailure(kind + ": the job waits for a program that is not the runner");
+        }
+        const bool left = lives(child);
+        if (left) kill(static_cast<pid_t>(child), SIGKILL);
+        expect_equal(job["state"].get<std::string>(), "error", kind + ": state");
+        expect_equal(job["data"]["exit_code"].get<long>(), 3L, kind + ": the runner's own exit code");
+        expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, kind + ": the directory is free");
+        // What left the group is not ours to end; it only must not hold the job.
+        expect_equal(left ? 1L : 0L, kind == "own_session" ? 1L : 0L, kind + ": what is left of the group is ended");
+    }
+}
+
+/// The second runner must not get a copy of the pipes the first one's output is read from.
+void pipes_are_private(BackendHarness& harness, const std::string& input) {
+    std::vector<long> pids;
+    for (const char* name : {"pipes1", "pipes2"}) {
+        const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id(name)}, {"color_mode", "OSC"}});
+        expect_equal(http(started), 202L, "start: " + started.dump());
+        json job;
+        wait_until([&] { job = harness.get_json("/api/jobs/" + started["job_id"].get<std::string>()); return !job["pid"].is_null(); }, "pid known");
+        pids.push_back(job["pid"].get<long>());
+        wait_until([&] { return slurp_file("/proc/" + std::to_string(pids.back()) + "/cmdline").rfind(g_runner, 0) == 0; }, "runner began");
+    }
+    for (const auto& entry : fs::directory_iterator("/proc/" + std::to_string(pids[1]) + "/fd")) {
+        std::error_code ec;
+        const std::string target = fs::read_symlink(entry.path(), ec).string();
+        const std::string number = entry.path().filename().string();
+        if (number != "0" && number != "1" && number != "2")
+            expect_true(target.rfind("pipe:", 0) != 0, "descriptor " + number + " of the second runner is " + target);
+    }
+    for (const char* name : {"pipes1", "pipes2"}) expect_true(stop(harness, own_id(name))["ok"].get<bool>(), "stop");
+    wait_until_free(harness);
+}
+
+/// The backend can start no thread: the job ends as an error and keeps nothing busy.
+void job_without_a_thread(BackendHarness& harness) {
+    if (geteuid() == 0) return;  // the limit doesn't hold for root
+    const std::string id = own_id("nothread");
+    resumable(harness, "runs/" + id);
+    rlimit before{};
+    expect_equal(static_cast<long>(prlimit(harness.pid(), RLIMIT_NPROC, nullptr, &before)), 0L, "limit read");
+    rlimit none = before;
+    none.rlim_cur = 1;
+    prlimit(harness.pid(), RLIMIT_NPROC, &none, nullptr);
+    HttpResponse resumed, counted;
+    try {
+        resumed = harness.post("/api/runs/" + id + "/resume", {{"from_phase", "BGE"}, {"config_yaml", kConfig}});
+        counted = harness.post("/api/runs/" + id + "/stats", json::object());
+    } catch (...) {
+        prlimit(harness.pid(), RLIMIT_NPROC, &before, nullptr);
+        throw;
+    }
+    prlimit(harness.pid(), RLIMIT_NPROC, &before, nullptr);
+    expect_equal(resumed.status_code, 500L, "resume without a thread: " + resumed.body);
+    expect_equal(counted.status_code, 500L, "statistics without a thread");
+    expect_true(active_jobs(harness).empty(), "no job is left as running: " + active_jobs(harness).dump());
+    expect_true(resumed.body.find("RUN_LAUNCH_FAILED") != std::string::npos, "the reason: " + resumed.body);
+    const auto later = resume(harness, id);
+    expect_equal(http(later), 202L, "the directory is free: " + later.dump());
+    expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
+    wait_until_free(harness);
+}
+
+/// While files are removed only their directory is closed, and it is open again when the removal fails.
+void delete_closes_one_directory(BackendHarness& harness) {
+    const std::string id = own_id("gone"), other = own_id("stays");
+    const auto dir = resumable(harness, "runs/" + id);
+    resumable(harness, "runs/" + other);
+    const auto db = tile_compile::pi::PiDatabase::open(harness.fixture_root() / "runs" / ".pi_memory");
+    const std::string path = "/api/runs/" + id + "/delete";
+
+    // The removal waits for the archive, which this transaction holds.
+    db->execute("BEGIN IMMEDIATE");
+    json deleted;
+    std::thread removal([&] {
+        try { deleted = harness.post_json(path, {{"allow_incomplete_snapshot", true}}); }
+        catch (const std::exception& e) { deleted = {{"_http_status", 0}, {"what", e.what()}}; }
+    });
+    std::string failed;
+    try {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        const auto closed = resume(harness, id, {{"dry_run", true}});
+        expect_equal(error_code(closed), "RUN_ACTIVE", "resume of the directory being removed: " + closed.dump());
+        expect_equal(closed["error"]["details"]["reason"].get<std::string>(), "being_deleted", "reason");
+        const auto begun = std::chrono::steady_clock::now();
+        expect_equal(error_code(resume(harness, other, {{"from_phase", "MULTIBAND"}})), "RESUME_PHASE_NOT_FEASIBLE", "another directory is answered");
+        expect_true(std::chrono::steady_clock::now() - begun < std::chrono::seconds(1), "and does not wait for the removal");
+    } catch (const std::exception& e) {
+        failed = e.what();
+    }
+    db->execute("ROLLBACK");
+    removal.join();
+    if (!failed.empty()) throw TestFailure(failed);
+    expect_equal(http(deleted), 200L, "deleted: " + deleted.dump());
+    expect_true(!fs::exists(dir), "files removed");
+
+    resumable(harness, "runs/" + id);
+    db->execute("CREATE TRIGGER guard_fail BEFORE INSERT ON run_learning_snapshots BEGIN SELECT RAISE(ABORT, 'fixture storage failure'); END");
+    const auto refused = harness.post_json(path, {{"allow_incomplete_snapshot", true}});
+    db->execute("DROP TRIGGER guard_fail");
+    expect_true(http(refused) >= 400, "removal refused: " + refused.dump());
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "the directory is open again");
 }
 
 }  // namespace
@@ -312,21 +491,34 @@ int main(int argc, char** argv) {
     ::setenv("FAKE_TILE_COMPILE_RUNNER_SLEEP_MS", "60000", 1);
     g_runner = argv[3];
     BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
-    try {
-        harness.start();
-        harness.make_file("inputs/lights/frame_0001.fit");
-        const std::string input = (harness.fixture_root() / "inputs" / "lights").string();
-        resume_while_running(harness, input);
-        two_resumes_at_once(harness);
-        same_id_in_two_directories(harness);
-        stop_is_exact(harness);
-        pending_and_queue(harness, input);
-        orphan_after_restart(harness);
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "%s\n", e.what());
-        for (const pid_t pid : runners_of(harness)) kill(pid, SIGKILL);  // still asleep
+    int failures = 0;
+    std::string input;
+    const std::vector<std::pair<const char*, std::function<void()>>> cases = {
+        {"resume_while_running", [&] { resume_while_running(harness, input); }},
+        {"two_resumes_at_once", [&] { two_resumes_at_once(harness); }},
+        {"same_id_in_two_directories", [&] { same_id_in_two_directories(harness, input); }},
+        {"foreign_run_of_the_same_id", [&] { foreign_run_of_the_same_id(harness); }},
+        {"stop_is_exact", [&] { stop_is_exact(harness); }},
+        {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
+        {"program_left_behind", [&] { program_left_behind(harness); }},
+        {"pipes_are_private", [&] { pipes_are_private(harness, input); }},
+        {"job_without_a_thread", [&] { job_without_a_thread(harness); }},
+        {"delete_closes_one_directory", [&] { delete_closes_one_directory(harness); }},
+        {"orphan_after_restart", [&] { orphan_after_restart(harness); }},
+    };
+    for (const auto& [name, run] : cases) {
+        try {
+            harness.start();
+            harness.make_file("inputs/lights/frame_0001.fit");
+            input = (harness.fixture_root() / "inputs" / "lights").string();
+            run();
+            std::fprintf(stderr, "ok   %s\n", name);
+        } catch (const std::exception& e) {
+            ++failures;
+            std::fprintf(stderr, "FAIL %s: %s\n", name, e.what());
+        }
+        for (const pid_t pid : runners_of(harness)) kill(pid, SIGKILL);  // still asleep after a failure
         harness.stop();
-        return 1;
     }
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

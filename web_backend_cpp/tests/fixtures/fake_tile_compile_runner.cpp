@@ -5,6 +5,9 @@
 #include <nlohmann/json.hpp>
 #include <thread>
 #include <cstdlib>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "preprocess") {
@@ -72,6 +75,26 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+
+#ifndef _WIN32
+    // A resume whose --run-dir has LEAVE_CHILD_MARKER dies at once and leaves a program behind that holds
+    // its output open, like a hanging solver. With "own_session" in the marker it also left the group.
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::string(argv[i]) != "--run-dir") continue;
+        const std::filesystem::path run_dir = argv[i + 1];
+        std::ifstream marker(run_dir / "LEAVE_CHILD_MARKER");
+        std::string kind;
+        if (!(marker >> kind)) break;
+        const pid_t child = fork();
+        if (child == 0) {
+            if (kind == "own_session") setsid();
+            execlp("sleep", "sleep", "60", static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        std::ofstream(run_dir / "child.pid") << child << "\n";
+        return 3;
+    }
+#endif
 
     int sleep_ms = 100;
     if (const char* raw = std::getenv("FAKE_TILE_COMPILE_RUNNER_SLEEP_MS")) {
