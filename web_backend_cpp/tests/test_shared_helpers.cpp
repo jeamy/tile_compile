@@ -87,6 +87,11 @@ int main() {
     fs::create_directory_symlink(root / "real", root / "link");
     check(same_run_dir(canonical_run_dir(root / "link"), canonical_run_dir(root / "real")), "a link names the same directory");
     check(!same_run_dir({}, {}), "no directory equals none");
+    const fs::path custom = canonical_run_dir(root / "custom");
+    check(runs_dir_of(custom / "M66", "M66") == custom, "runs dir of a run");
+    check(runs_dir_of(custom / "night" / "L", "night/L") == custom, "runs dir of a queue's run");
+    check(runs_dir_of(custom / "night" / "L", "day/L") == custom / "night", "another id: the parent");
+    check(runs_dir_of(custom / "M66", "") == custom, "no id: the parent");
     fs::remove_all(root);
 
     // A signal goes to the process that was found, not to whatever has its pid now.

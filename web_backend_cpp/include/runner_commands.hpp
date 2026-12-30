@@ -50,6 +50,20 @@ inline bool same_run_dir(const std::filesystem::path& a, const std::filesystem::
     return std::filesystem::equivalent(a, b, ec) && !ec;
 }
 
+/// @brief The runs directory that `run_dir` lies in under the id `run_id`: the id of a queue's run has
+/// more than one part ("night/L"). An id the directory does not end with gives its parent.
+inline std::filesystem::path runs_dir_of(const std::filesystem::path& run_dir, const std::string& run_id) {
+    const std::filesystem::path dir = canonical_run_dir(run_dir);
+    std::filesystem::path runs_dir = dir;
+    std::filesystem::path rest = normalized_run_id(run_id);
+    while (!rest.empty()) {
+        if (runs_dir.filename() != rest.filename()) return dir.parent_path();
+        runs_dir = runs_dir.parent_path();
+        rest = rest.parent_path();
+    }
+    return runs_dir == dir ? dir.parent_path() : runs_dir;
+}
+
 /// @brief The run a runner command works on.
 struct RunnerTarget {
     std::string run_id;             ///< value of --run-id, empty without it

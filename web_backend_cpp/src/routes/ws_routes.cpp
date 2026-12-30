@@ -2,6 +2,7 @@
 #include "routes/ws_routes.hpp"
 #include "time_utils.hpp"
 #include "services/run_inspector.hpp"
+#include "runner_commands.hpp"
 #include <nlohmann/json.hpp>
 #include <thread>
 #include <chrono>
@@ -212,7 +213,7 @@ std::shared_ptr<RunWsContext> make_run_ctx(const std::shared_ptr<AppState>& stat
     ctx->state = state;
     ctx->run_id = run_id;
     if (!requested_run_dir.empty()) {
-        ctx->alt_runs_dir = fs::path(requested_run_dir).parent_path().string();
+        ctx->alt_runs_dir = runs_dir_of(requested_run_dir, run_id).string();
     }
     // Get alt_runs_dir from job data so we can find runs in custom runs_dir locations
     const auto job = latest_run_job(state->job_store, run_id);

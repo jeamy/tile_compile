@@ -1306,6 +1306,10 @@ void register_runs_routes(CrowApp& app,
 
         auto input_dirs = collect_input_dirs(body);
         std::string runs_dir    = body.value("runs_dir", state->runtime.runs_dir.string());
+        // The runner starts in the project root and reads a relative path from there. The backend may
+        // have been started elsewhere, so both get the same absolute one.
+        if (!runs_dir.empty() && !fs::path(runs_dir).is_absolute())
+            runs_dir = (state->runtime.project_root / runs_dir).lexically_normal().string();
         std::string run_id      = make_effective_run_id(body);
         std::string color_mode  = body.value("color_mode", "");
         std::string config_yaml = body.value("config_yaml", "");

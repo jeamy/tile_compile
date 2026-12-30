@@ -1,6 +1,7 @@
 // One run directory, one runner: resume, start and delete refuse a directory something works in, and
 // stop ends exactly the run it names. The runner is the harmless fake of the fixtures; it only sleeps.
 #include "backend_test_harness.hpp"
+#include "ki_test_support.hpp"
 #include "services/pi/pi_database.hpp"
 
 #include <chrono>
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
+#include <fstream>
 #include <functional>
 #include <random>
 #include <sys/resource.h>
@@ -480,6 +482,60 @@ void delete_closes_one_directory(BackendHarness& harness) {
     expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "the directory is open again");
 }
 
+/// The live channel of a queue in a runs directory of its own, opened as the run monitor does.
+void live_channel_of_a_queue(BackendHarness& harness, const std::string& input) {
+    const std::string night = own_id("live");
+    const auto queued = harness.post_json("/api/runs/start", {{"run_id", night}, {"color_mode", "OSC"},
+        {"runs_dir", (harness.fixture_root() / "own_runs").string()},
+        {"queue", json::array({{{"input_dir", input}, {"filter", "L"}}, {{"input_dir", input}, {"filter", "R"}}})}});
+    expect_equal(http(queued), 202L, "queue: " + queued.dump());
+    const fs::path dir = queued["run_dir"].get<std::string>();
+    wait_until([&] { return fs::exists(dir / "config.yaml") && active_jobs(harness).size() == 2; }, "the queue's first run");
+    ki_test::WsClient live(harness.port(), "", "/api/ws/runs/" + night + "%2FL?run_dir=" + dir.string());
+    expect_true(live.offen(), "live channel: " + live.status_zeile());
+    fs::create_directories(dir / "logs");
+    std::ofstream(dir / "logs" / "run_events.jsonl") << json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "SCAN_INPUT"}}).dump() << "\n";
+    std::string seen;
+    bool found = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+    while (!found && std::chrono::steady_clock::now() < deadline) {
+        const auto message = live.lies(8000);  // a shorter wait could end inside a message
+        if (!message) break;
+        seen += message->value("type", std::string()) + " ";
+        found = message->value("type", std::string()) == "phase_start";
+    }
+    live.schliesse();
+    expect_true(found, "the run's event arrives; seen: " + seen);
+    expect_true(stop(harness, night + "%2FL", {{"run_dir", dir.string()}})["ok"].get<bool>(), "stop");
+    wait_until_free(harness);
+}
+
+/// A relative runs_dir means the project root, where the runner starts, not where the backend was started.
+void relative_runs_dir(char** argv) {
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    harness.start();
+    const fs::path root = fs::weakly_canonical(harness.fixture_root());
+    harness.set_env("TILE_COMPILE_PROJECT_ROOT", root.string());  // the backend itself starts in the checkout
+    harness.restart();
+    harness.make_file("inputs/lights/frame_0001.fit");
+    const std::string id = own_id("relative");
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", (root / "inputs" / "lights").string()},
+        {"run_id", id}, {"color_mode", "OSC"}, {"runs_dir", "rel_runs"}});
+    expect_equal(http(started), 202L, "start: " + started.dump());
+    long runner = 0;
+    wait_until([&] {
+        const json job = harness.get_json("/api/jobs/" + started["job_id"].get<std::string>());
+        if (job["pid"].is_number()) runner = job["pid"].get<long>();
+        return runner > 0;
+    }, "runner started");
+    const auto stopped = stop(harness, id, {{"run_dir", started["run_dir"]}});
+    for (int i = 0; i < 50 && lives(runner); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    if (lives(runner)) kill(static_cast<pid_t>(runner), SIGKILL);
+    expect_equal(started["run_dir"].get<std::string>(), (root / "rel_runs" / id).string(), "the answer names the runner's directory");
+    expect_true(fs::exists(root / "rel_runs" / id / "config.yaml"), "the config lies there too");
+    expect_true(stopped["ok"].get<bool>(), "a stop with this directory works: " + stopped.dump());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -504,6 +560,8 @@ int main(int argc, char** argv) {
         {"pipes_are_private", [&] { pipes_are_private(harness, input); }},
         {"job_without_a_thread", [&] { job_without_a_thread(harness); }},
         {"delete_closes_one_directory", [&] { delete_closes_one_directory(harness); }},
+        {"live_channel_of_a_queue", [&] { live_channel_of_a_queue(harness, input); }},
+        {"relative_runs_dir", [&] { relative_runs_dir(argv); }},
         {"orphan_after_restart", [&] { orphan_after_restart(harness); }},
     };
     for (const auto& [name, run] : cases) {
