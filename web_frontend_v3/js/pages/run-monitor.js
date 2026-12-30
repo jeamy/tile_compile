@@ -11,6 +11,7 @@ import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { getRunState, setRunState } from "../state/run-state.js";
 import { CLEARED_RESUME, isActiveRunStatus, isTerminalRunStatus, reconcileBackendStatus, reconcileRunEvent, restoreRunDecision } from "../state/run-status-sync.js";
 import { getStore } from "../state/store.js";
+import { getUiState } from "../state/ui-state.js";
 import { getConfigState, validateConfig, getOutgoingConfig } from "../state/config-state.js";
 import { pollJob } from "../utils/poll.js";
 import { openStatsFolder, openStatsReport } from "../utils/stats-utils.js";
@@ -248,11 +249,35 @@ function currentResumeMessage(value) {
   return String(value || "").replace(/\.prewarped_cache\b/g, "cache/prewarped_frames");
 }
 
+// Something already works in the run's directory (409 RUN_ACTIVE), or a stop found nothing to end.
+function runActivityMessage(code, details = {}) {
+  const en = getUiState().locale === "en";
+  if (code === "RUN_ACTIVE" && details.reason === "job_stopping") {
+    return en ? "The run was stopped, but its process has not ended yet. Try again in a moment."
+      : "Der Run wurde gestoppt, sein Prozess ist aber noch nicht beendet. Bitte gleich noch einmal versuchen.";
+  }
+  if (code === "RUN_ACTIVE") {
+    return en ? "The run is still being computed or resumed. Wait until it ends, or stop it first."
+      : "Der Run rechnet noch oder wird gerade fortgesetzt. Das Ende abwarten oder ihn zuerst stoppen.";
+  }
+  if (code === "RUN_NOT_ACTIVE") {
+    return en ? "This run is not active. Nothing was stopped." : "Dieser Run ist nicht aktiv. Es wurde nichts gestoppt.";
+  }
+  if (code === "RUN_STOP_AMBIGUOUS") {
+    return `${en ? "More than one active run matches. Nothing was stopped." : "Mehrere aktive Runs passen. Es wurde nichts gestoppt."}\n${(details.run_dirs || []).join("\n")}`.trim();
+  }
+  return "";
+}
+
 function formatResumeError(error, phase) {
   const parsed = resumeErrorPayload(error);
   const details = parsed.details || {};
   let title = currentResumeMessage(parsed.message || error?.message || t("ui.error.unknown", "Unbekannter Fehler"));
   let body = "";
+  if (parsed.code === "RUN_ACTIVE") {
+    title = t("ui.error.resume_not_feasible", "Resume ab {phase} nicht möglich", { phase });
+    body = runActivityMessage(parsed.code, details);
+  }
   if (parsed.code === "RESUME_PHASE_NOT_FEASIBLE") {
     title = t("ui.error.resume_not_feasible", "Resume ab {phase} nicht möglich", { phase });
     body = currentResumeMessage(parsed.message || "");
@@ -929,26 +954,32 @@ async function startRun() {
     if (runId) {
       replayedRunLogEvents = new Set();
       const newPhases = getPhasesForConfig(getConfigState().draft).map(p => ({ phase: p.phase, status: "pending", pct: 0, label: p.label }));
-      setRunState({ currentRunId: runId, currentRunDir: result?.run_dir || getRunState().currentRunDir || null, status: "running", phases: newPhases, resumeActive: false, resumePending: false, resumeFromPhase: "" });
+      setRunState({ currentRunId: runId, currentRunDir: result?.run_dir || null, status: "running", phases: newPhases, resumeActive: false, resumePending: false, resumeFromPhase: "" });
       setRunButtonsActive(true);
       updateStat("stat-run-id", runId);
       updateStat("stat-status", "running");
       setPhaseList(newPhases);
-      connectWebSocket(runId, false, result?.run_dir || getRunState().currentRunDir || "");
+      connectWebSocket(runId, false, result?.run_dir || "");
       startPolling(runId);
       toastSuccess(t("ui.toast.run_started", "Run gestartet"), runId);
       refreshRunStatus(runId);
     }
   } catch (e) {
-    toastError(t("ui.toast.run_start_failed", "Start fehlgeschlagen"), e.message);
+    const parsed = resumeErrorPayload(e);
+    toastError(t("ui.toast.run_start_failed", "Start fehlgeschlagen"), runActivityMessage(parsed.code, parsed.details) || e.message);
   }
 }
 
 async function stopRun() {
-  const { currentRunId } = getRunState();
+  const { currentRunId, currentRunDir } = getRunState();
   if (!currentRunId) return;
   try {
-    await api.post(API_ENDPOINTS.runs.stop(currentRunId), {});
+    const result = await api.post(API_ENDPOINTS.runs.stop(currentRunId), currentRunDir ? { run_dir: currentRunDir } : {});
+    if (result?.ok === false) {
+      toastError(t("ui.toast.stop_failed", "Stop fehlgeschlagen"), runActivityMessage(result.reason) || result.message || "");
+      await refreshRunStatus(currentRunId);
+      return;
+    }
     setRunState({ status: "stopped", resumeFromPhase: "" });
     setRunButtonsActive(false);
     updateStat("stat-status", "stopped");
@@ -957,7 +988,8 @@ async function stopRun() {
     disconnectWebSocket();
     toastSuccess(t("ui.toast.run_stopped", "Run gestoppt"));
   } catch (e) {
-    toastError(t("ui.toast.stop_failed", "Stop fehlgeschlagen"), e.message);
+    const parsed = resumeErrorPayload(e);
+    toastError(t("ui.toast.stop_failed", "Stop fehlgeschlagen"), runActivityMessage(parsed.code, parsed.details) || e.message);
   }
 }
 
