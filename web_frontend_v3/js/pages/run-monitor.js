@@ -256,6 +256,9 @@ function runActivityMessage(code, details = {}) {
     return en ? "The run was stopped, but its process has not ended yet. Try again in a moment."
       : "Der Run wurde gestoppt, sein Prozess ist aber noch nicht beendet. Bitte gleich noch einmal versuchen.";
   }
+  if (code === "RUN_ACTIVE" && details.reason === "being_deleted") {
+    return en ? "The run's files are being deleted." : "Die Dateien des Runs werden gerade gelöscht.";
+  }
   if (code === "RUN_ACTIVE") {
     return en ? "The run is still being computed or resumed. Wait until it ends, or stop it first."
       : "Der Run rechnet noch oder wird gerade fortgesetzt. Das Ende abwarten oder ihn zuerst stoppen.";
