@@ -453,7 +453,10 @@ mit `ab` und `anzahl` geblättert.
     solches Feld; den Umfang prüft sie selbst aus Phase, Lauf und Config.
     Das Werkzeug ruft dafür vor der Vorschau denselben Probelauf (`dry_run`)
     wie die Oberfläche und gibt dessen Ablehnung weiter
-    (`RESUME_PHASE_NOT_FEASIBLE` mit `details.reason`).
+    (`RESUME_PHASE_NOT_FEASIBLE` mit `details.reason`; `RUN_ACTIVE`, solange
+    im Ordner des Laufs schon etwas rechnet).
+  - `tc_lauf_stoppen` beendet nur den Lauf mit genau dieser Kennung oder
+    diesem Ordner. Ist er nicht aktiv, ist `gestoppt` `false`.
   - `tc_live_editor`, `export`: `ziel` ist das Format. Die Export-Route legt
     den Dateinamen selbst fest (`outputs/live_image_export_<8 Zeichen der
     Sitzung>.<format>` im Lauf); ein frei wählbarer Zielpfad wäre ein neuer
@@ -1046,6 +1049,8 @@ Codes der Routen behalten ihre Bedeutung.
 | `PREVIEW_RECOVERY_REQUIRED` | Vorschau blieb in `applying` stehen | nein |
 | `NOT_FOUND`, `PATH_NOT_FOUND`, `PATH_NOT_ALLOWED` | Ziel fehlt bzw. liegt außerhalb der Wurzeln | nein |
 | `RUN_NOT_FOUND`, `RUN_CONTEXT_UNAVAILABLE`, `RUN_LAUNCH_FAILED`, `RUN_IDENTITY_CONFLICT`, `RUN_ID_ALIAS_CONFLICT`, `RUN_CONFIG_REVISION_FAILED`, `RESUME_PHASE_NOT_FEASIBLE` | Lauf | nein |
+| `RUN_ACTIVE` | Im Lauf-Ordner rechnet schon ein Lauf oder ein Resume, oder ein gestoppter Prozess ist noch nicht beendet (`details.reason`: `job_active`, `job_stopping`, `process_running`) | nein |
+| `RUN_STOP_AMBIGUOUS` | Die Kennung passt auf mehrere aktive Läufe in verschiedenen Ordnern (`details.run_dirs`); nichts wurde gestoppt | ja |
 | `VALIDATION_ERROR`, `NO_VALID_UPDATES`, `SCHEMA_UNAVAILABLE`, `CONFIG_PATH_UNKNOWN` | Config; `CONFIG_PATH_UNKNOWN` ist neu | teils |
 | `NO_SCAN` | kein Scan vorhanden | nein |
 | `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | Artefakt und Bild | nein |

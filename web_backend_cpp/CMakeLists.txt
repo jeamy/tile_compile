@@ -209,6 +209,7 @@ set(BACKEND_SOURCES
     src/services/werkzeuge/lesewerkzeuge.cpp
     src/services/werkzeuge/schreibwerkzeuge.cpp
     src/services/mcp/mcp_server.cpp
+    src/services/run_activity.cpp
     src/services/run_inspector.cpp
     src/services/report_generator.cpp
     src/services/scan_summary.cpp
@@ -524,6 +525,7 @@ if(BUILD_TESTS)
         src/services/pi/pi_database.cpp)
     target_link_libraries(web_backend_cpp_run_start_naming PRIVATE ${YAML_CPP_LIBRARIES} OpenSSL::Crypto ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_run_stop_status_overlay tests/test_run_stop_status_overlay.cpp)
+    add_backend_cpp_test(web_backend_cpp_run_guards tests/test_run_guards.cpp)
     add_backend_cpp_test(web_backend_cpp_memory_guards tests/test_memory_guards.cpp)
     add_executable(web_backend_cpp_shared_helpers tests/test_shared_helpers.cpp)
     target_include_directories(web_backend_cpp_shared_helpers PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

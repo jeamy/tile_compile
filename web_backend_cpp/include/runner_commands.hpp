@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 /// @brief Subcommands of tile_compile_runner that start or continue a run.
@@ -15,4 +17,68 @@ inline bool is_runner_run_subcommand(const std::string& arg) {
 inline bool argv_has_runner_run_subcommand(const std::vector<std::string>& argv) {
     if (argv.size() < 2) return false;
     return std::any_of(argv.begin() + 1, argv.end(), is_runner_run_subcommand);
+}
+
+/// @brief A run id with forward slashes and without leading or trailing ones.
+inline std::string normalized_run_id(std::string run_id) {
+    std::replace(run_id.begin(), run_id.end(), '\\', '/');
+    while (!run_id.empty() && run_id.front() == '/') run_id.erase(run_id.begin());
+    while (!run_id.empty() && run_id.back() == '/') run_id.pop_back();
+    return run_id;
+}
+
+/// @brief Canonical form of a run directory; `base` resolves a relative path. Empty stays empty.
+inline std::filesystem::path canonical_run_dir(const std::filesystem::path& dir,
+                                               const std::filesystem::path& base = {}) {
+    namespace fs = std::filesystem;
+    if (dir.empty()) return {};
+    std::error_code ec;
+    fs::path absolute = dir;
+    if (!absolute.is_absolute()) absolute = (base.empty() ? fs::current_path(ec) : base) / dir;
+    fs::path canonical = fs::weakly_canonical(absolute, ec);
+    if (ec) canonical = absolute.lexically_normal();
+    // "/runs/M66/" and "/runs/M66" name the same directory.
+    if (!canonical.has_filename() && canonical.has_relative_path()) canonical = canonical.parent_path();
+    return canonical;
+}
+
+/// @brief True if two canonical paths are the same directory, also under two names (bind mount, letter case).
+inline bool same_run_dir(const std::filesystem::path& a, const std::filesystem::path& b) {
+    if (a.empty() || b.empty()) return false;
+    if (a == b) return true;
+    std::error_code ec;
+    return std::filesystem::equivalent(a, b, ec) && !ec;
+}
+
+/// @brief The run a runner command works on.
+struct RunnerTarget {
+    std::string run_id;             ///< value of --run-id, empty without it
+    std::filesystem::path run_dir;  ///< --run-dir, or --runs-dir plus --run-id; canonical, empty if neither is given
+};
+
+/// @brief Reads the run from the arguments of a runner command, value by value.
+/// @param cwd Working directory of the process, for relative paths.
+inline RunnerTarget runner_target_from_argv(const std::vector<std::string>& argv,
+                                            const std::filesystem::path& cwd = {}) {
+    auto option = [&](const std::string& name) {
+        std::string value;
+        for (size_t i = 1; i < argv.size(); ++i) {
+            if (argv[i] == name) {
+                if (i + 1 < argv.size()) value = argv[++i];
+            } else if (argv[i].rfind(name + "=", 0) == 0) {
+                value = argv[i].substr(name.size() + 1);
+            }
+        }
+        return value;
+    };
+    RunnerTarget target;
+    target.run_id = option("--run-id");
+    const std::string run_dir = option("--run-dir");
+    const std::string runs_dir = option("--runs-dir");
+    if (!run_dir.empty()) {
+        target.run_dir = canonical_run_dir(run_dir, cwd);
+    } else if (!runs_dir.empty() && !target.run_id.empty()) {
+        target.run_dir = canonical_run_dir(std::filesystem::path(runs_dir) / target.run_id, cwd);
+    }
+    return target;
 }

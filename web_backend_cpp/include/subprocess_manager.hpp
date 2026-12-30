@@ -40,6 +40,7 @@ struct BackgroundProcess {
     std::thread thread;
     std::atomic<bool> cancelled{false};
     std::atomic<int> pid{-1};
+    std::atomic<bool> alive{true};  ///< false once the process has ended
 };
 
 /// @brief Launches, tracks, and cancels asynchronous backend subprocess jobs.
@@ -69,6 +70,8 @@ public:
 
     /// @brief Requests cancellation for a single tracked job and its process group.
     bool cancel(const std::string& job_id);
+    /// @brief True until the process of a job has ended, also after the job was cancelled.
+    bool has_live_process(const std::string& job_id) const;
 
 private:
     InMemoryJobStore& _store;

@@ -407,6 +407,9 @@ int main(int argc, char** argv) {
                      "data:\n  color_mode: OSC\n",
                      "failed dry-run leaves the run config unchanged");
 
+        // While that resume runs, every other one is refused (RUN_ACTIVE).
+        const auto resumed_job = harness.wait_for_job(resumed["job_id"].get<std::string>(), 5.0);
+
         // `reconstruction` stays out of scope even for the reconstruction
         // resume points themselves: reconstruction.quality.pyramid is only
         // consumed while SOURCE_QUALITY_MAPS is (re)built, which a
@@ -430,7 +433,6 @@ int main(int argc, char** argv) {
         expect_equal(overlay_logs["_http_status"].get<long>(), 200L, "resume logs with run_dir status code");
         expect_true(!overlay_logs["lines"].empty(), "resume logs with run_dir returns event lines");
 
-        const auto resumed_job = harness.wait_for_job(resumed["job_id"].get<std::string>(), 5.0);
         // fake_tile_compile_runner may not implement resume-reconstruction; accept ok or error
         expect_true(resumed_job["state"].get<std::string>() == "ok" || resumed_job["state"].get<std::string>() == "error",
                     "resume overlay job terminates");

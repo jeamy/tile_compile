@@ -18,7 +18,8 @@
 #include <thread>
 #include <vector>
 
-/// argv of a process from /proc/<pid>/cmdline (empty if unreadable).
+/// argv of a process from /proc/<pid>/cmdline (empty if unreadable). An empty argument is kept: it is
+/// the value of the option before it.
 inline std::vector<std::string> read_process_argv(const std::filesystem::path& proc_dir) {
     std::ifstream cmdline(proc_dir / "cmdline", std::ios::binary);
     if (!cmdline) return {};
@@ -28,9 +29,10 @@ inline std::vector<std::string> read_process_argv(const std::filesystem::path& p
     while (start < raw.size()) {
         size_t end = raw.find('\0', start);
         if (end == std::string::npos) end = raw.size();
-        if (end > start) argv.push_back(raw.substr(start, end - start));
+        argv.push_back(raw.substr(start, end - start));
         start = end + 1;
     }
+    if (!argv.empty() && argv.front().empty()) return {};
     return argv;
 }
 

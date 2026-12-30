@@ -55,7 +55,8 @@ bool job_references_run_id(const Job& job, const std::string& run_id);
 std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::string& run_id, int limit = 500);
 /// @brief Overlays transient backend job state onto a persisted run status JSON object.
 void apply_job_state_to_run_status(nlohmann::json& status, const std::optional<Job>& job);
-/// @brief Probes the operating system for a still-running tile_compile runner process.
+/// @brief Probes the operating system for a still-running tile_compile runner process of this run.
+/// @details Compares the canonical run directory; without one the exact --run-id.
 bool has_live_runner_process(const std::string& runner_exe, const std::string& run_id, const std::string& run_dir);
 /// @brief Marks apparently abandoned active phases as aborted when no runner process is live.
 void apply_runtime_liveness_to_run_status(nlohmann::json& status,

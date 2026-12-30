@@ -5,6 +5,7 @@
 #include "time_utils.hpp"
 #include "routes/route_utils.hpp"
 #include "services/report_generator.hpp"
+#include "services/run_activity.hpp"
 #include "services/run_inspector.hpp"
 #include "subprocess_manager.hpp"
 #include "services/config_revisions.hpp"
@@ -1206,28 +1207,43 @@ static std::optional<nlohmann::json> pending_run_status(const std::shared_ptr<Ap
     return result;
 }
 
-#ifndef _WIN32
-static std::vector<int> terminate_orphan_runner_processes(const BackendRuntime& runtime,
-                                                          const std::string& run_id,
-                                                          const std::string& run_dir) {
+/// @brief Ends the selected runner processes: runs of a backend that is gone, or whose job was already cancelled.
+static std::vector<int> terminate_runner_processes(const std::vector<RunnerProcess>& processes) {
     std::vector<int> killed;
-#ifdef __linux__
-    const std::string runner_name = fs::path(runtime.runner_exe).filename().string();
-    for_each_process([&](int pid, const fs::path&, const std::vector<std::string>& argv) {
-        if (!argv_is_runner_exe(argv, runner_name)) return true;
-        const bool is_runner = std::any_of(argv.begin() + 1, argv.end(), [](const std::string& arg) {
-            return arg == "reconstruct" || arg == "resume-reconstruction";
-        });
-        if (!is_runner) return true;
-        const std::string joined = join_argv(argv);
-        if (joined.find(run_id) == std::string::npos && joined.find(run_dir) == std::string::npos) return true;
-        if (terminate_pid_group(static_cast<pid_t>(pid))) killed.push_back(pid);
-        return true;
-    });
+#ifndef _WIN32
+    for (const auto& process : processes) {
+        if (terminate_pid_group(static_cast<pid_t>(process.pid))) killed.push_back(process.pid);
+    }
+#else
+    (void)processes;
 #endif
     return killed;
 }
-#endif
+
+/// @brief 409 RUN_ACTIVE: something already works in the run directory.
+static crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const fs::path& run_dir) {
+    const std::string why = activity.reason == "job_stopping"
+        ? "The run was stopped, but its process has not ended yet"
+        : "The run is still being computed or resumed";
+    return err_resp("RUN_ACTIVE", why + ": " + run_dir.string(), 409, {
+        {"run_id", run_id},
+        {"run_dir", run_dir.string()},
+        {"reason", activity.reason},
+        {"job_id", activity.job_id.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_id)},
+        {"job_type", activity.job_type.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_type)},
+        {"pid", activity.pid ? nlohmann::json(*activity.pid) : nlohmann::json(nullptr)}
+    });
+}
+
+/// @brief A stop that ended nothing. Keeps the fields of a stop next to the reason.
+static crow::response nothing_stopped_resp(const std::string& run_id, int status, const std::string& code,
+                                           const std::string& message,
+                                           const nlohmann::json& details = nlohmann::json::object()) {
+    nlohmann::json body = {{"ok", false}, {"run_id", run_id}, {"cancelled_jobs", nlohmann::json::array()},
+                           {"killed_pids", nlohmann::json::array()}, {"reason", code}, {"message", message}};
+    if (status >= 400) body["error"] = {{"code", code}, {"message", message}, {"details", details}};
+    return json_resp(body, status);
+}
 
 static std::vector<std::string> runner_run_args(const std::shared_ptr<AppState>& state,
                                                 const std::string& config_path,
@@ -1347,6 +1363,19 @@ void register_runs_routes(CrowApp& app,
             return err_resp("CONFIG_INVALID", "run config failed validation", 422,
                             {{"errors", details}});
         }
+        // Held until the job is registered: a second start or a resume of the same directory waits
+        // here and then finds it. Checked before anything is written into the directory.
+        std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
+        {
+            std::vector<std::string> target_ids;
+            for (const auto& item : queue_items) target_ids.push_back(item.value("run_id", std::string()));
+            if (target_ids.empty()) target_ids.push_back(base_run_id);
+            for (const auto& target_id : target_ids) {
+                const fs::path target_dir = fs::path(runs_dir) / target_id;
+                if (const auto activity = find_run_activity(*state, target_dir))
+                    return run_active_resp(*activity, target_id, target_dir);
+            }
+        }
         // Captured before revision_store.add()/the branches below overwrite
         // state->active_config_revision_id: whichever revision was last applied (AI-apply or
         // manual save) when this run-start request came in. Best-effort correlation, not a
@@ -1415,6 +1444,27 @@ void register_runs_routes(CrowApp& app,
                         return;
                     }
 
+                    // As in the start route: from the check to the registered child job.
+                    std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
+                    if (queue_cancel_requested(state->job_store, job_id)) {
+                        state->job_store.update_state(job_id, JobState::cancelled,
+                            queue_job_payload(queue, static_cast<int>(i), current_run_id, runs_dir));
+                        fs::remove_all(staging_root, ec);
+                        return;
+                    }
+                    if (const auto activity = find_run_activity(*state, fs::path(runs_dir) / current_run_id, job_id)) {
+                        const std::string error = "RUN_ACTIVE: " + current_run_id + " is already being computed";
+                        queue[i]["state"] = "error";
+                        queue[i]["error"] = error;
+                        state->job_store.update_state(
+                            job_id, JobState::error,
+                            queue_job_payload(queue, static_cast<int>(i),
+                                              current_run_id, runs_dir),
+                            error);
+                        fs::remove_all(staging_root, ec);
+                        return;
+                    }
+
                     fs::path config_snapshot_path;
                     try {
                         config_snapshot_path = claim_run_start_config_snapshot(
@@ -1453,7 +1503,7 @@ void register_runs_routes(CrowApp& app,
                         const fs::path child_run_dir = fs::path(runs_dir) / current_run_id;
                         child_job_id = state->subprocess_manager.launch(
                             "run", args, state->runtime.project_root.string(),
-                            current_run_id, nlohmann::json::object(), "",
+                            current_run_id, {{"run_id", current_run_id}, {"runs_dir", runs_dir}}, "",
                             [state, current_run_id, child_run_dir](const std::string&, JobState final_state) {
                                 record_completed_pi_outcomes(state, current_run_id, child_run_dir,
                                     final_state == JobState::ok ? "completed" : final_state == JobState::cancelled ? "cancelled" : "failed");
@@ -1484,6 +1534,7 @@ void register_runs_routes(CrowApp& app,
                         fs::remove_all(staging_root, ec);
                         return;
                     }
+                    activity_lock.unlock();
                     {
                         std::lock_guard<std::mutex> lk(state->state_mutex);
                         state->active_config_revision_id = revision_id;
@@ -1550,6 +1601,14 @@ void register_runs_routes(CrowApp& app,
                                    prior_active_config_revision_id,
                                    input_dirs.front(), input_dirs.front());
         auto args = runner_run_args(state, config_snapshot_path.string(), input_dirs.front(), runs_dir, effective_run_id);
+        // Known from the first moment on: the job's directory is what a second start, a resume and a stop look for.
+        const nlohmann::json run_job_data = {
+            {"input_dir", input_dirs.front()},
+            {"runs_dir", runs_dir},
+            {"run_id", effective_run_id},
+            {"command", args},
+            {"config_revision_id", revision_id}
+        };
         std::string job_id;
         try {
             // Schritt 1c (docs/PI/pi_local_learning_plan_de.md): see the queue-path comment above —
@@ -1557,7 +1616,7 @@ void register_runs_routes(CrowApp& app,
             const fs::path run_dir_for_completion = fs::path(runs_dir) / effective_run_id;
             job_id = state->subprocess_manager.launch(
                 "run", args, state->runtime.project_root.string(),
-                effective_run_id, nlohmann::json::object(), "",
+                effective_run_id, run_job_data, "",
                 [state, effective_run_id, run_dir_for_completion](const std::string&, JobState final_state) {
                     record_completed_pi_outcomes(state, effective_run_id, run_dir_for_completion,
                         final_state == JobState::ok ? "completed" : final_state == JobState::cancelled ? "cancelled" : "failed");
@@ -1571,13 +1630,7 @@ void register_runs_routes(CrowApp& app,
             return err_resp("RUN_LAUNCH_FAILED", "unknown subprocess launch error", 500,
                             {{"run_id", effective_run_id}, {"runs_dir", runs_dir}});
         }
-        state->job_store.update_state(job_id, JobState::running, {
-            {"input_dir", input_dirs.front()},
-            {"runs_dir", runs_dir},
-            {"run_id", effective_run_id},
-            {"command", args},
-            {"config_revision_id", revision_id}
-        });
+        activity_lock.unlock();
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
             state->current_run_id = effective_run_id;
@@ -1696,79 +1749,61 @@ void register_runs_routes(CrowApp& app,
     CROW_ROUTE(app, "/api/runs/<string>/stop").methods("POST"_method)
     ([state](const crow::request& req, std::string run_id) {
         run_id = decode_run_id_param(run_id);
-        std::string runs_dir = req.url_params.get("runs_dir") ? req.url_params.get("runs_dir") : state->runtime.runs_dir.string();
+        if (run_id.find_first_not_of(" \t/\\") == std::string::npos)
+            return nothing_stopped_resp(run_id, 400, "BAD_REQUEST", "run_id is empty");
+        // Optional: the run's directory (`run_dir` in the body) or its runs directory (`runs_dir` in the
+        // query). With either, the directory alone decides; the same id may exist in two of them.
+        const auto body = tile_compile::routes::parse_body(req);
+        const std::string run_dir_hint = body && body->contains("run_dir") && (*body)["run_dir"].is_string()
+            ? (*body)["run_dir"].get<std::string>() : std::string();
+        const std::string runs_dir_hint = req.url_params.get("runs_dir") ? req.url_params.get("runs_dir") : "";
+
         fs::path resolved_run_dir;
-        bool has_resolved_run_dir = false;
-        if (run_id == "pending") {
-            resolved_run_dir = fs::path(runs_dir);
-            has_resolved_run_dir = true;
-        } else {
-            try {
-                resolved_run_dir = state->runtime.resolve_run_dir(run_id);
-                has_resolved_run_dir = true;
-            } catch (...) {}
+        if (!run_dir_hint.empty()) resolved_run_dir = state->runtime.resolve_input_path(fs::path(run_dir_hint)).path;
+        else if (fs::path(run_id).is_absolute()) resolved_run_dir = fs::path(run_id);
+        else if (!runs_dir_hint.empty() && run_id != "pending") resolved_run_dir = fs::path(runs_dir_hint) / run_id;
+        const fs::path requested_dir = resolved_run_dir;
+        StopSelection selection = select_run_to_stop(*state, run_id, requested_dir);
+        if (run_id == "pending" && selection.run_dirs.empty() && requested_dir.empty())
+            selection = select_pending_run_to_stop(*state, fs::path(runs_dir_hint));
+
+        if (selection.ambiguous()) {
+            return nothing_stopped_resp(run_id, 409, "RUN_STOP_AMBIGUOUS",
+                "More than one active run matches; nothing was stopped. Name the run by its run_dir.",
+                {{"run_id", run_id}, {"run_dirs", selection.run_dirs}});
+        }
+        if (resolved_run_dir.empty()) {
+            try { resolved_run_dir = state->runtime.resolve_run_dir(run_id, "", false); } catch (const std::exception&) {}
         }
 
-        auto jobs = state->job_store.list(500);
+        const std::string stopped_dir = !resolved_run_dir.empty() ? resolved_run_dir.string()
+            : selection.run_dirs.empty() ? std::string() : selection.run_dirs.front();
         nlohmann::json cancelled_jobs = nlohmann::json::array();
         nlohmann::json killed_pids = nlohmann::json::array();
         bool cancelled = false;
-        for (const auto& job : jobs) {
-            if (job.state != JobState::running && job.state != JobState::pending) continue;
-
-            std::string job_run_dir = job.data.is_object() ? job.data.value("run_dir", std::string()) : std::string();
-            std::string job_run_id = job.data.is_object() ? job.data.value("run_id", std::string()) : job.run_id;
-            std::string job_runs_dir = job.data.is_object() ? job.data.value("runs_dir", std::string()) : std::string();
-            bool matches = job_run_id == run_id;
-
-            if (!matches && has_resolved_run_dir) {
-                matches = job_run_dir == resolved_run_dir.string();
-            }
-            if (!matches && run_id == "pending" && has_resolved_run_dir && !job_runs_dir.empty()) {
-                matches = resolved_run_dir.string().rfind(job_runs_dir, 0) == 0;
-            }
-            if (!matches) continue;
-
+        for (const auto& job : selection.jobs) {
+            if (!state->subprocess_manager.cancel(job.job_id)) continue;
             if (job.pid.has_value()) killed_pids.push_back(*job.pid);
-            if (state->subprocess_manager.cancel(job.job_id)) {
-                cancelled_jobs.push_back(job.job_id);
-                cancelled = true;
-            }
+            cancelled_jobs.push_back(job.job_id);
+            cancelled = true;
         }
-
-        if (!cancelled && run_id == "pending") {
-            std::optional<Job> single_running;
-            for (const auto& job : jobs) {
-                if (job.state != JobState::running) continue;
-                if (job.type.rfind("run", 0) != 0) continue;
-                if (single_running.has_value()) {
-                    single_running.reset();
-                    break;
-                }
-                single_running = job;
-            }
-            if (single_running.has_value()) {
-                if (single_running->pid.has_value()) killed_pids.push_back(*single_running->pid);
-                if (state->subprocess_manager.cancel(single_running->job_id)) {
-                    cancelled_jobs.push_back(single_running->job_id);
-                    cancelled = true;
-                }
-            }
-        }
-#ifndef _WIN32
         if (!cancelled) {
-            auto orphan_pids = terminate_orphan_runner_processes(state->runtime, run_id, resolved_run_dir.string());
+            const auto orphan_pids = terminate_runner_processes(selection.processes);
             for (int pid : orphan_pids) killed_pids.push_back(pid);
             if (!orphan_pids.empty()) {
                 cancelled = true;
-                state->ui_event_store.push("run.stop.orphan", "runs.run_stop", {{"run_dir", resolved_run_dir.string()}, {"killed_pids", orphan_pids}}, run_id);
+                state->ui_event_store.push("run.stop.orphan", "runs.run_stop", {{"run_dir", stopped_dir}, {"killed_pids", orphan_pids}}, run_id);
             }
         }
-#endif
-        if (cancelled) {
-            state->ui_event_store.push("run.stop", "runs.run_stop", {{"run_dir", has_resolved_run_dir ? resolved_run_dir.string() : std::string()}, {"cancelled_jobs", cancelled_jobs}, {"killed_pids", killed_pids}}, run_id);
+        if (!cancelled) {
+            std::error_code ec;
+            const bool known = run_id == "pending" || fs::is_directory(resolved_run_dir, ec) ||
+                               latest_run_job(state->job_store, run_id).has_value();
+            if (!known) return nothing_stopped_resp(run_id, 404, "NOT_FOUND", "run not found: " + run_id);
+            return nothing_stopped_resp(run_id, 200, "RUN_NOT_ACTIVE", "No active job or process belongs to this run; nothing was stopped.");
         }
-        return json_resp({{"ok", cancelled}, {"run_id", run_id}, {"cancelled_jobs", cancelled_jobs}, {"killed_pids", killed_pids}});
+        state->ui_event_store.push("run.stop", "runs.run_stop", {{"run_dir", stopped_dir}, {"cancelled_jobs", cancelled_jobs}, {"killed_pids", killed_pids}}, run_id);
+        return json_resp({{"ok", true}, {"run_id", run_id}, {"cancelled_jobs", cancelled_jobs}, {"killed_pids", killed_pids}});
     });
 
     CROW_ROUTE(app, "/api/runs/<string>/hme-preview").methods("POST"_method)
@@ -1835,6 +1870,13 @@ void register_runs_routes(CrowApp& app,
 
         fs::path run_dir;
         if (auto err = resolve_request_run_dir(state, run_id, run_dir_str, run_dir)) return std::move(*err);
+
+        // Held until the resume job is registered, so two requests give one job. Checked before anything
+        // else: what the other checks read is changing while the run is computed.
+        std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex, std::defer_lock);
+        if (!dry_run) activity_lock.lock();
+        if (const auto activity = find_run_activity(*state, run_dir))
+            return run_active_resp(*activity, run_id, run_dir);
 
         const fs::path run_config_path = run_dir / "config.yaml";
         std::string requested_yaml = config_yaml;
@@ -1986,6 +2028,7 @@ void register_runs_routes(CrowApp& app,
             record_completed_pi_outcomes(state, run_id, run_dir,
                 final_state == JobState::ok ? "completed" : final_state == JobState::cancelled ? "cancelled" : "failed");
         });
+        activity_lock.unlock();
         {
             std::lock_guard<std::mutex> lk(state->state_mutex);
             state->current_run_id = run_id;
@@ -2154,18 +2197,24 @@ void register_runs_routes(CrowApp& app,
             fs::path run_dir;
             if (auto error = resolve_request_run_dir(state, run_id, body->value("run_dir", std::string()), run_dir))
                 return std::move(*error);
+            // Held to the end: no run may begin in a directory that is being removed.
+            std::lock_guard<std::mutex> activity_lock(state->run_activity_mutex);
+            if (find_run_activity(*state, run_dir, "", true))
+                return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
             auto jobs = state->job_store.list(500);
             for (const auto& job : jobs) {
-                if (job.state != JobState::running) continue;
+                if (job.state != JobState::running || is_run_writing_job_type(job.type)) continue;
                 std::string job_run_id = job.data.is_object() ? job.data.value("run_id", job.run_id) : job.run_id;
                 std::string job_run_dir = job.data.is_object() ? job.data.value("run_dir", std::string()) : std::string();
                 bool same_path = false;
+                bool job_dir_known = false;  // the id decides only where the job's directory can't be told
                 try {
                     const auto active_dir = !job_run_dir.empty() ? fs::path(job_run_dir)
                         : state->runtime.resolve_run_dir(job_run_id, job.data.is_object() ? job.data.value("runs_dir", std::string()) : std::string());
                     same_path = tile_compile::pi::PiRunIndex::run_key(active_dir) == tile_compile::pi::PiRunIndex::run_key(run_dir);
+                    job_dir_known = true;
                 } catch (const std::exception&) {}
-                if (job_run_id == run_id || same_path) {
+                if (same_path || (!job_dir_known && job_run_id == run_id)) {
                     return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
                 }
             }

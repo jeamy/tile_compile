@@ -1,6 +1,6 @@
 #include "services/run_inspector.hpp"
+#include "services/run_activity.hpp"
 #include "runner_commands.hpp"
-#include "proc_scan.hpp"
 #include "time_utils.hpp"
 #include <fstream>
 #include <sstream>
@@ -550,24 +550,15 @@ void apply_job_state_to_run_status(nlohmann::json& status, const std::optional<J
 bool has_live_runner_process(const std::string& runner_exe,
                              const std::string& run_id,
                              const std::string& run_dir) {
-#ifdef _WIN32
-    (void)runner_exe;
-    (void)run_id;
-    (void)run_dir;
+    const fs::path wanted_dir = canonical_run_dir(run_dir);
+    const std::string wanted_id = normalized_run_id(run_id);
+    for (const auto& process : list_runner_processes(runner_exe)) {
+        // The directory decides: the same id may exist in two runs directories.
+        if (wanted_dir.empty() ? !wanted_id.empty() && normalized_run_id(process.target.run_id) == wanted_id
+                               : same_run_dir(process.target.run_dir, wanted_dir))
+            return true;
+    }
     return false;
-#else
-    const std::string runner_name = fs::path(runner_exe).filename().string();
-    if (run_id.empty() || runner_name.empty()) return false;
-    bool found = false;
-    for_each_process([&](int, const fs::path&, const std::vector<std::string>& argv) {
-        if (!argv_is_runner_exe(argv, runner_name) || !argv_has_runner_run_subcommand(argv)) return true;
-        const std::string joined = join_argv(argv);
-        found = joined.find(run_id) != std::string::npos ||
-                (!run_dir.empty() && joined.find(run_dir) != std::string::npos);
-        return !found;
-    });
-    return found;
-#endif
 }
 
 void apply_runtime_liveness_to_run_status(nlohmann::json& status,

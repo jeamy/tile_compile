@@ -593,6 +593,7 @@ std::string SubprocessManager::launch(const std::string& type,
             else res.exit_code = -1;
         }
 #endif
+        proc->alive.store(false);
         nlohmann::json data = nlohmann::json::object();
         if (auto snapshot = _store.get(job_id); snapshot.has_value() && snapshot->data.is_object()) {
             data = snapshot->data;
@@ -671,4 +672,10 @@ bool SubprocessManager::cancel(const std::string& job_id) {
     proc->cancelled.store(true);
 #endif
     return true;
+}
+
+bool SubprocessManager::has_live_process(const std::string& job_id) const {
+    std::lock_guard<std::mutex> lk(_procs_mutex);
+    const auto it = _procs.find(job_id);
+    return it != _procs.end() && it->second->alive.load();
 }

@@ -3,6 +3,7 @@
 #include "base64url.hpp"
 #include "proc_scan.hpp"
 #include "run_event_file.hpp"
+#include "runner_commands.hpp"
 #include "time_utils.hpp"
 
 #include <cmath>
@@ -63,6 +64,29 @@ int main() {
     check(argv_is_runner_exe({"/opt/x/my_runner"}, "my_runner"), "runner by configured name");
     check(!argv_is_runner_exe({"/usr/bin/bash"}, "my_runner"), "not a runner");
     check(!argv_is_runner_exe({}, "my_runner"), "empty argv");
+
+    // The run of a runner command: whole values, never a part of the text.
+    fs::create_directories(root / "proc");
+    {
+        std::ofstream raw(root / "proc" / "cmdline", std::ios::binary);
+        const std::string text("/x/tile_compile_runner\0reconstruct\0--run-id\0\0--runs-dir\0/r\0", 59);
+        raw.write(text.data(), static_cast<std::streamsize>(text.size()));
+    }
+    const auto with_empty = read_process_argv(root / "proc");
+    check(with_empty.size() == 6 && with_empty[3].empty(), "an empty argument is kept");
+    check(runner_target_from_argv(with_empty).run_id.empty() && runner_target_from_argv(with_empty).run_dir.empty(),
+          "an empty --run-id names no run");
+    const auto started = runner_target_from_argv({"r", "reconstruct", "--input-dir", "/in/M66", "--runs-dir", (root / "runs").string(), "--run-id", "M66-2"});
+    check(started.run_id == "M66-2" && started.run_dir == canonical_run_dir(root / "runs" / "M66-2"), "run dir from --runs-dir and --run-id");
+    check(!same_run_dir(started.run_dir, canonical_run_dir(root / "runs" / "M66")), "M66 is not M66-2");
+    check(runner_target_from_argv({"r", "resume-reconstruction", "--run-dir", "runs/../runs/A/"}, root).run_dir == canonical_run_dir(root / "runs" / "A"),
+          "relative --run-dir from the process's own folder");
+    check(runner_target_from_argv({"r", "resume-reconstruction", "--run-dir=" + (root / "A").string()}).run_dir == canonical_run_dir(root / "A"), "--run-dir=value");
+    fs::create_directories(root / "real");
+    fs::create_directory_symlink(root / "real", root / "link");
+    check(same_run_dir(canonical_run_dir(root / "link"), canonical_run_dir(root / "real")), "a link names the same directory");
+    check(!same_run_dir({}, {}), "no directory equals none");
+    fs::remove_all(root);
 
     if (failures == 0) std::cout << "shared helpers: all checks passed\n";
     return failures == 0 ? 0 : 1;

@@ -30,6 +30,10 @@ http://localhost:8080
 - `GET /api/runs/:id/logs` — run logs
 - `GET /api/runs/:id/artifacts` — artifact list
 - `GET /api/runs/:id/report` — quality report
+- `POST /api/runs/start` — start a run or a queue; `409 RUN_ACTIVE` when something already works in one of the target directories
+- `POST /api/runs/:id/resume` — resume from `from_phase`, with `dry_run` only checked; `409 RUN_ACTIVE` while a job or a runner process works in the run's directory, before `config.yaml` is replaced. `error.details` names `reason` (`job_active`, `job_stopping`, `process_running`), `job_id`, `job_type`, `pid` and `run_dir`
+- `POST /api/runs/:id/stop` — stops the run with exactly this id or directory. Optional: `run_dir` in the body or `runs_dir` in the query, then the directory alone decides. The id `pending` stands for the only active run. Answers `ok: true` with `cancelled_jobs` and `killed_pids`; `ok: false` with `reason: RUN_NOT_ACTIVE` when the run isn't active; `404` for an unknown run; `409 RUN_STOP_AMBIGUOUS` when several active runs match. Nothing is ended in the last three cases
+- `POST /api/runs/:id/delete` — delete the run's files; `409 RUN_ACTIVE` while something works in its directory or below
 
 ### Config
 

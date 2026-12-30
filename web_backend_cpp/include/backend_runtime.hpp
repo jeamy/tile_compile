@@ -79,7 +79,9 @@ struct BackendRuntime {
     static BackendRuntime from_env();
 
     /// @brief Resolves a run id or run path to the concrete run directory.
-    fs::path resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir = "") const;
+    /// @param allow_prefix Also accepts the beginning of a name that only one run directory has.
+    fs::path resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir = "",
+                             bool allow_prefix = true) const;
     /// @brief Remembers an allowed directory for a run id outside runs_dir.
     /// @return False for an invalid path or an ambiguous id already bound to another live run.
     bool register_run_dir(const std::string& run_id, const fs::path& run_dir);

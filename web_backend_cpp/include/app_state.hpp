@@ -21,6 +21,9 @@ struct AppState {
 
     mutable std::mutex state_mutex;
     mutable std::mutex config_write_mutex;
+    /// Held from the check that nothing works in a run directory until the new job is registered
+    /// (start, queue item, resume, delete). Never taken while state_mutex is held.
+    mutable std::mutex run_activity_mutex;
     std::string current_run_id;
     std::string current_run_dir;  // absolute path, if known (e.g. network drive / non-default runs_dir)
     std::string active_config_revision_id;

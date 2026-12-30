@@ -463,7 +463,8 @@ bool BackendRuntime::is_within_root(const fs::path& candidate, const fs::path& r
 /// @brief Resolves run dir.
 /// @details This implementation resolves backend runtime paths, environment overrides, and filesystem safety roots; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir) const {
+fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir,
+                                         bool allow_prefix) const {
     if (run_id.empty()) throw std::invalid_argument("run_id is empty");
     // A registered alias maps run ids located outside runs_dir (custom runs_dir,
     // network drives) to their concrete directory. The entry is skipped once the
@@ -509,7 +510,7 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
         std::error_code ec;
         const fs::path exact = root / run_id;
         if (fs::is_directory(exact, ec) && !ec) return exact;
-        if (nested) return std::nullopt;
+        if (nested || !allow_prefix) return std::nullopt;
         if (!fs::is_directory(root, ec) || ec) return std::nullopt;
         std::vector<fs::path> matches;
         for (auto& entry : fs::directory_iterator(root, ec)) {
