@@ -4,7 +4,9 @@
 #include "services/scan_summary.hpp"
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <nlohmann/json.hpp>
+#include <tuple>
 
 namespace fs = std::filesystem;
 using namespace tile_compile::routes;
@@ -44,6 +46,30 @@ static bool save_ui_state_unlocked(const std::shared_ptr<AppState>& state) {
     if (!out) return false;
     out << state->ui_state.dump(2);
     return static_cast<bool>(out);
+}
+
+/// @brief What the configured runner says it can do (`--version --json`, "features").
+/// @details Asked of the binary itself, so that a runner older than this backend reports nothing; asked again once the
+/// file changed. A runner that can't be run or doesn't tell reports nothing.
+static nlohmann::json runner_features(const std::shared_ptr<AppState>& state) {
+    static std::mutex mutex;
+    static std::tuple<std::string, fs::file_time_type, std::uintmax_t> known_binary;
+    static nlohmann::json known = nlohmann::json::array();
+
+    const std::string& runner = state->runtime.runner_exe;
+    std::error_code time_ec, size_ec;
+    const auto binary = std::make_tuple(runner, fs::last_write_time(runner, time_ec), fs::file_size(runner, size_ec));
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!time_ec && !size_ec && binary == known_binary) return known;
+    nlohmann::json features = nlohmann::json::array();
+    const SubprocessResult result = run_subprocess({runner, "--version", "--json"}, state->runtime.project_root.string());
+    const auto told = tile_compile::routes::parse_json_string(result.stdout_str);
+    if (result.exit_code != 0 || !told || !told->is_object()) return features;
+    for (const auto& feature : told->value("features", nlohmann::json::array()))
+        if (feature.is_string()) features.push_back(feature);
+    known_binary = binary;
+    known = features;
+    return features;
 }
 
 /// @brief Implements detect temp root.
@@ -191,6 +217,7 @@ void register_app_state_routes(CrowApp& app,
             {"resume_from", RESUME_FROM_PHASES},
             {"color_modes", {"OSC", "MONO", "RGB"}},
             {"temp_root", temp_root.string()},
+            {"features", runner_features(state)},
         });
     });
 

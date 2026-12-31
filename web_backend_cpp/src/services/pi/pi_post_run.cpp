@@ -1,5 +1,6 @@
 #include "services/pi/pi_post_run.hpp"
 #include "run_event_file.hpp"
+#include "run_id.hpp"
 
 #include "services/pi/pi_decision_state.hpp"
 #include "services/pi/pi_json_io.hpp"
@@ -202,7 +203,7 @@ json build_post_run_state(const fs::path& run_dir, const json& run_config) {
     else if (run_end.is_null()) missing.push_back("run_end_event_missing");
     if (!run_config.is_object()) missing.push_back("run_config_missing");
 
-    json run = {{"run_id", run_dir.filename().string()}, {"phases_completed", phases}};
+    json run = {{"run_id", run_id_of_directory(run_dir)}, {"phases_completed", phases}};
     if (run_end.is_object()) {
         run["status"] = run_end.value("status", std::string());
         run["success"] = run_end.value("success", false);

@@ -1353,7 +1353,7 @@ PreprocessPostprocessResult run_preprocess_postprocess(
           std::chrono::steady_clock::now().time_since_epoch().count();
       fs::path astap_output_prefix =
           fs::temp_directory_path() /
-          ("tile_compile_astap_" + run_id + "_" +
+          ("tile_compile_astap_" + runner::run_id_file_token(run_id) + "_" +
            std::to_string(astap_stamp));
       const std::string cmd = runner::shell_quote(astap_bin_path.string()) + " -f " +
                               runner::shell_quote(stack.stacked_rgb_path.string()) + " -d " +

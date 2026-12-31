@@ -74,8 +74,10 @@ int main(int argc, char *argv[]) {
   }
   if (version_requested) {
     if (json_requested) {
-      std::cout << tile_compile::core::build_info_json(true).dump(2)
-                << std::endl;
+      auto info = tile_compile::core::build_info_json(true);
+      // What a backend beside this binary may rely on: run ids "<queue>/<filter>".
+      info["features"] = {"nested_run_id"};
+      std::cout << info.dump(2) << std::endl;
     } else {
       std::cout << tile_compile::core::build_info_text() << std::endl;
     }

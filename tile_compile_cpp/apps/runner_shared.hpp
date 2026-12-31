@@ -123,6 +123,20 @@ int default_parallel_workers(size_t items, int requested_workers = 0);
 /// Platform-aware shell quoting for external commands.
 std::string shell_quote(const std::string &s);
 
+/// A run id is one directory name, or "<queue>/<filter>" as the backend's run queue makes them: then both parts are of
+/// letters, digits, '.', '_' and '-', and none is "." or "..". Nothing else leads below the runs directory.
+bool is_valid_run_id(const std::string &run_id);
+/// Makes `run_dir`, the directory of `run_id` below `runs`, for a run that begins. Answers "" or the runner's error
+/// code. A directory that holds nothing but the backend's claim of the start is still fresh. The directory of a queue
+/// must not be a run itself.
+std::string create_run_directory(const std::filesystem::path &runs, const std::string &run_id,
+                                 const std::filesystem::path &run_dir);
+/// The id of the run in `run_dir`: "<queue>/<filter>" where its log says so and the directories agree, else the name
+/// of the directory. A resume writes its events under the id the run began with.
+std::string run_id_of_directory(const std::filesystem::path &run_dir);
+/// `run_id` as a part of a file name.
+std::string run_id_file_token(std::string run_id);
+
 /// Convert config::HyperMetricStretchConfig to image::HyperMetricStretchConfig
 /// (an alias of the same struct; kept as the single conversion point).
 image::HyperMetricStretchConfig to_image_hms_config(

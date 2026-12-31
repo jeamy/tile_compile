@@ -1323,3 +1323,57 @@ TEST_CASE("resume command accepts and rejects by the config of the reused files"
   REQUIRE(resume(yaml("true","0.11"),"HYPERMETRIC_STRETCH")!=0);
   REQUIRE(resume(yaml("true","0.11"),"PCC")==0);
 }
+
+#include "../apps/runner_shared.hpp"
+
+TEST_CASE("run id: one directory name, or the queue's <queue>/<filter> and nothing else",
+          "[forward-runner][run-id]") {
+  for (const char *id : {"run_20260101_120000", "a name of a person's", "20260101_1200/L",
+                         "M31_20260101_120000/item-2", "a.b/O_III", "a/..b"}) {
+    INFO(id);
+    REQUIRE(runner::is_valid_run_id(id));
+  }
+  for (const char *id : {"", ".", "..", "/", "/a", "a/", "a//b", "a/b/c", "../b", "a/..", "./b", "a/.",
+                         "/abs/path", "a b/L", "a/L R", "a\\b/L", "a/L;x"}) {
+    INFO(id);
+    REQUIRE_FALSE(runner::is_valid_run_id(id));
+  }
+  REQUIRE(runner::run_id_file_token("q/L") == "q_L");
+}
+
+TEST_CASE("run id: a queue run gets its directory below the queue's, which must be no run",
+          "[forward-runner][run-id]") {
+  const fs::path runs = fs::temp_directory_path() / "tc_run_id_dirs";
+  fs::remove_all(runs);
+  const auto make = [&](const std::string &id) {
+    return runner::create_run_directory(runs, id, runs / id);
+  };
+  REQUIRE(make("queue/L").empty());
+  REQUIRE(fs::is_directory(runs / "queue" / "L"));
+  REQUIRE(make("queue/R").empty());
+  core::write_text(runs / "queue" / "L" / "kept", "x");
+  REQUIRE(make("queue/L") == "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY");
+  REQUIRE(make("queue/../L") == "FORWARD_RUN_INVALID_ID");
+  // What the backend writes before the runner starts leaves the directory fresh.
+  fs::create_directories(runs / "queue" / "G" / "artifacts");
+  core::write_text(runs / "queue" / "G" / "config.yaml", "a: 1\n");
+  REQUIRE(make("queue/G").empty());
+  // No run below another run.
+  REQUIRE(make("single").empty());
+  fs::create_directories(runs / "single" / "logs");
+  core::write_text(runs / "single" / "logs" / "run_events.jsonl", "{}\n");
+  REQUIRE(make("single/L") == "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY");
+
+  // A resume goes on under the id the run began with.
+  REQUIRE(runner::run_id_of_directory(runs / "queue" / "R") == "R");
+  fs::create_directories(runs / "queue" / "R" / "logs");
+  core::write_text(runs / "queue" / "R" / "logs" / "run_events.jsonl",
+                   "not json\n{\"type\":\"run_start\",\"run_id\":\"queue/R\"}\n");
+  REQUIRE(runner::run_id_of_directory(runs / "queue" / "R") == "queue/R");
+  REQUIRE(runner::run_id_of_directory((runs / "queue" / "R").string() + "/") == "queue/R");
+  // A log of elsewhere says nothing about this directory.
+  core::write_text(runs / "queue" / "R" / "logs" / "run_events.jsonl",
+                   "{\"run_id\":\"other/R\"}\n");
+  REQUIRE(runner::run_id_of_directory(runs / "queue" / "R") == "R");
+  fs::remove_all(runs);
+}

@@ -25,6 +25,7 @@
 #include <opencv2/core/utility.hpp>
 #include <sstream>
 #include <thread>
+#include <unordered_set>
 #include <unordered_map>
 
 #ifdef _WIN32
@@ -2042,6 +2043,91 @@ std::optional<double> header_exposure_seconds(const io::FitsHeader &header) {
     }
   }
   return std::nullopt;
+}
+
+namespace {
+
+// The web backend pre-claims a run directory before launching `reconstruct`:
+// it writes the immutable config snapshot plus the run-start claim/provenance
+// artifacts, then points --config at that snapshot. A run directory containing
+// only those pre-start files is still fresh; any other entry means a prior run
+// or foreign content already occupies it.
+bool run_dir_contains_only_backend_claim(const fs::path &run_dir) {
+  std::error_code ec;
+  if (!fs::is_directory(run_dir, ec) || ec) return false;
+  static const std::unordered_set<std::string> kAllowedTopLevel = {
+      "config.yaml", ".config.yaml.pending", "artifacts",
+      ".run_start_config_claim.lock"};
+  static const std::unordered_set<std::string> kAllowedArtifacts = {
+      "run_start_config_claim.json", ".run_start_config_claim.json.pending",
+      "pi_run_provenance.json", "config_revisions"};
+  for (const auto &entry : fs::directory_iterator(run_dir, ec)) {
+    const std::string name = entry.path().filename().string();
+    if (!kAllowedTopLevel.count(name)) return false;
+    if (name != "artifacts") continue;
+    std::error_code art_ec;
+    for (const auto &artifact :
+         fs::directory_iterator(entry.path(), art_ec)) {
+      if (!kAllowedArtifacts.count(artifact.path().filename().string()))
+        return false;
+    }
+    if (art_ec) return false;
+  }
+  return !ec;
+}
+
+bool is_queue_part(const std::string &part) {
+  if (part.empty() || part == "." || part == "..") return false;
+  return std::all_of(part.begin(), part.end(), [](unsigned char c) {
+    return (c < 128 && std::isalnum(c)) || c == '.' || c == '_' || c == '-';
+  });
+}
+
+} // namespace
+
+bool is_valid_run_id(const std::string &run_id) {
+  const auto slash = run_id.find('/');
+  if (slash != std::string::npos)
+    return is_queue_part(run_id.substr(0, slash)) && is_queue_part(run_id.substr(slash + 1));
+  return !run_id.empty() && run_id != "." && run_id != ".." &&
+         std::filesystem::path(run_id).filename() == run_id;
+}
+
+std::string create_run_directory(const std::filesystem::path &runs, const std::string &run_id,
+                                 const std::filesystem::path &run_dir) {
+  namespace fs = std::filesystem;
+  if (!is_valid_run_id(run_id)) return "FORWARD_RUN_INVALID_ID";
+  fs::create_directories(runs);
+  if (run_id.find('/') != std::string::npos) {
+    const fs::path queue = run_dir.parent_path();
+    if (fs::exists(queue / "logs" / "run_events.jsonl") ||
+        fs::exists(queue / "artifacts" / "run_provenance.json"))
+      return "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY";
+    fs::create_directories(queue);
+  }
+  if (!fs::create_directory(run_dir) && !run_dir_contains_only_backend_claim(run_dir))
+    return "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY";
+  return "";
+}
+
+std::string run_id_of_directory(const std::filesystem::path &run_dir) {
+  std::filesystem::path dir = std::filesystem::absolute(run_dir).lexically_normal();
+  // "runs/run_001/" has an empty filename().
+  if (dir.filename().empty()) dir = dir.parent_path();
+  const std::string name = dir.filename().string();
+  const std::string nested = dir.parent_path().filename().string() + "/" + name;
+  std::ifstream log(dir / "logs" / "run_events.jsonl");
+  for (std::string line; std::getline(log, line);) {
+    const auto event = nlohmann::json::parse(line, nullptr, false);
+    if (!event.is_object() || !event.contains("run_id") || !event["run_id"].is_string()) continue;
+    return event["run_id"] == nested && is_valid_run_id(nested) ? nested : name;
+  }
+  return name;
+}
+
+std::string run_id_file_token(std::string run_id) {
+  std::replace(run_id.begin(), run_id.end(), '/', '_');
+  return run_id;
 }
 
 } // namespace tile_compile::runner

@@ -994,7 +994,8 @@ static std::string derive_queue_run_id(const std::string& base_run_id,
                                        const nlohmann::json& item,
                                        int index,
                                        std::unordered_map<std::string, int>& filter_counts) {
-    std::string filter = sanitize_run_id(item.value("filter", ""));
+    // The leaf is a directory of its own: "." and ".." would name the queue's directory or the one above it.
+    std::string filter = sanitize_run_dir_name(item.value("filter", ""));
     if (filter.empty() || filter == "run") {
         std::ostringstream fallback;
         fallback << "item-" << (index + 1);

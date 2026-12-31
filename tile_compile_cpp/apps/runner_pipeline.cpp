@@ -1039,35 +1039,6 @@ bool run_scan_input_calibration(
   return true;
 }
 
-// The web backend pre-claims a run directory before launching `reconstruct`:
-// it writes the immutable config snapshot plus the run-start claim/provenance
-// artifacts, then points --config at that snapshot. A run directory containing
-// only those pre-start files is still fresh; any other entry means a prior run
-// or foreign content already occupies it.
-bool run_dir_contains_only_backend_claim(const fs::path &run_dir) {
-  std::error_code ec;
-  if (!fs::is_directory(run_dir, ec) || ec) return false;
-  static const std::unordered_set<std::string> kAllowedTopLevel = {
-      "config.yaml", ".config.yaml.pending", "artifacts",
-      ".run_start_config_claim.lock"};
-  static const std::unordered_set<std::string> kAllowedArtifacts = {
-      "run_start_config_claim.json", ".run_start_config_claim.json.pending",
-      "pi_run_provenance.json", "config_revisions"};
-  for (const auto &entry : fs::directory_iterator(run_dir, ec)) {
-    const std::string name = entry.path().filename().string();
-    if (!kAllowedTopLevel.count(name)) return false;
-    if (name != "artifacts") continue;
-    std::error_code art_ec;
-    for (const auto &artifact :
-         fs::directory_iterator(entry.path(), art_ec)) {
-      if (!kAllowedArtifacts.count(artifact.path().filename().string()))
-        return false;
-    }
-    if (art_ec) return false;
-  }
-  return !ec;
-}
-
 } // namespace
 
 /// @brief Runs pipeline command.
@@ -1154,17 +1125,9 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
     // Fall back to lexical normalization — the path is still usable.
     run_dir = (runs / run_id).lexically_normal();
   }
-  {
-    if (run_id.empty() || fs::path(run_id).filename() != run_id || run_id == "." || run_id == "..") {
-      std::cerr << "FORWARD_RUN_INVALID_ID" << std::endl;
-      return 1;
-    }
-    fs::create_directories(runs);
-    if (!fs::create_directory(run_dir) &&
-        !run_dir_contains_only_backend_claim(run_dir)) {
-      std::cerr << "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY" << std::endl;
-      return 1;
-    }
+  if (const std::string refused = runner::create_run_directory(runs, run_id, run_dir); !refused.empty()) {
+    std::cerr << refused << std::endl;
+    return 1;
   }
   try {
     fs::create_directories(run_dir / "logs");

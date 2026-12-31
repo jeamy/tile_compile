@@ -1,5 +1,6 @@
 #include "services/report_generator.hpp"
 #include "backend_runtime.hpp"
+#include "run_id.hpp"
 #include "services/run_inspector.hpp"
 #include "time_utils.hpp"
 
@@ -1637,7 +1638,7 @@ json build_report_summary_json(const fs::path& run_dir,
     }
 
     return {
-        {"run_id", run_dir.filename().string()},
+        {"run_id", tile_compile::run_id_of_directory(run_dir)},
         {"run_dir", run_dir.string()},
         {"status", json_string_or(status, "status", "unknown")},
         {"current_phase", json_string_or(status, "current_phase", "")},
@@ -1656,7 +1657,7 @@ std::optional<ReportSection> gen_overview(const fs::path& run_dir,
                                           const json& artifacts,
                                           const std::vector<json>& events) {
     std::vector<std::pair<std::string, std::string>> rows = {
-        {"run_id", run_dir.filename().string()},
+        {"run_id", tile_compile::run_id_of_directory(run_dir)},
         {"run_dir", run_dir.string()},
         {"status", json_string_or(status, "status", "unknown")},
         {"current_phase", json_string_or(status, "current_phase", "")},
@@ -3220,7 +3221,7 @@ std::string build_report_html(const fs::path& run_dir,
                               const std::string& config_yaml,
                               const std::string& locale) {
     std::vector<std::string> meta_lines = {
-        "run_id: " + run_dir.filename().string(),
+        "run_id: " + tile_compile::run_id_of_directory(run_dir),
         "run_dir: " + run_dir.string(),
     };
     std::string final_status = json_string_or(status, "status", "unknown");
@@ -3329,7 +3330,7 @@ std::string build_report_html(const fs::path& run_dir,
     std::ostringstream html;
     html << "<!doctype html><html lang=\"" << html_escape(locale) << "\"><head><meta charset=\"utf-8\"/>"
          << "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>"
-         << "<title>" << html_escape("Tile-Compile Report - " + run_dir.filename().string()) << "</title>"
+         << "<title>" << html_escape("Tile-Compile Report - " + tile_compile::run_id_of_directory(run_dir)) << "</title>"
          << "<style>"
          << ":root{color-scheme:dark;--bg:#020617;--panel:#0f172a;--panel2:#111827;--line:#334155;--text:#e2e8f0;--muted:#94a3b8;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--accent:#2dd4bf;}"
          << "*{box-sizing:border-box;}body{margin:0;background:radial-gradient(circle at top,#0f172a,#020617 60%);color:var(--text);font:14px/1.5 ui-sans-serif,system-ui,sans-serif;}"
@@ -3456,7 +3457,7 @@ nlohmann::json generate_run_report(const fs::path& run_dir) {
 
         return {
             {"ok", true},
-            {"run_id", run_dir.filename().string()},
+            {"run_id", tile_compile::run_id_of_directory(run_dir)},
             {"output_dir", artifacts_dir.string()},
             {"report_path", report_path.string()},
             {"summary_path", summary_path.string()},
@@ -3468,7 +3469,7 @@ nlohmann::json generate_run_report(const fs::path& run_dir) {
     } catch (const std::exception& e) {
         return {
             {"ok", false},
-            {"run_id", run_dir.filename().string()},
+            {"run_id", tile_compile::run_id_of_directory(run_dir)},
             {"output_dir", (run_dir / "artifacts").string()},
             {"report_path", (run_dir / "artifacts" / "report.html").string()},
             {"summary_path", (run_dir / "artifacts" / "stats.json").string()},
@@ -3477,7 +3478,7 @@ nlohmann::json generate_run_report(const fs::path& run_dir) {
     } catch (...) {
         return {
             {"ok", false},
-            {"run_id", run_dir.filename().string()},
+            {"run_id", tile_compile::run_id_of_directory(run_dir)},
             {"output_dir", (run_dir / "artifacts").string()},
             {"report_path", (run_dir / "artifacts" / "report.html").string()},
             {"summary_path", (run_dir / "artifacts" / "stats.json").string()},

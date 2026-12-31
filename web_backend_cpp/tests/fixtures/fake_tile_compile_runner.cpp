@@ -4,12 +4,20 @@
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <thread>
+#include <vector>
 #include <cstdlib>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--version") {
+        // As a runner of before the queue's ids when the test says so: no features.
+        nlohmann::json info = {{"component", "tile_compile_runner"}};
+        if (!std::getenv("FAKE_TILE_COMPILE_RUNNER_OLD")) info["features"] = {"nested_run_id"};
+        std::cout << info.dump() << std::endl;
+        return 0;
+    }
     if (argc > 1 && std::string(argv[1]) == "preprocess") {
         std::string runs_dir;
         std::string run_id = "preprocessing_fake";
@@ -154,6 +162,28 @@ int main(int argc, char** argv) {
 
     nlohmann::json args = nlohmann::json::array();
     for (int i = 1; i < argc; ++i) args.push_back(argv[i]);
+
+    // As the runner leaves a run behind: its log below --runs-dir/--run-id, and here also what it was given.
+    if (argc > 1 && std::string(argv[1]) == "reconstruct" && std::getenv("FAKE_TILE_COMPILE_RUNNER_WRITES")) {
+        std::string runs_dir, run_id, input_dir;
+        for (int i = 2; i + 1 < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--runs-dir") runs_dir = argv[++i];
+            else if (arg == "--run-id") run_id = argv[++i];
+            else if (arg == "--input-dir") input_dir = argv[++i];
+        }
+        const std::filesystem::path run_dir = std::filesystem::path(runs_dir) / run_id;
+        std::filesystem::create_directories(run_dir / "logs");
+        std::ofstream events(run_dir / "logs" / "run_events.jsonl");
+        events << nlohmann::json{{"type", "run_start"}, {"run_id", run_id}, {"ts", "2026-01-01T10:00:00Z"}}.dump() << "\n"
+               << nlohmann::json{{"type", "run_end"}, {"run_id", run_id}, {"status", "ok"}, {"success", true},
+                                 {"ts", "2026-01-01T10:00:01Z"}}.dump() << "\n";
+        std::vector<std::string> lights;
+        for (const auto& entry : std::filesystem::directory_iterator(input_dir))
+            if (entry.path().extension() == ".fits") lights.push_back(entry.path().filename().string());
+        std::sort(lights.begin(), lights.end());
+        std::ofstream(run_dir / "given.json") << nlohmann::json{{"args", args}, {"lights", lights}}.dump() << "\n";
+    }
     std::cout << nlohmann::json{{"ok", true}, {"args", args}}.dump() << std::endl;
     return 0;
 }

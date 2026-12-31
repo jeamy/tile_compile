@@ -1754,7 +1754,7 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
   std::ofstream log(dir/"logs/run_events.jsonl",std::ios::app);
   if (!log) throw std::runtime_error("FORWARD_STAGE_LOG_UNAVAILABLE");
   core::EventEmitter emitter;
-  const std::string run_id = dir.filename().string();
+  const std::string run_id = runner::run_id_of_directory(dir);
   {
     // Downstream resume never calibrates or registers; ASTAP is read only
     // when ASTROMETRY re-runs, the Siril catalog only up to PCC.
@@ -1841,16 +1841,17 @@ int resume_forward_drizzle_command(const std::string &path,const std::string &ph
     std::string error;
     if (!registration::parse_from_json_string(core::read_text(dir/"artifacts/registration_sampling.json"),sampling,error))
       throw std::runtime_error(error);
+    const std::string run_id = runner::run_id_of_directory(dir);
     std::ofstream log(dir/"logs/run_events.jsonl",std::ios::app);
     if (!log) throw std::runtime_error("FORWARD_STAGE_LOG_UNAVAILABLE");
     core::EventEmitter emitter;
     // Reconstruction resume re-runs everything after registration: no
     // calibration, no registration rescue, but ASTROMETRY and PCC.
-    if (!runner::run_path_preflight(dir.filename().string(), cfg, fs::current_path(),
+    if (!runner::run_path_preflight(run_id, cfg, fs::current_path(),
                                     config::PathCheckScope{false, false, true, true},
                                     dir, emitter, log, /*write_artifact=*/false))
       return 1;
-    return runner::run_forward_drizzle_stages(dir.filename().string(),cfg,dir,sampling,
+    return runner::run_forward_drizzle_stages(run_id,cfg,dir,sampling,
                                              nullptr,emitter,log,phase_upper) ? 0:1;
   } catch (const std::exception &e) { std::cerr<<e.what()<<std::endl; return 1; }
 }

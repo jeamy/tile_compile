@@ -568,7 +568,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
         std::chrono::steady_clock::now().time_since_epoch().count();
     fs::path astap_output_prefix =
         fs::temp_directory_path() /
-        ("tile_compile_astap_" + run_id + "_" +
+        ("tile_compile_astap_" + runner::run_id_file_token(run_id) + "_" +
          std::to_string(astap_stamp));
     fs::path wcs_out = astap_output_prefix;
     wcs_out.replace_extension(".wcs");

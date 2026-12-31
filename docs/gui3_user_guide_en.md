@@ -62,6 +62,11 @@ After completion, the scan result card shows:
 ### Run Queue (for MONO)
 
 MONO users can add multiple input folders (L/R/G/B) via the Run Queue. Each queue entry is processed as a separate channel.
+With a file pattern per filter (`*`, `?`) all filters may lie in one lights folder.
+
+The queue's runs are named `<queue>/<filter>` and lie in `<runs_dir>/<queue>/<filter>`; the run list, the log and the
+report name them so. Backend and runner have to be of the same state for this: only then does
+`GET /api/app/constants` report `features: ["nested_run_id"]`.
 
 ---
 

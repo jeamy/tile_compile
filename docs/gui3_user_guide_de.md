@@ -62,6 +62,11 @@ Nach Abschluss zeigt die Scan-Result-Karte:
 ### Run-Queue (für MONO)
 
 MONO-Nutzer können mehrere Eingabeordner (L/R/G/B) über die Run-Queue hinzufügen. Jede Queue-Eingabe wird als separater Kanal verarbeitet.
+Mit einem Dateimuster je Filter (`*`, `?`) dürfen alle Filter im selben Lights-Ordner liegen.
+
+Die Läufe der Queue heißen `<queue>/<filter>` und liegen in `<runs_dir>/<queue>/<filter>`; unter diesem Namen erscheinen
+sie in der Laufliste, im Protokoll und im Bericht. Backend und Runner müssen dafür denselben Stand haben: nur dann meldet
+`GET /api/app/constants` `features: ["nested_run_id"]`.
 
 ---
 
