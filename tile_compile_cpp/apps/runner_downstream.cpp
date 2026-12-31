@@ -1953,7 +1953,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
           }
         }
         for (size_t c = 0; c < removed.size(); ++c) {
-          pcc_cfg.saturation_white_level[c] = pcc_white->level - removed[c];
+          pcc_cfg.saturation_white_level[c] = pcc_white->level[c] - removed[c];
           background_known = background_known && pcc_cfg.saturation_white_level[c] > 0.0;
         }
         if (!background_known) {

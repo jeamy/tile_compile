@@ -1107,6 +1107,7 @@ core::json pcc_saturation_json(const astrometry::PCCConfig &config,
   }
   if (white) {
     out["evidence"] = {{"raw_max", white->raw_max},
+                       {"clip_evidence", white->clip_evidence},
                        {"raw_frames", white->raw_frames},
                        {"dark_level", white->dark_level},
                        {"dark_source", white->dark_source},

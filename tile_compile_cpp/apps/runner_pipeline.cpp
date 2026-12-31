@@ -397,7 +397,7 @@ core::json acquisition_metadata(const fs::path &path) {
     const auto temperature = extract_temperature_celsius(header);
     result["exposure_seconds"] = exposure ? core::json(*exposure) : core::json(nullptr);
     result["temperature_celsius"] = temperature ? core::json(*temperature) : core::json(nullptr);
-    for (const char *key : {"EXPTIME", "EXPOSURE", "CCD-TEMP", "GAIN", "OFFSET", "XBINNING", "YBINNING", "XPIXSZ", "YPIXSZ"}) {
+    for (const char *key : {"BITPIX", "EXPTIME", "EXPOSURE", "CCD-TEMP", "GAIN", "OFFSET", "XBINNING", "YBINNING", "XPIXSZ", "YPIXSZ"}) {
       if (const auto value = read_header_numeric(header, {key}, false)) result[key] = *value;
     }
     for (const char *key : {"INSTRUME", "CAMERA", "TELESCOP", "FILTER", "DATE-OBS", "IMAGETYP", "BAYERPAT", "OBJECT"}) {

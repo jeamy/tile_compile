@@ -2,7 +2,7 @@
 
 ### (unreleased)
 
-- **`pcc.saturation_rule` (new, default `percentile` = unchanged, bit-identical):** `white_level` leaves stars out of the PCC fit from `pcc.saturation_white_fraction` (0.70) of the sensor's white level on, instead of from the image's 99.9th percentile on. The white level is the clip level of the raw lights minus the level calibration subtracted and the background BGE removed; it is proven from the run's records and lights, never estimated. Where that is not possible the percentile rule applies, with the reason in the PCC event and a warning.
+- **`pcc.saturation_rule` (new, default `percentile` = unchanged, bit-identical):** `white_level` leaves stars out of the PCC fit from `pcc.saturation_white_fraction` (0.70) of the sensor's white level on, instead of from the image's 99.9th percentile on. The white level is, per colour channel, the clip level of the raw lights minus the level calibration subtracted and the background BGE removed; it is proven from the run's records and lights, never estimated: the files must be the recorded ones (SHA-256, for older master darks size and time), all lights taken alike, and the clip a pile of pixels on one value. Where that is not possible the percentile rule applies, with the reason in the PCC event and a warning.
 - **PCC event:** new field `saturation` (rule asked for and applied, thresholds, stars rejected, evidence of the white level). The calibration record of SCAN_INPUT holds the median subtracted by bias and dark (`median_subtracted`).
 - **`tile_compile_cli pcc-run`:** `--saturation-rule`, `--saturation-white-fraction` and `--white-level`; the result holds `saturation`.
 

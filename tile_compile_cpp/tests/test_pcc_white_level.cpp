@@ -1,9 +1,11 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "tile_compile/astrometry/pcc_white_level.hpp"
 #include "tile_compile/astrometry/photometric_color_cal.hpp"
 #include "tile_compile/config/configuration.hpp"
+#include "tile_compile/core/utils.hpp"
 #include "tile_compile/io/fits_io.hpp"
 
 #include "../apps/runner_shared.hpp"
@@ -107,7 +109,13 @@ struct Run {
                        {{"bias", {{"enabled", false}}},
                         {"flat", {{"enabled", false}}},
                         {"dark", {{"enabled", true}, {"median_subtracted", 200.0}}}}}};
-  json normalization = {{"mode", "OSC"}};
+  json normalization = {{"mode", "OSC"}, {"bayer_pattern", "RGGB"}};
+  json acquisition = {{"header_available", true},
+                      {"INSTRUME", "Made-up"},
+                      {"GAIN", 60.0},
+                      {"exposure_seconds", 10.0}};
+  /// Changes the recorded lights, or the files themselves, once all is written.
+  std::function<void(json &)> then;
   std::vector<float> tops = std::vector<float>(9, 4095.0f);
   int clipped = 20;
 
@@ -124,7 +132,9 @@ struct Run {
     fs::remove_all(dir, ec);
   }
   static json entry(const fs::path &path) {
-    return {{"path", path.string()}, {"size_bytes", fs::file_size(path)}};
+    return {{"path", path.string()},
+            {"size_bytes", fs::file_size(path)},
+            {"sha256", tile_compile::core::sha256_file(path)}};
   }
   static fs::path image(const fs::path &path, float level, float top, int count) {
     Matrix2Df data = Matrix2Df::Constant(32, 32, level);
@@ -134,9 +144,12 @@ struct Run {
   }
   astro::PccWhiteLevel resolve(double fraction = 0.70) const {
     json entries = json::array();
-    for (size_t i = 0; i < tops.size(); ++i)
+    for (size_t i = 0; i < tops.size(); ++i) {
       entries.push_back(
           entry(image(dir / ("light" + std::to_string(i) + ".fit"), 210.0f, tops[i], clipped)));
+      entries.back()["acquisition"] = acquisition;
+    }
+    if (then) then(entries);
     std::ofstream(dir / "artifacts/run_provenance.json")
         << json{{"input_manifest", {{"entries", entries}}}}.dump();
     std::ofstream(dir / "artifacts/normalization.json") << normalization.dump();
@@ -238,20 +251,21 @@ TEST_CASE("PCC white level: raw clip level less the recorded calibration level")
   const auto white = run.resolve();
   CHECK(white.reason == "");
   REQUIRE(white.known);
-  CHECK(white.raw_max == 4095.0);
+  CHECK(white.raw_max == std::array<double, 3>{4095.0, 4095.0, 4095.0});
+  CHECK(white.clip_evidence[0] == "adu_limit");
   CHECK(white.raw_frames == 5);
   CHECK(white.dark_level == 200.0);
   CHECK(white.dark_source == "calibration_record");
-  CHECK(white.level == 3895.0);
+  CHECK(white.level == std::array<double, 3>{3895.0, 3895.0, 3895.0});
 
   // Bias and dark are both taken off.
   run.calibration["steps"]["bias"] = {{"enabled", true}, {"median_subtracted", 150.0}};
-  CHECK(run.resolve().level == 3745.0);
+  CHECK(run.resolve().level[1] == 3745.0);
 
   run.calibration = {{"requested", false}, {"applied", false}};
   const auto plain = run.resolve();
   REQUIRE(plain.known);
-  CHECK(plain.level == 4095.0);
+  CHECK(plain.level[1] == 4095.0);
   CHECK(plain.dark_source == "none");
 }
 
@@ -264,10 +278,30 @@ TEST_CASE("PCC white level: a run from before the record is told by its unchange
           {"input_manifest", {{"entries", json::array({Run::entry(dark)})}}}};
   const auto white = run.resolve();
   REQUIRE(white.known);
-  CHECK(white.level == 3897.0);
+  CHECK(white.level[1] == 3897.0);
   CHECK(white.dark_source == "dark_master");
 
-  step["input_manifest"]["entries"][0]["size_bytes"] = 1;
+  // Another dark in its place, of the same size: by the checksum, and in a
+  // record without one by the time it was written.
+  json &recorded = step["input_manifest"]["entries"][0];
+  const auto written = fs::last_write_time(dark);
+  const auto replace = [&] {
+    const auto size = fs::file_size(dark);
+    fs::remove(dark);
+    Run::image(dark, 1200.0f, 4000.0f, 4);
+    REQUIRE(fs::file_size(dark) == size);
+  };
+  replace();
+  fs::last_write_time(dark, written);
+  CHECK(run.resolve().reason == "dark_master_changed");
+
+  recorded.erase("sha256");
+  CHECK(run.resolve().reason == "dark_master_not_verifiable");
+  recorded["mtime_file_clock_ticks"] = written.time_since_epoch().count();
+  CHECK(run.resolve().known);
+  fs::last_write_time(dark, written + std::chrono::hours(1));
+  CHECK(run.resolve().reason == "dark_master_changed");
+  fs::remove(dark);
   CHECK(run.resolve().reason == "dark_master_unavailable");
   step["source"] = "directory_average";
   CHECK(run.resolve().reason == "dark_level_not_recorded");
@@ -288,7 +322,52 @@ TEST_CASE("PCC white level: nothing is guessed where the evidence ends") {
     run.tops[4] = 3000.0f;
     unknown("raw_clip_levels_differ");
   }
+  SECTION("lights replaced by others of the same size") {
+    run.then = [&](json &entries) {
+      const fs::path light = entries[4]["path"].get<std::string>();
+      fs::remove(light);
+      Run::image(light, 210.0f, 65535.0f, 20);
+      REQUIRE(fs::file_size(light) == entries[4]["size_bytes"].get<std::uintmax_t>());
+    };
+    unknown("raw_lights_changed");
+  }
+  SECTION("lights nobody can compare with the record") {
+    run.then = [](json &entries) { entries[4].erase("sha256"); };
+    unknown("raw_lights_not_verifiable");
+  }
+  SECTION("a light taken otherwise, also one that is not read") {
+    const auto [key, value] = GENERATE(table<std::string, json>(
+        {{"GAIN", 80.0}, {"INSTRUME", "Other"}, {"exposure_seconds", 15.0}, {"BITPIX", 16}, {"GAIN", nullptr}}));
+    run.then = [&](json &entries) { entries[3]["acquisition"][key] = value; };
+    unknown("mixed_acquisition");
+  }
+  SECTION("how the lights were taken is not recorded") {
+    run.acquisition = json::object();
+    unknown("acquisition_not_recorded");
+  }
+  SECTION("a few equal pixels far from any converter's end are no clip") {
+    run.tops.assign(9, 900.0f);
+    run.clipped = 8;
+    unknown("raw_lights_not_clipped");
+  }
+  SECTION("a star field that ends by chance on the converter's highest value") {
+    run.then = [&](json &entries) {
+      for (json &entry : entries) {
+        const fs::path light = entry["path"].get<std::string>();
+        Matrix2Df data = Matrix2Df::Constant(32, 32, 210.0f);
+        for (int i = 0; i < 300; ++i) data.data()[i] = 4095.0f - 0.14f * static_cast<float>(i);
+        tile_compile::io::write_fits_float(light, data, {});
+        entry["sha256"] = tile_compile::core::sha256_file(light);
+      }
+    };
+    unknown("raw_lights_not_clipped");
+  }
+  SECTION("a pattern that is not recorded") {
+    run.normalization.erase("bayer_pattern");
+    unknown("bayer_pattern_not_recorded");
+  }
   SECTION("a level that wavers by one count is one level") {
+    run.clipped = 200;
     run.tops = {15306.0f, 15307.0f, 15307.0f, 15306.0f, 15306.0f,
                 15307.0f, 15307.0f, 15306.0f, 15306.0f};
     CHECK(run.resolve().known);
@@ -317,6 +396,40 @@ TEST_CASE("PCC white level: nothing is guessed where the evidence ends") {
   SECTION("dim frames only raise the level") {
     for (int i = 0; i < 20; ++i) run.normalization["P_g"][i] = 0.2;
     CHECK(run.resolve().known);
+  }
+}
+
+TEST_CASE("PCC white level: each colour channel has its own") {
+  Run run;
+  // RGGB: red ends at `red`, blue at `blue`, on `count` pixels each.
+  float red = 0.0f, blue = 0.0f;
+  int count = 0;
+  run.then = [&](json &entries) {
+    for (json &entry : entries) {
+      const fs::path light = entry["path"].get<std::string>();
+      Matrix2Df data = Matrix2Df::Constant(32, 32, 210.0f);
+      for (int i = 0; i < 64; ++i) data(2 * (i / 16), 2 * (i % 16) + 1) = 16383.0f;
+      for (int i = 0; i < count; ++i) {
+        data(2 * (i / 16), 2 * (i % 16)) = red;
+        data(2 * (i / 16) + 1, 2 * (i % 16) + 1) = blue;
+      }
+      tile_compile::io::write_fits_float(light, data, {});
+      entry["sha256"] = tile_compile::core::sha256_file(light);
+    }
+  };
+  SECTION("a channel that clips lower is taken at its own level") {
+    red = 13000.0f, blue = 16383.0f, count = 40;
+    const auto white = run.resolve();
+    REQUIRE(white.known);
+    CHECK(white.level == std::array<double, 3>{12800.0, 16183.0, 16183.0});
+    CHECK(white.clip_evidence == std::array<std::string, 3>{"pile_up", "adu_limit", "adu_limit"});
+  }
+  SECTION("a channel that does not get there ends where the converter ends") {
+    red = 9000.0f, blue = 5000.0f, count = 1;
+    const auto white = run.resolve();
+    REQUIRE(white.known);
+    CHECK(white.level[0] == 16183.0);
+    CHECK(white.clip_evidence[0] == "shared_adu_limit");
   }
 }
 
