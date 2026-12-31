@@ -122,8 +122,8 @@ int main(int argc, char** argv) {
             sleep_ms = std::max(0, std::stoi(raw));
         } catch (...) {}
     }
-    // Like the real runner: each event goes to stdout and into the run's event log together, and a stdout
-    // that fails ends the log too.
+    // As a runner before TeeBuf went on without its stdout: each event goes to stdout and into the run's
+    // event log together, and a stdout that fails ends the log too.
     if (std::getenv("FAKE_TILE_COMPILE_RUNNER_EVENTS")) {
         std::string runs_dir, run_id, run_dir;
         for (int i = 1; i + 1 < argc; ++i) {

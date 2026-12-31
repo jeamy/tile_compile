@@ -793,6 +793,7 @@ if(BUILD_TESTS)
             tests/test_main.cpp
             tests/test_acceleration_backend.cpp
             tests/test_config_path_check.cpp
+            tests/test_runner_tee_buf.cpp
             apps/runner_forward_drizzle.cpp
             apps/runner_photometric_scale.cpp
             apps/runner_downstream.cpp

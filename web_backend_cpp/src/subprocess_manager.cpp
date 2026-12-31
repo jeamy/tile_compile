@@ -273,11 +273,11 @@ bool open_stdio_pipes(int out[2], int err[2], int in[2]) {
     return true;
 }
 
-/// @brief A file without a name, gone with its last user. -1 if there can be none.
-int open_nameless_file() {
+/// @brief A file without a name in `dir`, gone with its last user. -1 if there can be none.
+int open_nameless_file_in(const fs::path& dir) {
+    if (dir.empty()) return -1;
     std::error_code ec;
-    const fs::path dir = fs::temp_directory_path(ec);
-    if (ec) return -1;
+    fs::create_directories(dir, ec);
     std::string name = (dir / "tile_compile_output_XXXXXX").string();
     const int fd = mkstemp(name.data());
     if (fd < 0) return -1;
@@ -286,9 +286,18 @@ int open_nameless_file() {
     return fd;
 }
 
+/// The folder for temporary files is the last choice: it is often kept in memory.
+int open_nameless_file(const fs::path& dir) {
+    const int fd = open_nameless_file_in(dir);
+    if (fd >= 0) return fd;
+    std::error_code ec;
+    const fs::path temp = fs::temp_directory_path(ec);
+    return ec ? -1 : open_nameless_file_in(temp);
+}
+
 /// @brief Puts files in the place of the two output pipes. False leaves the pipes as they were.
-bool use_output_files(int out[2], int err[2]) {
-    int files[4] = {open_nameless_file(), -1, open_nameless_file(), -1};
+bool use_output_files(const fs::path& dir, int out[2], int err[2]) {
+    int files[4] = {open_nameless_file(dir), -1, open_nameless_file(dir), -1};
     for (int i : {0, 2}) if (files[i] >= 0) files[i + 1] = fcntl(files[i], F_DUPFD_CLOEXEC, 0);
     if (std::any_of(std::begin(files), std::end(files), [](int fd) { return fd < 0; })) {
         for (int fd : files) if (fd >= 0) close(fd);
@@ -309,10 +318,11 @@ bool spawn_subprocess(const std::vector<std::string>& args,
                       const std::string& cwd,
                       const std::string& stdin_text,
                       bool outlives,
+                      const fs::path& output_dir,
                       SpawnedProcess& proc_out) {
     int pfd_out[2], pfd_err[2], pfd_in[2];
     if (!open_stdio_pipes(pfd_out, pfd_err, pfd_in)) return false;
-    proc_out.output_in_files = outlives && use_output_files(pfd_out, pfd_err);
+    proc_out.output_in_files = outlives && use_output_files(output_dir, pfd_out, pfd_err);
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -715,7 +725,7 @@ std::string SubprocessManager::launch(const std::string& type,
 #else
         SpawnedProcess spawned;
         // A run or a resume is not over because the backend is.
-        if (!spawn_subprocess(args, cwd, stdin_text, argv_has_runner_run_subcommand(args), spawned)) {
+        if (!spawn_subprocess(args, cwd, stdin_text, argv_has_runner_run_subcommand(args), _output_dir, spawned)) {
             res.exit_code = -1;
             res.stderr_str = "failed to spawn subprocess";
         } else {

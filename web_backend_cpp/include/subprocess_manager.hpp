@@ -3,6 +3,7 @@
 #include "job_store.hpp"
 #include <string>
 #include <vector>
+#include <filesystem>
 #include <functional>
 #include <thread>
 #include <atomic>
@@ -52,6 +53,8 @@ public:
     explicit SubprocessManager(InMemoryJobStore& store) : _store(store) {}
     /// @brief Applies subprocess capture and retention limits from BackendRuntime.
     void configure_limits(const BackendGuardLimits& limits) { _limits = limits; }
+    /// @brief Where the output of runs is kept while they are computed, as files without a name.
+    void configure_output_dir(const std::filesystem::path& dir) { _output_dir = dir; }
 
     /// @brief Starts a tracked background subprocess and returns the created job id.
     /// @brief on_complete, if set, runs on the job's worker thread right after its terminal
@@ -76,6 +79,7 @@ public:
 private:
     InMemoryJobStore& _store;
     BackendGuardLimits _limits{};
+    std::filesystem::path _output_dir;
     mutable std::mutex _procs_mutex;
     std::unordered_map<std::string, std::shared_ptr<BackgroundProcess>> _procs;
 };

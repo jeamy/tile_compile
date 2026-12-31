@@ -464,6 +464,11 @@ void run_outlives_the_backend(char** argv) {
         const long pid = runners.front();
         struct End { long pid; ~End() { if (lives(pid)) kill(static_cast<pid_t>(pid), SIGKILL); } } end{pid};
 
+        const std::string state_dir = fs::weakly_canonical(harness.runtime_dir()).string() + "/";
+        for (const char* number : {"1", "2"}) {
+            const std::string file = fs::read_symlink("/proc/" + std::to_string(pid) + "/fd/" + number).string();
+            expect_true(file.rfind(state_dir, 0) == 0, how + "its output is kept in the backend's state folder: " + file);
+        }
         if (crash) kill(harness.pid(), SIGKILL);
         harness.halt();
         const auto at_end = slurp_file(log).size();

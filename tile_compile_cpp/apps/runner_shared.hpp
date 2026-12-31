@@ -326,7 +326,8 @@ PCCCatalogQueryResult query_pcc_catalog_stars(const astrometry::WCS &wcs,
                                               std::ostream &log_stream,
                                               const std::string &log_prefix);
 
-/// Stream buffer that mirrors writes to two destination stream buffers.
+/// Stream buffer that mirrors writes to two destination stream buffers. The first one, stdout, is given up
+/// when it fails (a full disk, a reader that is gone); the second one, the event log, decides the result.
 class TeeBuf : public std::streambuf {
 public:
   TeeBuf(std::streambuf *a, std::streambuf *b);

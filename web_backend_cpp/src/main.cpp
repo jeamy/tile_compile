@@ -225,6 +225,7 @@ int main(int argc, char* argv[]) {
         }
         state->job_store.configure_retention(state->runtime.guard_limits.retained_jobs);
         state->subprocess_manager.configure_limits(state->runtime.guard_limits);
+        state->subprocess_manager.configure_output_dir(state->runtime.runtime_dir / "run_output");
         state->ui_event_store.configure(state->runtime.ui_events_path);
 #ifdef __linux__
         cleanup_orphan_backend_processes(state->runtime);

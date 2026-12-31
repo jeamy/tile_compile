@@ -1420,9 +1420,12 @@ TeeBuf::TeeBuf(std::streambuf *a, std::streambuf *b) : a_(a), b_(b) {}
 int TeeBuf::overflow(int c) {
   if (c == EOF)
     return EOF;
-  const int ra = a_ ? a_->sputc(static_cast<char>(c)) : c;
-  const int rb = b_ ? b_->sputc(static_cast<char>(c)) : c;
-  return (ra == EOF || rb == EOF) ? EOF : c;
+  const char ch = static_cast<char>(c);
+  if (a_ && std::streambuf::traits_type::eq_int_type(a_->sputc(ch), std::streambuf::traits_type::eof()))
+    a_ = nullptr;
+  if (b_ && std::streambuf::traits_type::eq_int_type(b_->sputc(ch), std::streambuf::traits_type::eof()))
+    return EOF;
+  return std::streambuf::traits_type::to_int_type(ch);
 }
 
 /// @brief Implements sync.
@@ -1430,9 +1433,9 @@ int TeeBuf::overflow(int c) {
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
 int TeeBuf::sync() {
-  int ra = a_ ? a_->pubsync() : 0;
-  int rb = b_ ? b_->pubsync() : 0;
-  return (ra == 0 && rb == 0) ? 0 : -1;
+  if (a_ && a_->pubsync() != 0)
+    a_ = nullptr;
+  return b_ && b_->pubsync() != 0 ? -1 : 0;
 }
 
 DiskCacheFrameStore::DiskCacheFrameStore() = default;
