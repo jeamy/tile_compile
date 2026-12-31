@@ -1930,6 +1930,7 @@
   "ui.history.source.ki": "KI",
   "ui.history.source.mcp": "MCP",
   "ui.history.source.title": "Herkunft: von der eingebauten KI oder über MCP ausgelöst, von dir bestätigt.",
+  "ui.history.has_result_image": "Ergebnisbild vorhanden",
   "ui.history.ki_actions": "KI-Aktionen",
   "ui.ki.ref.liveImage": "Live-Editor-Bild",
   "ui.ki.ref.liveCommand": "Live-Editor-Befehl",

@@ -2,6 +2,7 @@
 
 #include "app_state.hpp"
 #include "services/pi/pi_context_builder.hpp"
+#include "services/run_activity.hpp"
 #include "services/run_inspector.hpp"
 #include "subprocess_manager.hpp"
 
@@ -199,6 +200,7 @@ nlohmann::json prerequisite_phase_summary(const nlohmann::json& status, const st
         const bool phase_ok =
             item_status != "failed" &&
             item_status != "error" &&
+            item_status != "aborted" &&
             item_status != "cancelled" &&
             item_status != "canceled";
         if (!phase_ok) result["ok"] = false;
@@ -218,7 +220,7 @@ nlohmann::json build_phase_preview_plan(const std::shared_ptr<AppState>& state,
     std::string run_id;
     const auto run_dir = resolve_tool_run_dir(state, input, run_id);
     const bool run_exists = std::filesystem::exists(run_dir) && std::filesystem::is_directory(run_dir);
-    const auto status = run_exists ? read_run_status(run_dir) : nlohmann::json::object();
+    const auto status = run_exists ? live_run_status(*state, run_id, run_dir) : nlohmann::json::object();
 
     std::string yaml_text;
     std::string config_source;
@@ -359,7 +361,7 @@ nlohmann::json PiToolRegistry::call_tool(const std::string& name, const nlohmann
         try {
             std::string run_id;
             const auto run_dir = resolve_tool_run_dir(_state, input, run_id);
-            const auto status = read_run_status(run_dir);
+            const auto status = live_run_status(*_state, run_id, run_dir);
             const auto artifacts = list_run_artifacts(run_dir);
             const auto stats = read_json_file(run_dir / "artifacts" / "stats.json");
             return {

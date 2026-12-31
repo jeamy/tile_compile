@@ -4,6 +4,7 @@
 #include "ki_test_support.hpp"
 #include "services/pi/pi_database.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -494,6 +495,113 @@ void id_of_two_directories(BackendHarness& harness) {
     expect_true(!fs::exists(outside), "the other one");
 }
 
+/// Name, size and time of everything below a directory.
+std::string contents_of(const fs::path& dir) {
+    std::vector<std::string> entries;
+    for (const auto& entry : fs::recursive_directory_iterator(dir))
+        entries.push_back(entry.path().string() + " " + std::to_string(entry.is_regular_file() ? entry.file_size() : 0) + " " +
+                          std::to_string(entry.last_write_time().time_since_epoch().count()));
+    std::sort(entries.begin(), entries.end());
+    std::string all;
+    for (const auto& entry : entries) all += entry + "\n";
+    return all;
+}
+
+/// A run is computed only while something computes it. Without an end it is broken off, on every route alike,
+/// and an earlier result stays known.
+void run_without_an_end(char** argv) {
+    ::setenv("FAKE_TILE_COMPILE_RUNNER_EVENTS", "1", 1);
+    struct Reset { ~Reset() { ::unsetenv("FAKE_TILE_COMPILE_RUNNER_EVENTS"); } } reset;
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    harness.start();
+    const auto phase = [](const char* type, const char* name) {
+        json event = {{"ts", "2026-03-10T10:00:00Z"}, {"type", type}, {"phase_name", name}};
+        if (std::string(type) == "phase_end") event["status"] = "ok";
+        return event;
+    };
+    const json start = {{"ts", "2026-03-10T10:00:00Z"}, {"type", "run_start"}}, end = {{"ts", "2026-03-10T10:00:00Z"}, {"type", "run_end"}, {"success", true}};
+    const auto log = [&](const std::string& id, const std::vector<json>& events) {
+        const auto dir = resumable(harness, "runs/" + id);
+        std::string text;
+        for (auto event : events) { event["run_id"] = id; text += event.dump() + "\n"; }
+        harness.make_file("runs/" + id + "/logs/run_events.jsonl", text);
+        return dir;
+    };
+    const auto expect_told = [&](const std::string& id, const std::string& status, bool picture, const std::string& what) {
+        const json listed = harness.get_json("/api/runs");
+        json in_list, recent;
+        for (const auto& run : listed["items"]) if (run["run_id"] == id) in_list = run;
+        expect_true(in_list.is_object(), what + ": listed");
+        expect_equal(in_list["status"].get<std::string>(), status, what + ": list");
+        expect_true(in_list["has_result_image"].get<bool>() == picture, what + ": picture in the list");
+        const json told = harness.get_json("/api/runs/" + id + "/status");
+        expect_equal(told["status"].get<std::string>(), status, what + ": status");
+        expect_true(told["has_result_image"].get<bool>() == picture, what + ": picture in the status");
+        harness.post_json("/api/runs/" + id + "/set-current", json::object());
+        const json app = harness.get_json("/api/app/state");
+        expect_equal(app["run"]["current"]["status"].get<std::string>(), status, what + ": current run");
+        for (const auto& run : app["history"]["recent"]) if (run["run_id"] == id) recent = run;
+        if (recent.is_object()) expect_equal(recent["status"].get<std::string>(), status, what + ": recent runs");
+        return told;
+    };
+    const auto phase_status = [](const json& status, const std::string& name) {
+        for (const auto& item : status["phases"]) if (item["phase"] == name) return item["status"].get<std::string>();
+        return std::string("none");
+    };
+
+    // The resume that was stopped: after the end of the run its log goes on with a phase.
+    const std::string stopped = own_id("stopped");
+    const auto dir = log(stopped, {start, phase("phase_start", "PCC"), phase("phase_end", "PCC"), phase("phase_start", "HYPERMETRIC_STRETCH"),
+                                   phase("phase_end", "HYPERMETRIC_STRETCH"), end, phase("phase_start", "PCC")});
+    harness.make_file("runs/" + stopped + "/outputs/stacked_rgb_pcc.fits", "PICTURE");
+    const std::string before = contents_of(dir);
+    const json told = expect_told(stopped, "aborted", true, "a stopped resume");
+    expect_equal(phase_status(told, "PCC"), "aborted", "the phase it was in");
+    expect_equal(phase_status(told, "HYPERMETRIC_STRETCH"), "pending", "what it would have made anew");
+    const std::string between = own_id("between");
+    log(between, {start, phase("phase_start", "PCC"), phase("phase_end", "PCC"), end, phase("phase_start", "PCC"), phase("phase_end", "PCC")});
+    expect_told(between, "aborted", false, "a resume stopped between two phases");
+    const std::string late = own_id("late");
+    log(late, {start, phase("phase_start", "PCC"), phase("phase_end", "PCC")});
+    expect_told(late, "aborted", false, "a run stopped after its PCC, before its end");
+    const std::string first = own_id("first");
+    const auto first_dir = log(first, {start, phase("phase_start", "SCAN_INPUT"), phase("phase_end", "SCAN_INPUT"), phase("phase_start", "CHANNEL_SPLIT")});
+    expect_told(first, "aborted", false, "a run stopped in a phase");
+    const std::string done = own_id("done");
+    const auto done_dir = log(done, {start, phase("phase_start", "PCC"), phase("phase_end", "PCC"), end, phase("phase_start", "PCC"), phase("phase_end", "PCC"), end});
+    const std::string done_before = contents_of(done_dir);
+    expect_told(done, "completed", false, "a resume that ended");
+    harness.restart();
+    expect_told(stopped, "aborted", true, "after a restart");
+    expect_told(done, "completed", false, "after a restart, ended");
+    expect_equal(contents_of(dir), before, "reading writes nothing into a run");
+    expect_equal(contents_of(done_dir), done_before, "nor into a completed one");
+
+    // Somebody computes it: a process without a job, though its log is between two phases.
+    log(first, {start, phase("phase_start", "SCAN_INPUT"), phase("phase_end", "SCAN_INPUT")});
+    expect_told(first, "aborted", false, "between two phases and nobody there");
+    {
+        Runner orphan({"resume-reconstruction", "--run-dir", first_dir.string(), "--from-phase", "PCC"});
+        expect_told(first, "running", false, "a process without a job");
+    }
+    expect_told(first, "aborted", false, "its process is gone");
+
+    // The whole way over the backend.
+    const std::string whole = own_id("whole");
+    const auto whole_dir = log(whole, {start, phase("phase_start", "BGE"), phase("phase_end", "BGE"), end});
+    expect_told(whole, "completed", false, "before the resume");
+    const auto resumed = resume(harness, whole);
+    expect_equal(http(resumed), 202L, "resume: " + resumed.dump());
+    wait_until([&] { return slurp_file(whole_dir / "logs" / "run_events.jsonl").find("phase_progress") != std::string::npos; }, "the resume writes");
+    expect_told(whole, "running", false, "while it is resumed");
+    expect_true(stop(harness, whole)["ok"].get<bool>(), "stop");
+    wait_until_free(harness);
+    const json cancelled = expect_told(whole, "cancelled", false, "stopped by this backend");
+    expect_equal(phase_status(cancelled, "BGE"), "aborted", "its phase");
+    harness.restart();
+    expect_told(whole, "aborted", false, "stopped, and the backend no longer knows by whom");
+}
+
 /// The beginning of an id stands for no run on any route, and nothing is changed by it.
 void beginning_of_an_id(BackendHarness& harness) {
     const std::string part = own_id("short"), whole = part + "-2";
@@ -932,6 +1040,7 @@ int main(int argc, char** argv) {
         {"status_of_two_directories", [&] { status_of_two_directories(harness, input); }},
         {"id_known_from_a_start", [&] { id_known_from_a_start(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
+        {"run_without_an_end", [&] { run_without_an_end(argv); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},

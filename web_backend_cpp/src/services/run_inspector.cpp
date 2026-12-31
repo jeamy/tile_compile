@@ -364,10 +364,8 @@ std::string iso_utc_from_file_time(const fs::file_time_type& file_time) {
     return oss.str();
 }
 
-/// @brief Implements mark active phase aborted.
-/// @details This implementation derives run status, progress, logs, and artifacts from run directories; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-void mark_active_phase_aborted(nlohmann::json& status) {
+/// The phase that was at work when nothing went on: broken off, whatever the log says.
+void abort_running_phases(nlohmann::json& status) {
     std::string current_phase;
     if (status.contains("current_phase") && status["current_phase"].is_string()) {
         current_phase = status["current_phase"].get<std::string>();
@@ -377,15 +375,11 @@ void mark_active_phase_aborted(nlohmann::json& status) {
             if (!item.is_object()) continue;
             const std::string phase_name = item.value("phase", std::string());
             const std::string phase_status = item.value("status", std::string());
-            if ((!current_phase.empty() && phase_name == current_phase) || phase_status == "running") {
+            if (phase_status == "running" || (!current_phase.empty() && phase_name == current_phase && phase_status == "pending")) {
                 item["status"] = "aborted";
             }
         }
     }
-    status["status"] = "aborted";
-    status["current_phase"] = nullptr;
-    status["stale_incomplete"] = true;
-    status["stale_reason"] = "no_live_job_or_process";
 }
 
 }
@@ -519,6 +513,7 @@ void apply_job_state_to_run_status(nlohmann::json& status, const std::optional<J
     }
 
     if (state == "cancelled") {
+        abort_running_phases(status);
         status["status"] = "cancelled";
         status["current_phase"] = nullptr;
         return;
@@ -575,7 +570,32 @@ void apply_runtime_liveness_to_run_status(nlohmann::json& status,
         if (job_state == "running" || job_state == "pending") return;
     }
     if (has_live_runner_process(runner_exe, run_id, run_dir)) return;
-    mark_active_phase_aborted(status);
+    mark_run_aborted(status);
+}
+
+void mark_run_aborted(nlohmann::json& status) {
+    abort_running_phases(status);
+    status["status"] = "aborted";
+    status["current_phase"] = nullptr;
+    status["stale_incomplete"] = true;
+    status["stale_reason"] = "no_live_job_or_process";
+}
+
+bool run_has_begun(const nlohmann::json& status) {
+    if (!status.contains("phases") || !status["phases"].is_array()) return false;
+    return std::any_of(status["phases"].begin(), status["phases"].end(), [](const nlohmann::json& phase) {
+        return phase.is_object() && phase.value("status", std::string("pending")) != "pending";
+    });
+}
+
+bool run_has_result_image(const fs::path& run_dir) {
+    std::error_code ec;
+    for (fs::directory_iterator it(run_dir / "outputs", ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string(), ext = it->path().extension().string();
+        std::error_code file_ec;
+        if (name.rfind("stacked", 0) == 0 && (ext == ".fits" || ext == ".fit" || ext == ".fts") && it->is_regular_file(file_ec)) return true;
+    }
+    return false;
 }
 
 /// What the built-in KI or an MCP client did to this run (docs/api/ki_mcp_contract_de.md 6.4):
@@ -643,6 +663,9 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
     std::string current_phase;
     std::string resume_from_phase;
     bool resume_active = false;
+    bool ended = false;             // the log had an end since the last beginning
+    // Such a log tells its end itself (run_end). Only of an older one the last phase has to be taken for it.
+    bool writes_an_end = false;
 
     auto reset_phase_tracking = [&]() {
         phases = nlohmann::json::object();
@@ -656,6 +679,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
         current_phase.clear();
         resume_from_phase.clear();
         resume_active = false;
+        ended = false;
     };
 
     auto is_resume_prereq_phase = [&](const std::string& phase_name) {
@@ -678,6 +702,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
             // run_start after the resume marker. Preserve that marker's phase
             // reset and current phase instead of treating it as a new run.
             if (!resume_active) reset_phase_tracking();
+            writes_an_end = true;
             run_status = "running";
         }
 
@@ -690,7 +715,20 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
                 phase_state = &extra_phases[phase_name];
             }
 
+            if (event_type == "phase_start" && ended && !resume_active) {
+                // The runner's resume begins with its first phase: what comes from here on is made anew.
+                ended = false;
+                run_status = "running";
+                const auto from = std::find(phase_order.begin(), phase_order.end(), phase_name);
+                for (auto later = from; later != phase_order.end(); ++later) {
+                    phases[*later]["status"] = "pending";
+                    phases[*later]["pct"] = 0.0;
+                    phases[*later].erase("duration_s");
+                    progress_map.erase(*later);
+                }
+            }
             if (event_type == "phase_start") {
+                if (run_status == "completed") run_status = "running";  // of a run whose PCC is not its last phase
                 phase_state->erase("duration_s");
                 if (const auto secs = event_ts_seconds(ev)) phase_start_secs[phase_name] = *secs;
                 else phase_start_secs.erase(phase_name);
@@ -741,7 +779,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
                 if (raw == "error" || raw == "aborted") run_status = "failed";
                 if ((phase_name == "PCC" || phase_name == "DONE") &&
                     (raw == "ok" || raw == "skipped") &&
-                    !resume_active) {
+                    !resume_active && !writes_an_end) {
                     run_status = "completed";
                 }
             }
@@ -756,6 +794,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
             std::transform(resume_from_phase.begin(), resume_from_phase.end(), resume_from_phase.begin(), ::toupper);
             if (!resume_from_phase.empty()) {
                 resume_active = true;
+                ended = false;
                 current_phase = resume_from_phase;
                 if (run_status == "unknown" || run_status == "pending" || run_status == "completed") run_status = "running";
                 auto it = std::find(phase_order.begin(), phase_order.end(), resume_from_phase);
@@ -797,9 +836,11 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
                 if (current_phase == resume_from_phase) current_phase.clear();
             }
             resume_active = false;
+            ended = true;
         }
 
         if (event_type == "run_end") {
+            ended = writes_an_end = true;
             run_status = json_bool_value(ev, "success", false) ? "completed" : "failed";
         }
         return true;
@@ -812,7 +853,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
     if (run_status == "unknown") {
         if (!current_phase.empty()) {
             run_status = "running";
-        } else {
+        } else if (!writes_an_end) {
             if (phases.contains("PCC")) {
                 const std::string pcc_status = phases["PCC"].value("status", std::string());
                 if (pcc_status == "ok" || pcc_status == "skipped") {
@@ -849,7 +890,7 @@ nlohmann::json read_run_status(const fs::path& run_dir) {
 /// @brief Discovers runs.
 /// @details This implementation derives run status, progress, logs, and artifacts from run directories; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-std::vector<nlohmann::json> discover_runs(const fs::path& runs_dir, int limit) {
+std::vector<nlohmann::json> discover_runs(const fs::path& runs_dir, int limit, const RunStatusReader& status_of) {
     std::vector<nlohmann::json> result;
     if (!fs::exists(runs_dir)) return result;
     if (limit <= 0) return result;
@@ -871,7 +912,7 @@ std::vector<nlohmann::json> discover_runs(const fs::path& runs_dir, int limit) {
             run_id = fs::relative(run_dir, runs_dir, ec).string();
             if (ec) run_id = run_dir.filename().string();
         }
-        auto status = read_run_status(run_dir);
+        auto status = status_of ? status_of(run_id, run_dir) : read_run_status(run_dir);
         auto modified_time = fs::last_write_time(event_file);
         result.push_back({
             {"name", run_id.find('/') == std::string::npos ? run_id : run_id.substr(run_id.find_last_of('/') + 1)},
@@ -879,6 +920,7 @@ std::vector<nlohmann::json> discover_runs(const fs::path& runs_dir, int limit) {
             {"run_id", run_id},
             {"modified", iso_utc_from_file_time(modified_time)},
             {"status", status.value("status", "unknown")},
+            {"has_result_image", run_has_result_image(run_dir)},
             {"method", "cfa_forward_drizzle_multiband"},
             {"ki_herkunft", status.contains("ki_herkunft") ? status["ki_herkunft"] : nlohmann::json(nullptr)},
         });

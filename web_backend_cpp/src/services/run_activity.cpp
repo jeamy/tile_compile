@@ -1,4 +1,5 @@
 #include "services/run_activity.hpp"
+#include "services/run_inspector.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -180,6 +181,26 @@ std::optional<RunActivity> find_run_activity_around(const AppState& state, const
     return find_activity(state, "", [&](const fs::path& dir) {
         return !dir.empty() && BackendRuntime::is_within_root(wanted, dir);
     });
+}
+
+nlohmann::json live_run_status(const AppState& state, const std::string& run_id, const fs::path& run_dir) {
+    // Only jobs of this directory: another run may have the same id elsewhere.
+    const auto job = latest_run_job(state.job_store, run_id, 500,
+        [&](const Job& candidate) { return job_works_in(state.runtime, candidate, run_dir); });
+    auto status = read_run_status(run_dir);
+    apply_job_state_to_run_status(status, job);
+    status["has_result_image"] = run_has_result_image(run_dir);
+    const std::string told = status.value("status", std::string());
+    const bool open = told == "running" || told == "pending" || (told == "unknown" && run_has_begun(status));
+    if (!open || (job && is_active(*job))) return status;
+    // Also a preprocessing, whose events lie below the run directory it works in.
+    const auto activity = find_run_activity_around(state, run_dir);
+    if (activity && activity->reason != "being_deleted") {
+        if (told == "unknown") status["status"] = "running";
+    } else {
+        mark_run_aborted(status);
+    }
+    return status;
 }
 
 StopSelection select_run_to_stop(const AppState& state, const std::string& run_id, const fs::path& run_dir) {

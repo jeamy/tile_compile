@@ -1478,7 +1478,8 @@ void register_runs_routes(CrowApp& app,
  
     CROW_ROUTE(app, "/api/runs").methods("GET"_method)
     ([state]() {
-        auto runs = discover_runs(state->runtime.runs_dir, 100);
+        auto runs = discover_runs(state->runtime.runs_dir, 100,
+            [&](const std::string& run_id, const fs::path& run_dir) { return live_run_status(*state, run_id, run_dir); });
         return json_resp({{"items", runs}, {"total", runs.size()}});
     });
 
@@ -1919,10 +1920,7 @@ void register_runs_routes(CrowApp& app,
             auto run_dir = !hinted_dir.empty() ? hinted_dir : state->runtime.resolve_run_dir(run_id, alt_runs_dir);
             // Only what works in this directory: another run may have the same id elsewhere.
             const JobFilter here = [&](const Job& candidate) { return job_works_in(state->runtime, candidate, run_dir); };
-            const auto job = latest_run_job(state->job_store, run_id, 500, here);
-            auto status  = read_run_status(run_dir);
-            apply_job_state_to_run_status(status, job);
-            apply_runtime_liveness_to_run_status(status, job, state->runtime.runner_exe, run_id, run_dir.string());
+            const auto status = live_run_status(*state, run_id, run_dir);
             if (status.value("status", std::string()) == "completed") {
                 // Schritt 1c (docs/PI/pi_local_learning_plan_de.md): cheap no-op after the first
                 // successful/resolved call, see pi_outcome_recorder's own marker-file fast path.
@@ -1932,6 +1930,7 @@ void register_runs_routes(CrowApp& app,
                 {"run_id", run_id},
                 {"run_dir", run_dir.string()},
                 {"status", status.value("status", "unknown")},
+                {"has_result_image", status.value("has_result_image", false)},
                 {"color_mode", status.value("color_mode", "UNKNOWN")},
                 {"method", kSingleReconstructionMethod},
                 {"ki_herkunft", status.contains("ki_herkunft") ? status["ki_herkunft"] : nlohmann::json(nullptr)},
@@ -2529,7 +2528,7 @@ void register_runs_routes(CrowApp& app,
             tile_compile::pi::PiRunLearningStore learning(tile_compile::pi::pi_storage_dir(state));
             nlohmann::json snapshot;
             try {
-                snapshot = learning.capture(run_dir, run_id, "before_delete", read_run_status(run_dir).value("status", std::string("unknown")));
+                snapshot = learning.capture(run_dir, run_id, "before_delete", live_run_status(*state, run_id, run_dir).value("status", std::string("unknown")));
             } catch (const tile_compile::pi::PiRunIdentityConflict&) {
                 return err_resp("RUN_IDENTITY_CONFLICT", "Run must be relinked before deletion", 409, nlohmann::json::object());
             } catch (const std::exception& e) {
@@ -2634,7 +2633,7 @@ void register_runs_routes(CrowApp& app,
             nlohmann::json({{"run_id", run_id}, {"run_dir", run_dir.string()}}),
             [state, run_id, run_dir]() {
                 nlohmann::json result = generate_run_report(run_dir);
-                try { capture_pi_learning(state, run_id, run_dir, "stats_refresh", read_run_status(run_dir).value("status", std::string("unknown"))); }
+                try { capture_pi_learning(state, run_id, run_dir, "stats_refresh", live_run_status(*state, run_id, run_dir).value("status", std::string("unknown"))); }
                 catch (const std::exception& e) { result["learning_snapshot_warning"] = e.what(); }
                 result["run_id"] = run_id;
                 result["run_dir"] = run_dir.string();

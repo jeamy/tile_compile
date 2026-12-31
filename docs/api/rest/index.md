@@ -27,7 +27,7 @@ http://localhost:8080
 
 `:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names several directories (in the runs folder, started with a `runs_dir` of its own, or opened before by `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.
 
-- `GET /api/runs` — list runs
+- `GET /api/runs` — list runs. `status` is the same in the list, `/status`, the live channel and `/api/app/state`: `running` or `pending` only while a job or a runner process works in the directory; `cancelled` after a stop this backend knows of; `aborted` for a run or resume without an end on which nothing works; else `completed` or `failed`. `has_result_image` tells of a picture also when a later resume was broken off. Reading writes nothing into a run
 - `GET /api/runs/:id` — run details
 - `GET /api/runs/:id/status` — phases, progress and state; optional `run_dir` for a run outside the default runs folder. A run or resume goes on when the backend ends: a new backend on the same port finds its process, reports it as `running` and refuses a second one with `RUN_ACTIVE`. Stop it with its `run_dir`. The items of a queue that had not begun are not started any more
 - `GET /api/runs/:id/logs` — run logs

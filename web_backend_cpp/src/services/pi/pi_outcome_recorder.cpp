@@ -2,7 +2,9 @@
 
 #include "app_state.hpp"
 #include "services/pi/pi_memory_store.hpp"
+#include "services/pi/pi_run_index.hpp"
 #include "services/pi/pi_storage_paths.hpp"
+#include "sha256_hex.hpp"
 
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -13,8 +15,10 @@ namespace {
 namespace fs = std::filesystem;
 using nlohmann::json;
 
-fs::path marker_path(const fs::path& run_dir) {
-    return run_dir / "artifacts" / "pi_outcome_recorded.json";
+// Beside the central store, not in the run: the status of a run asks for it, and reading a run's status
+// writes nothing into its directory.
+fs::path marker_path(const std::shared_ptr<AppState>& state, const fs::path& run_dir) {
+    return pi_storage_dir(state) / "run_outcomes" / (sha256_hex(PiRunIndex::run_key(run_dir)) + ".json");
 }
 
 // Only "matched" and "no_provenance" are permanent: a run's provenance file is written exactly
@@ -36,10 +40,13 @@ std::optional<json> read_json_file(const fs::path& path) {
     return parsed;
 }
 
-void write_marker(const fs::path& run_dir, const json& marker) {
+void write_marker(const std::shared_ptr<AppState>& state, const fs::path& run_dir, json marker) {
+    const fs::path path = marker_path(state, run_dir);
+    marker["run_dir"] = run_dir.string();
+    if (const auto before = read_json_file(path); before && *before == marker) return;  // asked again and again
     std::error_code ec;
-    fs::create_directories(run_dir / "artifacts", ec);
-    std::ofstream out(marker_path(run_dir), std::ios::out | std::ios::trunc);
+    fs::create_directories(path.parent_path(), ec);
+    std::ofstream out(path, std::ios::out | std::ios::trunc);
     if (out) out << marker.dump(2);
 }
 
@@ -51,13 +58,14 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
     // Fast path: only short-circuit on a genuinely terminal outcome (see marker_is_terminal()).
     // Cheap on purpose either way — this is called from a status-poll route that may fire every
     // second, and a small local JSON read is negligible next to the full memory-store scan below.
-    if (const auto existing_marker = read_json_file(marker_path(run_dir)); existing_marker.has_value()) {
-        if (marker_is_terminal(*existing_marker)) return;
+    // The second place is where it was kept before.
+    for (const auto& path : {marker_path(state, run_dir), run_dir / "artifacts" / "pi_outcome_recorded.json"}) {
+        if (const auto existing_marker = read_json_file(path); existing_marker && marker_is_terminal(*existing_marker)) return;
     }
 
     const auto provenance = read_json_file(run_dir / "artifacts" / "pi_run_provenance.json");
     if (!provenance.has_value()) {
-        write_marker(run_dir, {{"matched", false}, {"reason", "no_provenance"}});
+        write_marker(state, run_dir, {{"matched", false}, {"reason", "no_provenance"}});
         return;
     }
     const std::string prior_revision_id = provenance->value("prior_active_config_revision_id", std::string());
@@ -65,7 +73,7 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
 
     const auto quality = read_json_file(run_dir / "artifacts" / "pi_run_quality.json");
     if (!quality.has_value()) {
-        write_marker(run_dir, {{"matched", false}, {"reason", "no_quality"}});
+        write_marker(state, run_dir, {{"matched", false}, {"reason", "no_quality"}});
         return;
     }
 
@@ -104,7 +112,7 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
             }
         }
         if (!found) {
-            write_marker(run_dir, {{"matched", false}, {"reason", "no_memory_candidate"},
+            write_marker(state, run_dir, {{"matched", false}, {"reason", "no_memory_candidate"},
                                    {"prior_active_config_revision_id", prior_revision_id},
                                    {"config_sha256", config_sha256}});
             return;
@@ -149,9 +157,9 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
             // best-effort observability; not worth failing the whole recorder over
         }
 
-        write_marker(run_dir, {{"matched", true}, {"memory_id", memory_id}, {"match_kind", match_kind}});
+        write_marker(state, run_dir, {{"matched", true}, {"memory_id", memory_id}, {"match_kind", match_kind}});
     } catch (const std::exception& e) {
-        write_marker(run_dir, {{"matched", false}, {"reason", "error"}, {"error", e.what()}});
+        write_marker(state, run_dir, {{"matched", false}, {"reason", "error"}, {"error", e.what()}});
     }
 }
 

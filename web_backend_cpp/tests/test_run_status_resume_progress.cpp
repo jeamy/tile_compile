@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
 
         const auto partial_without_run_end = harness.get_json("/api/runs/partial_without_run_end/status");
         expect_equal(partial_without_run_end["_http_status"].get<long>(), 200L, "partial without run_end status code");
-        expect_equal(partial_without_run_end["status"].get<std::string>(), "unknown", "partial run without active phase must not imply running");
+        expect_equal(partial_without_run_end["status"].get<std::string>(), "aborted", "partial run without active phase must not imply running");
 
         harness.create_run("skipped_then_resume_ok_run", {
             {{"ts", "2026-03-10T12:00:00Z"}, {"type", "phase_start"}, {"phase_name", "ASTROMETRY"}},

@@ -394,11 +394,7 @@ void stream_run(crow::websocket::connection& conn, const std::shared_ptr<RunWsCo
                 }
             }
 
-            auto status = read_run_status(run_dir);
-            const auto job = latest_run_job(ctx->state->job_store, ctx->run_id, 500,
-                [&](const Job& candidate) { return job_works_in(ctx->state->runtime, candidate, run_dir); });
-            apply_job_state_to_run_status(status, job);
-            apply_runtime_liveness_to_run_status(status, job, ctx->state->runtime.runner_exe, ctx->run_id, run_dir.string());
+            const auto status = live_run_status(*ctx->state, ctx->run_id, run_dir);
             const std::string state = status.value("status", std::string("unknown"));
             const json status_fingerprint_json = {
                 {"state", state},

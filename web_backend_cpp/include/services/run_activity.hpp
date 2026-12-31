@@ -48,6 +48,11 @@ std::optional<RunActivity> find_run_activity(const AppState& state, const std::f
 /// @brief Finds a job or a runner process whose run directory `path` is or lies in, as `path` a run's config.yaml.
 std::optional<RunActivity> find_run_activity_around(const AppState& state, const std::filesystem::path& path);
 
+/// @brief The status of a run as every route tells it: its files, its jobs, and whether it is computed.
+/// @details `running` and `pending` only while a job or a process works in the directory; a run without an end
+/// on which nothing works is `aborted`. Writes nothing.
+nlohmann::json live_run_status(const AppState& state, const std::string& run_id, const std::filesystem::path& run_dir);
+
 /// @brief What a stop request stands for.
 struct StopSelection {
     std::vector<Job> jobs;

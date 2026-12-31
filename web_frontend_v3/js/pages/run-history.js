@@ -131,6 +131,9 @@ function runItem(run) {
   },
     el("span", { class: "tc-badge" }, methodLabel(run.method)),
     el("span", { class: `tc-badge ${badgeClass}` }, status),
+    // A run broken off may still have its picture, as after a resume that was stopped.
+    run.has_result_image && ["aborted", "cancelled", "failed"].includes(status)
+      ? el("span", { class: "tc-badge" }, t("ui.history.has_result_image", "Ergebnisbild vorhanden")) : null,
     el("span", { class: "tc-mono tc-text-sm" }, runId),
     el("span", { class: "tc-text-sm" }, run.run_name || run.name || ""),
     kiHerkunftBadge(run.ki_herkunft),
@@ -244,7 +247,7 @@ async function selectRun(runId, runDirHint = "") {
     if (actions) {
       clear(actions);
       const runStatus = (status?.status || "").toLowerCase();
-      const isTerminal = ["ok", "done", "completed", "error", "failed", "stopped", "aborted"].includes(runStatus);
+      const isTerminal = ["ok", "done", "completed", "error", "failed", "stopped", "cancelled", "aborted"].includes(runStatus);
 
       let hasReport = false;
       try {

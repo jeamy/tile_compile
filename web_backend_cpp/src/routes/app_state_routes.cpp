@@ -132,16 +132,13 @@ void register_app_state_routes(CrowApp& app,
                     if (job && job->data.is_object()) alt_runs_dir = job->data.value("runs_dir", "");
                     run_dir = rt.resolve_run_dir(current_run_id, alt_runs_dir);
                 }
-                auto run_status = read_run_status(run_dir);
-                const auto here = latest_run_job(state->job_store, current_run_id, 500,
-                    [&](const Job& candidate) { return job_works_in(rt, candidate, run_dir); });
-                apply_job_state_to_run_status(run_status, here);
-                apply_runtime_liveness_to_run_status(run_status, here, rt.runner_exe, current_run_id, run_dir.string());
+                const auto run_status = live_run_status(*state, current_run_id, run_dir);
                 current_run = {
                     {"run_id",        current_run_id},
                     {"run_dir",       run_dir.string()},
                     {"status",        run_status.value("status", "unknown")},
-                    {"current_phase", run_status.value("current_phase", nullptr)},
+                    {"has_result_image", run_status.value("has_result_image", false)},
+                    {"current_phase", run_status.contains("current_phase") ? run_status["current_phase"] : nlohmann::json(nullptr)},
                     {"progress",      run_status.value("progress", 0.0)},
                 };
             } catch (...) {
@@ -151,7 +148,8 @@ void register_app_state_routes(CrowApp& app,
             }
         }
 
-        auto recent_runs = discover_runs(rt.runs_dir, 5);
+        auto recent_runs = discover_runs(rt.runs_dir, 5,
+            [&](const std::string& run_id, const fs::path& run_dir) { return live_run_status(*state, run_id, run_dir); });
 
         nlohmann::json resp = nlohmann::json::object();
         resp["project"] = {

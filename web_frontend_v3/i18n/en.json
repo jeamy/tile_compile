@@ -1930,6 +1930,7 @@
   "ui.history.source.ki": "AI",
   "ui.history.source.mcp": "MCP",
   "ui.history.source.title": "Origin: triggered by the built-in AI or over MCP, confirmed by you.",
+  "ui.history.has_result_image": "Result image available",
   "ui.history.ki_actions": "AI actions",
   "ui.ki.ref.liveImage": "Live editor image",
   "ui.ki.ref.liveCommand": "Live editor command",
