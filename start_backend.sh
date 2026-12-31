@@ -155,8 +155,9 @@ if [[ "${DO_BUILD}" == "1" ]]; then
     BACKEND_CMAKE_ARGS+=("-DCMAKE_PREFIX_PATH=${_BREW_PREFIX}")
   fi
   cmake -S "${PROJECT_ROOT}/web_backend_cpp" -B "${BUILD_DIR}" "${BACKEND_CMAKE_ARGS[@]}"
-  echo "[backend] Building tile_compile_web_backend"
-  cmake --build "${BUILD_DIR}" --parallel "$(nproc 2>/dev/null || sysctl -n hw.logicalcpu)"
+  # Only what the start needs: the tests are targets of the same tree.
+  echo "[backend] Building tile_compile_web_backend and tile_compile_mcp"
+  cmake --build "${BUILD_DIR}" --parallel "$(nproc 2>/dev/null || sysctl -n hw.logicalcpu)" --target tile_compile_web_backend tile_compile_mcp
 fi
 
 if [[ ! -x "${BACKEND_BIN}" ]]; then
