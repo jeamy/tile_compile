@@ -39,6 +39,7 @@ nlohmann::json default_config() {
     return {
         {"mode", "linear_prestack"},
         {"lights_dir", ""},
+        {"lights_pattern", "*"},
         {"bias_dir", ""},
         {"darks_dir", ""},
         {"flats_dir", ""},
@@ -135,7 +136,7 @@ nlohmann::json default_config() {
 
 nlohmann::json parameter_groups() {
     return nlohmann::json::array({
-        {{"id", "input"}, {"label", "Input"}, {"paths", {"lights_dir", "bias_dir", "darks_dir", "flats_dir", "darkflats_dir", "input_mode", "raw_formats"}}},
+        {{"id", "input"}, {"label", "Input"}, {"paths", {"lights_dir", "lights_pattern", "bias_dir", "darks_dir", "flats_dir", "darkflats_dir", "input_mode", "raw_formats"}}},
         {{"id", "calibration"}, {"label", "Calibration"}, {"paths", {"calibration.use_bias", "calibration.use_dark", "calibration.use_flat", "bias_dir", "darks_dir", "flats_dir", "darkflats_dir", "calibration.bias_use_master", "calibration.dark_use_master", "calibration.flat_use_master", "calibration.darkflat_use_master", "calibration.dark_auto_select", "calibration.dark_match_use_temp", "calibration.dark_match_exposure_tolerance_percent", "calibration.dark_match_temp_tolerance_c", "calibration.bias_master", "calibration.dark_master", "calibration.flat_master", "calibration.darkflat_master", "calibration.pattern"}}},
         {{"id", "cfa_mono"}, {"label", "CFA / Mono"}, {"paths", {"input_mode", "bayer_pattern", "cfa_mode", "mono_mode"}}},
         {{"id", "registration"}, {"label", "Registration"}, {"paths", {"registration_reference"}}},

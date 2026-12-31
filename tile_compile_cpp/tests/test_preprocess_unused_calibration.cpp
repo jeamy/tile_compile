@@ -42,10 +42,13 @@ TEST_CASE("a raw stack tells of a calibration it leaves aside", "[preprocess][ca
   fs::create_directories(dir / "lights");
   for (int i = 0; i < 3; ++i) write_frame(dir / "lights" / ("light_" + std::to_string(i) + ".fits"), i);
   write_frame(dir / "dark.fits", 9);
+  write_frame(dir / "lights" / "test_shot.fits", 4); // not of the pattern
   const std::string master = (dir / "dark.fits").string();
   const json config = {
       {"lights_dir", (dir / "lights").string()},
       {"input_mode", "mono"},
+      {"lights_pattern", "light_?.fits"},
+      {"darks_dir", dir.string()},
       {"calibration", {{"dark_master", master}}},
       {"postprocess", {{"astrometry", false}, {"bge", false}, {"pcc", false}, {"hypermetric_stretch", false}}},
   };
@@ -64,24 +67,51 @@ TEST_CASE("a raw stack tells of a calibration it leaves aside", "[preprocess][ca
   fs::remove_all(dir);
 
   REQUIRE(check.is_object());
-  REQUIRE(check["path_issues"].size() == 1);
+  REQUIRE(check["path_issues"].size() == 2);
   CHECK(check["path_issues"][0]["key"] == "calibration.dark_master");
-  CHECK(check["path_issues"][0]["status"] == "unused");
+  CHECK(check["path_issues"][1]["key"] == "darks_dir");
+  for (const auto &issue : check["path_issues"]) CHECK(issue["status"] == "unused");
 
   bool warned = false;
   json calibration;
+  json scan;
   for (std::string line; std::getline(lines, line);) {
     const json event = json::parse(line, nullptr, false);
     if (!event.is_object()) continue;
     if (event.value("type", "") == "warning" && line.find("calibration.dark_master") != std::string::npos) warned = true;
     if (event.value("type", "") == "phase_end" && event.value("phase_name", "") == "CALIBRATION") calibration = event;
+    if (event.value("type", "") == "phase_end" && event.contains("lights_dir")) scan = event;
   }
   CHECK(warned);
+  INFO(scan.dump());
+  CHECK(scan.value("frames_found", 0) == 3); // not the fourth, of another name
   REQUIRE(calibration.is_object());
   CHECK(calibration.value("status", "") == "skipped");
   INFO(calibration.dump());
-  REQUIRE(calibration["unused_sources"].size() == 1);
+  REQUIRE(calibration["unused_sources"].size() == 2);
   CHECK(calibration["unused_sources"][0]["path"] == master);
   CHECK(calibration["reason"] == "every configured calibration source is switched off");
+}
+
+// The body the raw stack page sends (web_frontend_v3/tests/raw_stack_start.test.mjs checks that it sends just this).
+TEST_CASE("every setting of the raw stack page reaches the runner's config", "[preprocess]") {
+  const json sent = json::parse(slurp(fs::path(TILE_COMPILE_FRONTEND_TESTS) / "fixtures" / "raw_stack_start.json"));
+  const fs::path dir = fs::temp_directory_path() / ("tc_raw_stack_page_" + std::to_string(::getpid()));
+  fs::create_directories(dir);
+  std::ofstream(dir / "config.json") << sent.dump();
+  const std::string command = "'" + std::string(TILE_COMPILE_RUNNER_PATH) + "' preprocess --check --config '" +
+                              (dir / "config.json").string() + "' --runs-dir '" + dir.string() + "' > '" +
+                              (dir / "check.json").string() + "'";
+  const int status = std::system(command.c_str());
+  const json check = json::parse(slurp(dir / "check.json"), nullptr, false);
+  fs::remove_all(dir);
+  REQUIRE(status == 0);
+  json config = check["effective_config"];
+  const json settings = sent.flatten();
+  for (const auto &[path, value] : settings.items()) {
+    if (path == "/runs_dir" || path == "/run_name") continue; // the backend's: where the run goes
+    CAPTURE(path);
+    CHECK(config.value(json::json_pointer(path), json("missing")) == value);
+  }
 }
 #endif

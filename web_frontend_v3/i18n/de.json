@@ -721,6 +721,7 @@
   "ui.toast.stack_failed": "Start fehlgeschlagen",
   "ui.raw_stack.check_title": "Raw Stack vor dem Start",
   "ui.raw_stack.check_ask": "Diese Angaben wirken sich nicht wie eingetragen aus:",
+  "ui.raw_stack.invalid": "Ungültiger Wert: {names}. Sigma muss größer als 0 sein.",
   "ui.raw_stack.start_anyway": "Trotzdem starten",
   "ui.toast.stack_cancelled": "Abgebrochen",
   "ui.toast.stack_done": "Raw Stack abgeschlossen",

@@ -2474,7 +2474,8 @@ The process shares code and algorithms with Tile-Compile but does not appear in 
 | Parameter | Type | Default | Purpose |
 |-----------|------|---------|---------|
 | `lights_dir` | string | `""` | Light/raw input directory; in the GUI this is handled by the same controls as `Input & Scan`. |
-| `bias_dir`, `darks_dir`, `flats_dir`, `darkflats_dir` | string | `""` | Calibration directories. |
+| `lights_pattern` | string | `*` | File names of the lights as glob patterns, several with `;` between them, e.g. `light_*.fits;*.fit`; case matters. `*` takes all FITS files; other files never count. When none matches, the run stops in INPUT_SCAN. |
+| `bias_dir`, `darks_dir`, `flats_dir`, `darkflats_dir` | string | `""` | Calibration directories. They act only with `calibration.use_<type>` on, `darkflats_dir` with `use_flat`. |
 | `input_mode` | string | `auto` | `auto`, `cfa_osc`, `mono`. |
 | `raw_formats` | string | `tile_compile` | Uses the same raw/FITS input scope as Tile-Compile. |
 | `bayer_pattern` | string | `auto` | Header-derived Bayer pattern or explicit `RGGB`, `GBRG`, `GRBG`, `BGGR`. |

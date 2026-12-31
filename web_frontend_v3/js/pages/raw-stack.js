@@ -9,15 +9,16 @@ import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { t } from "../i18n/i18n.js";
 import { getStore } from "../state/store.js";
 import { frage } from "../utils/dialog.js";
-import { mayStartRawStack, rawStackCalibration } from "../utils/raw-stack-calibration.js";
+import { mayStartRawStack, RAW_STACK_DEFAULTS, rawStackPayload, rawStackProblems, REJECTION_METHODS } from "../utils/raw-stack-start.js";
 
 const store = getStore("raw-stack", {
-  stackData: { input_dir: "", pattern: "*.fits", runs_dir: "", run_name: "", method: "sigma_clip", sigma_low: 3.0, sigma_high: 3.0 },
+  stackData: RAW_STACK_DEFAULTS,
   calValues: {},
   currentJobId: null,
 });
 
-function getStackData() { return store.getState().stackData; }
+// What was stored before a setting got its name has none of it.
+function getStackData() { return { ...RAW_STACK_DEFAULTS, ...store.getState().stackData }; }
 function setStackData(patch) { store.setState({ stackData: { ...getStackData(), ...patch } }); }
 function getCalValues() { return store.getState().calValues; }
 function setCalValues(v) { store.setState({ calValues: v }); }
@@ -32,7 +33,7 @@ export function createRawStackPage() {
     createPathInput({ label: t("ui.field.input_dirs", "Eingabeordner"), placeholder: "/data/M31/lights", value: getStackData().input_dir, onInput: (v) => setStackData({ input_dir: v }) }),
     el("div", { class: "tc-mt-2" },
       el("label", { class: "tc-label" }, t("ui.field.pattern", "Dateimuster")),
-      el("input", { type: "text", class: "tc-input", value: getStackData().pattern, oninput: (e) => setStackData({ pattern: e.target.value }) }),
+      el("input", { type: "text", class: "tc-input", value: getStackData().lights_pattern, placeholder: "*.fit;*.fits", oninput: (e) => setStackData({ lights_pattern: e.target.value }) }),
     ),
     el("div", { class: "tc-mt-2" },
       createPathInput({ label: t("ui.field.runs_dir", "Ausgabeordner"), placeholder: "/data/runs", value: getStackData().runs_dir, onInput: (v) => setStackData({ runs_dir: v }) }),
@@ -50,19 +51,18 @@ export function createRawStackPage() {
     el("div", { class: "tc-grid-2" },
       el("div", {},
         el("label", { class: "tc-label" }, t("ui.field.method", "Method")),
-        el("select", { class: "tc-select", onchange: (e) => setStackData({ method: e.target.value }) },
-          el("option", { value: "sigma_clip", ...(getStackData().method === "sigma_clip" ? { selected: true } : {}) }, "sigma_clip"),
-          el("option", { value: "median", ...(getStackData().method === "median" ? { selected: true } : {}) }, "median"),
-          el("option", { value: "average", ...(getStackData().method === "average" ? { selected: true } : {}) }, "average"),
+        el("select", { class: "tc-select", onchange: (e) => setStackData({ rejection_method: e.target.value }) },
+          ...REJECTION_METHODS.map((method) =>
+            el("option", { value: method, ...(getStackData().rejection_method === method ? { selected: true } : {}) }, method)),
         ),
       ),
       el("div", {},
         el("label", { class: "tc-label" }, t("ui.field.sigma_low", "Sigma Low")),
-        el("input", { type: "number", class: "tc-input", value: String(getStackData().sigma_low), oninput: (e) => setStackData({ sigma_low: parseFloat(e.target.value) || 3.0 }) }),
+        el("input", { type: "number", min: "0", step: "any", class: "tc-input", value: String(getStackData().sigma_low), oninput: (e) => setStackData({ sigma_low: e.target.value }) }),
       ),
       el("div", {},
         el("label", { class: "tc-label" }, t("ui.field.sigma_high", "Sigma High")),
-        el("input", { type: "number", class: "tc-input", value: String(getStackData().sigma_high), oninput: (e) => setStackData({ sigma_high: parseFloat(e.target.value) || 3.0 }) }),
+        el("input", { type: "number", min: "0", step: "any", class: "tc-input", value: String(getStackData().sigma_high), oninput: (e) => setStackData({ sigma_high: e.target.value }) }),
       ),
     ),
   );
@@ -96,17 +96,19 @@ async function restoreRunningJob() {
 async function runStack() {
   try {
     const sd = getStackData();
-    const payload = {
-      lights_dir: sd.input_dir,
-      pattern: sd.pattern,
-      runs_dir: sd.runs_dir,
-      run_name: sd.run_name,
-      method: sd.method,
-      sigma_low: sd.sigma_low,
-      sigma_high: sd.sigma_high,
-      ...rawStackCalibration(getCalValues()),
-    };
-    const mayStart = await mayStartRawStack(payload, getCalValues(), {
+    const problems = rawStackProblems(sd);
+    if (problems.length > 0) {
+      const names = {
+        rejection_method: t("ui.field.method", "Method"),
+        sigma_low: t("ui.field.sigma_low", "Sigma Low"),
+        sigma_high: t("ui.field.sigma_high", "Sigma High"),
+      };
+      toastError(t("ui.toast.stack_failed", "Start fehlgeschlagen"),
+        t("ui.raw_stack.invalid", "Ungültiger Wert: {names}. Sigma muss größer als 0 sein.", { names: problems.map((one) => names[one]).join(", ") }));
+      return;
+    }
+    const payload = rawStackPayload(sd, getCalValues());
+    const mayStart = await mayStartRawStack(payload, {
       check: (config) => api.post(API_ENDPOINTS.preprocessing.check, config),
       ask: (text) => frage(`${t("ui.raw_stack.check_ask", "Diese Angaben wirken sich nicht wie eingetragen aus:")}\n\n${text}`, {
         titel: t("ui.raw_stack.check_title", "Raw Stack vor dem Start"),

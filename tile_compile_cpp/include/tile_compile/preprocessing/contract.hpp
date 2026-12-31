@@ -130,6 +130,8 @@ struct TileConfig {
 struct Config {
   std::string mode = "linear_prestack";
   std::string lights_dir;
+  /// Names of the lights, as globs with `;` between them. Only FITS files count in any case.
+  std::string lights_pattern = "*";
   std::string bias_dir;
   std::string darks_dir;
   std::string flats_dir;
@@ -167,9 +169,9 @@ void validate(const Config& config);
 /// Where a calibration type takes its master from.
 enum class CalibrationSource { NONE, MASTER_FILE, DIRECTORY };
 
-/// The master file counts only with both switches on, `calibration.use_<type>` and `calibration.<type>_use_master`.
-/// Without the second one the directory is used; naming a directory is enough to switch the type on.
-CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory);
+/// `calibration.use_<type>` switches the type on, for the directory and the master file alike;
+/// `calibration.<type>_use_master` chooses between the two.
+CalibrationSource calibration_source(bool use_type, bool use_master);
 
 /// A calibration source the config names and the run leaves aside.
 struct UnusedCalibration {

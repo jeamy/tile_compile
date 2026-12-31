@@ -36,7 +36,7 @@ The folder containing the light frames (FITS files). Multiple folders can be add
 
 ### File Pattern
 
-Filters which files within the folder are treated as light frames. Default: `*.fits`. Simple glob patterns are supported, e.g. `*.fit`, `light_*.fits`.
+Filters which files within the folder are treated as light frames. Default: `*` (all FITS files). Simple glob patterns are supported, e.g. `*.fit`, `light_*.fits`, several with `;` between them; case matters. In the config: `lights_pattern`.
 
 ### Output Directory (Runs Dir)
 
@@ -105,7 +105,7 @@ Corrects thermal noise and hot pixels. If bias is also enabled, the dark master 
 
 Corrects vignetting and pixel sensitivity variations. The flat master is normalized to its median (pixel / median), so that lights retain unchanged average brightness after division.
 
-**Folder or master in the config**: A master file is used only with both switches on, e.g. `calibration.use_dark: true` and `calibration.dark_use_master: true`. A `dark_master` that is merely filled in switches nothing on. With `dark_use_master` off, the dark comes from `darks_dir`; naming the folder is enough. The raw stack never falls back from one source to the other. The same holds for `darkflat_use_master`; dark flats only act together with a flat. Every source that is set but not used is shown before the start and stands as a warning in the log, in `path_check.json` and in `unused_sources` of the CALIBRATION phase.
+**Folder or master in the config**: `calibration.use_dark` switches the dark on, for the folder and the master file alike; with it off neither source is used, even if it is filled in. `calibration.dark_use_master` chooses: on, the file `dark_master`; off, the folder `darks_dir`. Bias and flat work the same way. The raw stack never falls back from one source to the other. The same holds for `darkflat_use_master`; dark flats only act together with a flat. Every source that is set but not used is shown before the start and stands as a warning in the log, in `path_check.json` and in `unused_sources` of the CALIBRATION phase.
 
 > **Tip:** Bias, Dark, and Flat are all optional. If no calibration directories are specified, light frames are processed directly (phase is marked as `skipped`, no error).
 
@@ -133,7 +133,7 @@ Configures rejection, normalization, and weighting for the stacking step.
 
 | Field | Description | Default |
 |-------|-------------|---------|
-| **Rejection** | Per-pixel rejection method | `sigma` |
+| **Rejection** | Per-pixel rejection method: `sigma` (drop outliers), `winsor` (set them to the bound), `median` (median of all values, no sigma bounds) | `sigma` |
 | **Low / High** | Sigma thresholds (for sigma rejection) | `3.0 / 3.0` |
 | **Normalization** | Frame normalization before stacking: `addscale` (additive + scaling), `background` (background only), `median` (median), `none` | `addscale` |
 | **Weighting** | Frame weighting: `quality` (proportional to quality score), `uniform` | `quality` |

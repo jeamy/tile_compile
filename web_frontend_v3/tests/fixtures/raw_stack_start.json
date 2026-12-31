@@ -1,0 +1,25 @@
+{
+  "lights_dir": "/made-up/lights",
+  "lights_pattern": "light_*.fits;*.fit",
+  "run_name": "M42",
+  "runs_dir": "/made-up/runs",
+  "rejection": {
+    "method": "winsor",
+    "low": 2.5,
+    "high": 4
+  },
+  "bias_dir": "/made-up/bias",
+  "darks_dir": "/made-up/darks",
+  "flats_dir": "/made-up/flats",
+  "calibration": {
+    "use_bias": true,
+    "bias_use_master": true,
+    "bias_master": "/made-up/bias.fits",
+    "use_dark": true,
+    "dark_use_master": false,
+    "dark_master": "/made-up/dark.fits",
+    "use_flat": false,
+    "flat_use_master": true,
+    "flat_master": "/made-up/flat.fits"
+  }
+}

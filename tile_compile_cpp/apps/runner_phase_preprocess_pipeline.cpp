@@ -199,9 +199,9 @@ bool build_calib_masters(const preprocessing::Config& cfg,
 
     using Source = preprocessing::CalibrationSource;
     const auto& cal = cfg.calibration;
-    const Source bias_from = preprocessing::calibration_source(cal.use_bias, cal.bias_use_master, cfg.bias_dir);
-    const Source dark_from = preprocessing::calibration_source(cal.use_dark, cal.dark_use_master, cfg.darks_dir);
-    const Source flat_from = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+    const Source bias_from = preprocessing::calibration_source(cal.use_bias, cal.bias_use_master);
+    const Source dark_from = preprocessing::calibration_source(cal.use_dark, cal.dark_use_master);
+    const Source flat_from = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master);
 
     if (bias_from != Source::NONE) {
         if (bias_from == Source::MASTER_FILE) {
@@ -474,16 +474,16 @@ bool run_preprocess_pipeline(
         return false;
     }
 
-    auto frames = core::discover_frames(lights_dir, "*");
+    auto frames = core::discover_frames(lights_dir, cfg.lights_pattern);
     frames.erase(std::remove_if(frames.begin(), frames.end(),
                                 [](const fs::path& p) { return !io::is_fits_image_path(p); }),
                  frames.end());
     if (frames.empty()) {
         emitter.phase_end(run_id, pname(preprocessing::Phase::INPUT_SCAN), "error",
-                          {{"error", "no supported FITS frames found in lights_dir"}},
+                          {{"error", "no supported FITS frames found in lights_dir for lights_pattern " + cfg.lights_pattern}},
                           log_file);
         emitter.run_end(run_id, false, "error", log_file,
-                        {{"message", "no supported FITS frames found in lights_dir"}});
+                        {{"message", "no supported FITS frames found in lights_dir for lights_pattern " + cfg.lights_pattern}});
         return false;
     }
 
@@ -534,14 +534,8 @@ bool run_preprocess_pipeline(
     emitter.phase_start(run_id, pname(preprocessing::Phase::CALIBRATION), log_file);
 
     const auto& cal = cfg.calibration;
-    const auto used = [](bool use_type, bool use_master, const std::string& dir) {
-        return preprocessing::calibration_source(use_type, use_master, dir) !=
-               preprocessing::CalibrationSource::NONE;
-    };
     // Dark-flats only correct a flat.
-    const bool want_calibration = used(cal.use_bias, cal.bias_use_master, cfg.bias_dir) ||
-                                  used(cal.use_dark, cal.dark_use_master, cfg.darks_dir) ||
-                                  used(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+    const bool want_calibration = cal.use_bias || cal.use_dark || cal.use_flat;
     const nlohmann::json unused_sources = unused_calibration_json(cfg);
     if (!want_calibration) {
         out.effective_frames     = frames;

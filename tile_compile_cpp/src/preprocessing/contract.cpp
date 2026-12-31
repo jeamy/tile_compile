@@ -1,6 +1,7 @@
 #include "tile_compile/preprocessing/contract.hpp"
 
 #include "tile_compile/core/errors.hpp"
+#include "tile_compile/core/utils.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -93,9 +94,9 @@ const std::vector<std::string>& parameter_groups() {
   return groups;
 }
 
-CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory) {
-  if (use_master) return use_type ? CalibrationSource::MASTER_FILE : CalibrationSource::NONE;
-  return use_type || !is_blank(directory) ? CalibrationSource::DIRECTORY : CalibrationSource::NONE;
+CalibrationSource calibration_source(bool use_type, bool use_master) {
+  if (!use_type) return CalibrationSource::NONE;
+  return use_master ? CalibrationSource::MASTER_FILE : CalibrationSource::DIRECTORY;
 }
 
 std::vector<UnusedCalibration> unused_calibration_sources(const Config& config) {
@@ -126,16 +127,16 @@ std::vector<UnusedCalibration> unused_calibration_sources(const Config& config) 
   const auto type_off = [](bool use, const std::string& kind) {
     return use ? std::string() : "calibration.use_" + kind + " is off";
   };
-  const auto flat = calibration_source(cal.use_flat, cal.flat_use_master, config.flats_dir);
-  check("bias", "bias_dir", calibration_source(cal.use_bias, cal.bias_use_master, config.bias_dir),
+  const auto flat = calibration_source(cal.use_flat, cal.flat_use_master);
+  check("bias", "bias_dir", calibration_source(cal.use_bias, cal.bias_use_master),
         cal.bias_use_master, type_off(cal.use_bias, "bias"), cal.bias_master, config.bias_dir);
-  check("dark", "darks_dir", calibration_source(cal.use_dark, cal.dark_use_master, config.darks_dir),
+  check("dark", "darks_dir", calibration_source(cal.use_dark, cal.dark_use_master),
         cal.dark_use_master, type_off(cal.use_dark, "dark"), cal.dark_master, config.darks_dir);
   check("flat", "flats_dir", flat, cal.flat_use_master, type_off(cal.use_flat, "flat"),
         cal.flat_master, config.flats_dir);
   // Dark-flats have no switch of their own: they correct the flat.
   const bool has_flat = flat != CalibrationSource::NONE;
-  check("darkflat", "darkflats_dir", calibration_source(has_flat, cal.darkflat_use_master, has_flat ? config.darkflats_dir : ""),
+  check("darkflat", "darkflats_dir", calibration_source(has_flat, cal.darkflat_use_master),
         cal.darkflat_use_master, has_flat ? "" : "no flat is applied", cal.darkflat_master, config.darkflats_dir);
   return unused;
 }
@@ -156,6 +157,11 @@ bool is_plain_file_name(const std::string& name) {
 void validate(const Config& config) {
   if (config.mode != "linear_prestack") {
     throw ValidationError("preprocessing.mode must be 'linear_prestack'");
+  }
+  try {
+    core::glob_match(config.lights_pattern, "");
+  } catch (const std::exception&) {
+    throw ValidationError("preprocessing.lights_pattern is not a usable file pattern: " + config.lights_pattern);
   }
   if (!one_of(config.input_mode, {"auto", "cfa_osc", "mono"})) {
     throw ValidationError("preprocessing.input_mode must be auto, cfa_osc, or mono");

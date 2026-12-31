@@ -210,10 +210,15 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
     // Only a master, no switch.
     cfg.calibration.dark_master = master;
     told("calibration.dark_master", "calibration.use_dark is off, calibration.dark_use_master is off");
-    // A folder besides: it is what is used.
+    // A folder besides, still no switch: neither is used.
     cfg.darks_dir = dir;
+    told("darks_dir", "calibration.use_dark is off");
+    told("calibration.dark_master", "calibration.use_dark is off");
+    // The type is on: the folder is used.
+    cfg.calibration.use_dark = true;
     told("calibration.dark_master", "darks_dir is used instead");
-    // The master is chosen, but the type is off: neither is used.
+    // The master is chosen, but the type is off.
+    cfg.calibration.use_dark = false;
     cfg.calibration.dark_use_master = true;
     told("calibration.dark_master", "calibration.use_dark is off");
     told("darks_dir", "calibration.use_dark is off");
@@ -222,9 +227,12 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
     // Dark-flats, without a flat and with one.
     cfg.calibration.darkflat_master = master;
     told("calibration.darkflat_master", "no flat is applied");
-    cfg.flats_dir = dir;
-    told("calibration.darkflat_master", "calibration.darkflat_use_master is off");
     cfg.darkflats_dir = dir;
+    told("darkflats_dir", "no flat is applied");
+    cfg.flats_dir = dir;
+    told("darkflats_dir", "no flat is applied"); // use_flat is off
+    cfg.calibration.use_flat = true;
+    told("calibration.darkflat_master", "calibration.darkflat_use_master is off");
     cfg.calibration.darkflat_use_master = true;
     cfg.calibration.darkflat_master.clear();
     told("darkflats_dir", "calibration.darkflat_master is not set");
@@ -241,6 +249,7 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
     CHECK_FALSE(issues[0].blocking);
   }
   SECTION("missing directory without master blocks") {
+    cfg.calibration.use_dark = true;
     cfg.darks_dir = (tmp.path / "no_darks").string();
     const auto issues = tile_compile::config::check_preprocessing_paths(cfg, tmp.path);
     REQUIRE(issues.size() == 1);
@@ -252,6 +261,7 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
     REQUIRE(issues.size() == 1);
     CHECK(issues[0].status == "unused");
     fs::create_directories(tmp.path / "flats");
+    cfg.calibration.use_flat = true;
     cfg.flats_dir = (tmp.path / "flats").string();
     issues = tile_compile::config::check_preprocessing_paths(cfg, tmp.path);
     REQUIRE(issues.size() == 1);

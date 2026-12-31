@@ -261,19 +261,19 @@ std::vector<PathIssue> check_preprocessing_paths(const preprocessing::Config &cf
   std::vector<PathIssue> out;
   const auto &cal = cfg.calibration;
   using preprocessing::CalibrationSource;
-  const auto flat = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+  const auto flat = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master);
   check_preprocess_kind("bias",
-                        preprocessing::calibration_source(cal.use_bias, cal.bias_use_master, cfg.bias_dir),
+                        preprocessing::calibration_source(cal.use_bias, cal.bias_use_master),
                         cal.bias_master, cfg.bias_dir, "bias_dir", project_root, out);
   check_preprocess_kind("dark",
-                        preprocessing::calibration_source(cal.use_dark, cal.dark_use_master, cfg.darks_dir),
+                        preprocessing::calibration_source(cal.use_dark, cal.dark_use_master),
                         cal.dark_master, cfg.darks_dir, "darks_dir", project_root, out);
   check_preprocess_kind("flat", flat, cal.flat_master, cfg.flats_dir, "flats_dir", project_root, out);
   // Dark-flats are subtracted from the flat master, so they matter only when
   // a flat is applied.
   if (flat != CalibrationSource::NONE) {
     check_preprocess_kind("darkflat",
-                          preprocessing::calibration_source(true, cal.darkflat_use_master, cfg.darkflats_dir),
+                          preprocessing::calibration_source(true, cal.darkflat_use_master),
                           cal.darkflat_master, cfg.darkflats_dir, "darkflats_dir", project_root, out);
   }
   // A calibration that is filled in and left aside is told, whether its path exists or not.

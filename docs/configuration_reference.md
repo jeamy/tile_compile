@@ -2865,7 +2865,8 @@ Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im
 | Parameter | Typ | Default | Zweck |
 |-----------|-----|---------|-------|
 | `lights_dir` | string | `""` | Light-/Raw-Eingabeordner; in der GUI 1:1 ueber `Input & Scan`-Controls. |
-| `bias_dir`, `darks_dir`, `flats_dir`, `darkflats_dir` | string | `""` | Kalibrierordner. |
+| `lights_pattern` | string | `*` | Dateinamen der Lights als Glob-Muster, mehrere mit `;` getrennt, z. B. `light_*.fits;*.fit`; Gross- und Kleinschreibung zaehlt. `*` nimmt alle FITS-Dateien; andere Dateien zaehlen nie. Passt keine, bricht der Lauf in INPUT_SCAN ab. |
+| `bias_dir`, `darks_dir`, `flats_dir`, `darkflats_dir` | string | `""` | Kalibrierordner. Wirken nur mit eingeschaltetem `calibration.use_<typ>`, `darkflats_dir` mit `use_flat`. |
 | `input_mode` | string | `auto` | `auto`, `cfa_osc`, `mono`. |
 | `raw_formats` | string | `tile_compile` | Nutzt denselben Raw-/FITS-Importumfang wie Tile-Compile. |
 | `bayer_pattern` | string | `auto` | Bayer-Pattern aus Header oder explizit `RGGB`, `GBRG`, `GRBG`, `BGGR`. |

@@ -300,6 +300,31 @@ int main(int argc, char** argv) {
             {"run_id", "unused_dark"},
             {"calibration", {{"dark_master", "/made-up/dark.fits"}}}
         };
+        {
+            // As the raw stack page sends it; what the runner makes of it is tested there.
+            nlohmann::json page = nlohmann::json::parse(slurp_file(
+                std::filesystem::path(argv[4]) / "web_frontend_v3" / "tests" / "fixtures" / "raw_stack_start.json"));
+            page["lights_dir"] = (harness.fixture_root() / "lights_mono").string();
+            page["runs_dir"] = (harness.fixture_root() / "runs").string();
+            const auto started = harness.post_json("/api/tools/preprocessing/run", page);
+            expect_equal(started["_http_status"].get<long>(), 200L, "the page's start is taken");
+            expect_true(started["run_id"].get<std::string>().rfind("M42_", 0) == 0, "with its run name");
+            const auto job = harness.wait_for_job(started["job_id"].get<std::string>());
+            const auto config = job["data"]["effective_config"];
+            const auto sent = page.flatten();
+            for (const auto& [path, value] : sent.items()) {
+                expect_true(config.value(nlohmann::json::json_pointer(path), nlohmann::json("missing")) == value,
+                            "the page's " + path + " reaches the runner");
+            }
+            const auto defaults = harness.get_json("/api/tools/preprocessing/defaults")["config"];
+            page.erase("runs_dir");
+            page.erase("run_name");
+            const auto settings = page.flatten();
+            for (const auto& [path, value] : settings.items()) {
+                expect_true(defaults.contains(nlohmann::json::json_pointer(path)), "the config knows " + path);
+            }
+        }
+
         const auto preprocessing_check = harness.post_json("/api/tools/preprocessing/check", with_unused_dark);
         expect_equal(preprocessing_check["_http_status"].get<long>(), 200L, "preprocessing check status");
         expect_true(preprocessing_check["ok"].get<bool>(), "an unused calibration does not stop the start");

@@ -876,6 +876,7 @@ if(BUILD_TESTS)
         add_dependencies(tests tile_compile_cli tile_compile_runner)
         target_compile_definitions(tests PRIVATE
             TILE_COMPILE_RUNNER_PATH="$<TARGET_FILE:tile_compile_runner>"
+            TILE_COMPILE_FRONTEND_TESTS="${CMAKE_CURRENT_SOURCE_DIR}/../web_frontend_v3/tests"
             TILE_COMPILE_CLI_PATH="$<TARGET_FILE:tile_compile_cli>")
         if(TILE_COMPILE_WITH_CUDA)
             target_sources(tests PRIVATE tests/support/forward_drizzle_cuda_harness.cu)

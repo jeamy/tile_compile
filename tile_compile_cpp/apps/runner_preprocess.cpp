@@ -100,6 +100,7 @@ prep::Config parse_preprocessing_config(const json& j) {
   prep::Config cfg;
   cfg.mode = json_string(j, "mode", cfg.mode);
   cfg.lights_dir = json_string(j, "lights_dir", cfg.lights_dir);
+  cfg.lights_pattern = json_string(j, "lights_pattern", cfg.lights_pattern);
   cfg.bias_dir = json_string(j, "bias_dir", cfg.bias_dir);
   cfg.darks_dir = json_string(j, "darks_dir", cfg.darks_dir);
   cfg.flats_dir = json_string(j, "flats_dir", cfg.flats_dir);
@@ -480,6 +481,7 @@ json config_to_json(const prep::Config& cfg) {
   return {
       {"mode", cfg.mode},
       {"lights_dir", cfg.lights_dir},
+      {"lights_pattern", cfg.lights_pattern},
       {"bias_dir", cfg.bias_dir},
       {"darks_dir", cfg.darks_dir},
       {"flats_dir", cfg.flats_dir},
@@ -2015,7 +2017,8 @@ int preprocess_command(const std::string& config_path,
         project_root.empty() ? fs::current_path() : fs::path(project_root);
     if (check_only) {
       const auto issues = config::check_preprocessing_paths(cfg, proj_root);
-      std::cout << json{{"path_issues", config::path_issues_to_json(issues)}}.dump(2) << std::endl;
+      std::cout << json{{"path_issues", config::path_issues_to_json(issues)},
+                        {"effective_config", config_to_json(cfg)}}.dump(2) << std::endl;
       return 0;
     }
 

@@ -36,7 +36,7 @@ Der Ordner mit den Light-Frames (FITS-Dateien). Mehrere Ordner koennen ueber die
 
 ### Dateimuster
 
-Filtert, welche Dateien innerhalb des Ordners als Light-Frames behandelt werden. Standard: `*.fits`. Erlaubt sind einfache Glob-Muster wie `*.fit`, `light_*.fits`.
+Filtert, welche Dateien innerhalb des Ordners als Light-Frames behandelt werden. Standard: `*` (alle FITS-Dateien). Erlaubt sind einfache Glob-Muster wie `*.fit`, `light_*.fits`, mehrere mit `;` getrennt; Gross- und Kleinschreibung zaehlt. In der Config: `lights_pattern`.
 
 ### Ausgabeordner (Runs-Dir)
 
@@ -105,7 +105,7 @@ Korrigiert thermisches Rauschen und Hot-Pixel. Wenn Bias ebenfalls aktiviert ist
 
 Korrigiert Vignettierung und Pixelempfindlichkeits-Unterschiede. Der Flat-Master wird auf seinen Median normiert (Pixel / Median), sodass Lights nach Division unveraenderte mittlere Helligkeit behalten.
 
-**Ordner oder Master in der Config**: Eine Master-Datei wird nur benutzt, wenn beide Schalter an sind, z. B. `calibration.use_dark: true` und `calibration.dark_use_master: true`. Ein bloß eingetragener `dark_master` schaltet nichts ein. Ist `dark_use_master` aus, kommt der Dark aus `darks_dir`; ein eingetragener Ordner genügt dafür. Einen Ausweichweg von der einen Quelle zur anderen gibt es im Raw Stack nicht. Fuer Dark-Flats gilt `darkflat_use_master` ebenso, sie wirken nur zusammen mit einem Flat. Jede eingetragene, aber nicht benutzte Quelle wird vor dem Start gezeigt und steht als Warnung im Protokoll, in `path_check.json` und in `unused_sources` der Phase CALIBRATION.
+**Ordner oder Master in der Config**: `calibration.use_dark` schaltet den Dark ein, für Ordner und Master-Datei gleichermaßen; ausgeschaltet wird keine der beiden Quellen benutzt, auch wenn sie eingetragen ist. `calibration.dark_use_master` wählt: an die Datei `dark_master`, aus den Ordner `darks_dir`. Für Bias und Flat gilt dasselbe. Einen Ausweichweg von der einen Quelle zur anderen gibt es im Raw Stack nicht. Fuer Dark-Flats gilt `darkflat_use_master` ebenso, sie wirken nur zusammen mit einem Flat. Jede eingetragene, aber nicht benutzte Quelle wird vor dem Start gezeigt und steht als Warnung im Protokoll, in `path_check.json` und in `unused_sources` der Phase CALIBRATION.
 
 > **Tipp:** Bias, Dark und Flat sind optional. Werden keine Kalibrierordner angegeben, werden die Lights direkt weiterverarbeitet (Phase wird als `skipped` markiert, kein Fehler).
 
@@ -133,8 +133,8 @@ Konfiguriert Rejection, Normalisierung und Gewichtung des Stacking-Schritts.
 
 | Feld | Beschreibung | Standard |
 |------|-------------|---------|
-| **Rejection** | Rejection-Methode pro Pixel | `sigma` |
-| **Low / High** | Sigma-Grenzen (bei Sigma-Rejection) | `3.0 / 3.0` |
+| **Rejection** | Rejection-Methode pro Pixel: `sigma` (Ausreißer verwerfen), `winsor` (auf die Grenze setzen), `median` (Median aller Werte, ohne Sigma-Grenzen) | `sigma` |
+| **Low / High** | Sigma-Grenzen (bei `sigma` und `winsor`), größer als 0 | `3.0 / 3.0` |
 | **Normalization** | Frame-Normalisierung vor dem Stack: `addscale` (additiv + skalierend), `background` (nur Hintergrund), `median` (Median), `none` | `addscale` |
 | **Weighting** | Frame-Gewichtung: `quality` (proportional zum Quality-Score), `uniform` | `quality` |
 

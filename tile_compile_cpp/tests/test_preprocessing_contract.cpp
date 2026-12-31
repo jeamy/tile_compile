@@ -78,14 +78,12 @@ TEST_CASE("preprocessing_contract_rejects_invalid_cross_option") {
   REQUIRE_THROWS_AS(prep::validate(cfg), tile_compile::ValidationError);
 }
 
-TEST_CASE("preprocessing_contract_uses_a_master_file_only_with_both_switches") {
+TEST_CASE("preprocessing_contract_switches_folder_and_master_file_of_a_type_alike") {
   using Source = prep::CalibrationSource;
-  CHECK(prep::calibration_source(true, true, "") == Source::MASTER_FILE);
-  CHECK(prep::calibration_source(true, true, "/made-up/darks") == Source::MASTER_FILE);
-  CHECK(prep::calibration_source(true, false, "/made-up/darks") == Source::DIRECTORY);
-  CHECK(prep::calibration_source(false, false, "/made-up/darks") == Source::DIRECTORY);
-  CHECK(prep::calibration_source(false, true, "/made-up/darks") == Source::NONE);
-  CHECK(prep::calibration_source(false, false, "") == Source::NONE);
+  CHECK(prep::calibration_source(true, true) == Source::MASTER_FILE);
+  CHECK(prep::calibration_source(true, false) == Source::DIRECTORY);
+  CHECK(prep::calibration_source(false, true) == Source::NONE);
+  CHECK(prep::calibration_source(false, false) == Source::NONE);
 }
 
 TEST_CASE("preprocessing_contract_keeps_the_stretched_image_in_the_outputs_folder") {
