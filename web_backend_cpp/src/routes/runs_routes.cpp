@@ -462,7 +462,7 @@ static std::optional<crow::response> resolve_request_run_dir(const std::shared_p
         try {
             run_dir = state->runtime.resolve_run_dir(run_id);
         } catch (const std::exception& e) {
-            return err_resp(e.what(), 404);
+            return tile_compile::routes::run_dir_error(e);
         }
         return std::nullopt;
     }
@@ -475,7 +475,8 @@ static std::optional<crow::response> resolve_request_run_dir(const std::shared_p
     if (resolved.status == PathStatus::not_found || !fs::is_directory(run_dir)) {
         return err_resp("PATH_NOT_FOUND", "run_dir does not exist: " + run_dir.string(), 404, {{"path", run_dir.string()}});
     }
-    if (!state->runtime.register_run_dir(run_id, run_dir))
+    // Of the two directories an ambiguous id names, the one given here counts. A third one is refused.
+    if (!state->runtime.register_run_dir(run_id, run_dir) && !state->runtime.is_dir_of_run_id(run_id, run_dir))
         return err_resp("RUN_ID_ALIAS_CONFLICT", "Run id does not identify this allowed directory", 409, nlohmann::json::object());
     return std::nullopt;
 }
@@ -1690,6 +1691,8 @@ void register_runs_routes(CrowApp& app,
                 {"events", status.value("events", nlohmann::json::array())},
                 {"resume_attempt", status.contains("resume_attempt") ? status["resume_attempt"] : nlohmann::json(nullptr)},
             });
+        } catch (const RunIdAmbiguous& e) {
+            return tile_compile::routes::run_dir_error(e);
         } catch (const std::exception& e) {
             if (auto pending = pending_run_status(state, run_id)) {
                 return json_resp(*pending);
@@ -1732,7 +1735,7 @@ void register_runs_routes(CrowApp& app,
                 {"items", items},
             });
         } catch (const std::exception& e) {
-            return err_resp(e.what(), 404);
+            return tile_compile::routes::run_dir_error(e);
         }
     });
 
@@ -1752,7 +1755,7 @@ void register_runs_routes(CrowApp& app,
                 {"config", revision->yaml_text},
             });
         } catch (const std::exception& e) {
-            return err_resp(e.what(), 404);
+            return tile_compile::routes::run_dir_error(e);
         }
     });
 
@@ -1791,7 +1794,13 @@ void register_runs_routes(CrowApp& app,
                 {{"run_id", run_id}, {"run_dirs", selection.run_dirs}});
         }
         if (resolved_run_dir.empty()) {
-            try { resolved_run_dir = state->runtime.resolve_run_dir(run_id); } catch (const std::exception&) {}
+            try {
+                resolved_run_dir = state->runtime.resolve_run_dir(run_id);
+            } catch (const RunIdAmbiguous& e) {
+                // The only active job of this id is clear all the same; without one nobody can tell what is meant.
+                if (selection.jobs.empty())
+                    return nothing_stopped_resp(run_id, 409, "RUN_ID_AMBIGUOUS", e.what(), {{"run_id", run_id}, {"run_dirs", e.run_dirs}});
+            } catch (const std::exception&) {}
         }
 
         const std::string stopped_dir = !resolved_run_dir.empty() ? resolved_run_dir.string()
@@ -2414,7 +2423,7 @@ void register_runs_routes(CrowApp& app,
         try {
             run_dir = state->runtime.resolve_run_dir(run_id);
         } catch (const std::exception& e) {
-            return err_resp(e.what(), 404);
+            return tile_compile::routes::run_dir_error(e);
         }
         // Held until the config is written: no run may begin with it halfway.
         std::lock_guard<std::mutex> activity_lock(state->run_activity_mutex);

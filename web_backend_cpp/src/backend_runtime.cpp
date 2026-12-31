@@ -482,7 +482,14 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
     }
     std::error_code alias_ec;
     if (alt_runs_dir.empty() && !alias.empty() && fs::is_directory(alias, alias_ec) &&
-        !alias_ec && is_path_allowed(alias)) return alias;
+        !alias_ec && is_path_allowed(alias)) {
+        // Since the directory was remembered, a run of the same id may have come to the runs directory.
+        const fs::path standard = runs_dir / run_id;
+        std::error_code ec;
+        if (!fs::path(run_id).is_absolute() && fs::is_directory(standard, ec) && !ec && normalize_path(standard) != normalize_path(alias))
+            throw RunIdAmbiguous(run_id, {standard.string(), alias.string()});
+        return alias;
+    }
     // An absolute run_id names the run directory itself (custom runs_dir,
     // network drives); it must lie inside an allowed root like any other path.
     const fs::path id_path(run_id);
@@ -540,6 +547,15 @@ bool BackendRuntime::register_run_dir(const std::string& run_id, const fs::path&
         return false;
     _run_dir_aliases[run_id] = normalized;
     return true;
+}
+
+bool BackendRuntime::is_dir_of_run_id(const std::string& run_id, const fs::path& run_dir) const {
+    const fs::path normalized = normalize_path(run_dir);
+    if (run_id.empty() || normalized.empty() || fs::path(run_id).is_absolute()) return false;
+    if (normalized == normalize_path(runs_dir / run_id)) return true;
+    std::lock_guard<std::mutex> lk(*_roots_mutex);
+    const auto it = _run_dir_aliases.find(run_id);
+    return it != _run_dir_aliases.end() && it->second == normalized;
 }
 
 /// @brief Resolves input path.

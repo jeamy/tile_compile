@@ -25,7 +25,7 @@ http://localhost:8080
 
 ### Runs
 
-`:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`.
+`:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names two directories (one in the runs folder, one opened before by its `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.
 
 - `GET /api/runs` — list runs
 - `GET /api/runs/:id` — run details

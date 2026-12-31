@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <unordered_map>
@@ -16,6 +17,15 @@ namespace fs = std::filesystem;
 /// @details Used by route handlers to distinguish accepted paths from missing files and
 /// paths that are outside the configured project/input safety roots.
 enum class PathStatus { ok, not_allowed, not_found };
+
+/// @brief A run id that names two directories: the one in the runs directory, and one opened before by its
+/// path. Neither is meant more than the other, so a request has to name the directory.
+class RunIdAmbiguous : public std::runtime_error {
+public:
+    RunIdAmbiguous(const std::string& run_id, std::vector<std::string> dirs)
+        : std::runtime_error("More than one run has the id " + run_id + "; name the run by its run_dir"), run_dirs(std::move(dirs)) {}
+    std::vector<std::string> run_dirs;
+};
 
 /// @brief Normalized path plus validation status.
 /// @details Returned when user-supplied paths are resolved against backend guardrails before
@@ -80,10 +90,13 @@ struct BackendRuntime {
 
     /// @brief Resolves a run id or run path to the concrete run directory. The whole id counts: the
     /// beginning of a name stands for no run, also when only one run begins with it.
+    /// Throws RunIdAmbiguous when the id alone names two directories.
     fs::path resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir = "") const;
     /// @brief Remembers an allowed directory for a run id outside runs_dir.
     /// @return False for an invalid path or an ambiguous id already bound to another live run.
     bool register_run_dir(const std::string& run_id, const fs::path& run_dir);
+    /// @brief True for the directory the id has in runs_dir and for the one remembered for it.
+    bool is_dir_of_run_id(const std::string& run_id, const fs::path& run_dir) const;
     /// @brief Normalizes and validates a user-provided input path.
     PathResolution resolve_input_path(const fs::path& p, bool must_exist = false) const;
     /// @brief Returns whether a path is inside one of the configured or granted roots.

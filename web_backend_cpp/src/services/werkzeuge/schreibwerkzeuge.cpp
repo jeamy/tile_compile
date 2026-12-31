@@ -219,6 +219,13 @@ json lauf_status(CrowApp& app, const std::string& lauf) {
     return antwort.status == 200 && body.is_object() ? body : json(nullptr);
 }
 
+/// Warum `lauf_status` nichts hat: Es gibt den Lauf nicht, oder die Kennung passt auf zwei Ordner.
+WerkzeugErgebnis lauf_fehlt(CrowApp& app, const std::string& lauf) {
+    const auto antwort = rufe_route(app, "GET", "/api/runs/" + url_kodiert(lauf) + "/status");
+    if (antwort.status == 409) return aus_route(antwort);
+    return WerkzeugErgebnis::fehler("RUN_NOT_FOUND", "Diesen Lauf gibt es nicht: " + lauf);
+}
+
 /// Vermerkt die Herkunft einer Lauf-Aktion in der Provenienz des Laufs (Vertrag 6.4).
 bool vermerke_im_lauf(const std::shared_ptr<AppState>& state, const std::string& lauf, const std::string& aktion,
                       const json& herkunft, std::string* run_uid = nullptr) {
@@ -336,7 +343,7 @@ json resume_body(const json& a) {
 Beschreibung beschreibe_resume(const std::shared_ptr<AppState>&, CrowApp& app, const json& a) {
     const std::string lauf = a.value("lauf", std::string());
     const json status = lauf_status(app, lauf);
-    if (status.is_null()) return nicht_moeglich(WerkzeugErgebnis::fehler("RUN_NOT_FOUND", "Diesen Lauf gibt es nicht: " + lauf));
+    if (status.is_null()) return nicht_moeglich(lauf_fehlt(app, lauf));
     // Dieselbe Pruefung wie in der GUI: ein Probelauf der Resume-Route (Phase, Umfang, Config-Bereiche).
     json probe = resume_body(a);
     probe["dry_run"] = true;
@@ -378,7 +385,7 @@ WerkzeugErgebnis fuehre_resume(const std::shared_ptr<AppState>& state, CrowApp& 
 Beschreibung beschreibe_stop(const std::shared_ptr<AppState>&, CrowApp& app, const json& a) {
     const std::string lauf = a.value("lauf", std::string());
     const json status = lauf_status(app, lauf);
-    if (status.is_null()) return nicht_moeglich(WerkzeugErgebnis::fehler("RUN_NOT_FOUND", "Diesen Lauf gibt es nicht: " + lauf));
+    if (status.is_null()) return nicht_moeglich(lauf_fehlt(app, lauf));
     Beschreibung b;
     b.ziel_sha256 = hash_von({{"lauf", status.value("run_id", lauf)}, {"status", status.value("status", std::string())}});
     b.ziel_art = "lauf";

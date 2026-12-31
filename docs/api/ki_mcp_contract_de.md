@@ -1052,6 +1052,7 @@ Codes der Routen behalten ihre Bedeutung.
 | `NOT_FOUND`, `PATH_NOT_FOUND`, `PATH_NOT_ALLOWED` | Ziel fehlt bzw. liegt außerhalb der Wurzeln | nein |
 | `RUN_NOT_FOUND`, `RUN_CONTEXT_UNAVAILABLE`, `RUN_LAUNCH_FAILED`, `RUN_IDENTITY_CONFLICT`, `RUN_ID_ALIAS_CONFLICT`, `RUN_CONFIG_REVISION_FAILED`, `RESUME_PHASE_NOT_FEASIBLE` | Lauf | nein |
 | `RUN_ACTIVE` | Im Lauf-Ordner rechnet schon ein Lauf oder ein Resume, ein gestoppter Prozess ist noch nicht beendet, oder die Dateien werden gerade gelöscht (`details.reason`: `job_active`, `job_stopping`, `process_running`, `being_deleted`) | nein |
+| `RUN_ID_AMBIGUOUS` | Die Kennung allein nennt zwei Ordner (`details.run_dirs`); nichts wurde geändert. Den Lauf mit seinem Ordner nennen | ja |
 | `RUN_STOP_AMBIGUOUS` | Die Kennung passt auf mehrere aktive Läufe in verschiedenen Ordnern (`details.run_dirs`); nichts wurde gestoppt | ja |
 | `VALIDATION_ERROR`, `NO_VALID_UPDATES`, `SCHEMA_UNAVAILABLE`, `CONFIG_PATH_UNKNOWN` | Config; `CONFIG_PATH_UNKNOWN` ist neu | teils |
 | `NO_SCAN` | kein Scan vorhanden | nein |

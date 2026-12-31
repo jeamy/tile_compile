@@ -91,6 +91,9 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
                                                    const std::string& run_dir_hint,
                                                    std::filesystem::path& run_dir);
 
+/// @brief What a failed resolve_run_dir answers: 409 RUN_ID_AMBIGUOUS with both directories, else 404 NOT_FOUND.
+crow::response run_dir_error(const std::exception& error);
+
 /// @brief 409 RUN_ACTIVE: something already works in the run directory.
 crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const std::filesystem::path& run_dir);
 

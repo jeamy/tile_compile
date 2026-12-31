@@ -326,6 +326,36 @@ void orphan_after_restart(BackendHarness& harness) {
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
+/// Two directories of one id, the second one remembered from an earlier request: the id alone changes neither.
+void id_of_two_directories(BackendHarness& harness) {
+    const std::string id = own_id("double");
+    const auto outside = resumable(harness, "own_runs/" + id);
+    expect_equal(http(resume(harness, id, {{"run_dir", outside.string()}, {"dry_run", true}})), 200L, "opened by its directory");
+    expect_equal(harness.get_json("/api/runs/" + id + "/status")["run_dir"].get<std::string>(), fs::weakly_canonical(outside).string(), "remembered while it is the only one");
+    const auto standard = resumable(harness, "runs/" + id);
+    const auto expect_ambiguous = [&](const json& answer, const std::string& what) {
+        expect_equal(http(answer), 409L, what + ": " + answer.dump());
+        expect_equal(error_code(answer), "RUN_ID_AMBIGUOUS", what);
+        expect_equal(static_cast<long>(answer["error"]["details"]["run_dirs"].size()), 2L, what + ": names both");
+    };
+    const auto deleted = harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}});
+    expect_true(fs::exists(outside / "config.yaml") && fs::exists(standard / "config.yaml"), "neither was deleted: " + deleted.dump());
+    expect_ambiguous(deleted, "delete");
+    expect_ambiguous(resume(harness, id), "resume");
+    expect_ambiguous(stop(harness, id), "stop");
+    expect_ambiguous(harness.post_json("/api/runs/" + id + "/config-revisions/any/restore", json::object()), "restore");
+    expect_ambiguous(harness.post_json("/api/runs/" + id + "/stats", json::object()), "stats");
+    expect_ambiguous(harness.get_json("/api/runs/" + id + "/status"), "status");
+    expect_true(active_jobs(harness).empty(), "nothing was started");
+
+    // Named by its directory each of them can be reached.
+    expect_equal(http(resume(harness, id, {{"run_dir", standard.string()}, {"dry_run", true}})), 200L, "the one in the runs directory");
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/delete", {{"run_dir", standard.string()}, {"allow_incomplete_snapshot", true}})), 200L, "delete by run_dir");
+    expect_true(!fs::exists(standard) && fs::exists(outside / "config.yaml"), "exactly this one");
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}})), 200L, "the id is clear again");
+    expect_true(!fs::exists(outside), "the other one");
+}
+
 /// The beginning of an id stands for no run on any route, and nothing is changed by it.
 void beginning_of_an_id(BackendHarness& harness) {
     const std::string part = own_id("short"), whole = part + "-2";
@@ -751,6 +781,7 @@ int main(int argc, char** argv) {
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
         {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
         {"delete_keeps_what_is_mounted", [&] { delete_keeps_what_is_mounted(argv); }},
+        {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},

@@ -114,7 +114,7 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
         try {
             run_dir = state->runtime.resolve_run_dir(run_id);
         } catch (const std::exception& e) {
-            return err_resp("NOT_FOUND", e.what(), 404);
+            return run_dir_error(e);
         }
         return std::nullopt;
     }
@@ -130,6 +130,13 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
     if (!state->runtime.register_run_dir(run_id, run_dir))
         return err_resp("RUN_ID_ALIAS_CONFLICT", "Run id does not identify this allowed directory", 409);
     return std::nullopt;
+}
+
+crow::response run_dir_error(const std::exception& error) {
+    const auto* ambiguous = dynamic_cast<const RunIdAmbiguous*>(&error);
+    const nlohmann::json details = ambiguous ? nlohmann::json{{"run_dirs", ambiguous->run_dirs}} : nlohmann::json::object();
+    return json_resp({{"error", {{"code", ambiguous ? "RUN_ID_AMBIGUOUS" : "NOT_FOUND"}, {"message", error.what()}, {"details", details}}}},
+                     ambiguous ? 409 : 404);
 }
 
 crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const std::filesystem::path& run_dir) {
