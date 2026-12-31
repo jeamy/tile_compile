@@ -11,6 +11,9 @@ namespace fs = std::filesystem;
 /// the executable, known locations on macOS and Windows); empty when libcurl's own default applies.
 std::string find_ca_bundle();
 
+/// The mirror's address in the page SourceForge shows before a download, `fallback` when there is none over https.
+std::string sourceforge_mirror_url(const std::string& html, const std::string& fallback);
+
 /// @brief User-facing network download policy.
 /// @details Configures timeout, retry count, backoff, resume behavior, and user agent for
 /// tool/catalog downloads started by backend routes.
@@ -43,6 +46,8 @@ using DownloadProgressCallback = std::function<void(std::uintmax_t, std::uintmax
 using DownloadStateCallback = std::function<void(const nlohmann::json&)>;
 
 /// @brief Downloads a URL to disk with retry, resume, progress, and cancellation support.
+/// @details Follows redirects to https alone. A partial file that turns out to be complete is taken as it is; one the
+/// server can't continue is emptied, and the next attempt begins anew.
 DownloadResult download_file_with_retry(const std::string& url,
                                         const fs::path& dest,
                                         const DownloadOptions& options,

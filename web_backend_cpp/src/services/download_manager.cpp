@@ -67,6 +67,17 @@ std::string find_ca_bundle() {
 
 namespace {
 
+/// Follows redirects, but never out of https: what is loaded is unpacked and run.
+void follow_https_redirects(CURL* curl, long max_redirects) {
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, max_redirects);
+#if LIBCURL_VERSION_NUM >= 0x075500
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#else
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, static_cast<long>(CURLPROTO_HTTPS));
+#endif
+}
+
 struct DownloadContext {
     fs::path dest;
     DownloadShouldCancel should_cancel;
@@ -77,6 +88,7 @@ struct DownloadContext {
     std::uintmax_t requested_existing{0};
     std::uintmax_t effective_existing{0};
     std::uintmax_t bytes_total{0};
+    std::uintmax_t range_total{0};  ///< the file's size as Content-Range tells it
     long status_code{0};
     bool resumed{false};
     bool headers_processed{false};
@@ -184,6 +196,7 @@ size_t header_cb(char* buffer, size_t size, size_t nitems, void* userdata) {
             // seen from an intermediate response so only the final payload
             // drives progress reporting.
             ctx->bytes_total = 0;
+            ctx->range_total = 0;
         }
         ctx->headers_processed = true;
     } else {
@@ -196,7 +209,7 @@ size_t header_cb(char* buffer, size_t size, size_t nitems, void* userdata) {
             });
             if (key == "content-range") {
                 std::uintmax_t total = parse_total_from_content_range(value);
-                if (total > 0) ctx->bytes_total = total;
+                if (total > 0) ctx->bytes_total = ctx->range_total = total;
             } else if (key == "content-length" && ctx->bytes_total == 0) {
                 try {
                     std::uintmax_t content_length = static_cast<std::uintmax_t>(std::stoull(value));
@@ -277,8 +290,7 @@ DownloadResult download_once(const std::string& url,
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ctx);
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_cb);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &ctx);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, options.max_redirects);
+    follow_https_redirects(curl, options.max_redirects);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_cb);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &ctx);
@@ -308,6 +320,11 @@ DownloadResult download_once(const std::string& url,
     if (!ctx.stream_ready && rc == CURLE_OK && ctx.status_code < 400) ensure_output_stream(ctx);
     if (ctx.out.is_open()) ctx.out.close();
 
+    if (ctx.status_code == 416 && ctx.requested_existing > 0 && ctx.range_total != ctx.requested_existing) {
+        // Not a part of this file: emptied, the next attempt begins anew.
+        std::ofstream(dest, std::ios::binary | std::ios::trunc);
+    }
+
     result.status_code = ctx.status_code;
     result.resumed = ctx.resumed;
     result.bytes_total = ctx.bytes_total;
@@ -316,8 +333,14 @@ DownloadResult download_once(const std::string& url,
 
     if (rc == CURLE_ABORTED_BY_CALLBACK) {
         result.error = (ctx.should_cancel && ctx.should_cancel()) ? "cancelled" : "download aborted";
+    } else if (rc == CURLE_UNSUPPORTED_PROTOCOL && ctx.status_code >= 300 && ctx.status_code < 400) {
+        result.error = "refused a redirect to an address without https";
     } else if (rc != CURLE_OK) {
         result.error = curl_easy_strerror(rc);
+    } else if (ctx.status_code == 416 && ctx.requested_existing > 0 && ctx.range_total == ctx.requested_existing) {
+        // Nothing is left to load: the file was complete already.
+        result.ok = true;
+        result.resumed = true;
     } else if (ctx.status_code >= 400) {
         result.error = "HTTP " + std::to_string(ctx.status_code);
     } else {
@@ -345,8 +368,7 @@ static std::string fetch_to_string(const std::string& url, const DownloadOptions
     if (!curl) return {};
     std::string buf;
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, options.max_redirects);
+    follow_https_redirects(curl, options.max_redirects);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, options.user_agent.c_str());
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
@@ -376,8 +398,12 @@ static std::string resolve_sourceforge_url(const std::string& url, const Downloa
     if (url.rfind("/download") == std::string::npos && url.find("?") == std::string::npos) return url;
 
     const std::string html = fetch_to_string(url, options);
-    if (html.empty()) return url;
+    return html.empty() ? url : sourceforge_mirror_url(html, url);
+}
 
+} // namespace
+
+std::string sourceforge_mirror_url(const std::string& html, const std::string& url) {
     // Look for: <meta http-equiv="refresh" content="5; url=https://...">
     // Case-insensitive search for the pattern
     auto ci_find = [](const std::string& haystack, const std::string& needle) -> size_t {
@@ -410,7 +436,8 @@ static std::string resolve_sourceforge_url(const std::string& url, const Downloa
     }
 
     const std::string resolved = html.substr(start, end - start);
-    if (resolved.find("http") == 0 && resolved.find("sourceforge.net") == std::string::npos) {
+    if (resolved.rfind("https://", 0) != 0) return url;
+    if (resolved.find("sourceforge.net") == std::string::npos) {
         return resolved; // Got a real mirror URL
     }
     // Also accept downloads.sourceforge.net direct links
@@ -419,8 +446,6 @@ static std::string resolve_sourceforge_url(const std::string& url, const Downloa
     }
     return url;
 }
-
-} // namespace
 
 DownloadResult download_file_with_retry(const std::string& url,
                                         const fs::path& dest,

@@ -421,6 +421,9 @@ Astrometrie (Plate Solving) und PCC (Photometrische Farbkalibrierung) sind optio
    - Alternativ: **Install CLI** und **Download Catalog** direkt über die GUI.
 
 > Die ASTAP-Kataloge können auch direkt über die GUI3 heruntergeladen werden (Tools → Astrometry → Download Catalog).
+> Ein Katalog gilt erst als installiert, wenn er vollständig entpackt und sein Archiv gelöscht ist. Nach einem Abbruch
+> setzt ein erneuter Download fort. Weiterleitungen werden nur auf https-Adressen befolgt. Eine Prüfsumme wird nicht
+> geprüft: SourceForge veröffentlicht für diese Dateien nur MD5, keine SHA-256-Summe und keine Signatur.
 
 ### Lokaler Gaia-DR3-Katalog (für PCC und Astrometrie-Fallback)
 

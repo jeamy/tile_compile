@@ -242,6 +242,7 @@ set(BACKEND_SOURCES
     src/services/pi/pi_live_image_session.cpp
     src/services/pi/pi_live_image_files.cpp
     src/services/download_manager.cpp
+    src/services/astap_catalog.cpp
     src/services/preprocessing_service.cpp
     src/services/hme_preview_service.cpp
     src/services/bge_preview_service.cpp
@@ -419,6 +420,10 @@ if(BUILD_TESTS)
 
     add_backend_cpp_test(web_backend_cpp_contract tests/test_backend_contract.cpp)
     add_backend_cpp_test(web_backend_cpp_tools_jobs tests/test_tools_api_jobs.cpp)
+    add_backend_cpp_test(web_backend_cpp_catalog_download tests/test_catalog_download.cpp)
+    target_sources(web_backend_cpp_catalog_download PRIVATE
+        src/services/astap_catalog.cpp
+        src/services/download_manager.cpp)
     add_backend_cpp_test(web_backend_cpp_mcp_protokoll tests/test_mcp_protokoll.cpp)
     add_backend_cpp_test(web_backend_cpp_mcp_grenze tests/test_mcp_grenze.cpp)
     add_backend_cpp_test(web_backend_cpp_werkzeuge_lesen tests/test_werkzeuge_lesen.cpp)

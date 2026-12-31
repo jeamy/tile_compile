@@ -1,5 +1,6 @@
 #include "routes/tools_routes.hpp"
 #include "routes/route_utils.hpp"
+#include "services/astap_catalog.hpp"
 #include "services/download_manager.hpp"
 #include "subprocess_manager.hpp"
 #include <nlohmann/json.hpp>
@@ -30,25 +31,6 @@ constexpr const char* SIRIL_URL_TEMPLATE_PREFIX = "https://zenodo.org/records/14
 constexpr const char* SIRIL_URL_TEMPLATE_SUFFIX = ".dat.bz2?download=1";
 
 constexpr std::array<const char*, 4> ASTAP_CATALOG_IDS = {"d05", "d20", "d50", "d80"};
-
-/// @brief Implements astap catalog filename.
-/// @details This implementation serves tool discovery, install, catalog download, and astrometry helpers; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::string astap_catalog_filename(const std::string& catalog_id) {
-    if (catalog_id == "d05") return "d05_star_database.zip";
-    if (catalog_id == "d20") return "d20_star_database.zip";
-    if (catalog_id == "d50") return "d50_star_database.zip";
-    if (catalog_id == "d80") {
-#ifdef _WIN32
-        return "d80_star_database.exe";
-#elif defined(__APPLE__)
-        return "d80_star_database.pkg";
-#else
-        return "d80_star_database.deb";
-#endif
-    }
-    return {};
-}
 
 /// @brief Implements getenv or.
 /// @details This implementation serves tool discovery, install, catalog download, and astrometry helpers; it keeps JSON shapes, filesystem
@@ -267,20 +249,6 @@ bool is_command_name(const std::string& raw) {
 /// access, process handling, and error reporting localized to this backend component.
 bool is_astap_binary_name(const std::string& name) {
     return name == "astap_cli" || name == "astap_cli.exe" || name == "astap";
-}
-
-/// @brief Checks whether astap catalog installed.
-/// @details This implementation serves tool discovery, install, catalog download, and astrometry helpers; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-bool is_astap_catalog_installed(const fs::path& catalog_dir, const std::string& catalog_id) {
-    if (!fs::exists(catalog_dir)) return false;
-    const std::string prefix = catalog_id + "_";
-    for (const auto& entry : fs::directory_iterator(catalog_dir)) {
-        if (!entry.is_regular_file()) continue;
-        const auto name = entry.path().filename().string();
-        if (name.rfind(prefix, 0) == 0) return true;
-    }
-    return false;
 }
 
 /// @brief Implements missing siril chunks.
@@ -518,6 +486,18 @@ bool extract_zip_archive(const fs::path& archive, const fs::path& dest, std::str
     return true;
 }
 
+/// @brief True when unzip itself finds the archive damaged, not when it is missing or the disk is full.
+bool zip_is_damaged(const fs::path& archive) {
+#ifdef _WIN32
+    (void)archive;
+    return false;
+#else
+    const int code = run_subprocess({"unzip", "-tqq", archive.string()}).exit_code;
+    // Damaged, badly damaged, no zip, ended too early.
+    return code == 2 || code == 3 || code == 9 || code == 51;
+#endif
+}
+
 /// @brief Extracts deb archive.
 /// @details This implementation serves tool discovery, install, catalog download, and astrometry helpers; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
@@ -653,29 +633,6 @@ bool extract_exe_archive(const fs::path& archive, const fs::path& dest, std::str
     error = "exe extraction unsupported on this platform";
     return false;
 #endif
-}
-
-/// Unpacks an installer archive into `tmp`, copies the catalog's files
-/// (named "<catalog_id>_*") from anywhere in it into data_dir and removes
-/// `tmp` again. Throws on an extraction error.
-void extract_catalog_files(bool (*extract)(const fs::path&, const fs::path&, std::string&),
-                           const fs::path& archive, const fs::path& tmp, const fs::path& data_dir,
-                           const std::string& catalog_id) {
-    fs::create_directories(tmp);
-    std::string error;
-    if (!extract(archive, tmp, error)) {
-        std::error_code ec;
-        fs::remove_all(tmp, ec);
-        throw std::runtime_error(error);
-    }
-    for (const auto& entry : fs::recursive_directory_iterator(tmp)) {
-        if (!entry.is_regular_file()) continue;
-        if (entry.path().filename().string().rfind(catalog_id + "_", 0) == 0) {
-            fs::copy_file(entry.path(), data_dir / entry.path().filename(), fs::copy_options::overwrite_existing);
-        }
-    }
-    std::error_code ec;
-    fs::remove_all(tmp, ec);
 }
 
 /// @brief Decompresses bz2 archive.
@@ -1033,10 +990,7 @@ void register_tools_routes(CrowApp& app,
             try {
                 fs::create_directories(data_dir);
                 fs::path archive = data_dir / filename;
-                if (force_restart) {
-                    std::error_code ec;
-                    fs::remove(archive, ec);
-                }
+                if (force_restart) discard_astap_archive(archive);
                 auto dl = download_file_with_retry(
                     url,
                     archive,
@@ -1056,20 +1010,23 @@ void register_tools_routes(CrowApp& app,
                 }
 
                 set_download_state(state, job_id, {{"stage", "extract"}, {"archive", archive.string()}});
-                std::string error;
                 if (archive.extension() == ".zip") {
-                    if (!extract_zip_archive(archive, data_dir, error)) throw std::runtime_error(error);
+                    try {
+                        install_astap_catalog(extract_zip_archive, archive, data_dir, catalog_id);
+                    } catch (const std::exception&) {
+                        // Continued, a damaged archive would stay damaged: the next download begins anew.
+                        if (zip_is_damaged(archive)) discard_astap_archive(archive);
+                        throw;
+                    }
                 } else if (archive.extension() == ".deb") {
-                    extract_catalog_files(extract_deb_archive, archive, data_dir / "_deb_extract", data_dir, catalog_id);
+                    install_astap_catalog(extract_deb_archive, archive, data_dir, catalog_id);
                 } else if (archive.extension() == ".pkg") {
-                    extract_catalog_files(extract_pkg_archive, archive, data_dir / "_pkg_extract", data_dir, catalog_id);
+                    install_astap_catalog(extract_pkg_archive, archive, data_dir, catalog_id);
                 } else if (archive.extension() == ".exe") {
-                    extract_catalog_files(extract_exe_archive, archive, data_dir / "_exe_extract", data_dir, catalog_id);
+                    install_astap_catalog(extract_exe_archive, archive, data_dir, catalog_id);
                 } else {
                     throw std::runtime_error("unsupported archive format");
                 }
-                std::error_code rm_ec;
-                fs::remove(archive, rm_ec);
 
                 state->job_store.merge_data(job_id, {
                     {"catalog_id", catalog_id},
