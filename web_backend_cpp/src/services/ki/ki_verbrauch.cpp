@@ -2,11 +2,13 @@
 
 #include "time_utils.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <utility>
 
 using nlohmann::json;
 
@@ -34,10 +36,21 @@ std::optional<double> zahl(const json& obj, const char* feld) {
     return obj[feld].get<double>();
 }
 
-const json* preise_fuer(const json& einstellungen, const std::string& modell) {
+/// Die Preise fuer eine Anfrage mit `eingabe_gesamt` Tokens Eingabe, Cache eingeschlossen: die hoechste Stufe,
+/// die sie erreicht, sonst die Grundpreise. Sie gelten fuer die ganze Anfrage.
+const json* preise_fuer(const json& einstellungen, const std::string& modell, std::int64_t eingabe_gesamt) {
     if (!einstellungen.contains("preise") || !einstellungen["preise"].is_object()) return nullptr;
     const auto it = einstellungen["preise"].find(modell);
-    return it == einstellungen["preise"].end() ? nullptr : &*it;
+    if (it == einstellungen["preise"].end()) return nullptr;
+    const json* gilt = &*it;
+    if (it->is_object() && it->contains("stufen") && (*it)["stufen"].is_array()) {
+        std::int64_t hoechste = 0;
+        for (const auto& stufe : (*it)["stufen"]) {
+            const std::int64_t ab = stufe.is_object() ? stufe.value("ab_eingabe_tokens", static_cast<std::int64_t>(0)) : 0;
+            if (ab > hoechste && eingabe_gesamt >= ab) { hoechste = ab; gilt = &stufe; }
+        }
+    }
+    return gilt;
 }
 
 /// Monat `JJJJ-MM` in Ortszeit aus einem UTC-Zeitstempel "JJJJ-MM-TTThh:mm:ss…Z".
@@ -65,12 +78,12 @@ std::string monat_von(const std::string& zeit) {
 }  // namespace
 
 std::optional<double> kosten_von(const json& einstellungen, const KiVerbrauchsPosten& p) {
-    const json* preise = preise_fuer(einstellungen, p.modell);
+    const json* preise = preise_fuer(einstellungen, p.modell, p.eingabe_tokens + p.cache_schreiben_tokens + p.cache_lesen_tokens);
     if (!preise) return std::nullopt;
     const auto eingabe = zahl(*preise, "eingabe");
     const auto ausgabe = zahl(*preise, "ausgabe");
     if (!eingabe || !ausgabe) return std::nullopt;
-    // Fehlt ein Cache-Preis, gilt der Eingabepreis.
+    // Fehlt ein Cache-Preis, gilt der Eingabepreis, in einer Stufe deren eigener.
     const double schreiben = zahl(*preise, "cache_schreiben").value_or(*eingabe);
     const double lesen = zahl(*preise, "cache_lesen").value_or(*eingabe);
     return (static_cast<double>(p.eingabe_tokens) * *eingabe + static_cast<double>(p.ausgabe_tokens) * *ausgabe +
@@ -83,7 +96,11 @@ std::optional<double> hoechstbetrag(const json& einstellungen, const std::string
     p.modell = modell;
     p.eingabe_tokens = eingabe_tokens;
     p.ausgabe_tokens = max_ausgabe_tokens;
-    return kosten_von(einstellungen, p);
+    const auto ohne_cache = kosten_von(einstellungen, p);
+    // Was in den Cache geschrieben wird, kostet meist mehr als die Eingabe selbst.
+    std::swap(p.eingabe_tokens, p.cache_schreiben_tokens);
+    const auto in_den_cache = kosten_von(einstellungen, p);
+    return ohne_cache && in_den_cache ? std::max(*ohne_cache, *in_den_cache) : ohne_cache;
 }
 
 std::filesystem::path ki_daten_dir(const std::filesystem::path& rueckfall) {

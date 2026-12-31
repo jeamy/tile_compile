@@ -26,7 +26,7 @@ struct KiVerbrauchsPosten {
 /// Kosten in USD oder nullopt, wenn fuer das Modell Eingabe- oder Ausgabepreis fehlt.
 std::optional<double> kosten_von(const nlohmann::json& einstellungen, const KiVerbrauchsPosten& posten);
 
-/// Hoechstbetrag einer Runde: geschaetzte Eingabe und volle Ausgabe. nullopt = Preis fehlt.
+/// Hoechstbetrag einer Runde: geschaetzte Eingabe, zum hoeheren Preis von Eingabe und Cache-Schreiben, und volle Ausgabe. nullopt = Preis fehlt.
 std::optional<double> hoechstbetrag(const nlohmann::json& einstellungen, const std::string& modell,
                                     std::int64_t eingabe_tokens, std::int64_t max_ausgabe_tokens);
 

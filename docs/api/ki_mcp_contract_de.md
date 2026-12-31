@@ -545,15 +545,26 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
 
 - **Preise** je Modell in den Einstellungen, in USD je Million Tokens:
   `eingabe`, `ausgabe`, `cache_schreiben`, `cache_lesen`. Mitgelieferte
-  Vorgaben: `claude-sonnet-5-5` 2 / 10, `claude-opus-5-5` 4 / 20,
-  `claude-haiku-5-5` 0,10 / 0,50, `claude-fable-5-2` 8 / 40 (Eingabe /
-  Ausgabe). Fehlt ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
+  Vorgaben (Eingabe / Ausgabe / Cache schreiben / Cache lesen):
+  `claude-sonnet-5-5` 2 / 10 / 2,5 / 0,1, `claude-opus-5-5` 4 / 20 / 5 / 0,2,
+  `claude-haiku-5-5` 0,10 / 0,50 / 0,125 / 0,01 und ab 100 000 Tokens Eingabe
+  0,50 / 2,50 / 0,625 / 0,05, `claude-fable-5-2` 8 / 40 / 10 / 0,2. Sie gelten
+  nur, solange keine Preise gespeichert sind; gespeicherte ändert das Programm
+  nicht. Fehlt ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
   Die Person kann jeden Preis überschreiben.
+- **Preisstufen** (`stufen`, freiwillig, höchstens 10 je Modell): Es gilt die
+  höchste Stufe, deren `ab_eingabe_tokens` die gesamte Eingabe der Anfrage
+  erreicht (`eingabe` + `cache_schreiben` + `cache_lesen`), und zwar für alle
+  Tokens dieser Anfrage, auch die Ausgabe. `eingabe` und `ausgabe` sind in einer
+  Stufe Pflicht; fehlt ein Cache-Preis, gilt der Eingabepreis der Stufe. Schickt
+  ein `PUT` ein Modell ohne `stufen`, bleiben die gespeicherten; `[]` oder `null`
+  löscht sie.
 - **Kosten einer Runde:** Summe aus Tokens mal Preis je Art.
 - **Monatsbudget** (optional, USD, Kalendermonat in Ortszeit).
 - **Reservierung vor jeder Runde:**
-  `geschaetzte_eingabe_tokens × eingabe_preis + max_ausgabe_tokens ×
-  ausgabe_preis`.
+  `geschaetzte_eingabe_tokens × max(eingabe_preis, cache_schreiben_preis) +
+  max_ausgabe_tokens × ausgabe_preis`, mit den Preisen der Stufe, in die die
+  geschätzte Eingabe fällt.
   - Die Schätzung der Eingabe: Bytes von Systemregeln, Werkzeugschemata und
     Verlauf geteilt durch 3, aufgerundet; je Bild `breite × hoehe / 750`,
     aufgerundet. Ab der zweiten Runde eines Gesprächs gilt stattdessen die
@@ -912,7 +923,8 @@ CREATE INDEX ki_werkzeug_ereignisse_run  ON ki_werkzeug_ereignisse(run_uid);
                   "eager_input_streaming": true } ],
   "wahl": { "angebot": "anthropic", "modell": "claude-sonnet-5-5", "effort": "medium" },
   "grenzen": { "max_runden": 12, "max_ausgabe_tokens": 16000, "zeitlimit_s": 300 },
-  "preise": { "<modell>": { "eingabe": 2.0, "ausgabe": 10.0, "cache_schreiben": null, "cache_lesen": null } },
+  "preise": { "<modell>": { "eingabe": 2.0, "ausgabe": 10.0, "cache_schreiben": 2.5, "cache_lesen": 0.1,
+    "stufen": [ { "ab_eingabe_tokens": 100000, "eingabe": 4.0, "ausgabe": 20.0, "cache_schreiben": null, "cache_lesen": null } ] } },
   "budget": { "monat_usd": null } }
 ```
 
@@ -1111,6 +1123,6 @@ Jev-Routen, `PRESET_NOT_FOUND` der KI-Routen) verschwinden mit M5.
 2. **Schlüssel in `ui_state.json` und im localStorage** (10.5): Die genaue
    Liste wird in M5 aus `state/ai-state.js`, `feature-flags.js` und den
    Backend-Routen übernommen.
-3. **Cache-Preise** der Anthropic-Modelle sind nicht vorbelegt (5.3).
+3. **Cache-Preise** der Anthropic-Modelle: erledigt, sie sind vorbelegt (5.3).
 4. **Test `run_start_naming`** war bei einem früheren Lauf rot
    (`JEV_PROPOSAL_STALE`); er wird vor M1 neu geprüft.

@@ -4,6 +4,7 @@
 #include "time_utils.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -49,8 +50,42 @@ bool kennung_gueltig(const std::string& kennung) {
     });
 }
 
-json preis(double eingabe, double ausgabe) {
-    return {{"eingabe", eingabe}, {"ausgabe", ausgabe}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}};
+json preis(double eingabe, double ausgabe, double cache_schreiben, double cache_lesen) {
+    return {{"eingabe", eingabe}, {"ausgabe", ausgabe}, {"cache_schreiben", cache_schreiben}, {"cache_lesen", cache_lesen}};
+}
+
+/// Prueft die vier Preise in `roh`; was fehlt, ist null. "" oder die Verletzung.
+std::string pruefe_preise(const json& roh, const std::string& stelle, json& out) {
+    for (const char* feld : {"eingabe", "ausgabe", "cache_schreiben", "cache_lesen"}) {
+        const json wert = roh.contains(feld) ? roh[feld] : json(nullptr);
+        if (!wert.is_null() && (!wert.is_number() || wert.get<double>() < 0 || wert.get<double>() > 1e6))
+            return stelle + "." + feld + " ist eine Zahl ab 0 oder leer";
+        out[feld] = wert;
+    }
+    return "";
+}
+
+/// Preisstufen eines Modells, aufsteigend nach `ab_eingabe_tokens`. "" oder die Verletzung.
+std::string pruefe_stufen(const json& roh, const std::string& stelle, json& out) {
+    out = json::array();
+    if (roh.is_null()) return "";
+    if (!roh.is_array() || roh.size() > 10) return stelle + " ist eine Liste mit hoechstens 10 Eintraegen";
+    for (const auto& eintrag : roh) {
+        if (!eintrag.is_object()) return stelle + " enthaelt Objekte";
+        const json ab = eintrag.contains("ab_eingabe_tokens") ? eintrag["ab_eingabe_tokens"] : json(nullptr);
+        if (!ab.is_number_integer() || ab.get<std::int64_t>() < 1 || ab.get<std::int64_t>() > 1000000000)
+            return stelle + ".ab_eingabe_tokens ist eine ganze Zahl ab 1";
+        json stufe = {{"ab_eingabe_tokens", ab.get<std::int64_t>()}};
+        if (const std::string fehler = pruefe_preise(eintrag, stelle, stufe); !fehler.empty()) return fehler;
+        if (stufe["eingabe"].is_null() || stufe["ausgabe"].is_null()) return stelle + " braucht eingabe und ausgabe";
+        for (const auto& vorhanden : out)
+            if (vorhanden["ab_eingabe_tokens"] == stufe["ab_eingabe_tokens"]) return stelle + ": ab_eingabe_tokens ist doppelt";
+        out.push_back(std::move(stufe));
+    }
+    std::sort(out.begin(), out.end(), [](const json& a, const json& b) {
+        return a["ab_eingabe_tokens"].get<std::int64_t>() < b["ab_eingabe_tokens"].get<std::int64_t>();
+    });
+    return "";
 }
 
 /// Prueft ein Angebot und bringt es in die feste Form. "" oder die Verletzung.
@@ -151,11 +186,11 @@ std::string normalisiere(const json& roh, const json& basis, json& out) {
         for (auto it = roh["preise"].begin(); it != roh["preise"].end(); ++it) {
             if (!it.value().is_object()) return "preise." + it.key() + " ist ein Objekt";
             json p = json::object();
-            for (const char* feld : {"eingabe", "ausgabe", "cache_schreiben", "cache_lesen"}) {
-                const json wert = it.value().contains(feld) ? it.value()[feld] : json(nullptr);
-                if (!wert.is_null() && (!wert.is_number() || wert.get<double>() < 0 || wert.get<double>() > 1e6))
-                    return "preise." + it.key() + "." + feld + " ist eine Zahl ab 0 oder leer";
-                p[feld] = wert;
+            if (const std::string fehler = pruefe_preise(it.value(), "preise." + it.key(), p); !fehler.empty()) return fehler;
+            if (it.value().contains("stufen")) {
+                json stufen;
+                if (const std::string fehler = pruefe_stufen(it.value()["stufen"], "preise." + it.key() + ".stufen", stufen); !fehler.empty()) return fehler;
+                if (!stufen.empty()) p["stufen"] = std::move(stufen);
             }
             preise[it.key()] = std::move(p);
         }
@@ -251,6 +286,10 @@ bool schreibe_atomar(const std::string& pfad, const std::string& inhalt, bool pr
 }
 
 json einstellungen_vorgabe() {
+    json haiku = preis(0.10, 0.50, 0.125, 0.01);
+    json lang = preis(0.50, 2.50, 0.625, 0.05);
+    lang["ab_eingabe_tokens"] = 100000;
+    haiku["stufen"] = json::array({std::move(lang)});
     return {
         {"schema", "tc.ki-einstellungen.v1"},
         {"modus", "lesen"},
@@ -261,8 +300,8 @@ json einstellungen_vorgabe() {
                                    {"eager_input_streaming", true}}})},
         {"wahl", {{"angebot", "anthropic"}, {"modell", "claude-sonnet-5-5"}, {"effort", "medium"}}},
         {"grenzen", {{"max_runden", 12}, {"max_ausgabe_tokens", 16000}, {"zeitlimit_s", 300}}},
-        {"preise", {{"claude-sonnet-5-5", preis(2.0, 10.0)}, {"claude-opus-5-5", preis(4.0, 20.0)},
-                    {"claude-haiku-5-5", preis(0.10, 0.50)}, {"claude-fable-5-2", preis(8.0, 40.0)}}},
+        {"preise", {{"claude-sonnet-5-5", preis(2.0, 10.0, 2.5, 0.1)}, {"claude-opus-5-5", preis(4.0, 20.0, 5.0, 0.2)},
+                    {"claude-haiku-5-5", std::move(haiku)}, {"claude-fable-5-2", preis(8.0, 40.0, 10.0, 0.2)}}},
         {"budget", {{"monat_usd", nullptr}}}};
 }
 
@@ -282,7 +321,13 @@ std::string speichere_einstellungen(const json& eingabe, json& gespeichert) {
     const json basis = lade_einstellungen();
     std::lock_guard<std::mutex> lock(datei_mutex());
     json neu;
-    const std::string fehler = normalisiere(eingabe, basis, neu);
+    // Wer nur die vier Preise kennt (die Oberflaeche), schickt keine Stufen mit und loescht sie damit nicht.
+    json ergaenzt = eingabe;
+    if (ergaenzt.is_object() && ergaenzt.contains("preise") && ergaenzt["preise"].is_object())
+        for (auto it = ergaenzt["preise"].begin(); it != ergaenzt["preise"].end(); ++it)
+            if (it.value().is_object() && !it.value().contains("stufen") && basis["preise"].contains(it.key()) && basis["preise"][it.key()].contains("stufen"))
+                it.value()["stufen"] = basis["preise"][it.key()]["stufen"];
+    const std::string fehler = normalisiere(ergaenzt, basis, neu);
     if (!fehler.empty()) return fehler;
     if (!schreibe_atomar(einstellungen_pfad().string(), neu.dump(2) + "\n", false))
         return "Die Einstellungen lassen sich nicht schreiben.";
