@@ -766,7 +766,9 @@ function getEventPhaseName(data, payload) {
 async function refreshRunStatus(runId) {
   try {
     const requestSeq = ++statusRequestSeq;
-    const status = await api.get(API_ENDPOINTS.runs.status(runId));
+    // With its directory a run outside the default runs folder is found after a backend restart too.
+    const { currentRunId, currentRunDir } = getRunState();
+    const status = await api.get(API_ENDPOINTS.runs.status(runId, currentRunId === runId ? currentRunDir : ""));
     if (!status) return;
 
     // The backend's status is authoritative. The only answer ignored is a

@@ -102,6 +102,33 @@ int main(int argc, char** argv) {
             sleep_ms = std::max(0, std::stoi(raw));
         } catch (...) {}
     }
+    // Like the real runner: each event goes to stdout and into the run's event log together, and a stdout
+    // that fails ends the log too.
+    if (std::getenv("FAKE_TILE_COMPILE_RUNNER_EVENTS")) {
+        std::string runs_dir, run_id, run_dir;
+        for (int i = 1; i + 1 < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--runs-dir") runs_dir = argv[i + 1];
+            if (arg == "--run-id") run_id = argv[i + 1];
+            if (arg == "--run-dir") run_dir = argv[i + 1];
+        }
+        const std::filesystem::path dir = run_dir.empty() ? std::filesystem::path(runs_dir) / run_id : std::filesystem::path(run_dir);
+        std::filesystem::create_directories(dir / "logs");
+        std::ofstream log(dir / "logs" / "run_events.jsonl", std::ios::app);
+        const auto event = [&](const std::string& text) {
+            std::cout << text << std::endl;
+            std::cerr << "note" << std::endl;
+            if (std::cout) log << text << std::endl;
+        };
+        event("{\"type\":\"run_start\",\"ts\":\"2026-03-10T10:00:00Z\"}");
+        event("{\"type\":\"phase_start\",\"phase_name\":\"SCAN_INPUT\",\"ts\":\"2026-03-10T10:00:00Z\"}");
+        for (int waited = 0; waited < sleep_ms; waited += 50) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            event("{\"type\":\"phase_progress\",\"phase_name\":\"SCAN_INPUT\",\"progress\":0.5,\"ts\":\"2026-03-10T10:00:01Z\"}");
+        }
+        event("{\"type\":\"run_end\",\"success\":true,\"ts\":\"2026-03-10T10:00:02Z\"}");
+        return 0;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(sleep_ms));
 
     // Test-controlled failure injection for resume-reconstruction, so tests

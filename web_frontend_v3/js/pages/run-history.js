@@ -190,7 +190,7 @@ async function selectRun(runId, runDirHint = "") {
   body.appendChild(el("div", { class: "tc-text-muted tc-text-sm tc-mb-2" }, runId));
 
   try {
-    const status = await api.get(API_ENDPOINTS.runs.status(runId)).catch(() => null);
+    const status = await api.get(API_ENDPOINTS.runs.status(runId, runDirHint)).catch(() => null);
     if (request !== selectionRequest || !body.isConnected) return;
     const runDir = runDirHint || status?.run_dir || "";
     const [stats, artifacts] = await Promise.all([

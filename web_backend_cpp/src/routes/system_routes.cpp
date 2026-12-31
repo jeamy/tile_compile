@@ -1,5 +1,6 @@
 #include "routes/system_routes.hpp"
 #include "routes/route_utils.hpp"
+#include "descriptors.hpp"
 #include "tile_compile/core/build_info.hpp"
 #include "tile_compile/core/utils.hpp"
 #include <nlohmann/json.hpp>
@@ -102,6 +103,7 @@ static int spawn_detached(const std::vector<std::string>& command) {
     flags |= POSIX_SPAWN_SETSID;
 #endif
     posix_spawnattr_setflags(&attr, flags);
+    keep_descriptors_private();
     pid_t pid = -1;
     const int rc = posix_spawnp(&pid, argv[0], &actions, &attr, argv.data(), environ);
     posix_spawnattr_destroy(&attr);

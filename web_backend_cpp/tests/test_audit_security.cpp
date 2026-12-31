@@ -126,7 +126,8 @@ fs::path write_open_fixture(const fs::path& dir, const fs::path& out) {
     const fs::path script = dir / "fake_open.sh";
     std::ofstream f(script);
     // One line per argument: a shell-parsed path would split or expand.
-    f << "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '" << out.string() << ".tmp'\n"
+    f << "#!/bin/sh\nfor d in /proc/$$/fd/*; do readlink \"$d\"; done > '" << out.string() << ".descriptors'\n"
+      << "for a in \"$@\"; do printf '%s\\n' \"$a\"; done > '" << out.string() << ".tmp'\n"
       << "mv '" << out.string() << ".tmp' '" << out.string() << "'\n";
     f.close();
     fs::permissions(script, fs::perms::owner_all);
@@ -202,6 +203,8 @@ int main(int argc, char** argv) {
         expect_equal(opened["_http_status"].get<long>(), 200L, "fs/open starts the opener");
         expect_equal(wait_for_file(open_out), fs::weakly_canonical(tricky).string() + "\n",
                      "the opener gets the path as one literal argument");
+        expect_true(slurp_file(open_out.string() + ".descriptors").find("socket:") == std::string::npos,
+                    "the opened program gets no socket of the backend: " + slurp_file(open_out.string() + ".descriptors"));
 
         // Cross-site requests are refused before any route runs, also the
         // ones a browser sends without preflight.

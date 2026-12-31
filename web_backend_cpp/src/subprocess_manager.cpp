@@ -1,4 +1,7 @@
 #include "subprocess_manager.hpp"
+#include "descriptors.hpp"
+#include "proc_scan.hpp"
+#include "runner_commands.hpp"
 #include <cerrno>
 #include <csignal>
 #include <algorithm>
@@ -16,6 +19,7 @@
 #  include <windows.h>
 #else
 #  include <unistd.h>
+#  include <sys/stat.h>
 #  include <sys/wait.h>
 #  include <fcntl.h>
 #  include <signal.h>
@@ -207,6 +211,7 @@ struct SpawnedProcess {
     pid_t pid{-1};
     int stdout_fd{-1};
     int stderr_fd{-1};
+    bool output_in_files{false};  ///< the two are files to be read once the process has ended, not pipes
 };
 
 /// @brief Implements drain fd.
@@ -254,12 +259,46 @@ bool open_stdio_pipes(int out[2], int err[2], int in[2]) {
     return true;
 }
 
+/// @brief A file without a name, gone with its last user. -1 if there can be none.
+int open_nameless_file() {
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path(ec);
+    if (ec) return -1;
+    std::string name = (dir / "tile_compile_output_XXXXXX").string();
+    const int fd = mkstemp(name.data());
+    if (fd < 0) return -1;
+    unlink(name.c_str());
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    return fd;
+}
+
+/// @brief Puts files in the place of the two output pipes. False leaves the pipes as they were.
+bool use_output_files(int out[2], int err[2]) {
+    int files[4] = {open_nameless_file(), -1, open_nameless_file(), -1};
+    for (int i : {0, 2}) if (files[i] >= 0) files[i + 1] = fcntl(files[i], F_DUPFD_CLOEXEC, 0);
+    if (std::any_of(std::begin(files), std::end(files), [](int fd) { return fd < 0; })) {
+        for (int fd : files) if (fd >= 0) close(fd);
+        return false;
+    }
+    for (int i = 0; i < 2; ++i) {
+        close(out[i]);
+        close(err[i]);
+        out[i] = files[i];
+        err[i] = files[2 + i];
+    }
+    return true;
+}
+
+/// @param outlives The process goes on when the backend ends. Its output goes into files then: a pipe
+/// without a reader would end it with SIGPIPE, or cut the event log that the runner writes along with it.
 bool spawn_subprocess(const std::vector<std::string>& args,
                       const std::string& cwd,
                       const std::string& stdin_text,
+                      bool outlives,
                       SpawnedProcess& proc_out) {
     int pfd_out[2], pfd_err[2], pfd_in[2];
     if (!open_stdio_pipes(pfd_out, pfd_err, pfd_in)) return false;
+    proc_out.output_in_files = outlives && use_output_files(pfd_out, pfd_err);
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -277,6 +316,7 @@ bool spawn_subprocess(const std::vector<std::string>& args,
         dup2(pfd_err[1], STDERR_FILENO);
         dup2(pfd_in[0], STDIN_FILENO);
         close(pfd_out[1]); close(pfd_err[1]); close(pfd_in[0]);
+        close_inherited_descriptors();
         setpgid(0, 0);
         if (!cwd.empty() && chdir(cwd.c_str()) != 0) _exit(126);
 
@@ -343,6 +383,35 @@ struct OutputReader {
     }
 };
 
+/// @brief The beginning of an output file, as much as is kept of it.
+CapturedText read_output_file(int fd, size_t limit) {
+    CapturedText out;
+    struct stat info{};
+    if (fstat(fd, &info) == 0) out.total_bytes = static_cast<size_t>(info.st_size);
+    out.text.resize(std::min(out.total_bytes, limit));
+    size_t done = 0;
+    while (done < out.text.size()) {
+        const ssize_t n = pread(fd, out.text.data() + done, out.text.size() - done, static_cast<off_t>(done));
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        done += static_cast<size_t>(n);
+    }
+    out.text.resize(done);
+    out.truncated = out.total_bytes > done;
+    close(fd);
+    return out;
+}
+
+/// @brief True while another process of the group that `leader` leads still runs. Known on Linux alone.
+bool group_has_others(pid_t leader) {
+    bool found = false;
+    for_each_process([&](int pid, const fs::path& proc_dir, const std::vector<std::string>&) {
+        found = pid != leader && read_process_stat(proc_dir).group == leader;
+        return !found;
+    });
+    return found;
+}
+
 /// @brief Waits for the process, reads its output and carries a stop out. Returns its wait status, -1 if unknown.
 /// @details The process decides when the job is over, not its output: a program it started may live on
 /// and hold the output open. Such programs are ended with it. Until that is done the process is
@@ -373,7 +442,8 @@ int supervise_process(BackgroundProcess& proc, OutputReader& out, OutputReader& 
             }
         }
         if (ended) {
-            if ((out.fd < 0 && err.fd < 0) || clock::now() - *ended >= kStragglerGrace) break;
+            if (out.fd < 0 && err.fd < 0 && !group_has_others(pid)) break;
+            if (clock::now() - *ended >= kStragglerGrace) break;
         } else if (proc.cancelled.load()) {
             if (!stopped) {
                 terminate_spawned_process(pid, SIGTERM);
@@ -552,6 +622,7 @@ SubprocessResult run_subprocess(const std::vector<std::string>& args,
         dup2(pfd_in[0], STDIN_FILENO);
         close(pfd_out[1]); close(pfd_err[1]);
         close(pfd_in[0]);
+        close_inherited_descriptors();
 
         if (!cwd.empty() && chdir(cwd.c_str()) != 0) _exit(126);
 
@@ -629,16 +700,22 @@ std::string SubprocessManager::launch(const std::string& type,
         res = run_subprocess(args, cwd, stdin_text, &_limits);
 #else
         SpawnedProcess spawned;
-        if (!spawn_subprocess(args, cwd, stdin_text, spawned)) {
+        // A run or a resume is not over because the backend is.
+        if (!spawn_subprocess(args, cwd, stdin_text, argv_has_runner_run_subcommand(args), spawned)) {
             res.exit_code = -1;
             res.stderr_str = "failed to spawn subprocess";
         } else {
             proc->pid.store(static_cast<int>(spawned.pid));
             _store.set_pid(job_id, static_cast<int>(spawned.pid));
 
-            OutputReader out{spawned.stdout_fd, _limits.subprocess_capture_bytes, {}};
-            OutputReader err{spawned.stderr_fd, _limits.subprocess_capture_bytes, {}};
+            const bool files = spawned.output_in_files;
+            OutputReader out{files ? -1 : spawned.stdout_fd, _limits.subprocess_capture_bytes, {}};
+            OutputReader err{files ? -1 : spawned.stderr_fd, _limits.subprocess_capture_bytes, {}};
             const int status = supervise_process(*proc, out, err);
+            if (files) {
+                out.text = read_output_file(spawned.stdout_fd, _limits.subprocess_capture_bytes);
+                err.text = read_output_file(spawned.stderr_fd, _limits.subprocess_capture_bytes);
+            }
             CapturedText stdout_capture = std::move(out.text);
             CapturedText stderr_capture = std::move(err.text);
             res.stdout_str = std::move(stdout_capture.text);

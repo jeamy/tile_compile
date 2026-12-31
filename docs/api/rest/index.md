@@ -29,6 +29,7 @@ http://localhost:8080
 
 - `GET /api/runs` — list runs
 - `GET /api/runs/:id` — run details
+- `GET /api/runs/:id/status` — phases, progress and state; optional `run_dir` for a run outside the default runs folder. A run or resume goes on when the backend ends: a new backend on the same port finds its process, reports it as `running` and refuses a second one with `RUN_ACTIVE`. Stop it with its `run_dir`. The items of a queue that had not begun are not started any more
 - `GET /api/runs/:id/logs` — run logs
 - `GET /api/runs/:id/artifacts` — artifact list
 - `GET /api/runs/:id/report` — quality report

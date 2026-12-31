@@ -75,7 +75,10 @@ export const API_ENDPOINTS = {
   runs: {
     list: "/api/runs",
     start: "/api/runs/start",
-    status: (runId) => `/api/runs/${encodeRunIdPathSegment(runId)}/status`,
+    status: (runId, runDir = "") => {
+      const query = String(runDir || "").trim() ? `?run_dir=${encodeURIComponent(String(runDir || "").trim())}` : "";
+      return `/api/runs/${encodeRunIdPathSegment(runId)}/status${query}`;
+    },
     config: (runId, runDir = "") => {
       const query = String(runDir || "").trim() ? `?run_dir=${encodeURIComponent(String(runDir || "").trim())}` : "";
       return `/api/runs/${encodeRunIdPathSegment(runId)}/config${query}`;

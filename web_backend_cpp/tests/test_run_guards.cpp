@@ -114,6 +114,16 @@ void wait_until(const std::function<bool()>& reached, const std::string& what) {
     }
     throw TestFailure("not reached: " + what);
 }
+long process_in(const fs::path& file) {
+    const std::string text = slurp_file(file);
+    return text.empty() ? 0 : std::stol(text);
+}
+bool lives(long pid) {
+    const std::string stat = slurp_file("/proc/" + std::to_string(pid) + "/stat");
+    const auto close = stat.rfind(')');
+    return pid > 0 && close != std::string::npos && stat.compare(close, 3, ") Z") != 0;
+}
+
 /// Runners that work below the fixture. A stopped job is over at once, its process a little later.
 std::vector<pid_t> runners_of(const BackendHarness& harness) {
     std::vector<pid_t> found;
@@ -302,8 +312,6 @@ void stop_is_exact(BackendHarness& harness) {
 void orphan_after_restart(BackendHarness& harness) {
     const auto dir = resumable(harness, "runs/" + own_id("orphan"));
     const std::string runs = dir.parent_path().string();
-    // Started here and not by the backend: a runner inherits its backend's listening socket, and the
-    // next backend could not take the port while it lives.
     Runner orphan({"reconstruct", "--runs-dir", runs, "--run-id", own_id("orphan")});
     Runner other({"resume-reconstruction", "--run-dir", runs + "/" + own_id("orphan2")});
     harness.restart();
@@ -342,6 +350,76 @@ void beginning_of_an_id(BackendHarness& harness) {
     expect_true(!fs::exists(dir), "deleted");
 }
 
+/// The backend ends in the middle of a run, by a signal it handles or a crash: the run goes on, the next
+/// backend gets the port and knows the run as active.
+void run_outlives_the_backend(char** argv) {
+    ::setenv("FAKE_TILE_COMPILE_RUNNER_EVENTS", "1", 1);
+    struct Reset { ~Reset() { ::unsetenv("FAKE_TILE_COMPILE_RUNNER_EVENTS"); } } reset;
+    for (const bool crash : {false, true}) {
+        const std::string how = crash ? "crash: " : "end: ";
+        BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+        harness.start();
+        harness.make_file("inputs/lights/frame_0001.fit");
+        const std::string id = own_id(crash ? "crash" : "outlives");
+        // Outside the default runs directory: only run_dir tells the new backend where it is.
+        const auto started = harness.post_json("/api/runs/start", {{"input_dir", (harness.fixture_root() / "inputs" / "lights").string()},
+            {"run_id", id}, {"color_mode", "OSC"}, {"runs_dir", (harness.fixture_root() / "own_runs").string()}});
+        expect_equal(http(started), 202L, how + "start: " + started.dump());
+        const fs::path dir = started["run_dir"].get<std::string>();
+        const fs::path log = dir / "logs" / "run_events.jsonl";
+        wait_until([&] { return slurp_file(log).size() > 300; }, how + "the run writes events");
+        const auto runners = runners_of(harness);
+        expect_equal(static_cast<long>(runners.size()), 1L, how + "one runner");
+        const long pid = runners.front();
+        struct End { long pid; ~End() { if (lives(pid)) kill(static_cast<pid_t>(pid), SIGKILL); } } end{pid};
+
+        if (crash) kill(harness.pid(), SIGKILL);
+        harness.halt();
+        const auto at_end = slurp_file(log).size();
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        expect_true(lives(pid), how + "the runner lives without a backend");
+        expect_true(slurp_file(log).size() > at_end + 200, how + "and goes on writing its events");
+        harness.restart();  // the same port
+
+        const std::string status = "/api/runs/" + id + "/status";
+        expect_equal(http(harness.get_json(status)), 404L, how + "the id alone doesn't tell the directory");
+        const auto seen = harness.get_json(status + "?run_dir=" + dir.string());
+        expect_equal(http(seen), 200L, how + "status by run_dir: " + seen.dump());
+        expect_equal(seen["status"].get<std::string>(), "running", how + "it is running");
+        expect_equal(seen["current_phase"].get<std::string>(), "SCAN_INPUT", how + "in its phase");
+        expect_equal(http(harness.get_json(status + "?run_dir=/usr/share")), 403L, how + "a directory outside the allowed roots");
+        const auto refused = resume(harness, id, {{"run_dir", dir.string()}});
+        expect_equal(error_code(refused), "RUN_ACTIVE", how + "resume: " + refused.dump());
+        expect_equal(refused["error"]["details"]["pid"].get<long>(), pid, how + "names the process");
+        const auto stopped = stop(harness, id, {{"run_dir", dir.string()}});
+        expect_true(stopped["ok"].get<bool>(), how + "stop: " + stopped.dump());
+        expect_equal(stopped["killed_pids"][0].get<long>(), pid, how + "exactly this process");
+        expect_true(!lives(pid), how + "it has ended");
+        expect_equal(harness.get_json(status + "?run_dir=" + dir.string())["status"].get<std::string>(), "aborted", how + "and is no longer running");
+    }
+}
+
+/// What a runner says is still kept with its job.
+void output_is_kept(char** argv) {
+    ::setenv("FAKE_TILE_COMPILE_RUNNER_EVENTS", "1", 1);
+    ::setenv("FAKE_TILE_COMPILE_RUNNER_SLEEP_MS", "100", 1);
+    struct Reset { ~Reset() {
+        ::unsetenv("FAKE_TILE_COMPILE_RUNNER_EVENTS");
+        ::setenv("FAKE_TILE_COMPILE_RUNNER_SLEEP_MS", "60000", 1);
+    } } reset;
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    harness.start();
+    harness.make_file("inputs/lights/frame_0001.fit");
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", (harness.fixture_root() / "inputs" / "lights").string()},
+        {"run_id", own_id("output")}, {"color_mode", "OSC"}});
+    const auto job = harness.wait_for_job(started["job_id"].get<std::string>());
+    expect_equal(job["state"].get<std::string>(), "ok", "state: " + job.dump());
+    const std::string out = job["data"]["stdout"].get<std::string>();
+    expect_true(out.rfind("{\"type\":\"run_start\"", 0) == 0 && out.find("run_end") != std::string::npos, "stdout: " + out);
+    expect_equal(job["data"]["stderr"].get<std::string>().substr(0, 5), "note\n", "stderr");
+    expect_equal(job["data"]["stdout_bytes"].get<long>(), static_cast<long>(out.size()), "size");
+}
+
 void pending_and_queue(BackendHarness& harness, const std::string& input) {
     auto start = [&](const std::string& id) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}});
@@ -377,16 +455,6 @@ void pending_and_queue(BackendHarness& harness, const std::string& input) {
     expect_equal(harness.get_json("/api/jobs/" + queued["job_id"].get<std::string>())["state"].get<std::string>(), "cancelled", "queue stopped");
 }
 
-long process_in(const fs::path& file) {
-    const std::string text = slurp_file(file);
-    return text.empty() ? 0 : std::stol(text);
-}
-bool lives(long pid) {
-    const std::string stat = slurp_file("/proc/" + std::to_string(pid) + "/stat");
-    const auto close = stat.rfind(')');
-    return pid > 0 && close != std::string::npos && stat.compare(close, 3, ") Z") != 0;
-}
-
 /// A program the runner started outlives it and holds its output open.
 void program_left_behind(BackendHarness& harness) {
     for (const std::string kind : {"same_group", "own_session"}) {
@@ -414,8 +482,9 @@ void program_left_behind(BackendHarness& harness) {
     }
 }
 
-/// The second runner must not get a copy of the pipes the first one's output is read from.
-void pipes_are_private(BackendHarness& harness, const std::string& input) {
+/// A runner gets stdin, stdout and stderr, and nothing else the backend has open: no socket, no database,
+/// no pipe of another job.
+void descriptors_are_private(BackendHarness& harness, const std::string& input) {
     std::vector<long> pids;
     for (const char* name : {"pipes1", "pipes2"}) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id(name)}, {"color_mode", "OSC"}});
@@ -430,7 +499,7 @@ void pipes_are_private(BackendHarness& harness, const std::string& input) {
         const std::string target = fs::read_symlink(entry.path(), ec).string();
         const std::string number = entry.path().filename().string();
         if (number != "0" && number != "1" && number != "2")
-            expect_true(target.rfind("pipe:", 0) != 0, "descriptor " + number + " of the second runner is " + target);
+            expect_true(target.empty(), "descriptor " + number + " of the second runner is " + target);
     }
     for (const char* name : {"pipes1", "pipes2"}) expect_true(stop(harness, own_id(name))["ok"].get<bool>(), "stop");
     wait_until_free(harness);
@@ -582,11 +651,13 @@ int main(int argc, char** argv) {
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},
-        {"pipes_are_private", [&] { pipes_are_private(harness, input); }},
+        {"descriptors_are_private", [&] { descriptors_are_private(harness, input); }},
         {"job_without_a_thread", [&] { job_without_a_thread(harness); }},
         {"delete_closes_one_directory", [&] { delete_closes_one_directory(harness); }},
         {"live_channel_of_a_queue", [&] { live_channel_of_a_queue(harness, input); }},
         {"relative_runs_dir", [&] { relative_runs_dir(argv); }},
+        {"run_outlives_the_backend", [&] { run_outlives_the_backend(argv); }},
+        {"output_is_kept", [&] { output_is_kept(argv); }},
         {"orphan_after_restart", [&] { orphan_after_restart(harness); }},
     };
     for (const auto& [name, run] : cases) {

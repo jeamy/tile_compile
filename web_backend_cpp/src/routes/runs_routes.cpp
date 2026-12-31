@@ -1662,15 +1662,25 @@ void register_runs_routes(CrowApp& app,
     });
 
     CROW_ROUTE(app, "/api/runs/<string>/status").methods("GET"_method)
-    ([state](const crow::request&, std::string run_id) {
+    ([state](const crow::request& req, std::string run_id) {
         run_id = decode_run_id_param(run_id);
+        // Optional: the run's directory. After a restart nothing else tells where a run outside runs_dir lies.
+        // A directory that isn't there yet (a waiting run of a queue) is left to the job below.
+        fs::path hinted_dir;
+        if (const char* hint = req.url_params.get("run_dir"); hint && *hint) {
+            const auto hinted = state->runtime.resolve_input_path(fs::path(hint));
+            if (hinted.status == PathStatus::not_allowed)
+                return err_resp("PATH_NOT_ALLOWED", "Path not allowed: " + hinted.path.string(), 403, {{"path", hinted.path.string()}});
+            std::error_code ec;
+            if (fs::is_directory(hinted.path, ec)) hinted_dir = hinted.path;
+        }
         const auto job = latest_run_job(state->job_store, run_id);
         std::string alt_runs_dir;
         if (job && job->data.is_object()) {
             alt_runs_dir = job->data.value("runs_dir", "");
         }
         try {
-            auto run_dir = state->runtime.resolve_run_dir(run_id, alt_runs_dir);
+            auto run_dir = !hinted_dir.empty() ? hinted_dir : state->runtime.resolve_run_dir(run_id, alt_runs_dir);
             auto status  = read_run_status(run_dir);
             apply_job_state_to_run_status(status, job);
             apply_runtime_liveness_to_run_status(status, job, state->runtime.runner_exe, run_id, run_dir.string());
