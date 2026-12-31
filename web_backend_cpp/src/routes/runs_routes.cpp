@@ -2632,8 +2632,10 @@ void register_runs_routes(CrowApp& app,
         std::string job_id = tile_compile::routes::spawn_job(state, "stats", run_id,
             nlohmann::json({{"run_id", run_id}, {"run_dir", run_dir.string()}}),
             [state, run_id, run_dir]() {
-                nlohmann::json result = generate_run_report(run_dir);
-                try { capture_pi_learning(state, run_id, run_dir, "stats_refresh", live_run_status(*state, run_id, run_dir).value("status", std::string("unknown"))); }
+                nlohmann::json result = nullptr;
+                const auto status = live_run_status(*state, run_id, run_dir);
+                result = generate_run_report(run_dir, status);
+                try { capture_pi_learning(state, run_id, run_dir, "stats_refresh", status.value("status", std::string("unknown"))); }
                 catch (const std::exception& e) { result["learning_snapshot_warning"] = e.what(); }
                 result["run_id"] = run_id;
                 result["run_dir"] = run_dir.string();

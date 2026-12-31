@@ -358,6 +358,10 @@ export function createKiMcpPage() {
         stand.preise[modell] = { eingabe: null, ausgabe: null, cache_schreiben: null, cache_lesen: null, ...(stand.preise[modell] || {}) };
         stand.preise[modell][art] = zahl(e.target.value);
       } });
+    // Preisstufen lassen sich hier nur lesen; beim Speichern bleiben sie erhalten.
+    const stufenZeilen = (modell) => (stand.preise?.[modell]?.stufen || []).map((s) => el("tr", { "data-preis-stufe": modell },
+      el("td", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.cost.tier", "ab {n} Tokens Eingabe je Anfrage", { n: s.ab_eingabe_tokens })),
+      ...["eingabe", "ausgabe", "cache_schreiben", "cache_lesen"].map((art) => el("td", { class: "tc-text-sm tc-text-muted" }, String(s[art] ?? "–")))));
     return el("div", { class: "tc-card" },
       el("div", { class: "tc-card-title" }, t("ui.ki.cost.title", "Kosten")),
       feld(t("ui.ki.cost.budget", "Monatsbudget in USD (leer = keins)"),
@@ -367,8 +371,8 @@ export function createKiMcpPage() {
       el("table", { class: "tc-frame-table" },
         el("thead", {}, el("tr", {}, el("th", {}, t("ui.ki.cost.model", "Modell")), el("th", {}, t("ui.ki.cost.input", "Eingabe")), el("th", {}, t("ui.ki.cost.output", "Ausgabe")),
           el("th", {}, t("ui.ki.cost.cache_write", "Cache schreiben")), el("th", {}, t("ui.ki.cost.cache_read", "Cache lesen")))),
-        el("tbody", {}, ...modelle.map((m) => el("tr", { "data-preis": m }, el("td", { class: "tc-mono" }, m), el("td", {}, preisFeld(m, "eingabe")), el("td", {}, preisFeld(m, "ausgabe")),
-          el("td", {}, preisFeld(m, "cache_schreiben")), el("td", {}, preisFeld(m, "cache_lesen")))))),
+        el("tbody", {}, ...modelle.flatMap((m) => [el("tr", { "data-preis": m }, el("td", { class: "tc-mono" }, m), el("td", {}, preisFeld(m, "eingabe")), el("td", {}, preisFeld(m, "ausgabe")),
+          el("td", {}, preisFeld(m, "cache_schreiben")), el("td", {}, preisFeld(m, "cache_lesen"))), ...stufenZeilen(m)]))),
       el("div", { class: "tc-text-sm tc-text-muted" }, t("ui.ki.cost.cache_hint", "Cache-Preise sind freiwillig: Ohne sie zählen Cache-Tokens zum Eingabepreis.")),
       el("div", { class: "tc-label tc-mt-2" }, t("ui.ki.cost.month", "Verbrauch im Monat {month}", { month: verbrauch?.monat || "" })),
       !verbrauch || verbrauch.modelle.length === 0

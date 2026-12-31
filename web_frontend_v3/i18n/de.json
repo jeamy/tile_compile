@@ -1758,6 +1758,7 @@
   "ui.ki.offer.eager_hint": "Abschalten, wenn ein Proxy vor dem Anbieter das Feld eager_input_streaming ablehnt.",
   "ui.ki.cost.cache_write": "Cache schreiben",
   "ui.ki.cost.cache_read": "Cache lesen",
+  "ui.ki.cost.tier": "ab {n} Tokens Eingabe je Anfrage",
   "ui.ki.cost.cache_hint": "Cache-Preise sind freiwillig: Ohne sie zählen Cache-Tokens zum Eingabepreis.",
   "ui.ki.error.KEY_FEHLT": "Für dieses Angebot ist kein Key hinterlegt.",
   "ui.ki.error.KEY_UNGUELTIG": "Der Anbieter hat den Key abgelehnt.",

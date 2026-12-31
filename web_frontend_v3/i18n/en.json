@@ -1758,6 +1758,7 @@
   "ui.ki.offer.eager_hint": "Switch off when a proxy in front of the provider rejects the field eager_input_streaming.",
   "ui.ki.cost.cache_write": "Cache write",
   "ui.ki.cost.cache_read": "Cache read",
+  "ui.ki.cost.tier": "from {n} input tokens per request",
   "ui.ki.cost.cache_hint": "Cache prices are optional: without them cache tokens count at the input price.",
   "ui.ki.error.KEY_FEHLT": "No key is stored for this offering.",
   "ui.ki.error.KEY_UNGUELTIG": "The provider rejected the key.",

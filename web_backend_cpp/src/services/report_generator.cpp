@@ -1545,6 +1545,7 @@ std::string render_bge_phase_details(const json& bge) {
 }
 
 std::optional<ReportSection> gen_phase_issue_summary(const std::vector<json>& events,
+                                                     const json& status_now,
                                                      const json& bge) {
     struct Issue {
         std::string phase;
@@ -1572,6 +1573,18 @@ std::optional<ReportSection> gen_phase_issue_summary(const std::vector<json>& ev
         item.details = scalar_event_details(ev);
         if (item.phase == "BGE") item.extra_html = render_bge_phase_details(bge);
         issues.push_back(std::move(item));
+    }
+
+    // The phase a run was broken off in has no end in the log.
+    if (status_now.contains("phases") && status_now["phases"].is_array()) {
+        for (const auto& phase : status_now["phases"]) {
+            if (json_string_or(phase, "status", "") != "aborted") continue;
+            Issue item;
+            item.phase = json_string_or(phase, "phase", "unknown");
+            item.status = "aborted";
+            item.description = human_phase_reason(item.phase, item.status, "");
+            issues.push_back(std::move(item));
+        }
     }
 
     if (issues.empty()) {
@@ -1652,6 +1665,12 @@ json build_report_summary_json(const fs::path& run_dir,
     };
 }
 
+/// The log of a run whose resume was broken off, or still goes on, holds an earlier end. It isn't the last word.
+bool has_ended(const json& status) {
+    const std::string told = json_string_or(status, "status", "unknown");
+    return told == "completed" || told == "failed";
+}
+
 std::optional<ReportSection> gen_overview(const fs::path& run_dir,
                                           const json& status,
                                           const json& artifacts,
@@ -1673,7 +1692,7 @@ std::optional<ReportSection> gen_overview(const fs::path& run_dir,
             if (!discovered.empty()) rows.push_back({"frames_discovered", discovered});
             if (!ts.empty()) rows.push_back({"started", ts});
         }
-        if (type == "run_end") {
+        if (type == "run_end" && has_ended(status)) {
             const auto ts = json_string_or(ev, "ts", "");
             const auto st = json_string_or(ev, "status", "");
             if (!ts.empty()) rows.push_back({"finished", ts});
@@ -3237,7 +3256,7 @@ std::string build_report_html(const fs::path& run_dir,
             if (!frames.empty()) { meta_lines.push_back("frames: " + frames); frames_meta = frames; }
             if (!ts.empty()) meta_lines.push_back("timestamp: " + ts);
         }
-        if (type == "run_end") {
+        if (type == "run_end" && has_ended(status)) {
             const auto st = json_string_or(ev, "status", "");
             if (!st.empty()) { meta_lines.push_back("final status: " + st); final_status = st; }
         }
@@ -3265,7 +3284,7 @@ std::string build_report_html(const fs::path& run_dir,
     add(gen_astrometry_pcc(events));
     add(gen_bge(bge));
     add(gen_hms_denoise(events, luma_denoise, chroma_denoise));
-    add(gen_phase_issue_summary(events, bge));
+    add(gen_phase_issue_summary(events, status, bge));
 
     // Build Executive KPI Ribbon + Section TOC inside report-content
     std::ostringstream header_inner;
@@ -3385,7 +3404,7 @@ std::string build_report_html(const fs::path& run_dir,
 /// @brief Generates run report.
 /// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-nlohmann::json generate_run_report(const fs::path& run_dir) {
+nlohmann::json generate_run_report(const fs::path& run_dir, const nlohmann::json& status) {
     try {
         const std::string locale = normalize_report_locale(env_or("TILE_COMPILE_REPORT_LOCALE", "de"));
         const fs::path artifacts_dir = run_dir / "artifacts";
@@ -3394,7 +3413,6 @@ nlohmann::json generate_run_report(const fs::path& run_dir) {
         const fs::path report_path = artifacts_dir / "report.html";
         const fs::path summary_path = artifacts_dir / "stats.json";
 
-        const auto status = read_run_status(run_dir);
         auto artifacts_before = list_run_artifacts(run_dir);
 
         std::vector<json> events;

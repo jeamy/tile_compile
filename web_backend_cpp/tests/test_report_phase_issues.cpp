@@ -84,6 +84,22 @@ int main(int argc, char** argv) {
         expect_true(report.find("149/660") != std::string::npos, "bge channel sample detail rendered");
         expect_true(report.find("30%") != std::string::npos, "bge apply guard rendered");
 
+        // A run that ended, and a resume of it that was stopped: broken off, not finished.
+        const fs::path stopped_dir = harness.create_run("stopped_resume", {
+            {{"ts", "2026-04-26T08:20:00Z"}, {"type", "run_start"}},
+            {{"ts", "2026-04-26T08:20:01Z"}, {"type", "phase_start"}, {"phase_name", "PCC"}},
+            {{"ts", "2026-04-26T08:20:02Z"}, {"type", "phase_end"}, {"phase_name", "PCC"}, {"status", "ok"}},
+            {{"ts", "2026-04-26T08:20:03Z"}, {"type", "run_end"}, {"success", true}, {"status", "final_image_ready"}},
+            {{"ts", "2026-04-26T09:00:00Z"}, {"type", "phase_start"}, {"phase_name", "PCC"}}});
+        const auto stopped_job = harness.post_json("/api/runs/stopped_resume/stats", nlohmann::json::object());
+        expect_equal(harness.wait_for_job(stopped_job["job_id"].get<std::string>(), 20.0)["state"].get<std::string>(), "ok", "report of a stopped resume");
+        const auto stats = nlohmann::json::parse(slurp_file(stopped_dir / "artifacts" / "stats.json"));
+        expect_equal(stats["status"].get<std::string>(), "aborted", "status in stats.json");
+        const std::string stopped = slurp_file(stopped_dir / "artifacts" / "report.html");
+        expect_true(stopped.find("aborted") != std::string::npos, "status in the report");
+        expect_true(stopped.find("final status: final_image_ready") == std::string::npos, "the earlier end is not its last word");
+        expect_true(stopped.find("Keine Phase wurde abgebrochen") == std::string::npos, "the phase it was in is named as broken off");
+
         harness.stop();
         return 0;
     } catch (const std::exception& e) {
