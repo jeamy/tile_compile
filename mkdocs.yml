@@ -148,4 +148,8 @@ nav:
       - AQMH v0.2.0 (EN): AQMH/aqmh_methodik_en_v0.2.0.md
       - TBQR v3.3.9 (EN): v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_en.md
       - TBQR v3.3.9 (DE): v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de.md
+    - Working Analyses & Plans (DE):
+      - FWHM-Messgrenze und PCC-Sterne: analyse_fwhm_pcc_2026-12-30_de.md
+      - PCC-Sättigungsregel, Vergleich: pcc_saettigung_vergleich_2026-12-30_de.md
+      - Pi-Roam-Plugin, Plan: pi_roam_plugin_plan_2026-12-30_de.md
     - About: about.md
