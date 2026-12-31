@@ -6,6 +6,12 @@
 - **PCC event:** new field `saturation` (rule asked for and applied, thresholds, stars rejected, evidence of the white level). The calibration record of SCAN_INPUT holds the median subtracted by bias and dark (`median_subtracted`).
 - **`tile_compile_cli pcc-run`:** `--saturation-rule`, `--saturation-white-fraction` and `--white-level`; the result holds `saturation`.
 
+**Live Image Editor — a failed write is told, and the edited file is the run's result:**
+
+- **Fixed, working copy:** a write of `outputs/live_edit.fits` that failed (full disk, permissions, an error on closing) was reported as saved, and the list of steps moved on without its image. The copy is now written beside the old one, read back and then exchanged; steps and copy are saved together or not at all. The answers of the editing routes, now also of `reset`, carry `persisted: false` with `LIVE_EDIT_WRITE_FAILED` or `LIVE_SESSION_PERSIST_FAILED`, `close` refuses with that code and keeps the session, and the editor shows the reason. Exports and presets are exchanged the same way; a failed FITS export answers `EXPORT_FAILED`.
+- **Fixed, choice of the image:** `create` picked by file name and folder order and could open a single channel (`pcc_R.fit`, `hms_B.fit`) or a stretched image older than the last resume. It now takes the result the run log names, refuses with `RESULT_AMBIGUOUS` (409) or `RESULT_MISSING` (404) instead of guessing, and names the opened file in `result_file` and `result_source`.
+- A damaged `live_edit.fits` no longer keeps the editor from opening: it is made anew from the saved steps (`LIVE_EDIT_REBUILT`).
+
 ### (2026-12-22)
 
 **v0.6.2 — per-frame cosmetic correction no longer eats star cores, Windows build (2026-12-22):**

@@ -15,6 +15,7 @@ const {
   liveImageOperationLabel,
   liveImageSummaryText,
   isLiveSessionGone,
+  warningText,
 } = await import("../js/components/live-image-viewer.js");
 
 // Parameter ranges of validate_op (web_backend_cpp/src/services/pi/pi_image_ops.cpp).
@@ -217,4 +218,11 @@ test("the KI tool knows exactly the editor's commands", async () => {
   const block = cpp.slice(cpp.indexOf("kLiveBefehle ="), cpp.indexOf(";", cpp.indexOf("kLiveBefehle =")));
   const ids = [...block.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].trim().split(/\s+/)).filter(Boolean);
   assert.deepEqual(ids, PRESET_COMMANDS.map((command) => command.id));
+});
+
+test("a warning that something was not saved is told with its reason", () => {
+  const lost = warningText({ code: "LIVE_EDIT_WRITE_FAILED", message: "no space left" });
+  assert.match(lost, /Not saved: no space left/);
+  assert.match(warningText({ code: "LIVE_EDIT_REBUILT", message: "end of file" }), /made anew from the steps/);
+  assert.match(warningText("invalid_operation: no such type"), /Operation rejected: no such type/);
 });

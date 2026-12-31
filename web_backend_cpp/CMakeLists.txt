@@ -240,6 +240,7 @@ set(BACKEND_SOURCES
     src/services/pi/pi_image_ops.cpp
     src/services/pi/pi_live_edit_recorder.cpp
     src/services/pi/pi_live_image_session.cpp
+    src/services/pi/pi_live_image_files.cpp
     src/services/download_manager.cpp
     src/services/preprocessing_service.cpp
     src/services/hme_preview_service.cpp
@@ -516,6 +517,10 @@ if(BUILD_TESTS)
     target_include_directories(web_backend_cpp_pi_routes PRIVATE ${CFITSIO_INCLUDE_DIRS})
     target_sources(web_backend_cpp_pi_routes PRIVATE src/services/pi/pi_database.cpp)
     target_link_libraries(web_backend_cpp_pi_routes PRIVATE ${CFITSIO_LINK_LIBRARIES} ${PI_SQLITE_TARGET})
+    add_backend_cpp_test(web_backend_cpp_pi_live_image_files tests/test_pi_live_image_files.cpp)
+    target_sources(web_backend_cpp_pi_live_image_files PRIVATE src/services/pi/pi_live_image_files.cpp)
+    target_include_directories(web_backend_cpp_pi_live_image_files PRIVATE ${CFITSIO_INCLUDE_DIRS} ${OPENCV4_INCLUDE_DIRS})
+    target_link_libraries(web_backend_cpp_pi_live_image_files PRIVATE ${CFITSIO_LINK_LIBRARIES} ${OPENCV4_LINK_LIBRARIES})
     add_backend_cpp_test(web_backend_cpp_runs_queue tests/test_runs_queue.cpp)
     add_backend_cpp_test(web_backend_cpp_run_queue_status_alias tests/test_run_queue_status_alias.cpp)
     add_backend_cpp_test(web_backend_cpp_run_status_resume_progress tests/test_run_status_resume_progress.cpp)

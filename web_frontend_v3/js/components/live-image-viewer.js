@@ -228,10 +228,24 @@ function localizedErrorMessage(err) {
   const code = err?.payload?.code;
   if (code === "CONFLICT") return t("liveImage.presetExists", "A preset with this name already exists.");
   if (code === "PRESET_NOT_FOUND") return t("liveImage.presetNotFound", "The preset no longer exists.");
+  if (code === "RESULT_AMBIGUOUS" || code === "RESULT_MISSING") {
+    const files = err.payload.details?.candidates;
+    return t(code === "RESULT_MISSING" ? "liveImage.resultMissing" : "liveImage.resultAmbiguous",
+      code === "RESULT_MISSING" ? "The run's result is not in its directory: {files}" : "It is not certain which file is the run's result: {files}",
+      { files: Array.isArray(files) ? files.join(", ") : "" });
+  }
   return String(err?.message || err || "");
 }
 
-function warningText(warning) {
+// A warning of the backend: a text, or an object with a code when something
+// could not be saved.
+export function warningText(warning) {
+  if (warning && typeof warning === "object") {
+    const detail = String(warning.message || warning.code || "");
+    return warning.code === "LIVE_EDIT_REBUILT"
+      ? t("liveImage.warning.rebuilt", "The working copy could not be read and was made anew from the steps. {detail}", { detail })
+      : t("liveImage.warning.notSaved", "Not saved: {detail}. The change counts in the open editor; saving is tried again with the next step.", { detail });
+  }
   const text = String(warning ?? "");
   const match = text.match(/^invalid_operation:\s*(.*)$/s);
   if (match) return t("liveImage.warning.invalidOperation", "Operation rejected: {detail}", { detail: match[1] });
@@ -940,6 +954,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.reapply, { session_id: state.sessionId, operations: [operation], origin: "dialog" });
       const ops = resp.operations || [operation];
       addChatBubble("assistant", t("liveImage.operationApplied", "Operation applied."), ops);
+      showWarnings(resp);
       commitOperation(resp.image_base64, beforeSrc); updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
@@ -998,6 +1013,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         : t("liveImage.repeatDone", "Operation applied again.");
       addChatBubble("assistant", text, resp.operations || operations);
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
@@ -1223,6 +1239,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
+      showWarnings(resp);
 
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       await loadPresets();
@@ -1274,6 +1291,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.presetApply, { session_id: state.sessionId, preset_id: state.selectedPresetId });
       addChatBubble("assistant", t("liveImage.presetApplied", "Preset applied."));
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
@@ -1285,6 +1303,12 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   async function sendStructured(request, labelKey) {
     if (!state.sessionId || state.isLoading) return;
     await postChat({ ...request, session_id: state.sessionId }, t(labelKey, labelKey));
+  }
+
+  // What the backend could not save, or had to make anew.
+  function showWarnings(resp) {
+    if (!Array.isArray(resp?.warnings)) return;
+    for (const w of resp.warnings) addChatBubble("assistant", `\u26a0 ${warningText(w)}`);
   }
 
   async function postChat(body, userText) {
@@ -1306,6 +1330,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       } else {
         if (summary) addChatBubble("assistant", summary, resp.operations);
         commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       }
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
 
@@ -1316,11 +1341,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       }
       updateRepeatControl(resp.repeatable === true && !resp.adjustable);
 
-      if (Array.isArray(resp.warnings)) {
-        for (const w of resp.warnings) {
-          addChatBubble("assistant", `\u26a0 ${warningText(w)}`);
-        }
-      }
+      showWarnings(resp);
     } catch (err) {
       cancelOperation();
       reportError(err);
@@ -1339,6 +1360,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         direction,
       });
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateAdjustControls(true, state.adjustLabel, resp.adjust_count || 0);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
     } catch (err) {
@@ -1359,6 +1381,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       });
       addChatBubble("assistant", t("liveImage.repeatDone", "Operation applied again."), resp.operations);
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       updateRepeatControl(resp.repeatable !== false);
     } catch (err) {
@@ -1385,6 +1408,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         session_id: state.sessionId,
       });
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateUndoRedo(resp.can_undo, resp.can_redo, resp.next_undo, resp.next_redo);
     } catch (err) {
       cancelOperation();
@@ -1407,6 +1431,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         session_id: state.sessionId,
       });
       commitOperation(resp.image_base64, beforeSrc);
+      showWarnings(resp);
       updateUndoRedo(resp.can_undo, resp.can_redo, resp.next_undo, resp.next_redo);
     } catch (err) {
       cancelOperation();
@@ -1436,6 +1461,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       updateAdjustControls(false, "", 0);
       updateRepeatControl(false);
       chatHistoryEl.innerHTML = "";
+      showWarnings(resp);
       if (typeof onClose === "function") onClose();
     } catch (err) {
       reportError(err);
@@ -1828,8 +1854,10 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         await api.post(API_ENDPOINTS.pi.liveImageChat.close, {
           session_id: state.sessionId,
         });
-      } catch {
-        // ignore close errors
+      } catch (err) {
+        // The backend keeps a session it could not save, until it expires.
+        if (err?.payload?.code === "LIVE_EDIT_WRITE_FAILED" || err?.payload?.code === "LIVE_SESSION_PERSIST_FAILED")
+          meldung(t("liveImage.closeNotSaved", "The last steps could not be saved: {detail}", { detail: localizedErrorMessage(err) }));
       }
     }
     windowListeners.abort();

@@ -12,6 +12,10 @@ runs/<run-id>/outputs/live_edit.fits
 
 This file contains the current linear float image. It is written after every successful operation, undo, redo, repeat, and reset. The active operation history is stored separately from a complete edit timeline in the PI runtime data for the run; the timeline includes explicit undo and redo actions.
 
+The source FITS is the result the run itself names: the output of the last image phase that ended well in the run log (`HYPERMETRIC_STRETCH`, `PCC`, `BGE` or `STACKING`), without such entries `final_output` in `artifacts/forward_drizzle_checkpoint.json`, otherwise the file with the fixed name of the furthest phase. Single channel files such as `pcc_R.fit` are not taken as the result of a run that names an image. When the result is not certain the editor opens nothing and names the files: `RESULT_AMBIGUOUS` after a resume that did not finish, or with several files and nothing that tells; `RESULT_MISSING` when the named result is not there. The answer of `create` names the opened file in `result_file` and what named it in `result_source` (`events`, `checkpoint`, `name`); `state` names `result_file`.
+
+`live_edit.fits`, exports and presets are written beside the existing file, checked, and only then put in its place. When that fails, for example on a full disk, the working copy and the saved steps both stay as they were. The answer then has `"persisted": false` and a warning with the reason (`LIVE_EDIT_WRITE_FAILED`, `LIVE_SESSION_PERSIST_FAILED`), and the editor shows it. The step counts in the open session; saving is tried again with the next step and on closing. For the exchange `outputs/` briefly needs the space of a second working copy. A damaged working copy is made anew from the steps when the editor opens, and the editor says so (`LIVE_EDIT_REBUILT`).
+
 Reset restores the immutable source FITS, replaces `live_edit.fits`, clears undo/redo and chat history, and refreshes the run preview. Old derived `live_edit` PNG/JPEG files are removed so they cannot be mistaken for the current FITS.
 
 ## Preview and FITS values

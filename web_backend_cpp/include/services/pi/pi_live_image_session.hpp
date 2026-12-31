@@ -14,6 +14,10 @@ namespace tile_compile::pi {
 struct LiveImageSession {
     std::string session_id;
     std::string run_id;
+    // The run's file original_fits was read from, relative to the run directory.
+    std::string result_file;
+    // current_fits is not in outputs/live_edit.fits: a write failed, or it is still to come.
+    bool copy_outdated = false;
     // original_fits and current_fits hold linear float data (CV_32F, BGR,
     // values in [0,1]) derived from the source FITS. All image operations are
     // applied to this data; the 8-bit preview JPEG is rendered on demand.
