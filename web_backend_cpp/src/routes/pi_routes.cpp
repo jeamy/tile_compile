@@ -19,7 +19,9 @@
 #include "services/pi/pi_live_edit_recorder.hpp"
 #include "services/pi/pi_live_image_files.hpp"
 #include "services/pi/pi_live_image_session.hpp"
+#include "services/run_activity.hpp"
 #include "services/run_inspector.hpp"
+#include "sha256_hex.hpp"
 #include "subprocess_manager.hpp"
 #include "time_utils.hpp"
 
@@ -34,6 +36,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <regex>
 #include <functional>
 #include <iomanip>
@@ -711,35 +714,36 @@ void write_pi_live_image_chat_history(const std::shared_ptr<AppState>& state,
     tile_compile::pi::replace_file(path, history.dump(2));
 }
 
+/// Saves the list of steps. `revision` and `id`: the version of the working copy it belongs to.
 void persist_live_session(const std::shared_ptr<AppState>& state,
-                          const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
-                          const std::string& session_id) {
-    std::string run_id;
-    store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
-        run_id = s.run_id;
-    });
-    if (run_id.empty()) return;
-    const auto chat_history = store->get_chat_history(session_id);
-    const auto operation_history = store->get_operation_history(session_id);
-    nlohmann::json redo_history = nlohmann::json::array();
-    nlohmann::json edit_history = nlohmann::json::array();
-    store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
-        redo_history = s.redo_stack;
-        edit_history = s.edit_history;
-    });
-    if (chat_history.empty() && operation_history.empty() && redo_history.empty() && edit_history.empty()) {
+                          const tile_compile::pi::LiveImageSession& s,
+                          long revision,
+                          const std::string& id,
+                          const tile_compile::pi::FileMark& source) {
+    // Nothing was done yet, and nothing is there that belongs to a working copy.
+    if (id.empty() && s.chat_history.empty() && s.operation_history.empty() && s.redo_stack.empty() && s.edit_history.empty()) {
         std::error_code ec;
-        std::filesystem::remove(pi_live_image_chat_history_path(state, run_id), ec);
+        std::filesystem::remove(pi_live_image_chat_history_path(state, s.run_id), ec);
         if (ec) throw std::runtime_error("cannot remove the saved steps: " + ec.message());
         return;
     }
-    write_pi_live_image_chat_history(state, run_id, {
-        {"chat_history", chat_history},
-        {"operation_history", operation_history},
-        {"redo_history", redo_history},
-        {"edit_history", edit_history},
+    nlohmann::json history = {
+        {"chat_history", s.chat_history},
+        {"operation_history", s.operation_history},
+        {"redo_history", s.redo_stack},
+        {"edit_history", s.edit_history},
         {"created_at", utc_now_iso()}
-    });
+    };
+    if (!id.empty()) {
+        history["revision"] = revision;
+        history["revision_id"] = id;
+        // What the steps were made on, and that none of them is missing.
+        history["source"] = source.to_json();
+        history["steps_complete"] = true;
+        history["run_dir"] = s.run_dir.string();
+        history["kept"] = s.kept;
+    }
+    write_pi_live_image_chat_history(state, s.run_id, std::move(history));
 }
 
 std::filesystem::path pi_live_image_presets_dir(const std::shared_ptr<AppState>& state) {
@@ -870,62 +874,275 @@ struct LivePersistError {
     std::string message;
 };
 
+fs::path live_edit_path(const fs::path& run_dir) { return run_dir / "outputs" / "live_edit.fits"; }
+
+std::string random_id() {
+    std::random_device device;
+    std::ostringstream text;
+    for (int i = 0; i < 4; ++i) text << std::hex << std::setfill('0') << std::setw(8) << device();
+    return text.str();
+}
+
+/// Stands for the working copy that is there: its id, or something no id is.
+std::string copy_id_of(const fs::path& path) {
+    std::error_code ec;
+    if (!fs::exists(path, ec)) return {};
+    const auto mark = tile_compile::pi::read_copy_mark(path);
+    return !mark ? "unreadable" : mark->id.empty() ? "unmarked" : mark->id;
+}
+
+std::string text_at(const nlohmann::json& value, const char* key) {
+    if (!value.is_object()) return {};
+    const auto it = value.find(key);
+    return it != value.end() && it->is_string() ? it->get<std::string>() : std::string();
+}
+
+nlohmann::json array_at(const nlohmann::json& value, const char* key) {
+    if (!value.is_object()) return nlohmann::json::array();
+    const auto it = value.find(key);
+    return it != value.end() && it->is_array() ? *it : nlohmann::json::array();
+}
+
+/// A run's working copy is shared by all ids of its folder, and a list of steps by all folders of an id.
+tile_compile::pi::LiveEditLock lock_live_edit(const std::shared_ptr<AppState>& state, const std::string& run_id, const fs::path& run_dir) {
+    return tile_compile::pi::LiveEditLock({"dir " + run_dir.string(), "list " + pi_live_image_chat_history_path(state, run_id).string()});
+}
+
 /// Saves the session: the steps, and the working copy outputs/live_edit.fits when the image changed since it was written
 /// last. Both or neither: a reopened editor continues from the copy and takes its steps from the list, so one without
-/// the other would be a wrong image. What could not be saved is tried again with the next change and before closing.
+/// the other would be a wrong image. Both carry the same new id; a crash between the two exchanges shows by it. What
+/// could not be saved is tried again with the next change and before closing. The caller holds the run's lock.
 std::optional<LivePersistError> try_persist_live_session(
     const std::shared_ptr<AppState>& state,
     const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
     const std::string& session_id,
     bool image_changed = false) {
-    cv::Mat image;
-    std::string run_id;
-    store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
-        s.copy_outdated = s.copy_outdated || image_changed;
-        run_id = s.run_id;
-        if (s.copy_outdated) image = s.current_fits.clone();
-    });
-    if (run_id.empty()) return std::nullopt;
     const auto failed = [&](const char* code, const std::string& reason) {
         std::cerr << "[PI] Failed to persist live-image session " << session_id << ": " << reason << '\n';
         return LivePersistError{code, reason};
     };
+    // Without the undo states, which would be copied for nothing.
+    tile_compile::pi::LiveImageSession now;
+    if (!store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+            s.copy_outdated = s.copy_outdated || image_changed;
+            now.run_id = s.run_id;
+            now.run_dir = s.run_dir;
+            now.source = s.source;
+            now.kept = s.kept;
+            now.chat_history = s.chat_history;
+            now.operation_history = s.operation_history;
+            now.edit_history = s.edit_history;
+            now.redo_stack = s.redo_stack;
+            now.revision = s.revision;
+            now.list_id = s.list_id;
+            now.keep_old_copy = s.keep_old_copy;
+            now.copy_outdated = s.copy_outdated;
+            if (s.copy_outdated) now.current_fits = s.current_fits.clone();
+        }))
+        return failed("LIVE_SESSION_PERSIST_FAILED", "the session is gone");
 
-    std::unique_ptr<tile_compile::pi::ReplacementFile> copy;
-    if (!image.empty()) {
+    if (!now.copy_outdated) {
         try {
-            copy = std::make_unique<tile_compile::pi::ReplacementFile>(
-                state->runtime.resolve_run_dir(run_id) / "outputs" / "live_edit.fits");
-            tile_compile::pi::write_verified_fits(image, copy->path());
+            persist_live_session(state, now, now.revision, now.list_id, now.source);
         } catch (const std::exception& e) {
-            return failed("LIVE_EDIT_WRITE_FAILED", e.what());
+            return failed("LIVE_SESSION_PERSIST_FAILED", e.what());
         }
+        return std::nullopt;
     }
+
+    const fs::path target = live_edit_path(now.run_dir);
+    const tile_compile::pi::CopyMark mark{now.revision + 1, random_id(), now.source.sha256};
+    std::string aside;
+    const auto undo_aside = [&] {
+        std::error_code ec;
+        if (!aside.empty()) fs::remove(target.parent_path() / aside, ec);
+    };
+    std::unique_ptr<tile_compile::pi::ReplacementFile> copy;
     try {
-        const auto history = pi_live_image_chat_history_path(state, run_id);
+        // A run whose folder went while it was edited isn't made anew.
+        if (!fs::is_directory(now.run_dir)) throw std::runtime_error("The run's directory is gone");
+        copy = std::make_unique<tile_compile::pi::ReplacementFile>(target);
+        tile_compile::pi::write_verified_fits(now.current_fits, copy->path(), &mark);
+        std::error_code ec;
+        if (now.keep_old_copy && fs::exists(target, ec)) aside = tile_compile::pi::set_aside(target);
+    } catch (const std::exception& e) {
+        return failed("LIVE_EDIT_WRITE_FAILED", e.what());
+    }
+    // The steps go on from the older copy: from now on it has its other name.
+    if (now.kept.is_object() && !aside.empty()) now.source.file = "outputs/" + aside;
+    try {
+        const auto history = pi_live_image_chat_history_path(state, now.run_id);
         std::optional<std::string> before;
-        if (copy && std::filesystem::exists(history)) {
+        if (fs::exists(history)) {
             std::ifstream in(history, std::ios::binary);
             before.emplace(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         }
-        persist_live_session(state, store, session_id);
-        if (copy) {
-            try {
-                copy->commit();
-            } catch (const std::exception& e) {
-                std::error_code ec;
-                if (before) tile_compile::pi::replace_file(history, *before);
-                else std::filesystem::remove(history, ec);
-                return failed("LIVE_EDIT_WRITE_FAILED", e.what());
-            }
+        persist_live_session(state, now, mark.revision, mark.id, now.source);
+        try {
+            copy->commit();
+        } catch (const std::exception& e) {
+            std::error_code ec;
+            if (before) tile_compile::pi::replace_file(history, *before);
+            else fs::remove(history, ec);
+            undo_aside();
+            return failed("LIVE_EDIT_WRITE_FAILED", e.what());
         }
     } catch (const std::exception& e) {
+        undo_aside();
         return failed("LIVE_SESSION_PERSIST_FAILED", e.what());
-    } catch (...) {
-        return failed("LIVE_SESSION_PERSIST_FAILED", "unknown persistence error");
     }
-    if (copy) store->with_session(session_id, [](tile_compile::pi::LiveImageSession& s) { s.copy_outdated = false; });
+    store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+        s.copy_outdated = false;
+        s.keep_old_copy = false;
+        s.revision = mark.revision;
+        s.list_id = s.copy_id = mark.id;
+        s.source = now.source;
+    });
     return std::nullopt;
+}
+
+/// The right to change a session: its run is locked, and nobody else has changed the run's working copy or steps since the
+/// session read or wrote them. Else `refusal` says why not, and nothing may be done.
+class LiveSessionWrite {
+public:
+    LiveSessionWrite(const std::shared_ptr<AppState>& state,
+                     const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
+                     const std::string& session_id) {
+        std::string run_id, list_id, copy_id;
+        fs::path run_dir;
+        const auto read = [&](tile_compile::pi::LiveImageSession& s) {
+            run_id = s.run_id;
+            run_dir = s.run_dir;
+            list_id = s.list_id;
+            copy_id = s.copy_id;
+        };
+        if (session_id.empty() || !store->with_session(session_id, read)) return;
+        m_lock.emplace(lock_live_edit(state, run_id, run_dir));
+        // Once more: it may have been closed or have saved while the lock was waited for.
+        m_found = store->with_session(session_id, read);
+        if (!m_found) return;
+        m_outdated = text_at(read_pi_live_image_chat_history(state, run_id), "revision_id") != list_id ||
+            copy_id_of(live_edit_path(run_dir)) != copy_id;
+    }
+    bool found() const { return m_found; }
+    bool outdated() const { return m_outdated; }
+    std::optional<crow::response> refusal() const {
+        if (!m_found) return live_session_not_found();
+        if (!m_outdated) return std::nullopt;
+        return err_resp("LIVE_SESSION_OUTDATED",
+                        "Another editor has changed the working copy of this run since. Nothing was changed; open the editor again.", 409);
+    }
+
+private:
+    std::optional<tile_compile::pi::LiveEditLock> m_lock;
+    bool m_found = false;
+    bool m_outdated = false;
+};
+
+/// Warns when the run's result was written again while it is being edited: what is shown is still of the earlier one.
+bool is_live_source_changed(const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store, const std::string& session_id) {
+    fs::path run_dir;
+    tile_compile::pi::FileMark result;
+    if (!store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { run_dir = s.run_dir; result = s.result; })) return false;
+    return !tile_compile::pi::is_unchanged(run_dir, result);
+}
+
+void add_source_warning(nlohmann::json& response,
+                        const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
+                        const std::string& session_id) {
+    if (!is_live_source_changed(store, session_id)) return;
+    response["warnings"].push_back({
+        {"code", "LIVE_EDIT_SOURCE_CHANGED"},
+        {"message", "The run's result was written again since it was opened: the picture edited here is of the earlier one"}
+    });
+}
+
+/// What is found of an earlier editing session, and how it fits the run's result of now.
+struct LiveEditFound {
+    /// Empty when it can be gone on with. Else why it can't without being asked: source_changed (made on another file than
+    /// the result of now), unknown_origin (nothing tells what it was made on), copy_and_steps_differ (of two different
+    /// states) or other_folder (the steps belong to another run of this id).
+    std::string reason;
+    /// The copy is to be made anew from the steps, which are of the result of now: unreadable, missing or interrupted.
+    std::string renew;
+    bool has_copy = false;
+    cv::Mat copy;            ///< Empty when there is none or it can't be read.
+    std::string copy_error;
+    tile_compile::pi::CopyMark mark;
+    std::string list_id;
+    std::string copy_id;
+    nlohmann::json saved;
+    nlohmann::json steps;    ///< All of them from the result on, also those before an older copy was gone on with.
+    bool steps_complete = false;
+    tile_compile::pi::FileMark source;
+    nlohmann::json kept = nullptr;
+};
+
+LiveEditFound find_live_edit(const std::shared_ptr<AppState>& state, const std::string& run_id, const fs::path& run_dir,
+                             const tile_compile::pi::FileMark& result) {
+    using tile_compile::pi::FileMark;
+    LiveEditFound found;
+    const fs::path path = live_edit_path(run_dir);
+    found.saved = read_pi_live_image_chat_history(state, run_id);
+    found.list_id = text_at(found.saved, "revision_id");
+    found.copy_id = copy_id_of(path);
+    found.has_copy = !found.copy_id.empty();
+    if (found.has_copy) {
+        try {
+            if (const auto mark = tile_compile::pi::read_copy_mark(path)) found.mark = *mark;
+            found.copy = read_fits_to_float_bgr(path);
+        } catch (const std::exception& e) {
+            found.copy.release();
+            found.copy_error = e.what();
+        }
+    }
+    const nlohmann::json own = array_at(found.saved, "operation_history");
+    found.source = FileMark::from_json(found.saved.value("source", nlohmann::json()));
+    found.kept = found.saved.value("kept", nlohmann::json());
+    if (!found.kept.is_object()) found.kept = nullptr;
+    found.steps = found.kept.is_object() ? array_at(found.kept, "operations") : nlohmann::json::array();
+    for (const auto& step : own) found.steps.push_back(step);
+    // Versions without the mark kept the last 100 steps only, and didn't say so.
+    found.steps_complete = found.saved.value("steps_complete", false) || own.size() < tile_compile::pi::kMaxHistorySnapshots;
+    if (found.kept.is_object()) found.steps_complete = found.steps_complete && found.kept.value("complete", false);
+
+    const bool has_list = !found.list_id.empty() || !found.steps.empty() || !array_at(found.saved, "redo_history").empty();
+    if (!found.has_copy && !has_list) return found;
+    std::error_code ec;
+    const std::string listed_dir = text_at(found.saved, "run_dir");
+    if (has_list && !listed_dir.empty() && fs::path(listed_dir) != run_dir && fs::is_directory(listed_dir, ec) &&
+        (found.copy.empty() || found.mark.id != found.list_id)) {
+        found.reason = "other_folder";
+        return found;
+    }
+    const bool copy_marked = !found.copy.empty() && !found.mark.id.empty();
+    if (found.list_id.empty() || (!found.copy.empty() && !copy_marked)) {
+        found.reason = copy_marked ? "copy_and_steps_differ" : "unknown_origin";
+        return found;
+    }
+    // Where an older copy was gone on with, that was decided for the result of then.
+    const FileMark made_on = found.kept.is_object() ? FileMark::from_json(found.kept.value("result", nlohmann::json())) : found.source;
+    if (!made_on.same_content(result)) {
+        found.reason = "source_changed";
+        return found;
+    }
+    if (found.kept.is_object()) {
+        bool there = false;
+        try {
+            there = tile_compile::pi::mark_file(run_dir, found.source.file).same_content(found.source);
+        } catch (const std::exception&) {
+            // The older copy was removed or can't be read: what the picture is made of is not there any more.
+        }
+        if (!there) {
+            found.reason = "unknown_origin";
+            return found;
+        }
+    }
+    if (copy_marked && found.mark.id == found.list_id) return found;
+    // The list is written first: one that is ahead of its copy has all steps, and the copy can be made of them.
+    if (copy_marked && found.mark.revision >= found.saved.value("revision", 0L)) found.reason = "copy_and_steps_differ";
+    else found.renew = copy_marked ? "interrupted" : found.has_copy ? "unreadable" : "missing";
+    return found;
 }
 
 void add_persistence_status(nlohmann::json& response,
@@ -2300,7 +2517,18 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         fs::path run_dir;
         if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, run_dir)) return std::move(*err);
 
+        // How to go on with what an earlier session left, where that can't be told: only for exactly what was shown.
+        const std::string choice = body->contains("choice") && (*body)["choice"].is_string() ? (*body)["choice"].get<std::string>() : std::string();
+        const std::string choice_token = body->contains("choice_token") && (*body)["choice_token"].is_string()
+            ? (*body)["choice_token"].get<std::string>() : std::string();
+        if (!choice.empty() && choice != "rebuild" && choice != "keep" && choice != "fresh")
+            return err_resp("BAD_REQUEST", "choice must be 'rebuild', 'keep' or 'fresh'", 400);
+
         live_store->evict_expired(1800, 5);
+
+        std::error_code dir_ec;
+        if (const auto canonical = fs::weakly_canonical(run_dir, dir_ec); !dir_ec) run_dir = canonical;
+        const auto lock = lock_live_edit(state, run_id, run_dir);
 
         const auto result = tile_compile::pi::find_run_result(run_dir);
         if (!result.path) {
@@ -2309,94 +2537,178 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             return err_resp(result.code, result.message, status, {{"candidates", result.candidates}});
         }
 
+        // What a crash left half written. Never while someone may be writing here.
+        if (!live_store->has_session_of(run_dir) && !find_run_activity(*state, run_dir)) {
+            tile_compile::pi::remove_leftovers(run_dir / "outputs", "live_edit.fits.", true);
+            tile_compile::pi::remove_leftovers(run_dir / "outputs", "live_image_export_", true);
+            const auto list = pi_live_image_chat_history_path(state, run_id);
+            tile_compile::pi::remove_leftovers(list.parent_path(), list.filename().string() + ".", true);
+            // Presets are written by every session.
+            tile_compile::pi::remove_leftovers(pi_live_image_presets_dir(state), "", false);
+        }
+
         try {
-            const fs::path live_edit_path = run_dir / "outputs" / "live_edit.fits";
-
-            // The source FITS is immutable. live_edit.fits, when present, is
-            // the canonical current working image from a previous session.
-            auto saved = read_pi_live_image_chat_history(state, run_id);
-            nlohmann::json op_history = saved.value("operation_history", nlohmann::json::array());
-            nlohmann::json redo_history = saved.value("redo_history", nlohmann::json::array());
-            const bool has_live_edit = fs::exists(live_edit_path);
-            const bool resumed = has_live_edit || !op_history.empty() ||
-                !saved.value("chat_history", nlohmann::json::array()).empty();
-
+            // The source FITS is immutable. live_edit.fits, when present, is the canonical current working image from a
+            // previous session, as far as it is of this source.
+            const auto result_mark = tile_compile::pi::mark_file(run_dir, result.file);
             cv::Mat original = read_fits_to_float_bgr(*result.path);
-            // A copy that can't be read was damaged by an earlier write: the steps make it anew from the result.
-            cv::Mat current;
-            std::string copy_error;
-            if (has_live_edit) {
-                // Only a file that can be opened may be called damaged: any other is left alone.
-                if (!std::ifstream(live_edit_path, std::ios::binary))
-                    return err_resp("LIVE_EDIT_UNREADABLE", "outputs/live_edit.fits cannot be opened", 500);
-                try {
-                    current = read_fits_to_float_bgr(live_edit_path);
-                } catch (const std::exception& e) {
-                    copy_error = e.what();
+            if (original.empty()) return err_resp("RENDER_FAILED", "Failed to read FITS data", 500);
+            if (!tile_compile::pi::is_unchanged(run_dir, result_mark))
+                return err_resp("RENDER_FAILED", result.file + " is being written", 500);
+            // Only a file that can be opened may be called damaged: any other is left alone.
+            if (std::error_code ec; fs::exists(live_edit_path(run_dir), ec) && !std::ifstream(live_edit_path(run_dir), std::ios::binary))
+                return err_resp("LIVE_EDIT_UNREADABLE", "outputs/live_edit.fits cannot be opened", 500);
+            auto found = find_live_edit(state, run_id, run_dir, result_mark);
+
+            cv::Mat current = found.copy.empty() ? original : found.copy;
+            nlohmann::json op_history = array_at(found.saved, "operation_history");
+            nlohmann::json redo_history = array_at(found.saved, "redo_history");
+            nlohmann::json edit_history = array_at(found.saved, "edit_history");
+            nlohmann::json chat_history = array_at(found.saved, "chat_history");
+            nlohmann::json kept = found.kept;
+            tile_compile::pi::FileMark source = result_mark;
+            if (kept.is_object() && found.reason.empty()) {
+                source = found.source;
+                original = read_fits_to_float_bgr(run_dir / fs::path(source.file));
+                if (found.copy.empty()) current = original;
+            }
+
+            // Applies the steps to the source; a step it can't take is told, and none is left out.
+            const auto replayed = [&](const cv::Mat& from, const nlohmann::json& steps, cv::Mat& into) -> nlohmann::json {
+                cv::Mat image = from;
+                for (size_t i = 0; i < steps.size(); ++i) {
+                    auto step = tile_compile::pi::apply_image_op_fits(image, steps[i]);
+                    if (!step.success) return {{"step", i + 1}, {"operation", steps[i]}, {"error", step.error}};
+                    image = std::move(step.image);
+                }
+                into = image;
+                return nullptr;
+            };
+            const auto ask = [&](const std::string& reason, const nlohmann::json& failed) {
+                std::error_code ec;
+                nlohmann::json details = {
+                    {"reason", reason},
+                    {"result_file", result.file},
+                    {"operations", found.steps},
+                    {"can_rebuild", failed.is_null() && reason != "other_folder" && !found.steps.empty() && found.steps_complete},
+                    {"can_keep", !found.copy.empty()},
+                    {"steps_complete", found.steps_complete},
+                    {"failed_step", failed}
+                };
+                const auto copy_modified = found.has_copy ? fs::last_write_time(live_edit_path(run_dir), ec) : fs::file_time_type{};
+                if (found.has_copy && !ec) {
+                    const auto time = std::chrono::file_clock::to_sys(copy_modified);
+                    details["copy_modified"] = std::chrono::duration_cast<std::chrono::seconds>(time.time_since_epoch()).count();
+                }
+                details["choice_token"] = sha256_hex(nlohmann::json({
+                    result_mark.sha256, found.list_id, found.copy_id, found.saved, copy_modified.time_since_epoch().count(), run_dir.string()}).dump());
+                return details;
+            };
+
+            nlohmann::json warnings = nlohmann::json::array();
+            bool image_changed = false, keep_old_copy = false;
+            nlohmann::json failed = nullptr;
+            if (!found.renew.empty()) {
+                failed = replayed(original, op_history, current);
+                if (!failed.is_null()) found.reason = "copy_and_steps_differ";
+            }
+            if (!found.renew.empty() && failed.is_null()) {
+                image_changed = true;
+                // A read that failed once may work the next time.
+                keep_old_copy = found.renew == "unreadable";
+                warnings.push_back({
+                    {"code", "LIVE_EDIT_REBUILT"},
+                    {"reason", found.renew},
+                    {"message", found.renew == "unreadable" ? "outputs/live_edit.fits could not be read and was made anew: " + found.copy_error
+                        : found.renew == "missing" ? "outputs/live_edit.fits was not there and was made anew"
+                        : "Saving was interrupted: outputs/live_edit.fits was made anew from the steps"}
+                });
+            } else if (!found.reason.empty()) {
+                auto details = ask(found.reason, failed);
+                const bool possible = choice == "fresh" || (choice == "keep" && details["can_keep"] == true) ||
+                    (choice == "rebuild" && details["can_rebuild"] == true);
+                if (!possible || choice_token != details["choice_token"].get<std::string>()) {
+                    return err_resp("LIVE_EDIT_CHOICE_REQUIRED",
+                                    "This run has been edited before, and the working copy can't be said to be of its result: choose how to go on", 409, details);
+                }
+                image_changed = true;
+                keep_old_copy = found.has_copy;
+                redo_history = nlohmann::json::array();
+                if (choice == "rebuild") {
+                    kept = nullptr;
+                    op_history = found.steps;
+                    failed = replayed(original, op_history, current);
+                    if (!failed.is_null()) {
+                        return err_resp("LIVE_EDIT_CHOICE_REQUIRED", "The run's result does not take all of the earlier steps", 409,
+                                        ask(found.reason, failed));
+                    }
+                } else if (choice == "keep") {
+                    // The older copy is what the coming steps are made on. Its file gets another name as this is saved.
+                    source = tile_compile::pi::mark_file(run_dir, "outputs/live_edit.fits");
+                    kept = {{"result", result_mark.to_json()}, {"operations", found.steps}, {"reason", found.reason},
+                            {"complete", found.steps_complete && found.mark.id == found.list_id && !found.list_id.empty()}, {"at", utc_now_iso()}};
+                    original = current = found.copy;
+                    op_history = nlohmann::json::array();
+                } else {
+                    kept = nullptr;
+                    current = original;
+                    op_history = edit_history = chat_history = nlohmann::json::array();
                 }
             }
-            const bool rebuild = current.empty();
-            if (rebuild) current = original.clone();
-            if (original.empty())
-                return err_resp("RENDER_FAILED", "Failed to read FITS data", 500);
 
-            std::string session_id = live_store->create(run_id, original, current);
+            const bool resumed = found.has_copy || !op_history.empty() || !chat_history.empty();
+            const std::string session_id = live_store->create(run_id, original, current);
             live_store->evict_expired(1800, 5);
 
-            // If history exists without a (readable) working FITS, reconstruct
-            // the current image once and materialize the canonical working
-            // file, as soon as the session holds its history (below).
-            if (rebuild && !op_history.empty()) {
-                live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
-                    for (const auto& op : op_history) {
-                        auto result = tile_compile::pi::apply_image_op_fits(s.current_fits, op);
-                        if (result.success) s.current_fits = std::move(result.image);
-                    }
-                });
-            }
-
             live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
-                s.result_file = result.file;
-                s.chat_history = saved.value("chat_history", nlohmann::json::array());
+                s.run_dir = run_dir;
+                s.result = result_mark;
+                s.source = source;
+                s.kept = kept;
+                s.revision = std::max(found.mark.revision, found.saved.value("revision", 0L));
+                s.list_id = found.list_id;
+                s.copy_id = found.copy_id;
+                s.keep_old_copy = keep_old_copy;
+                s.chat_history = chat_history;
                 s.operation_history = op_history;
-                s.edit_history = saved.value("edit_history", nlohmann::json::array());
+                s.edit_history = edit_history;
                 // Reconstruct exact pre-operation snapshots for undo after a
                 // browser/session reload. The canonical live_edit.fits is
                 // still used as the current image; snapshots are derived from
                 // the immutable source and persisted operation sequence.
                 cv::Mat replay = s.original_fits.clone();
-                s.undo_stack.clear();
-                s.undo_snapshots.clear();
-                s.redo_stack.clear();
-                s.redo_snapshots.clear();
-                if (op_history.is_array()) {
-                    for (const auto& history_op : op_history) {
-                        const cv::Mat before = replay.clone();
-                        auto replay_result = tile_compile::pi::apply_image_op_fits(replay, history_op);
-                        if (!replay_result.success) break;
-                        s.undo_snapshots.push_back(before);
-                        s.undo_stack.push_back(history_op);
-                        replay = std::move(replay_result.image);
+                const size_t first = op_history.size() - std::min(op_history.size(), tile_compile::pi::kMaxHistorySnapshots);
+                for (size_t i = 0; i < op_history.size(); ++i) {
+                    auto replay_result = tile_compile::pi::apply_image_op_fits(replay, op_history[i]);
+                    if (!replay_result.success) {
+                        // Without the states before it, no step can be taken back exactly.
+                        s.undo_stack.clear();
+                        s.undo_snapshots.clear();
+                        redo_history = nlohmann::json::array();
+                        break;
                     }
+                    if (i >= first) {
+                        s.undo_snapshots.push_back(replay);
+                        s.undo_stack.push_back(op_history[i]);
+                    }
+                    replay = std::move(replay_result.image);
                 }
                 // Redo is a LIFO stack. Rebuild its post-operation snapshots
                 // from the active replay image, traversing the stack from its
                 // next entry (back) towards the farthest entry (front).
-                if (redo_history.is_array()) {
-                    for (const auto& history_op : redo_history) {
-                        if (history_op.is_object()) s.redo_stack.push_back(history_op);
+                for (const auto& history_op : redo_history) {
+                    if (history_op.is_object()) s.redo_stack.push_back(history_op);
+                }
+                cv::Mat redo_replay = replay;
+                for (auto it = s.redo_stack.rbegin(); it != s.redo_stack.rend(); ++it) {
+                    auto redo_result = tile_compile::pi::apply_image_op_fits(redo_replay, *it);
+                    if (!redo_result.success) {
+                        s.redo_stack.clear();
+                        s.redo_snapshots.clear();
+                        break;
                     }
-                    cv::Mat redo_replay = replay;
-                    for (auto it = s.redo_stack.rbegin(); it != s.redo_stack.rend(); ++it) {
-                        auto redo_result = tile_compile::pi::apply_image_op_fits(redo_replay, *it);
-                        if (!redo_result.success) {
-                            s.redo_stack.clear();
-                            s.redo_snapshots.clear();
-                            break;
-                        }
-                        redo_replay = std::move(redo_result.image);
-                        s.redo_snapshots.insert(s.redo_snapshots.begin(), redo_replay.clone());
-                    }
+                    redo_replay = std::move(redo_result.image);
+                    s.redo_snapshots.insert(s.redo_snapshots.begin(), redo_replay.clone());
                 }
             });
 
@@ -2408,18 +2720,13 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                 {"resumed", resumed},
                 // The file of the run that is edited, and what named it (events, checkpoint or name).
                 {"result_file", result.file},
-                {"result_source", result.source}
+                {"result_source", result.source},
+                // An older working copy is gone on with, not the result; its steps from before are part of the picture.
+                {"kept_copy", kept.is_object()}
             };
             add_live_image_state(resp, snapshot, true);
-            if (!copy_error.empty()) {
-                resp["warnings"].push_back({
-                    {"code", "LIVE_EDIT_REBUILT"},
-                    {"message", "outputs/live_edit.fits could not be read and was made anew: " + copy_error}
-                });
-            }
-            if (rebuild && (!op_history.empty() || !copy_error.empty()))
-                add_persistence_status(resp, try_persist_live_session(state, live_store, session_id, true));
-            nlohmann::json chat_history = saved.value("chat_history", nlohmann::json::array());
+            if (!warnings.empty()) resp["warnings"] = warnings;
+            if (image_changed) add_persistence_status(resp, try_persist_live_session(state, live_store, session_id, true));
             if (!chat_history.empty()) {
                 resp["chat_history"] = chat_history;
                 resp["operation_history"] = op_history;
@@ -2446,6 +2753,9 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!structured && message.empty()) return err_resp("BAD_REQUEST", "message is required", 400);
         if (structured && message.empty()) message = label_key.empty()
             ? (*body)["operation"].value("type", std::string("operation")) : label_key;
+
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
 
         cv::Mat analysis_image;
         bool found = live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
@@ -2659,6 +2969,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             resp["last_error"] = last_error;
 
         add_persistence_status(resp, try_persist_live_session(state, live_store, session_id, !applied_ops.empty()));
+        add_source_warning(resp, live_store, session_id);
         return json_resp(resp);
     });
 
@@ -2669,7 +2980,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
         auto result = live_store->repeat_operation(session_id);
         if (!result.success)
             return err_resp("REPEAT_FAILED", result.error, 400);
@@ -2692,6 +3004,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         };
         add_live_image_state(response, snapshot);
         add_persistence_status(response, persistence_error);
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2705,7 +3018,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (operations.is_object()) operations = nlohmann::json::array({operations});
         if (session_id.empty() || !operations.is_array() || operations.empty())
             return err_resp("BAD_REQUEST", "session_id and operations are required", 400);
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
         // origin "dialog": the parameter dialog or the curves editor applies
         // its operation for the first time; otherwise a chat entry is reused.
         const bool first_application = body->value("origin", std::string()) == "dialog";
@@ -2726,6 +3040,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         };
         add_live_image_state(response, snapshot);
         add_persistence_status(response, persistence_error);
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2755,7 +3070,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         if (direction != "increase" && direction != "decrease")
             return err_resp("BAD_REQUEST", "direction must be 'increase' or 'decrease'", 400);
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
 
         auto res = live_store->apply_adjust(session_id, direction);
         if (!res.success && !res.error.empty())
@@ -2768,6 +3084,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         };
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2779,7 +3096,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
         auto res = live_store->undo(session_id);
         if (res.image.empty())
             return err_resp("NOTHING_TO_UNDO", "nothing to undo", 409);
@@ -2788,6 +3106,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         nlohmann::json response = {{"summary", res.summary}};
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2799,7 +3118,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
         auto res = live_store->redo(session_id);
         if (res.image.empty())
             return err_resp("NOTHING_TO_REDO", "nothing to redo", 409);
@@ -2808,6 +3128,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         nlohmann::json response = {{"summary", res.summary}};
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2819,26 +3140,43 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
+
+        // Back to the run's result of now: it may have been written again, or an older copy was gone on with.
+        fs::path run_dir;
+        bool reload = false;
+        live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { run_dir = s.run_dir; reload = s.kept.is_object(); });
+        if (reload || is_live_source_changed(live_store, session_id)) {
+            const auto result = tile_compile::pi::find_run_result(run_dir);
+            if (!result.path)
+                return err_resp(result.code, result.message, result.code == "RESULT_AMBIGUOUS" ? 409 : 404, {{"candidates", result.candidates}});
+            try {
+                const auto mark = tile_compile::pi::mark_file(run_dir, result.file);
+                cv::Mat original = read_fits_to_float_bgr(*result.path);
+                if (original.empty() || !tile_compile::pi::is_unchanged(run_dir, mark)) throw std::runtime_error(result.file + " is being written");
+                live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+                    s.original_fits = original;
+                    s.result = s.source = mark;
+                    s.kept = nullptr;
+                });
+            } catch (const std::exception& e) {
+                return err_resp("RENDER_FAILED", e.what(), 500);
+            }
+        }
         auto img = live_store->reset(session_id);
         if (img.empty())
             return live_session_not_found();
 
         // Reset is a new editing session boundary: the working copy becomes a fresh copy of the immutable source, and
-        // with nothing left in the session the persisted history is removed.
+        // the list of steps is empty.
         const auto persistence_error = try_persist_live_session(state, live_store, session_id, true);
         if (!persistence_error) {
             // live_edit.fits is the only canonical reset result: stale derived PNG/JPEG files would make the run preview
             // disagree with it.
-            std::string rid;
-            live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { rid = s.run_id; });
-            try {
-                const auto outputs_dir = state->runtime.resolve_run_dir(rid) / "outputs";
-                std::error_code ec;
-                for (const char* name : {"live_edit.png", "live_edit.jpg", "live_edit.jpeg"})
-                    std::filesystem::remove(outputs_dir / name, ec);
-            } catch (const std::exception&) {
-                // The run directory went meanwhile: there is nothing to remove.
-            }
+            std::error_code ec;
+            for (const char* name : {"live_edit.png", "live_edit.jpg", "live_edit.jpeg"})
+                std::filesystem::remove(run_dir / "outputs" / name, ec);
         }
 
         nlohmann::json response = {
@@ -2848,6 +3186,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             {"can_redo", false}
         };
         add_persistence_status(response, persistence_error);
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -2860,21 +3199,17 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string format = body->value("format", std::string("png"));
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
+        // Only the lock: an export of what is shown stays possible when someone else has gone on with the run.
+        const LiveSessionWrite writing(state, live_store, session_id);
         cv::Mat img;
-        std::string run_id;
+        fs::path run_dir;
         bool found = live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
             img = s.current_fits.clone();
-            run_id = s.run_id;
+            run_dir = s.run_dir;
         });
         if (!found) return live_session_not_found();
         if (img.empty()) return err_resp("INTERNAL", "current image is empty", 500);
-
-        fs::path run_dir;
-        try {
-            run_dir = state->runtime.resolve_run_dir(run_id);
-        } catch (const std::runtime_error&) {
-            return err_resp("NOT_FOUND", "run directory not found", 404);
-        }
+        if (!fs::is_directory(run_dir)) return err_resp("NOT_FOUND", "run directory not found", 404);
 
         const fs::path output_dir = run_dir / "outputs";
 
@@ -2897,11 +3232,13 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             return err_resp("EXPORT_FAILED", e.what(), 500);
         }
 
-        return json_resp({
+        nlohmann::json response = {
             {"ok", true},
             {"path", output_path.string()},
             {"format", format}
-        });
+        };
+        add_source_warning(response, live_store, session_id);
+        return json_resp(response);
     });
 
     // Persistent timeline presets shared by all runs.
@@ -2977,7 +3314,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const auto session_id = body->value("session_id", std::string());
         const auto id = body->value("preset_id", std::string());
         if (session_id.empty() || id.empty()) return err_resp("BAD_REQUEST", "session_id and preset_id are required", 400);
-        if (!live_session_exists(live_store, session_id)) return live_session_not_found();
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (auto refusal = writing.refusal()) return std::move(*refusal);
         auto preset = read_live_preset(state, id);
         if (!preset.is_object()) return err_resp("PRESET_NOT_FOUND", "preset not found", 404);
         auto result = live_store->apply_preset(session_id, preset.value("operations", nlohmann::json::array()));
@@ -2992,6 +3330,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         };
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
+        add_source_warning(response, live_store, session_id);
         return json_resp(response);
     });
 
@@ -3018,9 +3357,12 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const auto snapshot = live_image_state_snapshot(live_store, session_id, with_image);
         const nlohmann::json operations = live_store->get_operation_history(session_id);
         std::string result_file;
-        live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { result_file = s.result_file; });
+        bool kept = false;
+        live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { result_file = s.result.file; kept = s.kept.is_object(); });
         nlohmann::json resp = {{"session_id", session_id},
                           {"result_file", result_file},
+                          {"kept_copy", kept},
+                          {"source_changed", is_live_source_changed(live_store, session_id)},
                           {"operation_count", operations.is_array() ? operations.size() : 0},
                           {"operations", operations},
                           {"can_undo", snapshot.can_undo}, {"can_redo", snapshot.can_redo},
@@ -3041,6 +3383,21 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
+        const LiveSessionWrite writing(state, live_store, session_id);
+        if (!writing.found()) return json_resp({{"ok", true}});
+        if (writing.outdated()) {
+            // What another editor saved since stays. Only steps that could never be saved are lost by this: not unasked.
+            bool unsaved = false;
+            live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { unsaved = s.copy_outdated; });
+            if (unsaved && !body->value("discard", false)) {
+                return err_resp("LIVE_SESSION_OUTDATED",
+                                "Another editor has changed the working copy of this run, and the last steps of this one were never saved", 409,
+                                {{"unsaved", true}});
+            }
+            live_store->close(session_id);
+            return json_resp({{"ok", true}, {"outdated", true}});
+        }
+
         // Do not discard the in-memory session if durable persistence failed.
         if (const auto error = try_persist_live_session(state, live_store, session_id)) {
             return err_resp(error->code, error->message, 500);
@@ -3057,7 +3414,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
             run_id = s.run_id;
             original_fits = s.original_fits.clone();
-            final_undo_stack = s.undo_stack;
+            final_undo_stack.assign(s.operation_history.begin(), s.operation_history.end());
             edit_history = s.edit_history;
         });
         tile_compile::pi::record_live_edit_session_outcome(

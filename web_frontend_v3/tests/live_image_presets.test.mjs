@@ -15,6 +15,8 @@ const {
   liveImageOperationLabel,
   liveImageSummaryText,
   isLiveSessionGone,
+  isLiveSessionOutdated,
+  liveEditChoice,
   warningText,
 } = await import("../js/components/live-image-viewer.js");
 
@@ -225,4 +227,29 @@ test("a warning that something was not saved is told with its reason", () => {
   assert.match(lost, /Not saved: no space left/);
   assert.match(warningText({ code: "LIVE_EDIT_REBUILT", message: "end of file" }), /made anew from the steps/);
   assert.match(warningText("invalid_operation: no such type"), /Operation rejected: no such type/);
+});
+
+test("what an earlier session left is asked about with its reason and only the ways there are", () => {
+  const translate = (key, fallback, params = {}) => fallback.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ""));
+  const asked = (details) => liveEditChoice({ status: 409, payload: { code: "LIVE_EDIT_CHOICE_REQUIRED", details } }, translate);
+  const changed = asked({
+    reason: "source_changed", can_rebuild: true, can_keep: true, steps_complete: true, choice_token: "abc",
+    operations: [{ type: "contrast" }, { type: "invert" }], failed_step: null, copy_modified: 1,
+  });
+  assert.match(changed.text, /computed again.*Saved steps: 2\./);
+  assert.deepEqual(changed.ways.map(({ request }) => request), ["rebuild", "keep", "fresh"].map((choice) => ({ choice, choice_token: "abc" })));
+  const unknown = asked({ reason: "unknown_origin", can_rebuild: false, can_keep: false, steps_complete: false, choice_token: "abc",
+    operations: [{ type: "crop" }], failed_step: { step: 1, error: "too large" } });
+  assert.match(unknown.text, /^Origin unknown.*Not all steps.*Step 1 can't be applied to the result: too large/);
+  assert.deepEqual(unknown.ways.map(({ request }) => request.choice), ["fresh"]);
+  assert.equal(unknown.hasCopy, false);
+  assert.equal(liveEditChoice({ payload: { code: "RESULT_AMBIGUOUS", details: {} } }, translate), null);
+  assert.equal(isLiveSessionOutdated({ status: 409, payload: { code: "LIVE_SESSION_OUTDATED" } }), true);
+  assert.equal(isLiveSessionOutdated({ status: 409, payload: { code: "NOTHING_TO_UNDO" } }), false);
+});
+
+test("each warning of the working copy says what happened", () => {
+  assert.match(warningText({ code: "LIVE_EDIT_SOURCE_CHANGED", message: "x" }), /written again/);
+  assert.match(warningText({ code: "LIVE_EDIT_REBUILT", reason: "interrupted", message: "x" }), /interrupted/);
+  assert.match(warningText({ code: "LIVE_EDIT_REBUILT", reason: "missing", message: "x" }), /was not there/);
 });

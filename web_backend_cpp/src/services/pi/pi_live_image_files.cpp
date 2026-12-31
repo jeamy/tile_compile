@@ -6,14 +6,22 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
 #include <cstring>
 #include <fitsio.h>
+#include <fcntl.h>
 #include <fstream>
+#include <map>
 #include <nlohmann/json.hpp>
+#include <openssl/evp.h>
+#include <regex>
 #include <stdexcept>
 #include <system_error>
 
 #ifdef _WIN32
+#include <io.h>
 #include <process.h>
 #else
 #include <unistd.h>
@@ -31,6 +39,49 @@ long process_id() {
 #else
     return static_cast<long>(getpid());
 #endif
+}
+
+/// Whether the process `pid` is gone. Not known on Windows: false.
+bool is_gone(long pid) {
+#ifdef _WIN32
+    (void)pid;
+    return false;
+#else
+    return pid > 0 && kill(static_cast<pid_t>(pid), 0) != 0 && errno == ESRCH;
+#endif
+}
+
+/// Has the disk take in what was written to the file.
+void sync_file(const fs::path& path) {
+#ifdef _WIN32
+    const int fd = _wopen(path.c_str(), _O_RDWR | _O_BINARY);
+    const bool synced = fd >= 0 && _commit(fd) == 0;
+    const int error = errno;
+    if (fd >= 0) _close(fd);
+#else
+    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    const bool synced = fd >= 0 && fsync(fd) == 0;
+    const int error = errno;
+    if (fd >= 0) close(fd);
+#endif
+    if (!synced) throw std::runtime_error("The disk did not take the file in: " + std::generic_category().message(error));
+}
+
+/// The same for the names in a folder. Some file systems can't; the file itself is safe then all the same.
+void sync_names(const fs::path& dir) {
+#ifdef _WIN32
+    (void)dir;
+#else
+    const int fd = open(dir.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    (void)fsync(fd);
+    close(fd);
+#endif
+}
+
+std::int64_t modified_ns(const fs::path& path) {
+    const auto time = std::chrono::file_clock::to_sys(fs::last_write_time(path));
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(time.time_since_epoch()).count();
 }
 
 std::string fits_reason(int status) {
@@ -64,6 +115,10 @@ private:
 void check(int status, const std::string& what) {
     if (status) throw std::runtime_error(what + ": " + fits_reason(status));
 }
+
+constexpr const char* kRevisionKey = "TCLEREV";
+constexpr const char* kIdKey = "TCLEID";
+constexpr const char* kSourceKey = "TCLESRC"; // SHA-256
 
 /// The pixels as they stand in the file: R, G, B planes one after the other.
 std::vector<float> fits_order(const cv::Mat& img) {
@@ -282,10 +337,146 @@ ReplacementFile::~ReplacementFile() {
 }
 
 void ReplacementFile::commit() {
+    sync_file(m_path);
     std::error_code ec;
     fs::rename(m_path, m_target, ec);
     if (ec) throw std::runtime_error("Cannot replace " + m_target.filename().string() + ": " + ec.message());
     m_done = true;
+    sync_names(m_target.parent_path());
+}
+
+nlohmann::json FileMark::to_json() const {
+    return {{"file", file}, {"size", size}, {"modified_ns", modified}, {"sha256", sha256}};
+}
+
+FileMark FileMark::from_json(const nlohmann::json& value) {
+    FileMark mark;
+    if (!value.is_object()) return mark;
+    const auto text = [&](const char* key) {
+        const auto it = value.find(key);
+        return it != value.end() && it->is_string() ? it->get<std::string>() : std::string();
+    };
+    mark.file = text("file");
+    mark.sha256 = text("sha256");
+    if (const auto it = value.find("size"); it != value.end() && it->is_number_unsigned()) mark.size = it->get<std::uintmax_t>();
+    if (const auto it = value.find("modified_ns"); it != value.end() && it->is_number_integer()) mark.modified = it->get<std::int64_t>();
+    return mark;
+}
+
+FileMark mark_file(const fs::path& run_dir, const std::string& file) {
+    const fs::path path = run_dir / fs::path(file);
+    FileMark mark;
+    mark.file = file;
+    mark.size = fs::file_size(path);
+    mark.modified = modified_ns(path);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("Cannot open " + file);
+    const std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> digest(EVP_MD_CTX_new(), &EVP_MD_CTX_free);
+    bool good = digest && EVP_DigestInit_ex(digest.get(), EVP_sha256(), nullptr) == 1;
+    std::vector<char> piece(1u << 20);
+    while (good && in) {
+        in.read(piece.data(), static_cast<std::streamsize>(piece.size()));
+        good = EVP_DigestUpdate(digest.get(), piece.data(), static_cast<size_t>(in.gcount())) == 1;
+    }
+    std::array<unsigned char, EVP_MAX_MD_SIZE> sum{};
+    unsigned int length = 0;
+    if (!good || in.bad() || EVP_DigestFinal_ex(digest.get(), sum.data(), &length) != 1)
+        throw std::runtime_error("Cannot read all of " + file);
+    for (unsigned int i = 0; i < length; ++i) {
+        mark.sha256 += "0123456789abcdef"[sum[i] >> 4];
+        mark.sha256 += "0123456789abcdef"[sum[i] & 15];
+    }
+    if (!is_unchanged(run_dir, mark)) throw std::runtime_error(file + " is being written");
+    return mark;
+}
+
+bool is_unchanged(const fs::path& run_dir, const FileMark& mark) {
+    try {
+        const fs::path path = run_dir / fs::path(mark.file);
+        return fs::file_size(path) == mark.size && modified_ns(path) == mark.modified;
+    } catch (const fs::filesystem_error&) {
+        return false;
+    }
+}
+
+std::optional<CopyMark> read_copy_mark(const fs::path& path) {
+    FitsFile file;
+    int status = 0;
+    if (fits_open_diskfile(file.receive(), path.string().c_str(), READONLY, &status)) {
+        fits_clear_errmsg();
+        return std::nullopt;
+    }
+    CopyMark mark;
+    const auto text = [&](const char* key) {
+        char value[FLEN_VALUE] = {0};
+        int missing = 0;
+        fits_read_key(file, TSTRING, key, value, nullptr, &missing);
+        return missing ? std::string() : std::string(value);
+    };
+    mark.id = text(kIdKey);
+    mark.source = text(kSourceKey);
+    int missing = 0;
+    fits_read_key(file, TLONG, kRevisionKey, &mark.revision, nullptr, &missing);
+    if (missing) mark.revision = 0;
+    fits_clear_errmsg();
+    return mark;
+}
+
+std::string set_aside(const fs::path& path) {
+    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    for (int n = 0; n < 100; ++n) {
+        const std::string name = path.filename().string() + "." + std::to_string(now + n) + ".old";
+        const fs::path beside = path.parent_path() / name;
+        std::error_code ec;
+        if (fs::exists(fs::symlink_status(beside, ec))) continue;
+        // A second name for the same bytes: there is no moment without the file, and no second copy to pay for.
+        fs::create_hard_link(path, beside, ec);
+        // File systems without hard links, as on many external drives.
+        if (ec) fs::copy_file(path, beside, ec);
+        if (ec) {
+            std::error_code ignored;
+            fs::remove(beside, ignored);
+            throw std::runtime_error("Cannot keep " + path.filename().string() + ": " + ec.message());
+        }
+        sync_file(beside);
+        sync_names(path.parent_path());
+        return name;
+    }
+    throw std::runtime_error("Cannot keep " + path.filename().string() + ": no name is free");
+}
+
+void remove_leftovers(const fs::path& dir, const std::string& target_prefix, bool own) {
+    static const std::regex tail(R"(.*\.([0-9]{1,10})-[0-9]+\.part)");
+    std::error_code ec;
+    std::vector<fs::path> found;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        std::smatch match;
+        if (name.rfind("." + target_prefix, 0) != 0 || !std::regex_match(name, match, tail)) continue;
+        std::error_code type_ec;
+        if (it->symlink_status(type_ec).type() != fs::file_type::regular) continue;
+        const long pid = std::stol(match[1].str());
+        if (pid == process_id() ? own : is_gone(pid)) found.push_back(it->path());
+    }
+    for (const auto& path : found) fs::remove(path, ec);
+}
+
+LiveEditLock::LiveEditLock(std::vector<std::string> keys) {
+    static std::mutex guard;
+    static std::map<std::string, std::weak_ptr<std::mutex>> known;
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+    {
+        const std::lock_guard<std::mutex> lock(guard);
+        for (auto it = known.begin(); it != known.end();) it = it->second.expired() ? known.erase(it) : std::next(it);
+        for (const auto& key : keys) {
+            auto& entry = known[key];
+            auto mutex = entry.lock();
+            if (!mutex) entry = mutex = std::make_shared<std::mutex>();
+            m_mutexes.push_back(std::move(mutex));
+        }
+    }
+    for (const auto& mutex : m_mutexes) m_locks.emplace_back(*mutex);
 }
 
 void replace_file(const fs::path& target, const std::string& bytes) {
@@ -303,7 +494,7 @@ void replace_file(const fs::path& target, const std::string& bytes) {
     next.commit();
 }
 
-void write_verified_fits(const cv::Mat& img, const fs::path& path) {
+void write_verified_fits(const cv::Mat& img, const fs::path& path, const CopyMark* mark) {
     if (img.empty() || img.depth() != CV_32F || (img.channels() != 1 && img.channels() != 3))
         throw std::runtime_error("No float image to write");
     const int channels = img.channels();
@@ -321,6 +512,13 @@ void write_verified_fits(const cv::Mat& img, const fs::path& path) {
         if (channels == 3) {
             char rgb[] = "RGB";
             fits_update_key(file, TSTRING, "CTYPE3", rgb, "Color channel", &status);
+        }
+        if (mark) {
+            long revision = mark->revision;
+            std::string id = mark->id, source = mark->source;
+            fits_update_key(file, TLONG, kRevisionKey, &revision, "Live editor: version of this copy", &status);
+            fits_update_key(file, TSTRING, kIdKey, id.data(), "The list of steps has the same", &status);
+            fits_update_key(file, TSTRING, kSourceKey, source.data(), nullptr, &status);
         }
         check(status, "Cannot write the FITS header");
         fits_write_img(file, TFLOAT, 1, static_cast<LONGLONG>(pixels.size()), const_cast<float*>(pixels.data()), &status);

@@ -15,7 +15,11 @@
 
 - **Fixed, working copy:** a write of `outputs/live_edit.fits` that failed (full disk, permissions, an error on closing) was reported as saved, and the list of steps moved on without its image. The copy is now written beside the old one, read back and then exchanged; steps and copy are saved together or not at all. The answers of the editing routes, now also of `reset`, carry `persisted: false` with `LIVE_EDIT_WRITE_FAILED` or `LIVE_SESSION_PERSIST_FAILED`, `close` refuses with that code and keeps the session, and the editor shows the reason. Exports and presets are exchanged the same way; a failed FITS export answers `EXPORT_FAILED`.
 - **Fixed, choice of the image:** `create` picked by file name and folder order and could open a single channel (`pcc_R.fit`, `hms_B.fit`) or a stretched image older than the last resume. It now takes the result the run log names, refuses with `RESULT_AMBIGUOUS` (409) or `RESULT_MISSING` (404) instead of guessing, and names the opened file in `result_file` and `result_source`.
-- A damaged `live_edit.fits` no longer keeps the editor from opening: it is made anew from the saved steps (`LIVE_EDIT_REBUILT`).
+- A damaged `live_edit.fits` no longer keeps the editor from opening: it is made anew from the saved steps (`LIVE_EDIT_REBUILT`), and the damaged file is kept.
+- **Fixed, older picture taken for the new result:** after a resume the editor went on with the working copy of the earlier result and showed and exported it as the new one. Steps and copy now carry the content hash of the file they were made on. When it is not the present result, or unknown as for every copy made before this version, `create` answers `409 LIVE_EDIT_CHOICE_REQUIRED` and the editor asks: apply the steps to the present result, go on with the saved picture, or begin afresh.
+- **Fixed, copy and steps of different states:** two editors of one run, or two steps at the same time, could leave the steps of one beside the image of the other. Changes to a run are now made one after the other, copy and list carry the same revision, an editor that is behind gets `409 LIVE_SESSION_OUTDATED`, and a crash between the two exchanges is noticed and repaired from the steps.
+- **Fixed, more than 100 steps:** only the last 100 were saved, and a copy made anew from them was wrong. All are saved now.
+- The working copy, steps, exports and presets are flushed to the disk before they replace the old file; what a crash left half written is removed when the editor opens.
 
 ### (2026-12-22)
 

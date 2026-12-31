@@ -151,6 +151,29 @@ int main() {
                    "sharpen +/- decrease rebuilds successfully");
         }
 
+        // --- more steps than states to go back to: none is lost from the list ---
+        {
+            const std::string many = store.create("many", img);
+            const auto midtones = [](double by) {
+                return nlohmann::json{{"type", "brightness"}, {"params", {{"midtones", by}, {"shadows", 0.0}, {"highlights", 0.0}}}};
+            };
+            for (int i = 0; i < 130; ++i) store.apply_operation(many, midtones(i % 2 ? -0.01 : 0.011));
+            store.apply_preset(many, nlohmann::json::array({midtones(0.01), midtones(0.01)}));
+            store.set_adjust_step(many, midtones(0.02));
+            const auto once = store.apply_adjust(many, "increase").image.clone();
+            store.apply_adjust(many, "increase");
+            const auto back = store.apply_adjust(many, "decrease");
+            EXPECT(back.success && images_equal(back.image, once), "adjusting begins at the state of then");
+            store.with_session(many, [&](tile_compile::pi::LiveImageSession& s) {
+                EXPECT(s.operation_history.size() == 133, "all steps are in the list");
+                EXPECT(s.undo_stack.size() == 99 && s.undo_snapshots.size() == 99, "the latest can be taken back");
+                cv::Mat replay = s.original_fits.clone();
+                for (const auto& step : s.operation_history) replay = tile_compile::pi::apply_image_op_fits(replay, step).image;
+                EXPECT(images_equal(replay, s.current_fits), "the list leads to the picture");
+            });
+            store.close(many);
+        }
+
         // --- non-invertible ops use exact pre-operation snapshots ---
         {
             store.reset(sid);

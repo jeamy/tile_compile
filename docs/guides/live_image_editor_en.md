@@ -14,7 +14,34 @@ This file contains the current linear float image. It is written after every suc
 
 The source FITS is the result the run itself names: the output of the last image phase that ended well in the run log (`HYPERMETRIC_STRETCH`, `PCC`, `BGE` or `STACKING`), without such entries `final_output` in `artifacts/forward_drizzle_checkpoint.json`, otherwise the file with the fixed name of the furthest phase. Single channel files such as `pcc_R.fit` are not taken as the result of a run that names an image. When the result is not certain the editor opens nothing and names the files: `RESULT_AMBIGUOUS` after a resume that did not finish, or with several files and nothing that tells; `RESULT_MISSING` when the named result is not there. The answer of `create` names the opened file in `result_file` and what named it in `result_source` (`events`, `checkpoint`, `name`); `state` names `result_file`.
 
-`live_edit.fits`, exports and presets are written beside the existing file, checked, and only then put in its place. When that fails, for example on a full disk, the working copy and the saved steps both stay as they were. The answer then has `"persisted": false` and a warning with the reason (`LIVE_EDIT_WRITE_FAILED`, `LIVE_SESSION_PERSIST_FAILED`), and the editor shows it. The step counts in the open session; saving is tried again with the next step and on closing. For the exchange `outputs/` briefly needs the space of a second working copy. A damaged working copy is made anew from the steps when the editor opens, and the editor says so (`LIVE_EDIT_REBUILT`).
+`live_edit.fits`, exports and presets are written beside the existing file, checked, and only then put in its place. When that fails, for example on a full disk, the working copy and the saved steps both stay as they were. The answer then has `"persisted": false` and a warning with the reason (`LIVE_EDIT_WRITE_FAILED`, `LIVE_SESSION_PERSIST_FAILED`), and the editor shows it. The step counts in the open session; saving is tried again with the next step and on closing. For the exchange `outputs/` briefly needs the space of a second working copy. Before a file takes the place of the old one, the disk has to have taken it in (`fsync`), so that a loss of power leaves the old or the new version.
+
+### Which result and which steps a working copy belongs to
+
+The list of steps holds what they were made on (`source`: file, size, time, SHA-256) and a `revision` with a random `revision_id`; the working copy has the same in its header (`TCLEREV`, `TCLEID`, `TCLESRC`). All steps are saved, also beyond the 100 that can be taken back one by one.
+
+When `create` finds a working copy that is not known to be of the run's present result, it opens nothing and answers `409 LIVE_EDIT_CHOICE_REQUIRED`. `details.reason` is
+
+- `source_changed`: the run's result has another content since;
+- `unknown_origin`: nothing tells what the copy was made of, as with every copy of a version before this one;
+- `copy_and_steps_differ`: copy and list are of different states and it can't be told which counts;
+- `other_folder`: the saved steps belong to another run with the same id.
+
+`details` also has the saved steps (`operations`), whether they are complete (`steps_complete`), `can_rebuild`, `can_keep`, `failed_step` and a `choice_token`. The same call with this `choice_token` and a `choice` goes on; it counts only for the state that was shown:
+
+- `rebuild` applies all steps to the present result. A step it can't take is told, none is left out.
+- `keep` goes on with the older picture. Its earlier steps are part of it and can't be taken back one by one; the answers have `kept_copy: true`. This is asked again only when the result changes once more. Reset leads to the present result.
+- `fresh` begins with the present result without steps.
+
+With each of them the earlier copy stays as `outputs/live_edit.fits.<time>.old`. These files are never removed by the editor.
+
+A copy that can't be read or is not there, or that is one state behind its list after a crash, is made anew from the steps when they are of the present result. The editor says so (`LIVE_EDIT_REBUILT` with `reason` `unreadable`, `missing` or `interrupted`); an unreadable copy is kept as an `.old` file too. When the result is written again while the editor is open, every answer has the warning `LIVE_EDIT_SOURCE_CHANGED`.
+
+### Several editors
+
+A run can be open in several editors. Changes to one run happen one after the other. An editor that is behind, because another one has saved since, gets `409 LIVE_SESSION_OUTDATED`: nothing is applied, and it has to be opened again. It can still show and export its picture, and `close` writes nothing then. Only when its last steps could never be saved does `close` refuse as well, until it is sent `"discard": true`.
+
+What a crash left half written (`.live_edit.fits.<process>-<number>.part` and the like) is removed when the editor opens, if its process is gone and neither an editor nor a computation of the run is open.
 
 Reset restores the immutable source FITS, replaces `live_edit.fits`, clears undo/redo and chat history, and refreshes the run preview. Old derived `live_edit` PNG/JPEG files are removed so they cannot be mistaken for the current FITS.
 

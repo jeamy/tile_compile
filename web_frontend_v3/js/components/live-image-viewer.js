@@ -224,6 +224,40 @@ export function isLiveSessionGone(err) {
   return err?.status === 404 && /^session not found$/i.test(String(err?.message || "").trim());
 }
 
+// Another editor has saved steps for the same run: nothing of this session was applied.
+export function isLiveSessionOutdated(err) {
+  return err?.payload?.code === "LIVE_SESSION_OUTDATED";
+}
+
+// What an earlier session left can't be said to be of the run's result: the text for it and the ways to go on,
+// each with what has to be sent for it. null for any other error.
+export function liveEditChoice(err, translate = t) {
+  const details = err?.payload?.details;
+  if (err?.payload?.code !== "LIVE_EDIT_CHOICE_REQUIRED" || !details) return null;
+  const reasons = {
+    source_changed: ["liveImage.choice.sourceChanged", "The run was computed again since it was edited. The saved picture is of the earlier result."],
+    unknown_origin: ["liveImage.choice.unknownOrigin", "Origin unknown: nothing tells which result the saved picture was made of."],
+    copy_and_steps_differ: ["liveImage.choice.differ", "The saved picture and the saved steps are of different states."],
+    other_folder: ["liveImage.choice.otherFolder", "The saved steps belong to another run with the same id."],
+  };
+  const reason = reasons[details.reason] || reasons.unknown_origin;
+  const steps = Array.isArray(details.operations) ? details.operations.length : 0;
+  const text = [translate(reason[0], reason[1])];
+  if (steps > 0) text.push(translate("liveImage.choice.steps", "Saved steps: {count}.", { count: steps }));
+  if (steps > 0 && details.steps_complete === false)
+    text.push(translate("liveImage.choice.incomplete", "Not all steps were saved, so the picture can't be made anew of them."));
+  if (details.failed_step) {
+    text.push(translate("liveImage.choice.failed", "Step {step} can't be applied to the result: {error}",
+      { step: details.failed_step.step, error: details.failed_step.error || "" }));
+  }
+  const ways = [];
+  const way = (choice, label) => ways.push({ label, request: { choice, choice_token: details.choice_token } });
+  if (details.can_rebuild) way("rebuild", translate("liveImage.choice.rebuild", "Apply the steps to the present result"));
+  if (details.can_keep) way("keep", translate("liveImage.choice.keep", "Go on with the saved picture"));
+  way("fresh", translate("liveImage.choice.fresh", "Begin with the present result, without the steps"));
+  return { text: text.join(" "), ways, hasCopy: details.copy_modified !== undefined };
+}
+
 function localizedErrorMessage(err) {
   const code = err?.payload?.code;
   if (code === "CONFLICT") return t("liveImage.presetExists", "A preset with this name already exists.");
@@ -242,6 +276,12 @@ function localizedErrorMessage(err) {
 export function warningText(warning) {
   if (warning && typeof warning === "object") {
     const detail = String(warning.message || warning.code || "");
+    if (warning.code === "LIVE_EDIT_SOURCE_CHANGED")
+      return t("liveImage.warning.sourceChanged", "The run's result was written again since the editor was opened: the picture edited here is of the earlier one. Reset leads to the present one.");
+    if (warning.code === "LIVE_EDIT_REBUILT" && warning.reason === "interrupted")
+      return t("liveImage.warning.interrupted", "Saving was interrupted last time. The working copy was made anew from the saved steps.");
+    if (warning.code === "LIVE_EDIT_REBUILT" && warning.reason === "missing")
+      return t("liveImage.warning.missing", "The working copy was not there and was made anew from the saved steps.");
     return warning.code === "LIVE_EDIT_REBUILT"
       ? t("liveImage.warning.rebuilt", "The working copy could not be read and was made anew from the steps. {detail}", { detail })
       : t("liveImage.warning.notSaved", "Not saved: {detail}. The change counts in the open editor; saving is tried again with the next step.", { detail });
@@ -596,6 +636,33 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   repeatBtn.addEventListener("click", () => doRepeat());
   repeatRow.appendChild(repeatBtn);
   chatPanel.appendChild(repeatRow);
+
+  // Shown when what an earlier session left can't be gone on with unasked.
+  const choiceRow = document.createElement("div");
+  choiceRow.className = "live-image-viewer__choice";
+  choiceRow.setAttribute("role", "alert");
+  choiceRow.hidden = true;
+  chatPanel.appendChild(choiceRow);
+
+  function askChoice({ text, ways, hasCopy }) {
+    const said = document.createElement("p");
+    said.textContent = text;
+    const buttons = ways.map(({ label, request }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "live-image-viewer__btn";
+      button.dataset.choice = request.choice;
+      button.textContent = label;
+      button.addEventListener("click", () => { if (!state.isLoading) startSession(request); });
+      return button;
+    });
+    const kept = document.createElement("p");
+    kept.hidden = !hasCopy;
+    kept.textContent = t("liveImage.choice.kept", "The saved picture stays in outputs/ under another name either way.");
+    choiceRow.replaceChildren(said, ...buttons, kept);
+    choiceRow.hidden = false;
+    buttons[0].focus();
+  }
 
   // Shown when the backend has evicted the session.
   const expiredRow = document.createElement("div");
@@ -1225,10 +1292,11 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     await startSession();
   }
 
-  async function startSession() {
+  async function startSession(choice = null) {
     setLoading(true);
+    choiceRow.hidden = true;
     try {
-      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.create, { run_id: runId, ...(runDir ? { run_dir: runDir } : {}) });
+      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.create, { run_id: runId, ...(runDir ? { run_dir: runDir } : {}), ...(choice || {}) });
       state.sessionId = resp.session_id;
       state.sessionExpired = false;
       expiredRow.style.display = "none";
@@ -1239,19 +1307,28 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
+      if (resp.kept_copy === true)
+        addChatBubble("assistant", t("liveImage.keptCopy", "This picture is of an earlier result of the run. Its earlier steps can't be taken back one by one; Reset leads to the present result."));
       showWarnings(resp);
 
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
       await loadPresets();
     } catch (err) {
-      reportError(err);
+      const asked = liveEditChoice(err);
+      if (asked) { expiredRow.style.display = "none"; askChoice(asked); }
+      else reportError(err);
     } finally {
       setLoading(false);
     }
   }
 
-  function showSessionExpired() {
+  function showSessionExpired(outdated = false) {
     if (state.sessionExpired) return;
+    expiredText.textContent = outdated
+      ? t("liveImage.sessionOutdated", "Another editor has changed this run. The last command was not applied. Reopen to go on with the saved state.")
+      : t("liveImage.sessionExpired", "The editing session has expired. Your edits so far are saved.");
+    // It holds memory, and nothing of it can be saved any more.
+    if (outdated && state.sessionId) api.post(API_ENDPOINTS.pi.liveImageChat.close, { session_id: state.sessionId }).catch(() => {});
     state.sessionExpired = true;
     state.sessionId = null;
     closeCropOverlay();
@@ -1273,12 +1350,12 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   }
 
   function reportError(err) {
-    if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+    if (isLiveSessionGone(err) || isLiveSessionOutdated(err)) { showSessionExpired(isLiveSessionOutdated(err)); return; }
     addChatBubble("assistant", t("liveImage.error", "Error: {message}", { message: localizedErrorMessage(err) }));
   }
 
   function alertError(err) {
-    if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+    if (isLiveSessionGone(err) || isLiveSessionOutdated(err)) { showSessionExpired(isLiveSessionOutdated(err)); return; }
     meldung(localizedErrorMessage(err));
   }
 
@@ -1330,7 +1407,6 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       } else {
         if (summary) addChatBubble("assistant", summary, resp.operations);
         commitOperation(resp.image_base64, beforeSrc);
-      showWarnings(resp);
       }
       updateUndoRedo(resp.can_undo === true, resp.can_redo === true, resp.next_undo, resp.next_redo);
 
@@ -1395,7 +1471,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
   // 409 (NOTHING_TO_UNDO/REDO; older backends: 404 with another text) only
   // means the stack is empty; a vanished session is reported.
   function stackIsEmpty(err) {
-    return !isLiveSessionGone(err) && (err?.status === 409 || err?.status === 404);
+    return !isLiveSessionGone(err) && !isLiveSessionOutdated(err) && (err?.status === 409 || err?.status === 404);
   }
 
   async function doUndo() {
@@ -1479,8 +1555,9 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         format,
       });
       addChatBubble("assistant", t("liveImage.exportDone", "Exported: {path}", { path: resp.path || "" }));
+      showWarnings(resp);
     } catch (err) {
-      if (isLiveSessionGone(err)) { showSessionExpired(); return; }
+      if (isLiveSessionGone(err) || isLiveSessionOutdated(err)) { showSessionExpired(isLiveSessionOutdated(err)); return; }
       addChatBubble("assistant", t("liveImage.exportError", "Export failed: {message}", { message: localizedErrorMessage(err) }));
     } finally {
       setLoading(false);
@@ -1856,6 +1933,10 @@ export function createLiveImageViewer(runId, runDir, onClose) {
         });
       } catch (err) {
         // The backend keeps a session it could not save, until it expires.
+        if (isLiveSessionOutdated(err)) {
+          if (!await frage(t("liveImage.closeOutdated", "Another editor has changed this run, and the last steps of this one could never be saved. Close and drop them?"))) return;
+          await api.post(API_ENDPOINTS.pi.liveImageChat.close, { session_id: state.sessionId, discard: true }).catch(() => {});
+        }
         if (err?.payload?.code === "LIVE_EDIT_WRITE_FAILED" || err?.payload?.code === "LIVE_SESSION_PERSIST_FAILED")
           meldung(t("liveImage.closeNotSaved", "The last steps could not be saved: {detail}", { detail: localizedErrorMessage(err) }));
       }

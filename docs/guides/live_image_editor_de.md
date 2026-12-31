@@ -14,7 +14,34 @@ Diese Datei enthält das aktuelle lineare Float-Bild. Sie wird nach jeder erfolg
 
 Als Quell-FITS dient das Ergebnis, das der Run selbst nennt: die Ausgabe der letzten erfolgreichen Bildphase im Laufprotokoll (`HYPERMETRIC_STRETCH`, `PCC`, `BGE` oder `STACKING`), ohne solche Einträge `final_output` aus `artifacts/forward_drizzle_checkpoint.json`, sonst die Datei mit dem festen Namen der weitesten Phase. Einzelne Kanaldateien wie `pcc_R.fit` gelten nicht als Ergebnis eines Runs, der ein Bild nennt. Steht das Ergebnis nicht fest, öffnet der Editor nichts und nennt die Dateien: `RESULT_AMBIGUOUS` nach einer Fortsetzung, die nicht zu Ende lief, oder bei mehreren Dateien ohne Hinweis; `RESULT_MISSING`, wenn das genannte Ergebnis fehlt. Die Antwort von `create` nennt die geöffnete Datei in `result_file` und ihre Herkunft in `result_source` (`events`, `checkpoint`, `name`); `state` nennt `result_file`.
 
-`live_edit.fits`, Exporte und Presets werden neben die bestehende Datei geschrieben, geprüft und erst dann an deren Stelle gesetzt. Schlägt das fehl, etwa bei voller Platte, bleiben Arbeitskopie und gespeicherte Schritte auf dem vorigen Stand. Die Antwort enthält dann `"persisted": false` und eine Warnung mit dem Grund (`LIVE_EDIT_WRITE_FAILED`, `LIVE_SESSION_PERSIST_FAILED`), und der Editor zeigt sie an. Der Schritt gilt in der offenen Sitzung; mit dem nächsten Schritt und beim Schließen wird erneut gespeichert. Für den Austausch braucht `outputs/` kurz den Platz einer zweiten Arbeitskopie. Eine beschädigte Arbeitskopie erstellt der Editor beim Öffnen aus den Schritten neu und sagt es (`LIVE_EDIT_REBUILT`).
+`live_edit.fits`, Exporte und Presets werden neben die bestehende Datei geschrieben, geprüft und erst dann an deren Stelle gesetzt. Schlägt das fehl, etwa bei voller Platte, bleiben Arbeitskopie und gespeicherte Schritte auf dem vorigen Stand. Die Antwort enthält dann `"persisted": false` und eine Warnung mit dem Grund (`LIVE_EDIT_WRITE_FAILED`, `LIVE_SESSION_PERSIST_FAILED`), und der Editor zeigt sie an. Der Schritt gilt in der offenen Sitzung; mit dem nächsten Schritt und beim Schließen wird erneut gespeichert. Für den Austausch braucht `outputs/` kurz den Platz einer zweiten Arbeitskopie. Bevor eine Datei an die Stelle der alten tritt, muss die Platte sie aufgenommen haben (`fsync`), damit nach einem Stromausfall die alte oder die neue Fassung da ist.
+
+### Zu welchem Ergebnis und welchen Schritten eine Arbeitskopie gehört
+
+Die Schrittliste enthält, worauf die Schritte angewendet wurden (`source`: Datei, Größe, Zeit, SHA-256), und eine `revision` mit zufälliger `revision_id`; die Arbeitskopie trägt dasselbe im Header (`TCLEREV`, `TCLEID`, `TCLESRC`). Gespeichert werden alle Schritte, auch über die 100 hinaus, die sich einzeln zurücknehmen lassen.
+
+Findet `create` eine Arbeitskopie, die nicht nachweislich zum jetzigen Ergebnis des Runs gehört, öffnet es nichts und antwortet `409 LIVE_EDIT_CHOICE_REQUIRED`. `details.reason` ist
+
+- `source_changed`: Das Ergebnis des Runs hat seither einen anderen Inhalt;
+- `unknown_origin`: Herkunft unbekannt, nichts sagt, woraus die Kopie entstand; so bei jeder Kopie einer früheren Version;
+- `copy_and_steps_differ`: Kopie und Liste sind von verschiedenen Ständen, und welcher gilt, ist nicht feststellbar;
+- `other_folder`: Die gespeicherten Schritte gehören zu einem anderen Run mit derselben Kennung.
+
+`details` enthält außerdem die gespeicherten Schritte (`operations`), ob sie vollständig sind (`steps_complete`), `can_rebuild`, `can_keep`, `failed_step` und einen `choice_token`. Derselbe Aufruf mit diesem `choice_token` und einer `choice` macht weiter; sie gilt nur für den gezeigten Stand:
+
+- `rebuild` wendet alle Schritte auf das jetzige Ergebnis an. Ein Schritt, der sich nicht anwenden lässt, wird genannt, keiner wird ausgelassen.
+- `keep` arbeitet mit dem älteren Bild weiter. Seine früheren Schritte stecken darin und lassen sich nicht einzeln zurücknehmen; die Antworten enthalten `kept_copy: true`. Gefragt wird erst wieder, wenn sich das Ergebnis noch einmal ändert. Reset führt zum jetzigen Ergebnis.
+- `fresh` beginnt mit dem jetzigen Ergebnis ohne Schritte.
+
+In jedem Fall bleibt die frühere Kopie als `outputs/live_edit.fits.<Zeit>.old` erhalten. Der Editor löscht diese Dateien nie.
+
+Eine Kopie, die nicht lesbar oder nicht da ist oder nach einem Absturz einen Stand hinter ihrer Liste liegt, wird aus den Schritten neu erstellt, wenn diese zum jetzigen Ergebnis gehören. Der Editor sagt es (`LIVE_EDIT_REBUILT` mit `reason` `unreadable`, `missing` oder `interrupted`); auch eine unlesbare Kopie bleibt als `.old`-Datei erhalten. Wird das Ergebnis neu geschrieben, während der Editor offen ist, enthält jede Antwort die Warnung `LIVE_EDIT_SOURCE_CHANGED`.
+
+### Mehrere Editoren
+
+Ein Run kann in mehreren Editoren offen sein. Änderungen an einem Run laufen nacheinander. Ein Editor, der zurückliegt, weil ein anderer seither gespeichert hat, bekommt `409 LIVE_SESSION_OUTDATED`: Es wird nichts angewendet, er ist neu zu öffnen. Zeigen und exportieren kann er sein Bild weiterhin, und `close` schreibt dann nichts. Nur wenn seine letzten Schritte nie gespeichert werden konnten, lehnt auch `close` ab, bis es mit `"discard": true` kommt.
+
+Was ein Absturz halb geschrieben zurückließ (`.live_edit.fits.<Prozess>-<Nummer>.part` und Ähnliches), wird beim Öffnen entfernt, wenn sein Prozess beendet ist und weder ein Editor noch eine Berechnung des Runs läuft.
 
 Reset stellt das unveränderliche Quell-FITS wieder her, ersetzt `live_edit.fits`, löscht Undo/Redo und Chat-History und aktualisiert die Run-Preview. Alte abgeleitete `live_edit`-PNG/JPEG-Dateien werden entfernt, damit sie nicht mit dem aktuellen FITS verwechselt werden.
 

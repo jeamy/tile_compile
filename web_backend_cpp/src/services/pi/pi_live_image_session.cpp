@@ -9,6 +9,21 @@
 
 namespace tile_compile::pi {
 
+void push_step(LiveImageSession& session, const nlohmann::json& step, const cv::Mat& before) {
+    session.undo_stack.push_back(step);
+    session.undo_snapshots.push_back(before);
+    session.operation_history.push_back(step);
+    if (session.undo_stack.size() > kMaxHistorySnapshots) {
+        session.undo_stack.erase(session.undo_stack.begin());
+        session.undo_snapshots.erase(session.undo_snapshots.begin());
+    }
+}
+
+bool LiveImageSessionStore::has_session_of(const std::filesystem::path& run_dir) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return std::any_of(m_sessions.begin(), m_sessions.end(), [&](const auto& s) { return s->run_dir == run_dir; });
+}
+
 std::string LiveImageSessionStore::generate_uuid() const {
     std::random_device rd;
     std::mt19937 gen(rd());
@@ -121,19 +136,9 @@ ImageOpResult LiveImageSessionStore::apply_operation(const std::string& session_
                     s->current_fits = std::move(result.image);
                     nlohmann::json stack_entry = op;
                     stack_entry["source"] = op.value("source", std::string("chat"));
-                    s->undo_stack.push_back(stack_entry);
-                    s->undo_snapshots.push_back(before);
-                    constexpr size_t kMaxHistorySnapshots = 100;
-                    if (s->undo_snapshots.size() > kMaxHistorySnapshots) {
-                        const size_t excess = s->undo_snapshots.size() - kMaxHistorySnapshots;
-                        s->undo_snapshots.erase(s->undo_snapshots.begin(), s->undo_snapshots.begin() + static_cast<std::ptrdiff_t>(excess));
-                        if (s->undo_stack.size() > kMaxHistorySnapshots) {
-                            s->undo_stack.erase(s->undo_stack.begin(), s->undo_stack.begin() + static_cast<std::ptrdiff_t>(s->undo_stack.size() - kMaxHistorySnapshots));
-                        }
-                    }
+                    push_step(*s, stack_entry, before);
                     s->redo_stack.clear();
                     s->redo_snapshots.clear();
-                    s->operation_history = s->undo_stack;
                     s->edit_history.push_back({{"action", "apply"}, {"operation", stack_entry}});
                     s->last_repeat_operation = op;
                 }
@@ -189,14 +194,12 @@ ImageOpResult LiveImageSessionStore::apply_preset(const std::string& session_id,
                 return result;
             }
             s->current_fits = std::move(op_result.image);
-            s->undo_stack.push_back(op);
-            s->undo_snapshots.push_back(before);
+            push_step(*s, op, before);
             s->edit_history.push_back({{"action", "apply"}, {"operation", op}});
             s->last_repeat_operation = op;
         }
         s->redo_stack.clear();
         s->redo_snapshots.clear();
-        s->operation_history = s->undo_stack;
         result.image = s->current_fits.clone();
         result.success = true;
         return result;
@@ -222,19 +225,9 @@ ImageOpResult LiveImageSessionStore::repeat_operation(const std::string& session
         result.image = s->current_fits.clone();
         nlohmann::json stack_entry = s->last_repeat_operation;
         stack_entry["source"] = "repeat";
-        s->undo_stack.push_back(stack_entry);
-        s->undo_snapshots.push_back(before);
-        constexpr size_t kMaxHistorySnapshots = 100;
-        if (s->undo_snapshots.size() > kMaxHistorySnapshots) {
-            const size_t excess = s->undo_snapshots.size() - kMaxHistorySnapshots;
-            s->undo_snapshots.erase(s->undo_snapshots.begin(), s->undo_snapshots.begin() + static_cast<std::ptrdiff_t>(excess));
-            if (s->undo_stack.size() > kMaxHistorySnapshots) {
-                s->undo_stack.erase(s->undo_stack.begin(), s->undo_stack.begin() + static_cast<std::ptrdiff_t>(s->undo_stack.size() - kMaxHistorySnapshots));
-            }
-        }
+        push_step(*s, stack_entry, before);
         s->redo_stack.clear();
         s->redo_snapshots.clear();
-        s->operation_history = s->undo_stack;
         s->edit_history.push_back({{"action", "apply"}, {"operation", stack_entry}});
         return result;
     }
@@ -260,35 +253,28 @@ ImageOpResult LiveImageSessionStore::apply_adjust(const std::string& session_id,
             const int new_count = direction == "increase"
                 ? std::min(20, s->adjust_count + 1)
                 : std::max(0, s->adjust_count - 1);
-            cv::Mat rebuilt = s->original_fits.clone();
-            std::vector<nlohmann::json> new_stack;
-            std::vector<cv::Mat> new_snapshots;
-            const size_t base_size = std::min(s->adjust_base_size, s->undo_stack.size());
-            for (size_t i = 0; i < base_size; ++i) {
-                if (i >= s->undo_snapshots.size()) { result.error = "missing undo snapshot"; return result; }
-                auto op_result = apply_image_op_fits(rebuilt, s->undo_stack[i]);
-                if (!op_result.success) { result.error = op_result.error; return result; }
-                rebuilt = std::move(op_result.image);
-                new_stack.push_back(s->undo_stack[i]);
-                new_snapshots.push_back(s->undo_snapshots[i]);
-            }
+            // The state before the first adjusted step is among the snapshots, unless it is the present one.
+            const size_t dropped = s->operation_history.size() - s->undo_stack.size();
+            if (s->adjust_base_size < dropped) { result.error = "missing undo snapshot"; return result; }
+            const size_t base = std::min(s->adjust_base_size - dropped, s->undo_stack.size());
+            cv::Mat rebuilt = base < s->undo_snapshots.size() ? s->undo_snapshots[base] : s->current_fits;
+            std::vector<cv::Mat> befores;
             for (int i = 0; i < new_count; ++i) {
-                const cv::Mat before = rebuilt.clone();
                 auto op_result = apply_image_op_fits(rebuilt, s->last_adjust_step);
                 if (!op_result.success) { result.error = op_result.error; return result; }
+                befores.push_back(rebuilt);
                 rebuilt = std::move(op_result.image);
-                nlohmann::json stack_entry = s->last_adjust_step;
-                stack_entry["source"] = "adjust";
-                new_stack.push_back(std::move(stack_entry));
-                new_snapshots.push_back(before);
             }
-            s->current_fits = std::move(rebuilt);
-            s->undo_stack = std::move(new_stack);
-            s->undo_snapshots = std::move(new_snapshots);
+            s->undo_stack.resize(base);
+            s->undo_snapshots.resize(base);
+            while (s->operation_history.size() > dropped + base) s->operation_history.erase(s->operation_history.size() - 1);
+            nlohmann::json stack_entry = s->last_adjust_step;
+            stack_entry["source"] = "adjust";
+            for (const auto& before : befores) push_step(*s, stack_entry, before);
+            s->current_fits = rebuilt.clone();
             s->redo_stack.clear();
             s->redo_snapshots.clear();
             s->adjust_count = new_count;
-            s->operation_history = s->undo_stack;
             s->edit_history.push_back({{"action", "adjust"}, {"direction", direction},
                                        {"operation", s->last_adjust_step}});
             result.image = s->current_fits.clone();
@@ -324,7 +310,7 @@ UndoRedoResult LiveImageSessionStore::undo(const std::string& session_id) {
             s->current_fits = before.clone();
             s->redo_stack.push_back(entry);
             s->redo_snapshots.push_back(std::move(after));
-            s->operation_history = s->undo_stack;
+            s->operation_history.erase(s->operation_history.size() - 1);
             s->edit_history.push_back({{"action", "undo"}, {"operation", entry}});
             if (entry.value("source", "") == "adjust")
                 s->adjust_count = std::max(0, s->adjust_count - 1);
@@ -362,10 +348,8 @@ UndoRedoResult LiveImageSessionStore::redo(const std::string& session_id) {
             cv::Mat after = s->redo_snapshots.back();
             s->redo_stack.pop_back();
             s->redo_snapshots.pop_back();
-            s->undo_stack.push_back(entry);
-            s->undo_snapshots.push_back(std::move(before));
+            push_step(*s, entry, before);
             s->current_fits = after.clone();
-            s->operation_history = s->undo_stack;
             s->edit_history.push_back({{"action", "redo"}, {"operation", entry}});
             if (entry.value("source", "") == "adjust") ++s->adjust_count;
 
@@ -412,7 +396,7 @@ void LiveImageSessionStore::set_adjust_step(const std::string& session_id,
             s->last_accessed = std::chrono::steady_clock::now();
             s->last_adjust_step = step;
             s->adjust_count = 0;
-            s->adjust_base_size = s->undo_stack.size();
+            s->adjust_base_size = s->operation_history.size();
             return;
         }
     }

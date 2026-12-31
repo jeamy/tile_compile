@@ -1057,6 +1057,7 @@ Codes der Routen behalten ihre Bedeutung.
 | `NO_SCAN` | kein Scan vorhanden | nein |
 | `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | Artefakt und Bild | nein |
 | `SESSION_NOT_FOUND`, `IO_ERROR`, `SAVE_FAILED` | Live Editor und Export | nein |
+| `LIVE_SESSION_OUTDATED` | Live Editor: Ein anderer Editor hat den Lauf seither geändert, nichts wurde angewendet; die Person öffnet den Editor neu | nein |
 | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | Bezug | ja |
 | `BUDGET_ERREICHT`, `PREIS_FEHLT`, `KEIN_ANGEBOT` | Budget und Angebot | ja |
 | `GESPRAECH_BESCHAEFTIGT`, `GESPRAECH_UNBEKANNT` | Gespräch | ja |
