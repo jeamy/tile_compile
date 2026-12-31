@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 #include <optional>
@@ -52,7 +53,9 @@ bool queue_contains_run_id(const nlohmann::json& queue, const std::string& run_i
 /// @brief Returns whether a backend job belongs to or mentions the requested run.
 bool job_references_run_id(const Job& job, const std::string& run_id);
 /// @brief Finds the newest job associated with a run.
-std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::string& run_id, int limit = 500);
+/// @param accept When given, only jobs it accepts: the same id may name runs in two directories (job_works_in).
+std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::string& run_id, int limit = 500,
+                                  const std::function<bool(const Job&)>& accept = nullptr);
 /// @brief Overlays transient backend job state onto a persisted run status JSON object.
 void apply_job_state_to_run_status(nlohmann::json& status, const std::optional<Job>& job);
 /// @brief Probes the operating system for a still-running tile_compile runner process of this run.

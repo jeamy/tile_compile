@@ -26,6 +26,9 @@ std::vector<RunnerProcess> list_runner_processes(const std::string& runner_exe);
 /// @brief True for jobs that write into a run directory (run, run_queue, resume, preprocessing_run).
 bool is_run_writing_job_type(const std::string& type);
 
+/// @brief True if the job works or worked in `run_dir`, or `run_dir` is the root of its queue.
+bool job_works_in(const BackendRuntime& runtime, const Job& job, const std::filesystem::path& run_dir);
+
 /// @brief What keeps a run directory busy.
 struct RunActivity {
     std::string reason;  ///< job_active, job_stopping, process_running or being_deleted

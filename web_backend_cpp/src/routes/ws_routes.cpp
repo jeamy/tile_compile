@@ -2,6 +2,7 @@
 #include "routes/ws_routes.hpp"
 #include "time_utils.hpp"
 #include "services/run_inspector.hpp"
+#include "services/run_activity.hpp"
 #include "runner_commands.hpp"
 #include <nlohmann/json.hpp>
 #include <thread>
@@ -216,9 +217,9 @@ std::shared_ptr<RunWsContext> make_run_ctx(const std::shared_ptr<AppState>& stat
         ctx->alt_runs_dir = runs_dir_of(requested_run_dir, run_id).string();
     }
     // Get alt_runs_dir from job data so we can find runs in custom runs_dir locations
-    const auto job = latest_run_job(state->job_store, run_id);
-    if (ctx->alt_runs_dir.empty() && job && job->data.is_object()) {
-        ctx->alt_runs_dir = job->data.value("runs_dir", "");
+    const auto newest = latest_run_job(state->job_store, run_id);
+    if (ctx->alt_runs_dir.empty() && newest && newest->data.is_object()) {
+        ctx->alt_runs_dir = newest->data.value("runs_dir", "");
     }
     try {
         const fs::path run_dir = state->runtime.resolve_run_dir(run_id, ctx->alt_runs_dir);
@@ -226,6 +227,8 @@ std::shared_ptr<RunWsContext> make_run_ctx(const std::shared_ptr<AppState>& stat
         // Historical logs are loaded via the REST endpoints and replaying old
         // terminal events breaks resume monitoring by closing the fresh stream.
         ctx->cursor = count_existing_event_lines(run_dir);
+        const auto job = latest_run_job(state->job_store, run_id, 500,
+            [&](const Job& candidate) { return job_works_in(state->runtime, candidate, run_dir); });
         if (job && job->type == "resume" && job->data.is_object() &&
             job->data.contains("event_cursor_before_resume") &&
             job->data["event_cursor_before_resume"].is_number_unsigned()) {
@@ -259,11 +262,11 @@ std::shared_ptr<SystemWsContext> make_system_ctx(const std::shared_ptr<AppState>
 /// @brief Builds queue event for run.
 /// @details This implementation streams run, job, and system updates over WebSockets; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-json queue_event_for_run(const AppState& state, const std::string& run_id) {
+json queue_event_for_run(const AppState& state, const std::string& run_id, const fs::path& run_dir) {
     for (const auto& job : state.job_store.list(200)) {
         if (job.type != "run_queue") continue;
         if (!job.data.is_object()) continue;
-        if (!job_references_run_id(job, run_id)) continue;
+        if (!job_references_run_id(job, run_id) || !job_works_in(state.runtime, job, run_dir)) continue;
         const auto queue = job.data.value("queue", json::array());
         int total = static_cast<int>(queue.is_array() ? queue.size() : 0);
         int done = 0;
@@ -375,7 +378,7 @@ void stream_run(crow::websocket::connection& conn, const std::shared_ptr<RunWsCo
             }
             if (ctx->stop.load()) break;
 
-            const auto queue_event = queue_event_for_run(*ctx->state, ctx->run_id);
+            const auto queue_event = queue_event_for_run(*ctx->state, ctx->run_id, run_dir);
             if (!queue_event.is_null()) {
                 // Without the timestamp: it changes every tick and would resend
                 // the unchanged queue every second.
@@ -392,7 +395,8 @@ void stream_run(crow::websocket::connection& conn, const std::shared_ptr<RunWsCo
             }
 
             auto status = read_run_status(run_dir);
-            const auto job = latest_run_job(ctx->state->job_store, ctx->run_id);
+            const auto job = latest_run_job(ctx->state->job_store, ctx->run_id, 500,
+                [&](const Job& candidate) { return job_works_in(ctx->state->runtime, candidate, run_dir); });
             apply_job_state_to_run_status(status, job);
             apply_runtime_liveness_to_run_status(status, job, ctx->state->runtime.runner_exe, ctx->run_id, run_dir.string());
             const std::string state = status.value("status", std::string("unknown"));

@@ -326,6 +326,35 @@ void orphan_after_restart(BackendHarness& harness) {
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
+/// A finished run is not told by the job of another run of the same id.
+void status_of_two_directories(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("mixed");
+    const auto done = resumable(harness, "done_runs/" + id);
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"},
+        {"runs_dir", (harness.fixture_root() / "own_runs").string()}});
+    expect_equal(http(started), 202L, "start: " + started.dump());
+    const auto status_of = [&](const std::string& dir) {
+        return harness.get_json("/api/runs/" + id + "/status?run_dir=" + dir)["status"].get<std::string>();
+    };
+    const auto live_state = [&](const std::string& dir) {
+        ki_test::WsClient live(harness.port(), "", "/api/ws/runs/" + id + "?run_dir=" + dir);
+        while (const auto message = live.lies(8000))
+            if (message->value("type", std::string()) == "run_status") return message->value("state", std::string());
+        return std::string("none");
+    };
+    const std::string running = started["run_dir"].get<std::string>();
+    expect_equal(status_of(running), "running", "the one that is computed");
+    expect_equal(status_of(done.string()), "completed", "the finished one");
+    expect_equal(live_state(done.string()), "completed", "the finished one, live");
+    expect_equal(live_state(running), "running", "the one that is computed, live");
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/set-current", {{"run_dir", done.string()}})), 200L, "set current");
+    expect_equal(harness.get_json("/api/app/state")["run"]["current"]["status"].get<std::string>(), "completed", "the finished one as the current run");
+    expect_true(stop(harness, id, {{"run_dir", running}})["ok"].get<bool>(), "stop");
+    expect_equal(status_of(done.string()), "completed", "after the other one was stopped");
+    expect_equal(status_of(running), "cancelled", "the stopped one");
+    wait_until_free(harness);
+}
+
 /// Two directories of one id, the second one remembered from an earlier request: the id alone changes neither.
 void id_of_two_directories(BackendHarness& harness) {
     const std::string id = own_id("double");
@@ -781,6 +810,7 @@ int main(int argc, char** argv) {
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
         {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
         {"delete_keeps_what_is_mounted", [&] { delete_keeps_what_is_mounted(argv); }},
+        {"status_of_two_directories", [&] { status_of_two_directories(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},

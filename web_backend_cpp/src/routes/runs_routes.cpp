@@ -25,6 +25,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <mutex>
@@ -1111,12 +1112,15 @@ static std::string normalize_queue_filter_name(const std::string& raw) {
 /// @brief Builds queue items for run.
 /// @details This implementation serves run listing, status, queue, resume, artifact, and report endpoints; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-static nlohmann::json queue_items_for_run(InMemoryJobStore& store, const std::string& run_id) {
+using JobFilter = std::function<bool(const Job&)>;
+
+static nlohmann::json queue_items_for_run(InMemoryJobStore& store, const std::string& run_id, const JobFilter& accept = nullptr) {
     for (const auto& job : store.list(200)) {
         if (job.type != "run_queue") continue;
         if (!job.data.is_object()) continue;
         const auto queue = job.data.value("queue", nlohmann::json::array());
         if (job.data.value("run_id", std::string()) != run_id && !queue_contains_run_id(queue, run_id)) continue;
+        if (accept && !accept(job)) continue;
         if (!queue.is_array()) return nlohmann::json::array();
         return queue;
     }
@@ -1126,8 +1130,8 @@ static nlohmann::json queue_items_for_run(InMemoryJobStore& store, const std::st
 /// @brief Builds queue filters for run.
 /// @details This implementation serves run listing, status, queue, resume, artifact, and report endpoints; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-static nlohmann::json queue_filters_for_run(InMemoryJobStore& store, const std::string& run_id) {
-    const auto queue = queue_items_for_run(store, run_id);
+static nlohmann::json queue_filters_for_run(InMemoryJobStore& store, const std::string& run_id, const JobFilter& accept = nullptr) {
+    const auto queue = queue_items_for_run(store, run_id, accept);
     if (!queue.is_array()) return nlohmann::json::array();
     if (queue.empty()) return nlohmann::json::array();
 
@@ -1661,13 +1665,15 @@ void register_runs_routes(CrowApp& app,
             std::error_code ec;
             if (fs::is_directory(hinted.path, ec)) hinted_dir = hinted.path;
         }
-        const auto job = latest_run_job(state->job_store, run_id);
         std::string alt_runs_dir;
-        if (job && job->data.is_object()) {
-            alt_runs_dir = job->data.value("runs_dir", "");
+        if (const auto newest = latest_run_job(state->job_store, run_id); newest && newest->data.is_object()) {
+            alt_runs_dir = newest->data.value("runs_dir", "");
         }
         try {
             auto run_dir = !hinted_dir.empty() ? hinted_dir : state->runtime.resolve_run_dir(run_id, alt_runs_dir);
+            // Only what works in this directory: another run may have the same id elsewhere.
+            const JobFilter here = [&](const Job& candidate) { return job_works_in(state->runtime, candidate, run_dir); };
+            const auto job = latest_run_job(state->job_store, run_id, 500, here);
             auto status  = read_run_status(run_dir);
             apply_job_state_to_run_status(status, job);
             apply_runtime_liveness_to_run_status(status, job, state->runtime.runner_exe, run_id, run_dir.string());
@@ -1683,8 +1689,8 @@ void register_runs_routes(CrowApp& app,
                 {"color_mode", status.value("color_mode", "UNKNOWN")},
                 {"method", kSingleReconstructionMethod},
                 {"ki_herkunft", status.contains("ki_herkunft") ? status["ki_herkunft"] : nlohmann::json(nullptr)},
-                {"queue", queue_items_for_run(state->job_store, run_id)},
-                {"queue_filters", queue_filters_for_run(state->job_store, run_id)},
+                {"queue", queue_items_for_run(state->job_store, run_id, here)},
+                {"queue_filters", queue_filters_for_run(state->job_store, run_id, here)},
                 {"current_phase", status.contains("current_phase") ? status["current_phase"] : nlohmann::json(nullptr)},
                 {"progress", status.value("progress", 0.0)},
                 {"phases", status.value("phases", nlohmann::json::array())},

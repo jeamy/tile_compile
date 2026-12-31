@@ -419,7 +419,8 @@ bool job_references_run_id(const Job& job, const std::string& run_id) {
 /// @brief Implements latest run job.
 /// @details This implementation derives run status, progress, logs, and artifacts from run directories; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::string& run_id, int limit) {
+std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::string& run_id, int limit,
+                                  const std::function<bool(const Job&)>& accept) {
     if (run_id.empty()) return std::nullopt;
     const std::string normalized_run_id = normalize_run_id_path(run_id);
     std::optional<Job> active_queue_job;
@@ -428,6 +429,7 @@ std::optional<Job> latest_run_job(const InMemoryJobStore& store, const std::stri
     for (const auto& job : store.list(limit)) {
         if (!is_run_tracking_job_type(job.type)) continue;
         if (!job_references_run_id(job, run_id)) continue;
+        if (accept && !accept(job)) continue;
 
         const std::string job_run_id = normalize_run_id_path(
             job.data.is_object() ? job.data.value("run_id", job.run_id) : job.run_id);

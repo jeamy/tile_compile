@@ -1,6 +1,7 @@
 #include "routes/app_state_routes.hpp"
 #include "routes/route_utils.hpp"
 #include "services/run_inspector.hpp"
+#include "services/run_activity.hpp"
 #include "services/scan_summary.hpp"
 #include <filesystem>
 #include <fstream>
@@ -132,8 +133,10 @@ void register_app_state_routes(CrowApp& app,
                     run_dir = rt.resolve_run_dir(current_run_id, alt_runs_dir);
                 }
                 auto run_status = read_run_status(run_dir);
-                apply_job_state_to_run_status(run_status, job);
-                apply_runtime_liveness_to_run_status(run_status, job, rt.runner_exe, current_run_id, run_dir.string());
+                const auto here = latest_run_job(state->job_store, current_run_id, 500,
+                    [&](const Job& candidate) { return job_works_in(rt, candidate, run_dir); });
+                apply_job_state_to_run_status(run_status, here);
+                apply_runtime_liveness_to_run_status(run_status, here, rt.runner_exe, current_run_id, run_dir.string());
                 current_run = {
                     {"run_id",        current_run_id},
                     {"run_dir",       run_dir.string()},

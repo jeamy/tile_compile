@@ -128,6 +128,14 @@ bool is_run_writing_job_type(const std::string& type) {
     return type.rfind("run", 0) == 0 || type == "resume" || type == "preprocessing_run";
 }
 
+bool job_works_in(const BackendRuntime& runtime, const Job& job, const fs::path& run_dir) {
+    const fs::path wanted = canonical_run_dir(run_dir, runtime.project_root);
+    const auto targets = job_targets(job, runtime, false);
+    return std::any_of(targets.begin(), targets.end(), [&](const JobTarget& target) {
+        return same_run_dir(target.run_dir, wanted) || (job.type == "run_queue" && is_queue_root("", wanted, target));
+    });
+}
+
 /// The first job or process whose run directory `works_there` accepts.
 static std::optional<RunActivity> find_activity(const AppState& state, const std::string& own_job_id,
                                                 const std::function<bool(const fs::path&)>& works_there) {
