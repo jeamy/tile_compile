@@ -69,8 +69,9 @@ sie in der Laufliste, im Protokoll und im Bericht. Backend und Runner müssen da
 `GET /api/app/constants` `features: ["nested_run_id"]`.
 
 **Flats je Filter:** Mit `calibration.use_flat` und mehreren Filtern braucht jeder Queue-Eintrag eigene Flats (`flats_dir`,
-`flat_master` oder `flat_pattern` im Eintrag), sonst wird der Start mit `FLAT_PER_FILTER_REQUIRED` abgelehnt. Die
-Oberfläche kann sie noch nicht je Zeile angeben: Flats ausschalten oder die Filter einzeln starten. Der Name der Queue
+`flat_master` oder `flat_pattern` im Eintrag), sonst wird der Start mit `FLAT_PER_FILTER_REQUIRED` abgelehnt. Jede
+Queue-Zeile hat dafür die Felder Flat-Ordner, Flat-Master und Flat-Muster. Die Angabe unter „Kalibrierung“ bleibt
+nötig, wenn keine Zeile einen Ordner oder Master nennt. Der Name der Queue
 darf kein vorhandener Lauf oder Ordner sein; ausgeschaltete Zeilen (`off`) werden ausgelassen.
 
 ---

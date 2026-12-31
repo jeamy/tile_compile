@@ -3,6 +3,7 @@
 import { el, clear } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
 import { toast, toastError } from "./toast.js";
+import { updateRow } from "../utils/queue-rows.js";
 
 const FILTER_PRESETS = ["", "OSC", "L", "R", "G", "B", "Ha", "OIII", "SII"];
 
@@ -23,9 +24,7 @@ export function createQueueEditor({ items = [], onChange, currentInputDir = "" }
     clear(body);
     for (const item of rows) {
       body.appendChild(createQueueRow(item, (updated) => {
-        const idx = rows.indexOf(item);
-        rows[idx] = { ...item, ...updated };
-        onChange?.(rows);
+        onChange?.(updateRow(rows, item, updated));
       }, () => {
         const idx = rows.indexOf(item);
         if (idx >= 0) {
@@ -130,6 +129,22 @@ function createQueueRow(item, onUpdate, onRemove) {
     },
   }, "\u2715");
 
-  row.append(filterWrap, inputDir, pattern, runId, toggle, removeBtn);
+  // Flats of this filter alone; needed when flats are on and the queue has several filters.
+  const flats = el("div", { class: "tc-queue-flats" },
+    ...[
+      ["flats_dir", t("ui.queue.flats_dir", "Flat-Ordner dieses Filters")],
+      ["flat_master", t("ui.queue.flat_master", "oder Flat-Master")],
+      ["flat_pattern", t("ui.queue.flat_pattern", "Flat-Muster")],
+    ].map(([field, label]) => {
+      const input = el("input", {
+        type: "text", class: "tc-input", value: item[field] || "", placeholder: label,
+        title: label, "aria-label": label, "data-queue-field": field,
+      });
+      input.oninput = () => onUpdate({ [field]: input.value.trim() });
+      return input;
+    }),
+  );
+
+  row.append(filterWrap, inputDir, pattern, runId, toggle, removeBtn, flats);
   return row;
 }

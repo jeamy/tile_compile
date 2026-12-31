@@ -416,6 +416,13 @@
   }
 }
 
+.tc-queue-flats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-2);
+}
+
 .tc-queue-remove {
   background: none;
   border: none;
