@@ -362,6 +362,10 @@ int laeufe(char** argv) {
 
         // Stoppen: Der Lauf hat sich seit der Vorschau geaendert.
         fertiger_lauf(harness, "ruhig");
+        for (const char* werkzeug_name : {"tc_lauf_stoppen", "tc_lauf_status", "tc_lauf_config"})
+            expect_equal(code(werkzeug(harness, werkzeug_name, {{"lauf", "ruh"}})), "RUN_NOT_FOUND", std::string(werkzeug_name) + ": the beginning of an id is no run");
+        expect_equal(code(werkzeug(harness, "tc_lauf_fortsetzen", {{"lauf", "ruh"}, {"ab_phase", "BGE"}})), "RUN_NOT_FOUND", "resume: the beginning of an id is no run");
+        expect_equal(harness.post_json("/api/ki/bezug", {{"form", "lauf:ruh"}})["_http_status"].get<long>(), 404L, "reference: the beginning of an id is no run");
         const json stop = {{"lauf", "ruhig"}};
         const auto s1 = werkzeug(harness, "tc_lauf_stoppen", stop);
         expect_equal(code(s1), "REVIEW_REQUIRED", "stop asks for review");

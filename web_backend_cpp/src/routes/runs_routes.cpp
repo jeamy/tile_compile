@@ -1795,7 +1795,7 @@ void register_runs_routes(CrowApp& app,
                 {{"run_id", run_id}, {"run_dirs", selection.run_dirs}});
         }
         if (resolved_run_dir.empty()) {
-            try { resolved_run_dir = state->runtime.resolve_run_dir(run_id, "", false); } catch (const std::exception&) {}
+            try { resolved_run_dir = state->runtime.resolve_run_dir(run_id); } catch (const std::exception&) {}
         }
 
         const std::string stopped_dir = !resolved_run_dir.empty() ? resolved_run_dir.string()

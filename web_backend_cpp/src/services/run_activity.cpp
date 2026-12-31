@@ -158,8 +158,7 @@ StopSelection select_run_to_stop(const AppState& state, const std::string& run_i
     fs::path known_dir = given_dir;
     if (given_dir.empty()) {
         if (wanted_id.empty()) return selection;
-        // Exact only: "M66" must not stand for the one directory that begins with it.
-        try { known_dir = canonical_run_dir(state.runtime.resolve_run_dir(run_id, "", false)); }
+        try { known_dir = canonical_run_dir(state.runtime.resolve_run_dir(run_id)); }
         catch (const std::exception&) {}
     }
     auto in_known_dir = [&](const fs::path& dir) { return same_run_dir(dir, known_dir); };

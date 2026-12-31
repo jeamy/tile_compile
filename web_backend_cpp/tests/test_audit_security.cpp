@@ -95,9 +95,9 @@ void check_resolve_run_dir(const fs::path& scratch) {
     const BackendRuntime rt = BackendRuntime::from_env();
 
     expect_equal(rt.resolve_run_dir("M31_a").filename().string(), "M31_a", "exact run id");
-    expect_equal(rt.resolve_run_dir("M42").filename().string(), "M42_only", "unique prefix");
-    expect_true(error_of([&] { rt.resolve_run_dir("M31"); }).find("ambiguous") != std::string::npos,
-                "an ambiguous prefix is refused, not resolved to the first listed run");
+    expect_true(!error_of([&] { rt.resolve_run_dir("M42"); }).empty(), "the beginning of the only such name is no run");
+    expect_true(!error_of([&] { rt.resolve_run_dir("M31"); }).empty(), "the beginning of two names is no run");
+    expect_true(!error_of([&] { rt.resolve_run_dir("alt_r", alt.string()); }).empty(), "nor in alt_runs_dir");
     expect_true(!error_of([&] { rt.resolve_run_dir(".."); }).empty(), "'..' is refused");
     expect_true(!error_of([&] { rt.resolve_run_dir("."); }).empty(), "'.' is refused");
     expect_equal(rt.resolve_run_dir("queue_root/L").string(), (runs / "queue_root" / "L").string(),

@@ -463,8 +463,7 @@ bool BackendRuntime::is_within_root(const fs::path& candidate, const fs::path& r
 /// @brief Resolves run dir.
 /// @details This implementation resolves backend runtime paths, environment overrides, and filesystem safety roots; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir,
-                                         bool allow_prefix) const {
+fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir) const {
     if (run_id.empty()) throw std::invalid_argument("run_id is empty");
     // A registered alias maps run ids located outside runs_dir (custom runs_dir,
     // network drives) to their concrete directory. The entry is skipped once the
@@ -489,7 +488,6 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
     // A relative run_id is a path below a runs directory: one name, or
     // "<queue root>/<sub run>" for queue runs. No component may be empty,
     // "." or "..", so the result always stays inside that runs directory.
-    bool nested = false;
     {
         size_t start = 0;
         while (true) {
@@ -498,30 +496,14 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
             if (part.empty() || part == "." || part == "..")
                 throw std::invalid_argument("run_id is not a run path: " + run_id);
             if (end == std::string::npos) break;
-            nested = true;
             start = end + 1;
         }
     }
 
-    // Exact path first, then (for a single name) a prefix that matches exactly
-    // one run directory; an ambiguous prefix would pick whichever entry the
-    // listing returns first.
     auto lookup = [&](const fs::path& root) -> std::optional<fs::path> {
         std::error_code ec;
         const fs::path exact = root / run_id;
         if (fs::is_directory(exact, ec) && !ec) return exact;
-        if (nested || !allow_prefix) return std::nullopt;
-        if (!fs::is_directory(root, ec) || ec) return std::nullopt;
-        std::vector<fs::path> matches;
-        for (auto& entry : fs::directory_iterator(root, ec)) {
-            if (ec) break;
-            std::error_code entry_ec;
-            if (!entry.is_directory(entry_ec) || entry_ec) continue;
-            if (entry.path().filename().string().rfind(run_id, 0) == 0) matches.push_back(entry.path());
-        }
-        if (matches.size() == 1) return matches.front();
-        if (matches.size() > 1)
-            throw std::runtime_error("run_id prefix is ambiguous: " + run_id);
         return std::nullopt;
     };
     // alt_runs_dir comes from the request or job data: only inside an allowed root.

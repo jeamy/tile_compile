@@ -25,6 +25,8 @@ http://localhost:8080
 
 ### Runs
 
+`:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`.
+
 - `GET /api/runs` — list runs
 - `GET /api/runs/:id` — run details
 - `GET /api/runs/:id/logs` — run logs

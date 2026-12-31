@@ -387,7 +387,7 @@ Fehler:
 
 | Feld | Typ | Bedeutung |
 | --- | --- | --- |
-| `lauf` | string | Lauf-Kennung oder `run_uid`; wird wie in den Lauf-Routen aufgelöst |
+| `lauf` | string | Lauf-Kennung oder `run_uid`; wird wie in den Lauf-Routen aufgelöst: nur die ganze Kennung, nie ihr Anfang (`RUN_NOT_FOUND`) |
 | `ab` | string | Blätter-Marke aus `weiter` |
 | `anzahl` | integer | Zahl der Einträge, je Werkzeug begrenzt |
 | `pfad` | string | Config-Pfad mit Punkten (`stacking.sigma_clip.kappa`) oder Dateipfad relativ zum Lauf-Ordner |

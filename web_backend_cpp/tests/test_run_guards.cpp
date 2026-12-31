@@ -318,6 +318,30 @@ void orphan_after_restart(BackendHarness& harness) {
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
+/// The beginning of an id stands for no run on any route, and nothing is changed by it.
+void beginning_of_an_id(BackendHarness& harness) {
+    const std::string part = own_id("short"), whole = part + "-2";
+    const auto dir = resumable(harness, "runs/" + whole);
+    auto expect_unknown = [&](const json& answer, const std::string& what) {
+        expect_equal(http(answer), 404L, what + ": " + answer.dump());
+        expect_equal(error_code(answer), "NOT_FOUND", what);
+    };
+    const auto deleted = harness.post_json("/api/runs/" + part + "/delete", {{"allow_incomplete_snapshot", true}});
+    expect_true(fs::exists(dir / "config.yaml"), "the other run's files are still there");
+    expect_unknown(deleted, "delete");
+    expect_unknown(resume(harness, part), "resume");
+    expect_unknown(resume(harness, part, {{"dry_run", true}}), "resume, dry_run");
+    expect_true(active_jobs(harness).empty(), "nothing was started");
+    for (const char* read : {"status", "config", "config-revisions", "logs", "artifacts"})
+        expect_unknown(harness.get_json("/api/runs/" + part + "/" + read), read);
+    expect_unknown(harness.post_json("/api/runs/" + part + "/config-revisions/any/restore", json::object()), "restore");
+    expect_unknown(harness.post_json("/api/runs/" + part + "/stats", json::object()), "stats");
+    expect_equal(slurp_file(dir / "config.yaml"), kConfig, "config untouched");
+    expect_equal(http(harness.get_json("/api/runs/" + whole + "/status")), 200L, "the whole id");
+    expect_equal(http(harness.post_json("/api/runs/" + whole + "/delete", {{"allow_incomplete_snapshot", true}})), 200L, "delete by the whole id");
+    expect_true(!fs::exists(dir), "deleted");
+}
+
 void pending_and_queue(BackendHarness& harness, const std::string& input) {
     auto start = [&](const std::string& id) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}});
@@ -555,6 +579,7 @@ int main(int argc, char** argv) {
         {"same_id_in_two_directories", [&] { same_id_in_two_directories(harness, input); }},
         {"foreign_run_of_the_same_id", [&] { foreign_run_of_the_same_id(harness); }},
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
+        {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},
         {"pipes_are_private", [&] { pipes_are_private(harness, input); }},
