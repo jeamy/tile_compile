@@ -164,4 +164,14 @@ const std::vector<Phase>& phase_order();
 const std::vector<std::string>& parameter_groups();
 void validate(const Config& config);
 
+/// Where a calibration type takes its master from.
+enum class CalibrationSource { NONE, MASTER_FILE, DIRECTORY };
+
+/// The master file counts only with both switches on, `calibration.use_<type>` and `calibration.<type>_use_master`.
+/// Without the second one the directory is used; naming a directory is enough to switch the type on.
+CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory);
+
+/// Whether `name` is a plain file name: it stays in the folder it is written to.
+bool is_plain_file_name(const std::string& name);
+
 } // namespace tile_compile::preprocessing

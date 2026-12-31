@@ -1725,8 +1725,8 @@ PreprocessPostprocessResult run_preprocess_postprocess(
         const auto hms_diag = image::run_hypermetric_stretch_rgb(
             rgb.R, rgb.G, rgb.B, hms_cfg, nullptr, 0, 0, nullptr, nullptr,
             hms_support.available() ? &hms_support : nullptr);
-        fs::path hms_out(hms_cfg.output_rgb);
-        if (hms_out.is_relative()) hms_out = output_dir / hms_out;
+        // A plain name, as validate() makes sure.
+        const fs::path hms_out = output_dir / hms_cfg.output_rgb;
         const fs::path hms_diag_path = artifact_dir / "hms_diagnostics.json";
         if (hms_diag.success) {
           io::write_fits_rgb(hms_out, rgb.R, rgb.G, rgb.B, io::read_fits_header(hms_input));

@@ -106,7 +106,12 @@ void validate_preprocessing_config(const nlohmann::json& cfg) {
     if (!one_of(hms.value("log_d_mode", ""), {"auto", "fixed"})) throw std::runtime_error("preprocessing.hypermetric_stretch.log_d_mode must be auto or fixed");
     const double grip = number_at(hms, "color_grip", -1.0);
     if (grip < 0.0 || grip > 1.0) throw std::runtime_error("preprocessing.hypermetric_stretch.color_grip must be in [0,1]");
-    if (hms.value("output_rgb", std::string()).empty()) throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb must not be empty");
+    const std::string output_rgb = hms.value("output_rgb", std::string());
+    if (output_rgb.empty()) throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb must not be empty");
+    // As preprocessing::is_plain_file_name of the runner.
+    if (output_rgb == "." || output_rgb == ".." || output_rgb.find_first_of("/\\:") != std::string::npos) {
+        throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb must be a file name without a folder; it is written to the run's outputs folder");
+    }
 
     if (cfg.contains("tile") && cfg["tile"].is_object()) {
         const auto tile = object_at(cfg, "tile");

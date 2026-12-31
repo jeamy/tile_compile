@@ -2,6 +2,7 @@
 
 - Master frames (`bias_master`, `dark_master`, `flat_master`) can be used directly
 - Directory-based masters (`bias_dir`, `darks_dir`, `flats_dir`) can be built automatically
+- `*_use_master` chooses between the two. In the main run the other source is used when the chosen one fails; the log then holds a warning (`Calibration dark: the master file … is used although calibration.dark_use_master is off; …`), also in `calibration.steps.<type>.fallback`. In the raw stack there is no such fallback, and a master needs both switches
 - When `use_bias: true` and `use_dark: true`, raw darks are bias-corrected internally unless `dark_already_bias_corrected: true` is set
 - `dark_auto_select: true` matches darks by exposure time (±5%)
 

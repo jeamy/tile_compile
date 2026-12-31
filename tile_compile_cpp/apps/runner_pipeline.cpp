@@ -26,6 +26,7 @@
 #include "tile_compile/astrometry/gaia_catalog.hpp"
 #include "tile_compile/astrometry/photometric_color_cal.hpp"
 
+#include "runner_calibration_fallback.hpp"
 #include "runner_phase_metrics.hpp"
 #include "runner_phase_registration.hpp"
 #include "runner_shared.hpp"
@@ -190,6 +191,7 @@ struct CalibrationMaster {
   std::string source_path;
   std::vector<fs::path> input_frames;
   float normalization_reference = 1.0f;
+  std::string fallback_reason; ///< why the source asked for could not be used
 };
 
 struct CalibrationRunResult {
@@ -745,6 +747,7 @@ bool resolve_calibration_master(
       return true;
     }
     if (!dir.empty()) {
+      out.fallback_reason = error_out;
       error_out.clear();
       if (load_from_dir(dir)) {
         return true;
@@ -758,6 +761,7 @@ bool resolve_calibration_master(
       return true;
     }
     if (!explicit_master.empty()) {
+      out.fallback_reason = error_out;
       error_out.clear();
       if (load_explicit(explicit_master)) {
         return true;
@@ -822,6 +826,16 @@ bool run_scan_input_calibration(
   CalibrationMaster dark_master;
   CalibrationMaster flat_master;
 
+  const auto warn_if_fallback = [&](const CalibrationMaster &master, const std::string &kind,
+                                    const std::string &dir_key, bool use_master) {
+    const std::string warning = runner::calibration_fallback_warning(
+        kind, dir_key, use_master, master.source_kind == "explicit_master",
+        master.source_path, master.fallback_reason);
+    if (warning.empty()) return;
+    emitter.warning(run_id, warning, log_file);
+    out.artifact["steps"][kind]["fallback"] = warning;
+  };
+
   if (cal.use_bias) {
     if (!resolve_calibration_master(
             project_root, cal.bias_master, cal.bias_dir, cal.pattern,
@@ -829,6 +843,7 @@ bool run_scan_input_calibration(
             error_out)) {
       return false;
     }
+    warn_if_fallback(bias_master, "bias", "bias_dir", cal.bias_use_master);
     out.artifact["steps"]["bias"]["source"] = bias_master.source_kind;
     out.artifact["steps"]["bias"]["path"] = bias_master.source_path;
     out.artifact["steps"]["bias"]["input_manifest"] = calibration_input_manifest(bias_master.input_frames);
@@ -872,6 +887,7 @@ bool run_scan_input_calibration(
             selected_dark_inputs.empty() ? nullptr : &selected_dark_inputs)) {
       return false;
     }
+    warn_if_fallback(dark_master, "dark", "darks_dir", cal.dark_use_master);
     out.artifact["steps"]["dark"]["source"] = dark_master.source_kind;
     out.artifact["steps"]["dark"]["path"] = dark_master.source_path;
     out.artifact["steps"]["dark"]["input_manifest"] = calibration_input_manifest(dark_master.input_frames);
@@ -948,6 +964,7 @@ bool run_scan_input_calibration(
       return false;
     }
     flat_master.normalization_reference = flat_median;
+    warn_if_fallback(flat_master, "flat", "flats_dir", cal.flat_use_master);
     out.artifact["steps"]["flat"]["source"] = flat_master.source_kind;
     out.artifact["steps"]["flat"]["path"] = flat_master.source_path;
     out.artifact["steps"]["flat"]["input_manifest"] = calibration_input_manifest(flat_master.input_frames);

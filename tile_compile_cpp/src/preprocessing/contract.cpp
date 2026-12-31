@@ -88,6 +88,16 @@ const std::vector<std::string>& parameter_groups() {
   return groups;
 }
 
+CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory) {
+  if (use_master) return use_type ? CalibrationSource::MASTER_FILE : CalibrationSource::NONE;
+  return use_type || !directory.empty() ? CalibrationSource::DIRECTORY : CalibrationSource::NONE;
+}
+
+bool is_plain_file_name(const std::string& name) {
+  return !name.empty() && name != "." && name != ".." &&
+         name.find_first_of("/\\:") == std::string::npos;
+}
+
 void validate(const Config& config) {
   if (config.mode != "linear_prestack") {
     throw ValidationError("preprocessing.mode must be 'linear_prestack'");
@@ -239,6 +249,11 @@ void validate(const Config& config) {
   }
   if (config.hypermetric_stretch.output_rgb.empty()) {
     throw ValidationError("preprocessing.hypermetric_stretch.output_rgb must not be empty");
+  }
+  if (!is_plain_file_name(config.hypermetric_stretch.output_rgb)) {
+    throw ValidationError(
+        "preprocessing.hypermetric_stretch.output_rgb must be a file name without a folder; "
+        "it is written to the run's outputs folder");
   }
   if (config.report.formats.empty()) {
     throw ValidationError("preprocessing.report.formats must not be empty");

@@ -206,16 +206,15 @@ void check_siril(const std::string &dir_raw, const std::string &source,
 }
 
 // Preprocess calibration semantics (runner_phase_preprocess_pipeline.cpp):
-// a non-empty path switches its calibration type on; the master is used when
-// `*_use_master` is set or the master path is non-empty, otherwise the
-// directory. There is no master <-> directory fallback.
+// preprocessing::calibration_source. The master file needs both switches,
+// a non-empty directory switches its type on. There is no master <-> directory
+// fallback.
 void check_preprocess_kind(const std::string &kind, bool type_used,
-                           bool use_master_flag, const std::string &master_raw,
+                           bool master_route, const std::string &master_raw,
                            const std::string &dir_raw, const std::string &dir_key,
                            const fs::path &project_root, std::vector<PathIssue> &out) {
   const fs::path master = resolve_relative(project_root, master_raw);
   const fs::path dir = resolve_relative(project_root, dir_raw);
-  const bool master_route = use_master_flag || !master.empty();
   auto report = [&](const std::string &key, const std::string &configured,
                     const fs::path &resolved, bool needed, const std::string &what) {
     PathIssue issue;
@@ -230,13 +229,14 @@ void check_preprocess_kind(const std::string &kind, bool type_used,
     } else {
       issue.status = "unused";
       issue.message = what + " not found: " + resolved.string() +
-                      (type_used ? " (not used: the " + kind + " master file is used instead)"
+                      (type_used ? " (not used: the " + kind + (master_route ? " master file" : " directory") +
+                                       " is used instead)"
                                  : std::string(" (not used by this run)"));
     }
     out.push_back(std::move(issue));
   };
   if (!master.empty() && !is_file(master)) {
-    report("calibration." + kind + "_master", master_raw, master, type_used,
+    report("calibration." + kind + "_master", master_raw, master, type_used && master_route,
            kind + " master file");
   }
   if (!dir.empty() && !is_dir(dir)) {
@@ -276,15 +276,16 @@ std::vector<PathIssue> check_preprocessing_paths(const preprocessing::Config &cf
                                                  const fs::path &project_root) {
   std::vector<PathIssue> out;
   const auto &cal = cfg.calibration;
-  const bool use_bias = cal.use_bias || !trim_copy(cfg.bias_dir).empty() ||
-                        !trim_copy(cal.bias_master).empty();
-  const bool use_dark = cal.use_dark || !trim_copy(cfg.darks_dir).empty() ||
-                        !trim_copy(cal.dark_master).empty();
-  const bool use_flat = cal.use_flat || !trim_copy(cfg.flats_dir).empty() ||
-                        !trim_copy(cal.flat_master).empty();
-  check_preprocess_kind("bias", use_bias, cal.bias_use_master, cal.bias_master,
+  const auto used = [](bool use_type, bool use_master, const std::string &dir) {
+    return preprocessing::calibration_source(use_type, use_master, trim_copy(dir)) !=
+           preprocessing::CalibrationSource::NONE;
+  };
+  const bool use_flat = used(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+  check_preprocess_kind("bias", used(cal.use_bias, cal.bias_use_master, cfg.bias_dir),
+                        cal.bias_use_master, cal.bias_master,
                         cfg.bias_dir, "bias_dir", project_root, out);
-  check_preprocess_kind("dark", use_dark, cal.dark_use_master, cal.dark_master,
+  check_preprocess_kind("dark", used(cal.use_dark, cal.dark_use_master, cfg.darks_dir),
+                        cal.dark_use_master, cal.dark_master,
                         cfg.darks_dir, "darks_dir", project_root, out);
   check_preprocess_kind("flat", use_flat, cal.flat_use_master, cal.flat_master,
                         cfg.flats_dir, "flats_dir", project_root, out);

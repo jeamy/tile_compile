@@ -1,4 +1,5 @@
 #if __has_include(<catch2/catch_test_macros.hpp>)
+#include "../apps/runner_calibration_fallback.hpp"
 #include "tile_compile/preprocessing/contract.hpp"
 
 #include "tile_compile/core/errors.hpp"
@@ -75,6 +76,42 @@ TEST_CASE("preprocessing_contract_rejects_invalid_cross_option") {
   cfg.postprocess.pcc = true;
 
   REQUIRE_THROWS_AS(prep::validate(cfg), tile_compile::ValidationError);
+}
+
+TEST_CASE("preprocessing_contract_uses_a_master_file_only_with_both_switches") {
+  using Source = prep::CalibrationSource;
+  CHECK(prep::calibration_source(true, true, "") == Source::MASTER_FILE);
+  CHECK(prep::calibration_source(true, true, "/made-up/darks") == Source::MASTER_FILE);
+  CHECK(prep::calibration_source(true, false, "/made-up/darks") == Source::DIRECTORY);
+  CHECK(prep::calibration_source(false, false, "/made-up/darks") == Source::DIRECTORY);
+  CHECK(prep::calibration_source(false, true, "/made-up/darks") == Source::NONE);
+  CHECK(prep::calibration_source(false, false, "") == Source::NONE);
+}
+
+TEST_CASE("preprocessing_contract_keeps_the_stretched_image_in_the_outputs_folder") {
+  prep::Config cfg;
+  for (const char* name : {"/made-up/elsewhere.fits", "../raw.fits", "sub/raw.fits", "..", "C:\\raw.fits", "C:raw.fits"}) {
+    CAPTURE(name);
+    cfg.hypermetric_stretch.output_rgb = name;
+    CHECK_THROWS_AS(prep::validate(cfg), tile_compile::ValidationError);
+  }
+  cfg.hypermetric_stretch.output_rgb = "my stack.v2.fits";
+  CHECK_NOTHROW(prep::validate(cfg));
+}
+
+TEST_CASE("calibration_warns_when_a_master_comes_from_the_other_source") {
+  using tile_compile::runner::calibration_fallback_warning;
+  CHECK(calibration_fallback_warning("dark", "darks_dir", false, false, "/d", "").empty());
+  CHECK(calibration_fallback_warning("dark", "darks_dir", true, true, "/d.fits", "").empty());
+  CHECK(calibration_fallback_warning("dark", "darks_dir", false, true, "/old.fits", "calibration directory not found: /d") ==
+        "Calibration dark: the master file /old.fits is used although calibration.dark_use_master is off; "
+        "calibration.darks_dir failed: calibration directory not found: /d");
+  CHECK(calibration_fallback_warning("bias", "bias_dir", false, true, "/old.fits", "") ==
+        "Calibration bias: the master file /old.fits is used although calibration.bias_use_master is off; "
+        "calibration.bias_dir is not set");
+  CHECK(calibration_fallback_warning("flat", "flats_dir", true, false, "/f", "explicit master not found: /m.fits") ==
+        "Calibration flat: the frames in /f are used although calibration.flat_use_master is on; "
+        "calibration.flat_master failed: explicit master not found: /m.fits");
 }
 
 TEST_CASE("preprocessing_contract_validates_manual_frame_overrides") {

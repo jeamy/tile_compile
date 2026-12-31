@@ -295,6 +295,14 @@ int main(int argc, char** argv) {
         });
         expect_equal(preprocessing_invalid_patch["_http_status"].get<long>(), 400L, "preprocessing PATCH rejects invalid config");
 
+        for (const std::string name : {"/made-up/elsewhere.fits", "../raw.fits"}) {
+            const auto refused = harness.post_json("/api/tools/preprocessing/run", {
+                {"lights_dir", (harness.fixture_root() / "lights_mono").string()},
+                {"hypermetric_stretch", {{"output_rgb", name}}}
+            });
+            expect_equal(refused["_http_status"].get<long>(), 400L, "preprocessing output_rgb " + name + " is refused");
+        }
+
         const auto preprocessing_disabled_run = harness.post_json("/api/tools/preprocessing/run", {
             {"lights_dir", (harness.fixture_root() / "lights_mono").string()},
             {"postprocess", {

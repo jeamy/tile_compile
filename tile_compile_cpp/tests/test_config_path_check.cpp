@@ -167,14 +167,35 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
   touch(tmp.path / "dark.fits");
   tile_compile::preprocessing::Config cfg;
 
-  SECTION("a non-empty master enables its type -> missing master blocks") {
+  SECTION("a missing master that is switched on blocks") {
+    cfg.calibration.use_dark = true;
+    cfg.calibration.dark_use_master = true;
     cfg.calibration.dark_master = (tmp.path / "gone.fits").string();
     const auto issues = tile_compile::config::check_preprocessing_paths(cfg, tmp.path);
     REQUIRE(issues.size() == 1);
     CHECK(issues[0].key == "calibration.dark_master");
     CHECK(issues[0].blocking);
   }
+  SECTION("a master file that is switched off is not used") {
+    cfg.calibration.dark_master = (tmp.path / "gone.fits").string();
+    const auto check = [&]() {
+      const auto issues = tile_compile::config::check_preprocessing_paths(cfg, tmp.path);
+      REQUIRE(issues.size() == 1);
+      CHECK(issues[0].key == "calibration.dark_master");
+      CHECK(issues[0].status == "unused");
+      CHECK_FALSE(issues[0].blocking);
+    };
+    check();
+    cfg.calibration.dark_use_master = true; // the type itself is off
+    check();
+    cfg.calibration.dark_use_master = false;
+    cfg.calibration.use_dark = true;
+    cfg.darks_dir = tmp.path.string();
+    check();
+  }
   SECTION("missing directory is unused when the master is used") {
+    cfg.calibration.use_dark = true;
+    cfg.calibration.dark_use_master = true;
     cfg.calibration.dark_master = (tmp.path / "dark.fits").string();
     cfg.darks_dir = (tmp.path / "no_darks").string();
     const auto issues = tile_compile::config::check_preprocessing_paths(cfg, tmp.path);

@@ -197,21 +197,25 @@ bool build_calib_masters(const preprocessing::Config& cfg,
         return p.is_absolute() ? p : proj_root / p;
     };
 
-    const bool use_bias = cfg.calibration.use_bias || !cfg.bias_dir.empty() ||
-                          !cfg.calibration.bias_master.empty();
-    const bool use_dark = cfg.calibration.use_dark || !cfg.darks_dir.empty() ||
-                          !cfg.calibration.dark_master.empty();
-    const bool use_flat = cfg.calibration.use_flat || !cfg.flats_dir.empty() ||
-                          !cfg.calibration.flat_master.empty();
+    using Source = preprocessing::CalibrationSource;
+    const auto& cal = cfg.calibration;
+    const Source bias_from = preprocessing::calibration_source(cal.use_bias, cal.bias_use_master, cfg.bias_dir);
+    const Source dark_from = preprocessing::calibration_source(cal.use_dark, cal.dark_use_master, cfg.darks_dir);
+    const Source flat_from = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
 
-    if (use_bias) {
-        if (cfg.calibration.bias_use_master || !cfg.calibration.bias_master.empty()) {
+    if (bias_from != Source::NONE) {
+        if (bias_from == Source::MASTER_FILE) {
             out.bias = load_master_file(resolve(cfg.calibration.bias_master), rows, cols, err);
             if (!err.empty()) return false;
             artifact["bias"] = {{"source", resolve(cfg.calibration.bias_master).string()},
                                 {"master", true}};
         } else {
             const fs::path dir = resolve(cfg.bias_dir);
+            if (dir.empty()) {
+                err = "calibration.use_bias is on without a source: name bias_dir, or set "
+                      "calibration.bias_use_master and bias_master";
+                return false;
+            }
             auto frames = discover_calibration_frames(dir, cfg.calibration.pattern);
             if (frames.empty()) { err = "bias_dir empty: " + dir.string(); return false; }
             if (!average_calibration_frames(frames, rows, cols, out.bias, err)) return false;
@@ -222,8 +226,8 @@ bool build_calib_masters(const preprocessing::Config& cfg,
         }
         out.have_bias = true;
     }
-    if (use_dark) {
-        if (cfg.calibration.dark_use_master || !cfg.calibration.dark_master.empty()) {
+    if (dark_from != Source::NONE) {
+        if (dark_from == Source::MASTER_FILE) {
             out.dark = load_master_file(resolve(cfg.calibration.dark_master), rows, cols, err);
             if (!err.empty()) return false;
             out.dark_frames = {resolve(cfg.calibration.dark_master)};
@@ -232,6 +236,11 @@ bool build_calib_masters(const preprocessing::Config& cfg,
                                 {"bias_corrected", false}};
         } else {
             const fs::path dir = resolve(cfg.darks_dir);
+            if (dir.empty()) {
+                err = "calibration.use_dark is on without a source: name darks_dir, or set "
+                      "calibration.dark_use_master and dark_master";
+                return false;
+            }
             auto frames = discover_calibration_frames(dir, cfg.calibration.pattern);
             if (frames.empty()) { err = "darks_dir empty: " + dir.string(); return false; }
             if (!average_calibration_frames(frames, rows, cols, out.dark, err)) return false;
@@ -249,14 +258,19 @@ bool build_calib_masters(const preprocessing::Config& cfg,
         out.have_dark = true;
         artifact["dark"]["bias_corrected"] = out.have_bias;
     }
-    if (use_flat) {
-        if (cfg.calibration.flat_use_master || !cfg.calibration.flat_master.empty()) {
+    if (flat_from != Source::NONE) {
+        if (flat_from == Source::MASTER_FILE) {
             out.flat = load_master_file(resolve(cfg.calibration.flat_master), rows, cols, err);
             if (!err.empty()) return false;
             artifact["flat"] = {{"source", resolve(cfg.calibration.flat_master).string()},
                                 {"master", true}};
         } else {
             const fs::path dir = resolve(cfg.flats_dir);
+            if (dir.empty()) {
+                err = "calibration.use_flat is on without a source: name flats_dir, or set "
+                      "calibration.flat_use_master and flat_master";
+                return false;
+            }
             auto frames = discover_calibration_frames(dir, cfg.calibration.pattern);
             if (frames.empty()) { err = "flats_dir empty: " + dir.string(); return false; }
             if (!average_calibration_frames(frames, rows, cols, out.flat, err)) return false;
@@ -283,9 +297,9 @@ bool build_calib_masters(const preprocessing::Config& cfg,
         artifact["flat"]["normalization_median"] = median;
     }
     if (out.have_flat &&
-        (!cfg.darkflats_dir.empty() || !cfg.calibration.darkflat_master.empty())) {
+        (cal.darkflat_use_master ? !cal.darkflat_master.empty() : !cfg.darkflats_dir.empty())) {
         // Dark-flats: subtract from flat master if both exist
-        if (cfg.calibration.darkflat_use_master || !cfg.calibration.darkflat_master.empty()) {
+        if (cal.darkflat_use_master) {
             Matrix2Df darkflat_master =
                 load_master_file(resolve(cfg.calibration.darkflat_master), rows, cols, err);
             if (!err.empty()) return false;
@@ -511,17 +525,15 @@ bool run_preprocess_pipeline(
     // -----------------------------------------------------------------------
     emitter.phase_start(run_id, pname(preprocessing::Phase::CALIBRATION), log_file);
 
-    const bool want_calibration = cfg.calibration.use_bias
-                                 || cfg.calibration.use_dark
-                                 || cfg.calibration.use_flat
-                                 || !cfg.bias_dir.empty()
-                                 || !cfg.darks_dir.empty()
-                                 || !cfg.flats_dir.empty()
-                                 || !cfg.darkflats_dir.empty()
-                                 || !cfg.calibration.bias_master.empty()
-                                 || !cfg.calibration.dark_master.empty()
-                                 || !cfg.calibration.flat_master.empty()
-                                 || !cfg.calibration.darkflat_master.empty();
+    const auto& cal = cfg.calibration;
+    const auto used = [](bool use_type, bool use_master, const std::string& dir) {
+        return preprocessing::calibration_source(use_type, use_master, dir) !=
+               preprocessing::CalibrationSource::NONE;
+    };
+    // Dark-flats only correct a flat.
+    const bool want_calibration = used(cal.use_bias, cal.bias_use_master, cfg.bias_dir) ||
+                                  used(cal.use_dark, cal.dark_use_master, cfg.darks_dir) ||
+                                  used(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
     if (!want_calibration) {
         out.effective_frames     = frames;
         out.calibration_applied  = false;
