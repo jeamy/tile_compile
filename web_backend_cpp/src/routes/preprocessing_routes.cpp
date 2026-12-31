@@ -334,6 +334,10 @@ void register_preprocessing_routes(CrowApp& app,
             return err_resp("PATH_NOT_ALLOWED", "Path not allowed: " + runs_dir.string(), 403);
         }
         const fs::path run_dir = runs_dir / run_id;
+        // As for a run: nothing else may work in the directory. Held until the job is registered.
+        std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
+        if (const auto activity = find_run_activity(*state, run_dir))
+            return run_active_resp(*activity, run_id, run_dir);
         std::vector<std::string> args = {
             state->runtime.runner_exe,
             "preprocess",

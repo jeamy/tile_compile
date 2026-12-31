@@ -326,6 +326,38 @@ void orphan_after_restart(BackendHarness& harness) {
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
+/// The preprocessing begins in no directory something works in.
+void preprocessing_of_an_active_run(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("raw");
+    const auto preprocess = [&] {
+        return harness.post_json("/api/tools/preprocessing/run", {{"lights_dir", input}, {"run_id", id}, {"config", json::object()}});
+    };
+    expect_equal(http(harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}})), 202L, "start");
+    const auto refused = preprocess();
+    expect_equal(http(refused), 409L, "preprocessing: " + refused.dump());
+    expect_equal(error_code(refused), "RUN_ACTIVE", "code");
+    expect_equal(static_cast<long>(active_jobs(harness).size()), 1L, "no second job");
+    expect_true(!fs::exists(harness.fixture_root() / "runs" / id / "artifacts" / "preprocess"), "nothing was written");
+    expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
+    json later;
+    wait_until([&] { later = preprocess(); return http(later) != 409; }, "the directory is free");
+    expect_equal(http(later), 200L, "preprocessing afterwards: " + later.dump());
+    expect_equal(harness.wait_for_job(later["job_id"].get<std::string>())["state"].get<std::string>(), "ok", "done");
+}
+
+/// A config that is refused is the caller's mistake, not the server's.
+void refused_config(BackendHarness& harness, const std::string& input) {
+    const auto answer = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id("invalid")}, {"color_mode", "OSC"}, {"config_yaml", "invalid: true\n"}});
+    expect_equal(http(answer), 400L, "status: " + answer.dump());
+    expect_equal(error_code(answer), "CONFIG_INVALID", "code");
+    const std::string id = own_id("picture");
+    const auto dir = resumable(harness, "runs/" + id);
+    std::ofstream(dir / "broken.fits") << "no picture";
+    const auto preview = harness.get("/api/runs/" + id + "/image-preview?path=broken.fits");
+    expect_equal(preview.status_code, 400L, "preview: " + preview.body);
+    expect_true(preview.body.find("PREVIEW_RENDER_FAILED") != std::string::npos, "code of the preview: " + preview.body);
+}
+
 /// The PCC of the tools page writes into no run that is computed, and none begins while it writes there.
 void pcc_and_an_active_run(BackendHarness& harness, const std::string& input) {
     const std::string id = own_id("pcc");
@@ -847,6 +879,8 @@ int main(int argc, char** argv) {
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
         {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
         {"delete_keeps_what_is_mounted", [&] { delete_keeps_what_is_mounted(argv); }},
+        {"preprocessing_of_an_active_run", [&] { preprocessing_of_an_active_run(harness, input); }},
+        {"refused_config", [&] { refused_config(harness, input); }},
         {"pcc_and_an_active_run", [&] { pcc_and_an_active_run(harness, input); }},
         {"status_of_two_directories", [&] { status_of_two_directories(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
