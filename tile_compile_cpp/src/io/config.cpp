@@ -307,6 +307,8 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.calibration.flat_master = c["flat_master"].as<std::string>();
     if (yaml_has_value(c["pattern"]))
       cfg.calibration.pattern = c["pattern"].as<std::string>();
+    if (yaml_has_value(c["flat_pattern"]))
+      cfg.calibration.flat_pattern = c["flat_pattern"].as<std::string>();
     if (yaml_has_value(c["sensor_pattern"])) {
       auto sp = c["sensor_pattern"];
       auto &d = cfg.calibration.sensor_pattern;
@@ -1245,6 +1247,7 @@ YAML::Node Config::to_yaml() const {
   node["calibration"]["dark_master"] = calibration.dark_master;
   node["calibration"]["flat_master"] = calibration.flat_master;
   node["calibration"]["pattern"] = calibration.pattern;
+  node["calibration"]["flat_pattern"] = calibration.flat_pattern;
   {
     const auto &d = calibration.sensor_pattern;
     auto n = node["calibration"]["sensor_pattern"];

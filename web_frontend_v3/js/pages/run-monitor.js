@@ -263,6 +263,27 @@ function runActivityMessage(code, details = {}) {
     return en ? "The run is still being computed or resumed. Wait until it ends, or stop it first."
       : "Der Run rechnet noch oder wird gerade fortgesetzt. Das Ende abwarten oder ihn zuerst stoppen.";
   }
+  // Why a filter queue is not started; nothing was written then.
+  if (code === "FLAT_PER_FILTER_REQUIRED") {
+    const missing = (details.filters || []).join(", ");
+    return en ? `Flats are switched on and the queue has several filters. Each filter needs flats of its own (missing: ${missing}). This page cannot set them per queue row yet: switch flats off, or start the filters one by one.`
+      : `Flats sind eingeschaltet und die Queue hat mehrere Filter. Jeder Filter braucht eigene Flats (fehlen für: ${missing}). Diese Seite kann sie noch nicht je Queue-Zeile angeben: Flats ausschalten oder die Filter einzeln starten.`;
+  }
+  if (code === "QUEUE_ALL_DISABLED") {
+    return en ? "Every queue row is switched off." : "Alle Queue-Zeilen sind ausgeschaltet.";
+  }
+  if (code === "QUEUE_TARGET_EXISTS") {
+    return en ? `A run or folder of this name exists already: ${details.run_dir || ""}. Choose another run name.`
+      : `Ein Lauf oder Ordner dieses Namens besteht bereits: ${details.run_dir || ""}. Bitte einen anderen Run-Namen wählen.`;
+  }
+  if (code === "QUEUE_PATTERN_NO_MATCH") {
+    return en ? `The pattern ${details.pattern} of filter ${details.filter} matches no file in ${details.input_dir}.`
+      : `Das Muster ${details.pattern} des Filters ${details.filter} trifft keine Datei in ${details.input_dir}.`;
+  }
+  if (code === "QUEUE_DUPLICATE_ID") {
+    return en ? `Two queue rows would be the run ${details.run_id}. Name their filters differently.`
+      : `Zwei Queue-Zeilen ergäben den Lauf ${details.run_id}. Bitte die Filter verschieden benennen.`;
+  }
   if (code === "RUN_NOT_ACTIVE") {
     return en ? "This run is not active. Nothing was stopped." : "Dieser Run ist nicht aktiv. Es wurde nichts gestoppt.";
   }

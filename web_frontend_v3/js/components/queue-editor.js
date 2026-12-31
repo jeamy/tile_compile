@@ -53,7 +53,8 @@ export function createQueueEditor({ items = [], onChange, currentInputDir = "" }
       input_dir: inputDir,
       pattern: "",
       run_id: "",
-      enabled: false,
+      // A row switched off is left out of the start.
+      enabled: true,
     };
     items.push(newItem);
     renderRows(items);

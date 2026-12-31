@@ -183,6 +183,11 @@
           "description": "File name patterns for the calibration folders, several separated by ; or , (only the folder itself is searched). Default: *.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz.",
           "default": "*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz"
         },
+        "flat_pattern": {
+          "type": "string",
+          "description": "File name patterns for the flats in flats_dir alone, several separated by ; or , (flats of several filters in one folder). Empty by default: calibration.pattern.",
+          "default": ""
+        },
         "sensor_pattern": {
           "type": "object",
           "description": "Sensor-fixed pattern from the lights themselves, removed before registration (walking noise from slow, one-directional drift).",

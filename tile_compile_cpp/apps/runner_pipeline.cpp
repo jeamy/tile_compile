@@ -954,11 +954,17 @@ bool run_scan_input_calibration(
 
   if (cal.use_flat) {
     if (!resolve_calibration_master(
-            project_root, cal.flat_master, cal.flats_dir, cal.pattern,
+            project_root, cal.flat_master, cal.flats_dir,
+            cal.flat_pattern.empty() ? cal.pattern : cal.flat_pattern,
             cal.flat_use_master, image_height, image_width, flat_master,
             error_out)) {
       return false;
     }
+    std::string filter_warning;
+    error_out = runner::check_flat_filters(input_frames, flat_master.input_frames, filter_warning);
+    if (!error_out.empty()) return false;
+    if (!filter_warning.empty())
+      emitter.warning(run_id, "Calibration " + filter_warning, log_file);
     float flat_median = 1.0f;
     if (!normalize_flat_master(flat_master.data, flat_median, error_out)) {
       return false;

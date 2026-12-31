@@ -68,6 +68,11 @@ The queue's runs are named `<queue>/<filter>` and lie in `<runs_dir>/<queue>/<fi
 report name them so. Backend and runner have to be of the same state for this: only then does
 `GET /api/app/constants` report `features: ["nested_run_id"]`.
 
+**Flats per filter:** with `calibration.use_flat` and several filters every queue entry needs flats of its own
+(`flats_dir`, `flat_master` or `flat_pattern` in the entry), else the start is refused with `FLAT_PER_FILTER_REQUIRED`.
+The web page cannot set them per row yet: switch flats off or start the filters one by one. The queue's name must not be
+an existing run or folder; rows switched off are left out.
+
 ---
 
 ## 3. Adjusting Parameters (Parameter Studio)

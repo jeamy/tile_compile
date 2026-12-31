@@ -75,6 +75,8 @@ struct CalibrationConfig {
   std::string dark_master;
   std::string flat_master;
   std::string pattern = "*.fit;*.fits;*.fts;*.fit.fz;*.fits.fz;*.fts.fz";
+  // Names of the flats in flats_dir; empty = pattern.
+  std::string flat_pattern;
   SensorPatternConfig sensor_pattern;
 };
 

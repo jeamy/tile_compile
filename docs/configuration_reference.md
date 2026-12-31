@@ -437,6 +437,19 @@ konfigurierte Quelle:
 
 ---
 
+### `calibration.flat_pattern`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `""` (dann gilt `calibration.pattern`) |
+
+**Zweck:** Muster nur für die Flats in `flats_dir`, etwa wenn die Flats mehrerer Filter in einem Ordner liegen. Bias und Dark sucht weiter `calibration.pattern`. Die Run-Queue setzt den Wert je Filter.
+
+**Filterprüfung:** Vor der Kalibrierung vergleicht der Runner den `FITS`-Header `FILTER` der Lights und der verwendeten Flats (oder des Flat-Masters). Passen sie nicht zusammen, endet der Lauf mit `FLAT_FILTER_MISMATCH`; Lights mehrerer Filter haben keine passenden Flats. Fehlt der Header, gibt es eine Warnung. Schreibweisen wie `Luminance`/`L`, `Red`/`R`, `H-alpha`/`HA` gelten als gleich.
+
+---
+
 ### `calibration.sensor_pattern.*`
 
 | Parameter | Typ | Default | Bereich |

@@ -137,6 +137,13 @@ std::string run_id_of_directory(const std::filesystem::path &run_dir);
 /// `run_id` as a part of a file name.
 std::string run_id_file_token(std::string run_id);
 
+/// The filter a FITS header names, as one spelling ("Luminance", "l" -> "L", "H-alpha" -> "HA"); "" for none.
+std::string filter_name(const std::string &header_value);
+/// Lights and flats of different filters give a picture that looks finished and is wrong. Answers why the run must not
+/// begin, or "" when the FILTER headers agree; `warning` says where a header is missing and nothing can be told.
+std::string check_flat_filters(const std::vector<std::filesystem::path> &lights,
+                               const std::vector<std::filesystem::path> &flats, std::string &warning);
+
 /// Convert config::HyperMetricStretchConfig to image::HyperMetricStretchConfig
 /// (an alias of the same struct; kept as the single conversion point).
 image::HyperMetricStretchConfig to_image_hms_config(

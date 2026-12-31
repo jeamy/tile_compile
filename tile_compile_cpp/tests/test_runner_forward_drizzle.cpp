@@ -1419,3 +1419,59 @@ TEST_CASE("run id: a queue run gets its directory below the queue's, which must 
   REQUIRE(runner::run_id_of_directory(runs / "queue" / "R") == "R");
   fs::remove_all(runs);
 }
+
+TEST_CASE("flats of another filter than the lights stop the run", "[forward-runner][flat-filter]") {
+  const fs::path dir = fs::temp_directory_path() / "tc_flat_filter";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  const auto frame = [&](const std::string &name, const std::string &filter) {
+    io::FitsHeader header;
+    if (!filter.empty()) header.set("FILTER", filter);
+    io::write_fits_float(dir / name, Matrix2Df::Ones(4, 4), header);
+    return dir / name;
+  };
+  const auto l = frame("light_l.fit", "Luminance"), r = frame("light_r.fit", "R");
+  const auto flat_l = frame("flat_l.fit", "L"), flat_r = frame("flat_r.fit", "Red");
+  const auto bare = frame("bare.fit", "");
+  std::string warning;
+  REQUIRE(runner::check_flat_filters({l}, {flat_l, flat_l}, warning).empty());
+  REQUIRE(warning.empty());
+  for (const auto &flats : {std::vector<fs::path>{flat_r}, std::vector<fs::path>{flat_l, flat_r}}) {
+    const auto why = runner::check_flat_filters({l}, flats, warning);
+    REQUIRE(why.find("FLAT_FILTER_MISMATCH") == 0);
+    REQUIRE(why.find("flat_r.fit") != std::string::npos);
+  }
+  // Lights of two filters have no flat that fits both.
+  REQUIRE_FALSE(runner::check_flat_filters({l, r}, {flat_l}, warning).empty());
+  REQUIRE(runner::check_flat_filters({l}, {bare}, warning).empty());
+  REQUIRE(warning.find("no FILTER header in the flats") != std::string::npos);
+  REQUIRE(runner::check_flat_filters({l}, {flat_l, bare}, warning).empty());
+  REQUIRE(warning.find("bare.fit") != std::string::npos);
+  REQUIRE(runner::filter_name("H-alpha") == "HA");
+  fs::remove_all(dir);
+}
+
+TEST_CASE("run id: a run or a link is no queue's directory", "[forward-runner][run-id]") {
+  const fs::path base = fs::temp_directory_path() / "tc_queue_parent", runs = base / "runs";
+  fs::remove_all(base);
+  fs::create_directories(runs);
+  const auto make = [&](const std::string &id) { return runner::create_run_directory(runs, id, runs / id); };
+  // A raw stack and a run of before the logs/ folder.
+  fs::create_directories(runs / "stack" / "artifacts" / "preprocess");
+  fs::create_directories(runs / "old");
+  core::write_text(runs / "old" / "events.jsonl", "{}\n");
+  fs::create_directories(base / "elsewhere");
+  fs::create_directory_symlink(base / "elsewhere", runs / "link");
+  for (const char *queue : {"stack", "old", "link"}) {
+    INFO(queue);
+    REQUIRE(make(std::string(queue) + "/L") == "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY");
+  }
+  REQUIRE(fs::is_empty(base / "elsewhere"));
+  REQUIRE_FALSE(fs::exists(runs / "stack" / "L"));
+  // The backend's own of a queue: its config and revisions.
+  fs::create_directories(runs / "queue");
+  core::write_text(runs / "queue" / "config.yaml", "a: 1\n");
+  fs::create_directories(runs / "queue" / "artifacts" / "config_revisions");
+  REQUIRE(make("queue/L").empty());
+  fs::remove_all(base);
+}

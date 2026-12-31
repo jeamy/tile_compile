@@ -2,6 +2,7 @@
 #include "mounts.hpp"
 #include "proc_scan.hpp"
 #include "routes/runs_routes.hpp"
+#include "run_id.hpp"
 #include "sha256_hex.hpp"
 #include "time_utils.hpp"
 #include "routes/route_utils.hpp"
@@ -991,6 +992,178 @@ static fs::path materialize_queue_input(const fs::path& input_dir,
     return staging_dir;
 }
 
+/// @brief Normalizes queue filter name.
+/// @details This implementation serves run listing, status, queue, resume, artifact, and report endpoints; it keeps JSON shapes, filesystem
+/// access, process handling, and error reporting localized to this backend component.
+static std::string normalize_queue_filter_name(const std::string& raw) {
+    std::string out;
+    out.reserve(raw.size());
+    for (char ch : raw) {
+        if (std::isspace(static_cast<unsigned char>(ch)) || ch == '_' || ch == '-') continue;
+        out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    }
+    if (out == "HALPHA") return "HA";
+    return out;
+}
+
+/// @brief Why a queue is not started; nothing has been written then.
+struct QueueRefusal {
+    std::string code;
+    std::string message;
+    int status{422};
+    nlohmann::json details = nlohmann::json::object();
+};
+
+static std::string queue_item_name(const nlohmann::json& item) {
+    const std::string filter = item.value("filter", "");
+    return filter.empty() ? item.value("run_id", std::string()) : filter;
+}
+
+/// @brief Whether a file right in `dir` is taken for `patterns` (several separated by ; or ,) and is a FITS file.
+static bool folder_has_match(const fs::path& dir, const std::string& patterns) {
+    static const std::regex fits(R"(.*\.(fit|fits|fts)(\.fz)?$)", std::regex::icase);
+    std::vector<std::string> wanted;
+    for (size_t begin = 0; begin <= patterns.size();) {
+        const size_t end = std::min(patterns.find_first_of(";,", begin), patterns.size());
+        std::string one = patterns.substr(begin, end - begin);
+        one.erase(0, one.find_first_not_of(' '));
+        one.erase(one.find_last_not_of(' ') + 1);
+        if (!one.empty()) wanted.push_back(one);
+        begin = end + 1;
+    }
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        const std::string name = entry.path().filename().string();
+        if (!entry.is_regular_file(ec) || !std::regex_match(name, fits)) continue;
+        for (const auto& pattern : wanted)
+            if (wildcard_match(pattern, name)) return true;
+    }
+    return false;
+}
+
+/// @brief Puts each entry's flats into the config of its run, and looks before anything is written whether every entry
+/// finds its files.
+/// @details Without flats of their own, the runs of several filters would all be divided by the average of every flat.
+/// `yamls` gets one config per entry.
+static std::optional<QueueRefusal> prepare_queue_configs(const std::shared_ptr<AppState>& state,
+                                                         nlohmann::json& queue,
+                                                         const std::string& config_yaml,
+                                                         std::vector<std::string>& yamls) {
+    bool use_flat = false;
+    std::string shared_flats_dir;
+    try {
+        const YAML::Node calibration = YAML::Load(config_yaml)["calibration"];
+        if (calibration && calibration.IsMap()) {
+            if (calibration["use_flat"]) use_flat = calibration["use_flat"].as<bool>();
+            if (calibration["flats_dir"] && !calibration["flats_dir"].IsNull())
+                shared_flats_dir = calibration["flats_dir"].as<std::string>();
+        }
+    } catch (const YAML::Exception&) {
+        // validate-config names what is wrong with the text.
+    }
+    const auto resolved = [&](const std::string& path) {
+        const fs::path p(path);
+        return p.is_absolute() ? p : state->runtime.project_root / p;
+    };
+
+    std::set<std::string> filters;
+    std::vector<std::string> without;
+    for (const auto& item : queue) {
+        filters.insert(normalize_queue_filter_name(queue_item_name(item)));
+        if (item.value("flats_dir", "").empty() && item.value("flat_master", "").empty() &&
+            item.value("flat_pattern", "").empty())
+            without.push_back(queue_item_name(item));
+    }
+    if (use_flat && filters.size() > 1 && !without.empty()) {
+        std::string names;
+        for (const auto& name : without) names += (names.empty() ? "" : ", ") + name;
+        return QueueRefusal{"FLAT_PER_FILTER_REQUIRED",
+            "calibration.use_flat with several filters needs flats for each of them (flats_dir, flat_master or "
+            "flat_pattern of the queue entry); missing for: " + names, 422, {{"filters", without}}};
+    }
+
+    for (auto& item : queue) {
+        const std::string name = queue_item_name(item);
+        const std::string dir = item.value("flats_dir", ""), master = item.value("flat_master", ""),
+                          pattern = item.value("flat_pattern", "");
+        const auto invalid = [&](const std::string& why) {
+            return QueueRefusal{"FLAT_SPEC_INVALID", "flats of queue entry " + name + ": " + why, 422,
+                                {{"filter", name}}};
+        };
+        const bool own = !dir.empty() || !master.empty() || !pattern.empty();
+        if (own && !use_flat) return invalid("calibration.use_flat is off");
+        if (!master.empty() && (!dir.empty() || !pattern.empty()))
+            return invalid("give flat_master alone, or flats_dir and flat_pattern");
+        if (!pattern.empty() && dir.empty() && shared_flats_dir.empty())
+            return invalid("flat_pattern needs flats_dir, of the entry or of the config");
+        for (const char* key : {"flats_dir", "flat_master"}) {
+            const std::string path = item.value(key, "");
+            if (path.empty()) continue;
+            fs::path p = resolved(path);
+            if (tile_compile::routes::validate_path(state, p, false))
+                return invalid(std::string(key) + " is missing or not allowed: " + path);
+            const bool there = std::string(key) == "flats_dir" ? fs::is_directory(p) : fs::is_regular_file(p);
+            if (!there) return invalid(std::string(key) + " not found: " + path);
+            item[key] = p.string();
+        }
+        if (!pattern.empty()) {
+            const fs::path in = resolved(item.value("flats_dir", "").empty() ? shared_flats_dir
+                                                                            : item.value("flats_dir", ""));
+            if (!folder_has_match(in, pattern))
+                return QueueRefusal{"QUEUE_PATTERN_NO_MATCH",
+                    "flat_pattern " + pattern + " of queue entry " + name + " matches no flat in " + in.string(), 422,
+                    {{"filter", name}, {"pattern", pattern}, {"input_dir", in.string()}}};
+        }
+        const std::string lights = item.value("pattern", "");
+        const fs::path input = resolved(item.value("input_dir", ""));
+        if (!lights.empty() && !folder_has_match(input, lights))
+            return QueueRefusal{"QUEUE_PATTERN_NO_MATCH",
+                "pattern " + lights + " of queue entry " + name + " matches no light in " + input.string(), 422,
+                {{"filter", name}, {"pattern", lights}, {"input_dir", input.string()}}};
+
+        if (!own) {
+            yamls.push_back(config_yaml);
+            continue;
+        }
+        // All three together: the runner falls back from a master to a folder and back.
+        YAML::Node root = YAML::Load(config_yaml);
+        YAML::Node calibration = root["calibration"];
+        calibration["flat_use_master"] = !master.empty();
+        calibration["flat_master"] = item.value("flat_master", "");
+        if (!master.empty()) calibration["flats_dir"] = "";
+        else if (!dir.empty()) calibration["flats_dir"] = item.value("flats_dir", "");
+        calibration["flat_pattern"] = pattern;
+        std::ostringstream out;
+        out << root;
+        yamls.push_back(out.str());
+    }
+    return std::nullopt;
+}
+
+/// @brief Whether the queue `root_id` may write below `root`: it is new, or holds the backend's own files and runs of a
+/// queue of this name alone.
+/// @details Anything else is somebody's run or folder: deleting it later would take the queue's runs with it.
+static bool queue_directory_is_free(const fs::path& root, const std::string& root_id) {
+    std::error_code ec;
+    const auto status = fs::symlink_status(root, ec);
+    if (status.type() == fs::file_type::not_found) return true;
+    if (status.type() != fs::file_type::directory) return false;
+    for (const auto& entry : fs::directory_iterator(root)) {
+        const std::string name = entry.path().filename().string();
+        if (entry.is_symlink()) return false;
+        if (name == "config.yaml" && entry.is_regular_file()) continue;
+        if (!entry.is_directory()) return false;
+        if (name == "artifacts") {
+            for (const auto& artifact : fs::directory_iterator(entry.path()))
+                if (artifact.path().filename() != "config_revisions") return false;
+        } else if (name == "logs" || name == "outputs" || name == "cache" ||
+                   tile_compile::run_id_of_directory(entry.path()) != root_id + "/" + name) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static std::string derive_queue_run_id(const std::string& base_run_id,
                                        const nlohmann::json& item,
                                        int index,
@@ -1024,6 +1197,7 @@ static nlohmann::json collect_queue_items(const nlohmann::json& body, const std:
     std::unordered_map<std::string, int> filter_counts;
     for (const auto& raw : body["queue"]) {
         if (!raw.is_object()) continue;
+        if (raw.contains("enabled") && raw["enabled"] == false) continue;
         std::string input_dir = raw.value("input_dir", raw.value("input_path", ""));
         if (input_dir.empty()) continue;
         nlohmann::json item = {
@@ -1033,6 +1207,8 @@ static nlohmann::json collect_queue_items(const nlohmann::json& body, const std:
             {"run_id", derive_queue_run_id(base_run_id, raw, index, filter_counts)},
             {"state", "pending"}
         };
+        for (const char* key : {"flats_dir", "flat_master", "flat_pattern"})
+            if (!raw.value(key, "").empty()) item[key] = raw.value(key, "");
         queue.push_back(item);
         ++index;
     }
@@ -1094,19 +1270,6 @@ static nlohmann::json queue_job_payload(const nlohmann::json& queue,
     };
 }
 
-/// @brief Normalizes queue filter name.
-/// @details This implementation serves run listing, status, queue, resume, artifact, and report endpoints; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-static std::string normalize_queue_filter_name(const std::string& raw) {
-    std::string out;
-    out.reserve(raw.size());
-    for (char ch : raw) {
-        if (std::isspace(static_cast<unsigned char>(ch)) || ch == '_' || ch == '-') continue;
-        out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
-    }
-    if (out == "HALPHA") return "HA";
-    return out;
-}
 
 /// @brief Builds queue items for run.
 /// @details This implementation serves run listing, status, queue, resume, artifact, and report endpoints; it keeps JSON shapes, filesystem
@@ -1312,6 +1475,11 @@ void register_runs_routes(CrowApp& app,
         }
         auto queue_items = collect_queue_items(body, base_run_id);
 
+        if (queue_items.empty() && body.contains("queue") && body["queue"].is_array() && !body["queue"].empty() &&
+            std::all_of(body["queue"].begin(), body["queue"].end(), [](const nlohmann::json& raw) {
+                return raw.is_object() && raw.contains("enabled") && raw["enabled"] == false;
+            }))
+            return err_resp("QUEUE_ALL_DISABLED", "every queue entry is switched off", 422, nlohmann::json::object());
         if (input_dirs.empty() && queue_items.empty())
             return err_resp("BAD_REQUEST", "input_dir is required", 400, nlohmann::json::object());
 
@@ -1340,12 +1508,28 @@ void register_runs_routes(CrowApp& app,
             return err_resp("CONFIG_EMPTY", "effective run config is empty", 400,
                             nlohmann::json::object());
         }
+        std::vector<std::string> queue_yaml;
+        if (!queue_items.empty()) {
+            std::set<std::string> ids;
+            for (const auto& item : queue_items) {
+                const std::string id = item.value("run_id", std::string());
+                if (!ids.insert(id).second)
+                    return err_resp("QUEUE_DUPLICATE_ID", "two queue entries would be the run " + id, 422,
+                                    {{"run_id", id}});
+            }
+            if (const auto refused = prepare_queue_configs(state, queue_items, prepared_config_yaml, queue_yaml))
+                return err_resp(refused->code, refused->message, refused->status, refused->details);
+        }
         // Fail closed before snapshotting/launching: validate-config applies the
         // legacy migration, so a stale `method:` draft is rejected here instead
         // of starting a runner that exits immediately with no events.
+        // A queue's runs have each their own config; the shared one alone may lack their flats.
+        std::set<std::string> to_check(queue_yaml.begin(), queue_yaml.end());
+        if (to_check.empty()) to_check.insert(prepared_config_yaml);
+        for (const std::string& checked_yaml : to_check) {
         const SubprocessResult cfg_check = run_subprocess(
             {state->runtime.cli_exe, "validate-config", "--stdin"},
-            state->runtime.project_root.string(), prepared_config_yaml);
+            state->runtime.project_root.string(), checked_yaml);
         const auto cfg_parsed = tile_compile::routes::parse_json_string(cfg_check.stdout_str);
         const bool cfg_valid = cfg_check.exit_code == 0 && cfg_parsed &&
                                cfg_parsed->is_object() && cfg_parsed->value("valid", false);
@@ -1357,6 +1541,7 @@ void register_runs_routes(CrowApp& app,
                                              : cfg_check.stderr_str});
             return err_resp("CONFIG_INVALID", "run config failed validation", 400,
                             {{"errors", details}});
+        }
         }
         // Held until the job is registered: a second start or a resume of the same directory waits
         // here and then finds it. Checked before anything is written into the directory.
@@ -1370,6 +1555,16 @@ void register_runs_routes(CrowApp& app,
                 if (const auto activity = find_run_activity(*state, target_dir))
                     return tile_compile::routes::run_active_resp(*activity, target_id, target_dir);
             }
+        }
+        if (!queue_items.empty()) {
+            const fs::path root = fs::path(runs_dir) / base_run_id;
+            bool free = queue_directory_is_free(root, base_run_id);
+            for (const auto& item : queue_items)
+                free = free && !fs::exists(fs::symlink_status(fs::path(runs_dir) / item.value("run_id", std::string())));
+            if (!free)
+                return err_resp("QUEUE_TARGET_EXISTS",
+                    "the queue would write into an existing run or folder; choose another run name: " + root.string(), 409,
+                    {{"run_id", base_run_id}, {"run_dir", root.string()}});
         }
         // Captured before revision_store.add()/the branches below overwrite
         // state->active_config_revision_id: whichever revision was last applied (AI-apply or
@@ -1392,7 +1587,7 @@ void register_runs_routes(CrowApp& app,
             auto queue_payload = queue_job_payload(queue_items, 0, effective_run_id, runs_dir);
             queue_payload["config_revision_id"] = revision_id;
             auto run_queue =
-                [queue_items, runs_dir, prepared_config_yaml, revision_id, prior_active_config_revision_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
+                [queue_items, runs_dir, queue_yaml, revision_id, prior_active_config_revision_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
                 fs::path staging_root = fs::path(runs_dir) / ".queue_staging" / job_id;
                 std::error_code ec;
                 fs::create_directories(staging_root, ec);
@@ -1464,7 +1659,7 @@ void register_runs_routes(CrowApp& app,
                     try {
                         config_snapshot_path = claim_run_start_config_snapshot(
                             fs::path(runs_dir) / current_run_id,
-                            prepared_config_yaml,
+                            queue_yaml[i],
                             "run_start",
                             current_run_id);
                     } catch (const std::exception& e) {
@@ -1480,7 +1675,7 @@ void register_runs_routes(CrowApp& app,
                     }
 
                     write_run_start_provenance(state, fs::path(runs_dir) / current_run_id, current_run_id,
-                                               revision_id, prepared_config_yaml,
+                                               revision_id, queue_yaml[i],
                                                prior_active_config_revision_id,
                                                effective_input_dir.string(), input_dir.string());
                     state->job_store.update_state(job_id, JobState::running,
@@ -2044,7 +2239,8 @@ void register_runs_routes(CrowApp& app,
         nlohmann::json resume_job_data = {
             {"run_id", run_id},
             {"run_dir", run_dir.string()},
-            {"runs_dir", run_dir.parent_path().string()},
+            // Of "<queue>/<filter>" the runs directory lies two levels up.
+            {"runs_dir", runs_dir_of(run_dir, run_id).string()},
             {"from_phase", from_phase},
             {"event_cursor_before_resume", event_cursor_before_resume},
             {"config_revision_id", rev_id},

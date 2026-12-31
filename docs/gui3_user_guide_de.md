@@ -68,6 +68,11 @@ Die Läufe der Queue heißen `<queue>/<filter>` und liegen in `<runs_dir>/<queue
 sie in der Laufliste, im Protokoll und im Bericht. Backend und Runner müssen dafür denselben Stand haben: nur dann meldet
 `GET /api/app/constants` `features: ["nested_run_id"]`.
 
+**Flats je Filter:** Mit `calibration.use_flat` und mehreren Filtern braucht jeder Queue-Eintrag eigene Flats (`flats_dir`,
+`flat_master` oder `flat_pattern` im Eintrag), sonst wird der Start mit `FLAT_PER_FILTER_REQUIRED` abgelehnt. Die
+Oberfläche kann sie noch nicht je Zeile angeben: Flats ausschalten oder die Filter einzeln starten. Der Name der Queue
+darf kein vorhandener Lauf oder Ordner sein; ausgeschaltete Zeilen (`off`) werden ausgelassen.
+
 ---
 
 ## 3. Parameter einstellen (Parameter Studio)

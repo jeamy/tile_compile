@@ -389,6 +389,19 @@ source:
 
 ---
 
+### `calibration.flat_pattern`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `""` (then `calibration.pattern`) |
+
+**Purpose:** Pattern for the flats in `flats_dir` alone, for example when the flats of several filters lie in one folder. Bias and dark files are still found by `calibration.pattern`. The run queue sets it per filter.
+
+**Filter check:** Before calibrating, the runner compares the FITS header `FILTER` of the lights and of the flats used (or the flat master). Where they don't agree the run ends with `FLAT_FILTER_MISMATCH`; lights of several filters have no matching flats. A missing header gives a warning. Spellings such as `Luminance`/`L`, `Red`/`R`, `H-alpha`/`HA` count as the same.
+
+---
+
 ### `calibration.sensor_pattern.*`
 
 | Parameter | Type | Default | Range |

@@ -20,6 +20,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <locale>
 #include <optional>
 #include <opencv2/core/utility.hpp>
@@ -2086,6 +2087,27 @@ bool is_queue_part(const std::string &part) {
   });
 }
 
+/// Whether `queue` is new, or holds nothing that says it is a run itself: a run would take the queue's runs with it
+/// when it is deleted. A link may lead anywhere.
+bool is_free_for_queue(const fs::path &queue) {
+  std::error_code ec;
+  const auto status = fs::symlink_status(queue, ec);
+  if (status.type() == fs::file_type::not_found) return true;
+  if (status.type() != fs::file_type::directory) return false;
+  for (const auto &entry : fs::directory_iterator(queue)) {
+    const std::string name = entry.path().filename().string();
+    if (entry.is_symlink()) return false;
+    if (name == "logs" || name == "outputs" || name == "cache") return false;
+    if (name == "artifacts") {
+      for (const auto &artifact : fs::directory_iterator(entry.path()))
+        if (artifact.path().filename() != "config_revisions") return false;
+    } else if (!entry.is_directory() && name != "config.yaml") {
+      return false;
+    }
+  }
+  return true;
+}
+
 } // namespace
 
 bool is_valid_run_id(const std::string &run_id) {
@@ -2103,9 +2125,7 @@ std::string create_run_directory(const std::filesystem::path &runs, const std::s
   fs::create_directories(runs);
   if (run_id.find('/') != std::string::npos) {
     const fs::path queue = run_dir.parent_path();
-    if (fs::exists(queue / "logs" / "run_events.jsonl") ||
-        fs::exists(queue / "artifacts" / "run_provenance.json"))
-      return "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY";
+    if (!is_free_for_queue(queue)) return "FORWARD_RUN_REQUIRES_FRESH_DIRECTORY";
     fs::create_directories(queue);
   }
   if (!fs::create_directory(run_dir) && !run_dir_contains_only_backend_claim(run_dir))
@@ -2126,6 +2146,62 @@ std::string run_id_of_directory(const std::filesystem::path &run_dir) {
     return event["run_id"] == nested && is_valid_run_id(nested) ? nested : name;
   }
   return name;
+}
+
+std::string filter_name(const std::string &header_value) {
+  std::string out;
+  for (const unsigned char c : header_value) {
+    if (std::isspace(c) || c == '_' || c == '-') continue;
+    out.push_back(static_cast<char>(std::toupper(c)));
+  }
+  static const std::unordered_map<std::string, std::string> kSame = {
+      {"LUMINANCE", "L"}, {"LUM", "L"}, {"RED", "R"}, {"GREEN", "G"}, {"BLUE", "B"},
+      {"HALPHA", "HA"},   {"NONE", ""}};
+  const auto same = kSame.find(out);
+  return same == kSame.end() ? out : same->second;
+}
+
+std::string check_flat_filters(const std::vector<std::filesystem::path> &lights,
+                               const std::vector<std::filesystem::path> &flats, std::string &warning) {
+  warning.clear();
+  // The first file of each filter, and the first without one.
+  const auto filters_of = [](const std::vector<std::filesystem::path> &paths, std::string &unnamed) {
+    std::map<std::string, std::filesystem::path> found;
+    for (const auto &path : paths) {
+      std::string name;
+      try {
+        if (const auto value = io::read_fits_header(path).get_string("FILTER")) name = filter_name(*value);
+      } catch (const std::exception &) {
+        continue; // reading the frame itself tells what is wrong with it
+      }
+      if (!name.empty()) found.emplace(name, path);
+      else if (unnamed.empty()) unnamed = path.string();
+    }
+    return found;
+  };
+  const auto name_all = [](const std::map<std::string, std::filesystem::path> &filters) {
+    std::string out;
+    for (const auto &[name, path] : filters)
+      out += (out.empty() ? "" : ", ") + name + " (" + path.filename().string() + ")";
+    return out;
+  };
+  std::string light_without, flat_without;
+  const auto of_lights = filters_of(lights, light_without);
+  const auto of_flats = filters_of(flats, flat_without);
+  if (of_lights.empty() || of_flats.empty()) {
+    warning = std::string("flat filter not checked: no FILTER header in the ") +
+              (of_lights.empty() ? "lights" : "flats");
+    return "";
+  }
+  for (const auto &[name, path] : of_flats) {
+    if (of_lights.count(name) && of_lights.size() == 1) continue;
+    return "FLAT_FILTER_MISMATCH: lights have FILTER " + name_all(of_lights) + ", flats have FILTER " +
+           name_all(of_flats) + "; give each filter its own flats";
+  }
+  if (!light_without.empty() || !flat_without.empty())
+    warning = "flat filter checked only in part: no FILTER header in " +
+              (light_without.empty() ? flat_without : light_without);
+  return "";
 }
 
 std::string run_id_file_token(std::string run_id) {
