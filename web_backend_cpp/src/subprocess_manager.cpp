@@ -91,6 +91,20 @@ std::string truncate_text(const std::string& raw, size_t max_bytes) {
     return raw.substr(0, max_bytes - suffix.size()) + suffix;
 }
 
+/// @brief The end of what a process said, from the beginning of a line where one fits: why it failed stands there.
+std::string last_words(const std::string& raw, size_t max_bytes) {
+    const size_t end = raw.find_last_not_of(" \t\r\n");
+    if (end == std::string::npos) return {};
+    const std::string text = raw.substr(0, end + 1);
+    if (text.size() <= max_bytes) return text;
+    size_t start = text.size() - max_bytes;
+    const size_t line = text.find('\n', start);
+    if (line != std::string::npos) start = line + 1;
+    // Not from within a character.
+    while (start < text.size() && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80) ++start;
+    return text.substr(start);
+}
+
 json compact_json_for_job_storage(const json& value,
                                   const BackendGuardLimits& limits,
                                   int depth = 0);
@@ -766,7 +780,7 @@ std::string SubprocessManager::launch(const std::string& type,
         } else {
             final_state = JobState::error;
             std::string why = res.stderr_str.empty() ? "exit " + std::to_string(res.exit_code)
-                                                     : res.stderr_str.substr(0, 256);
+                                                     : last_words(res.stderr_str, 256);
             // pcc-run logs its course to stderr; why it failed stands in its result.
             if (type == "pcc_run" && parsed.is_object() && parsed.contains("error") && parsed["error"].is_string()) {
                 const std::string told = parsed["error"].get<std::string>();

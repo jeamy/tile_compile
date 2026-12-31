@@ -258,6 +258,11 @@ int main(int argc, char** argv) {
         if (output_name.find("loud") != std::string::npos) {
             std::cerr << repeated('e', 300000);
         }
+        if (output_name.find("crashes") != std::string::npos) {
+            for (int i = 0; i < 100; ++i) std::cerr << "[PCC] line " << i << std::endl;
+            std::cerr << "terminate called: out of memory" << std::endl;
+            return 134;
+        }
         if (output_name.find("fails") != std::string::npos) {
             std::cerr << "[PCC] Measuring 3 catalog stars" << std::endl;
             std::cout << nlohmann::json{{"ok", false}, {"error", "Too few stars for the fit"}}.dump(2) << std::endl;

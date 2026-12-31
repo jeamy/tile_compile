@@ -275,7 +275,7 @@ async function runPcc() {
 }
 
 async function pollPccJob(jobId, timeoutMs = 300000) {
-  return pollJob(jobId, { timeoutMs, errorLabel: "PCC" });
+  return pollJob(jobId, { timeoutMs, errorFirst: true, errorLabel: "PCC" });
 }
 
 async function saveCorrected() {

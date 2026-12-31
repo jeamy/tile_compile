@@ -16,6 +16,7 @@ const ERROR_STATES = new Set(["error", "failed", "cancelled"]);
  * @param {number} opts.timeoutMs - Max total wait time in ms (default 300000).
  * @param {function|null} opts.onProgress - Optional callback invoked with each job response.
  * @param {function|null} opts.onDone - Optional transform applied to the job on success (e.g. fetch latest scan).
+ * @param {boolean} opts.errorFirst - The job's own error comes before its output: for commands whose log goes to stderr.
  * @param {string} opts.errorLabel - Label used in timeout error message (default "Job").
  * @returns {Promise<any>} The job result (or transformed result if onDone provided).
  */
@@ -25,6 +26,7 @@ export async function pollJob(jobId, {
   timeoutMs = 300000,
   onProgress = null,
   onDone = null,
+  errorFirst = false,
   errorLabel = "Job",
 } = {}) {
   const maxAttempts = Math.ceil(timeoutMs / intervalMs);
@@ -39,7 +41,7 @@ export async function pollJob(jobId, {
     if (ERROR_STATES.has(state)) {
       const stderr = job?.data?.stderr || "";
       const stdout = job?.data?.stdout || "";
-      const detail = stderr || stdout || job?.error || `${errorLabel} failed`;
+      const detail = (errorFirst && job?.error) || stderr || stdout || job?.error || `${errorLabel} failed`;
       throw new Error(String(detail).substring(0, 500));
     }
   }

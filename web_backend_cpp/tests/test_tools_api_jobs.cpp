@@ -43,6 +43,19 @@ int main(int argc, char** argv) {
         expect_equal(failed["error"].get<std::string>(), "Too few stars for the fit", "failed pcc job says why");
         expect_json_field(failed["data"], "result", "failed pcc job keeps its result");
 
+        // Without a result the end of what it said tells why, not the beginning.
+        accepted = harness.post_json("/api/tools/pcc/run", {
+            {"input_rgb", input_rgb.string()},
+            {"output_rgb", (harness.fixture_root() / "outputs" / "pcc_crashes.fit").string()},
+            {"wcs_file", wcs_file.string()}
+        });
+        const std::string crash = harness.wait_for_job(accepted["job_id"].get<std::string>())["error"].get<std::string>();
+        const std::string last = "terminate called: out of memory";
+        expect_true(crash.size() <= 256 && crash.size() >= last.size() &&
+                        crash.compare(crash.size() - last.size(), last.size(), last) == 0,
+                    "a crashed job ends with its last words: " + crash);
+        expect_true(crash.rfind("[PCC] line ", 0) == 0, "and begins with a whole line: " + crash);
+
         const auto slow_input = harness.make_binary_file("inputs/pcc_slow_input.fit");
         const auto slow_wcs = harness.make_binary_file("inputs/pcc_slow_input.wcs");
         const auto slow_output = harness.fixture_root() / "outputs" / "pcc_slow.fit";
