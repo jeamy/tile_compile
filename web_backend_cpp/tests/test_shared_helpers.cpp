@@ -1,6 +1,7 @@
 // Unit checks of the header-only helpers the routes and services share
 // (base64url run ids, ISO timestamps, the run event file, /proc argv).
 #include "base64url.hpp"
+#include "mounts.hpp"
 #include "proc_scan.hpp"
 #include "run_event_file.hpp"
 #include "runner_commands.hpp"
@@ -92,6 +93,24 @@ int main() {
     check(runs_dir_of(custom / "night" / "L", "night/L") == custom, "runs dir of a queue's run");
     check(runs_dir_of(custom / "night" / "L", "day/L") == custom / "night", "another id: the parent");
     check(runs_dir_of(custom / "M66", "") == custom, "no id: the parent");
+    fs::remove_all(root);
+
+    // Mounts below a directory, by whole path components.
+    check(decode_mount_point("/a\\040b\\134c") == "/a b\\c", "escapes of the mount table");
+    fs::create_directories(root / "run" / "deep");
+    {
+        std::ofstream table(root / "mountinfo");
+        table << "1 0 0:1 / / rw - ext4 x rw\n2 1 0:1 /src /runs/M66/own\\040lights rw shared:1 - ext4 x rw\n3 1 0:2 / /runs/M66-2 rw - tmpfs t rw\n";
+    }
+    check(mounts_below("/runs/M66", root / "mountinfo") == std::vector<fs::path>{"/runs/M66/own lights"}, "the mount inside, not the neighbour's");
+    check(mounts_below("/runs/M66-2", root / "mountinfo") == std::vector<fs::path>{"/runs/M66-2"}, "the directory itself is a mount");
+    check(mounts_below(root / "run", root / "mountinfo").empty(), "nothing mounted");
+    fs::create_directory_symlink("/proc", root / "run" / "deep" / "link");
+    check(mounts_below(root / "run", root / "none").empty(), "a link to another device is not followed");
+    if (fs::is_directory("/dev/shm")) {
+        const auto devices = mounts_below("/dev", root / "none");
+        check(std::find(devices.begin(), devices.end(), fs::path("/dev/shm")) != devices.end(), "another device counts without a mount table");
+    }
     fs::remove_all(root);
 
     // A signal goes to the process that was found, not to whatever has its pid now.

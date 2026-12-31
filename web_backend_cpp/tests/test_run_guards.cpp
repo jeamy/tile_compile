@@ -473,6 +473,54 @@ void config_of_an_active_run(BackendHarness& harness, const std::string& input) 
     expect_equal(slurp_file(own).find("rec709") != std::string::npos ? 1L : 0L, 1L, "written now");
 }
 
+/// A folder mounted in the run directory is not emptied, and a link is removed without being entered.
+void delete_keeps_what_is_mounted(char** argv) {
+    BackendHarness plain(argv[1], argv[2], argv[3], argv[4]);
+    plain.start();
+    const std::string linked = own_id("linked");
+    const auto run = resumable(plain, "runs/" + linked);
+    const auto kept = plain.make_file("precious/light.fit", "LIGHT");
+    fs::create_directory_symlink(kept.parent_path(), run / "lights");
+    fs::create_symlink(kept, run / "light.fit");
+    const auto removed = plain.post_json("/api/runs/" + linked + "/delete", {{"allow_incomplete_snapshot", true}});
+    expect_equal(http(removed), 200L, "a run with links: " + removed.dump());
+    expect_true(!fs::exists(run), "run removed");
+    expect_equal(slurp_file(kept), "LIGHT", "what the links lead to is kept");
+    plain.stop();
+
+    // A backend in a mount namespace of its own, where a user may mount.
+    if (std::system("unshare -Urm true 2>/dev/null") != 0) {
+        std::fprintf(stderr, "     (no user namespaces here: the mount itself is not tried)\n");
+        return;
+    }
+    char scratch[] = "/tmp/guard_mount_XXXXXX";
+    if (!mkdtemp(scratch)) throw TestFailure("mkdtemp");
+    struct Cleanup { fs::path dir; ~Cleanup() { std::error_code ec; fs::remove_all(dir, ec); } } cleanup{scratch};
+    const fs::path wrapper = fs::path(scratch) / "backend.sh";
+    std::ofstream(wrapper) << "#!/bin/sh\n[ -n \"$GUARD_MOUNT_TO\" ] || exec '" << argv[1] << "'\n"
+        << "exec unshare -Urm sh -c 'mount --bind \"$GUARD_MOUNT_FROM\" \"$GUARD_MOUNT_TO\" && exec \"$0\"' '" << argv[1] << "'\n";
+    fs::permissions(wrapper, fs::perms::owner_all);
+    BackendHarness harness(wrapper.string(), argv[2], argv[3], argv[4]);
+    harness.start();
+    const std::string id = own_id("mounted");
+    const auto dir = resumable(harness, "runs/" + id);
+    const auto light = harness.make_file("drive/light.fit", "LIGHT");
+    fs::create_directories(dir / "my lights");
+    harness.set_env("GUARD_MOUNT_FROM", light.parent_path().string());
+    harness.set_env("GUARD_MOUNT_TO", (dir / "my lights").string());
+    harness.restart();
+    const auto refused = harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}});
+    expect_equal(slurp_file(light), "LIGHT", "the mounted folder is not emptied");
+    expect_equal(http(refused), 409L, "delete: " + refused.dump());
+    expect_equal(error_code(refused), "MOUNT_INSIDE_RUN", "code");
+    expect_equal(refused["error"]["details"]["mount_points"].dump(), json::array({fs::weakly_canonical(dir / "my lights").string()}).dump(), "names it");
+    expect_true(fs::exists(dir / "config.yaml"), "the run is complete");
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "and not marked as being deleted");
+    harness.set_env("GUARD_MOUNT_TO", "");
+    harness.restart();
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}})), 200L, "deleted once it is unmounted");
+}
+
 void pending_and_queue(BackendHarness& harness, const std::string& input) {
     auto start = [&](const std::string& id) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}});
@@ -702,6 +750,7 @@ int main(int argc, char** argv) {
         {"foreign_run_of_the_same_id", [&] { foreign_run_of_the_same_id(harness); }},
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
         {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
+        {"delete_keeps_what_is_mounted", [&] { delete_keeps_what_is_mounted(argv); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},

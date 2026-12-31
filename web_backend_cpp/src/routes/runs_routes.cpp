@@ -1,4 +1,5 @@
 #include "base64url.hpp"
+#include "mounts.hpp"
 #include "proc_scan.hpp"
 #include "routes/runs_routes.hpp"
 #include "sha256_hex.hpp"
@@ -2225,6 +2226,21 @@ void register_runs_routes(CrowApp& app,
                 return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
             const RunDirsInDeletion::Mark deleting(state->run_dirs_in_deletion, canonical_run_dir(run_dir));
             activity_lock.unlock();
+            // A run directory that is itself a link is not entered: only the link is removed.
+            std::error_code link_ec;
+            if (!fs::is_symlink(run_dir, link_ec)) {
+                const auto mounts = mounts_below(canonical_run_dir(run_dir));
+                if (!mounts.empty()) {
+                    nlohmann::json names = nlohmann::json::array();
+                    std::string listed;
+                    for (const auto& mount : mounts) {
+                        names.push_back(mount.string());
+                        listed += (listed.empty() ? "" : ", ") + mount.string();
+                    }
+                    return err_resp("MOUNT_INSIDE_RUN", "Nothing was deleted: a drive or folder is mounted in the run directory. Unmount it first: " + listed,
+                                    409, {{"run_dir", run_dir.string()}, {"mount_points", names}});
+                }
+            }
             auto jobs = state->job_store.list(500);
             for (const auto& job : jobs) {
                 if (job.state != JobState::running || is_run_writing_job_type(job.type)) continue;
