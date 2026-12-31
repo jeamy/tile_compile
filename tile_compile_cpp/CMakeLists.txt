@@ -784,6 +784,7 @@ if(BUILD_TESTS)
             tests/test_color_cast_correction.cpp
             tests/test_pcc_white_level.cpp
             tests/test_photometric_color_cal.cpp
+            tests/test_cli_pcc_stdout.cpp
             tests/test_annotation.cpp
             ${_tile_compile_build_info_source}
         )
@@ -798,6 +799,10 @@ if(BUILD_TESTS)
             CUDA_VERSION "${CUDAToolkit_VERSION}"
             FEATURE_FLAGS "${_tile_compile_feature_flags}"
             BUILD_INFO_SOURCE "${_tile_compile_build_info_source}")
+        # test_cli_pcc_stdout.cpp runs the command line tool.
+        add_dependencies(tests tile_compile_cli)
+        target_compile_definitions(tests PRIVATE
+            TILE_COMPILE_CLI_PATH="$<TARGET_FILE:tile_compile_cli>")
         if(TILE_COMPILE_WITH_CUDA)
             target_sources(tests PRIVATE tests/support/forward_drizzle_cuda_harness.cu)
         endif()

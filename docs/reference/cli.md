@@ -99,7 +99,7 @@ Options: `--project-root <path>`, `--run-id <id>`, `--stdin` (with `--config -`,
 # FITS analysis
 ./tile_compile_cli fits-stats /path/to/image.fits
 
-# Photometric color calibration (PCC)
+# Photometric color calibration (PCC): the result is one JSON object on stdout, the [PCC] log goes to stderr
 ./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> [--source siril|vizier_gaia|vizier_apass]
 # Saturated stars by the white level (default: percentile); there is no run to prove it, so it is given in image units:
 ./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> --saturation-rule white_level --white-level 3895 [--saturation-white-fraction 0.70]

@@ -65,6 +65,25 @@ static void print_json(const json& j) {
     std::cout << j.dump(2) << std::endl;
 }
 
+/// @brief Sends std::cout to stderr while it lives, for commands whose library code logs there.
+/// @details Callers parse a command's stdout as one JSON document.
+class LogToStderr {
+public:
+    LogToStderr() : _stdout(std::cout.rdbuf(std::cerr.rdbuf())) {}
+    ~LogToStderr() { restore(); }
+    LogToStderr(const LogToStderr&) = delete;
+    LogToStderr& operator=(const LogToStderr&) = delete;
+    void restore() {
+        if (_stdout == nullptr) return;
+        std::cout.flush();
+        std::cout.rdbuf(_stdout);
+        _stdout = nullptr;
+    }
+
+private:
+    std::streambuf* _stdout;
+};
+
 /// @brief Reads file text.
 /// @details Part of the GUI/CLI adapter that exposes configuration, FITS inspection, run listing, and artifact commands; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,
@@ -1588,6 +1607,12 @@ int cmd_pcc_run(const std::string& input_path,
                 const tile_compile::astrometry::PCCConfig& config) {
     namespace io = tile_compile::io;
     namespace astro = tile_compile::astrometry;
+
+    LogToStderr log_to_stderr;
+    const auto print_json = [&log_to_stderr](const json& j) {
+        log_to_stderr.restore();
+        ::print_json(j);
+    };
 
     json result;
     result["input_rgb"] = input_path;

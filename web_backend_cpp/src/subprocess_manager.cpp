@@ -765,9 +765,14 @@ std::string SubprocessManager::launch(const std::string& type,
             _store.update_state(job_id, final_state, data);
         } else {
             final_state = JobState::error;
-            _store.update_state(job_id, final_state, data,
-                                res.stderr_str.empty() ? "exit " + std::to_string(res.exit_code)
-                                                        : res.stderr_str.substr(0, 256));
+            std::string why = res.stderr_str.empty() ? "exit " + std::to_string(res.exit_code)
+                                                     : res.stderr_str.substr(0, 256);
+            // pcc-run logs its course to stderr; why it failed stands in its result.
+            if (type == "pcc_run" && parsed.is_object() && parsed.contains("error") && parsed["error"].is_string()) {
+                const std::string told = parsed["error"].get<std::string>();
+                if (!told.empty()) why = told.substr(0, 256);
+            }
+            _store.update_state(job_id, final_state, data, why);
         }
         _store.set_pid(job_id, std::nullopt);
         if (on_complete) {

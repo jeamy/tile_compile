@@ -32,6 +32,17 @@ int main(int argc, char** argv) {
         expect_equal(data["output_rgb"].get<std::string>(), output_rgb.string(), "pcc output path");
         expect_true(std::filesystem::exists(output_rgb), "pcc output exists");
 
+        // The course goes to stderr; why it failed stands in the result.
+        accepted = harness.post_json("/api/tools/pcc/run", {
+            {"input_rgb", input_rgb.string()},
+            {"output_rgb", (harness.fixture_root() / "outputs" / "pcc_fails.fit").string()},
+            {"wcs_file", wcs_file.string()}
+        });
+        const auto failed = harness.wait_for_job(accepted["job_id"].get<std::string>());
+        expect_equal(failed["state"].get<std::string>(), "error", "failed pcc job state");
+        expect_equal(failed["error"].get<std::string>(), "Too few stars for the fit", "failed pcc job says why");
+        expect_json_field(failed["data"], "result", "failed pcc job keeps its result");
+
         const auto slow_input = harness.make_binary_file("inputs/pcc_slow_input.fit");
         const auto slow_wcs = harness.make_binary_file("inputs/pcc_slow_input.wcs");
         const auto slow_output = harness.fixture_root() / "outputs" / "pcc_slow.fit";

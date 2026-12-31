@@ -258,6 +258,11 @@ int main(int argc, char** argv) {
         if (output_name.find("loud") != std::string::npos) {
             std::cerr << repeated('e', 300000);
         }
+        if (output_name.find("fails") != std::string::npos) {
+            std::cerr << "[PCC] Measuring 3 catalog stars" << std::endl;
+            std::cout << nlohmann::json{{"ok", false}, {"error", "Too few stars for the fit"}}.dump(2) << std::endl;
+            return 1;
+        }
         std::ofstream out(output_rgb, std::ios::binary);
         out << "fake pcc output\n";
         nlohmann::json payload = {
