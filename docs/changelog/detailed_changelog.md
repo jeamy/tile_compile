@@ -2,6 +2,11 @@
 
 ### (unreleased)
 
+**Run queue (MONO filters) starts again:**
+
+- **Fixed:** the queue names each filter's run `<queue>/<filter>`, which the runner refused with `FORWARD_RUN_INVALID_ID`, so no filter started. The runner takes exactly this form, each part of letters, digits, `.`, `_` and `-` and never `.` or `..`; a resume goes on under the whole id, and the report and post-run evaluation name it. A filter named `..` no longer leaves the queue's directory.
+- **`GET /api/app/constants`:** `features` holds `nested_run_id` when the configured runner reports it itself (`tile_compile_runner --version --json`). Backend and runner have to be rebuilt.
+
 - **`pcc.saturation_rule` (new, default `percentile` = unchanged, bit-identical):** `white_level` leaves stars out of the PCC fit from `pcc.saturation_white_fraction` (0.70) of the sensor's white level on, instead of from the image's 99.9th percentile on. The white level is, per colour channel, the clip level of the raw lights minus the level calibration subtracted and the background BGE removed; it is proven from the run's records and lights, never estimated: the files must be the recorded ones (SHA-256, for older master darks size and time), all lights taken alike, and the clip a pile of pixels on one value. Where that is not possible the percentile rule applies, with the reason in the PCC event and a warning.
 - **PCC event:** new field `saturation` (rule asked for and applied, thresholds, stars rejected, evidence of the white level). The calibration record of SCAN_INPUT holds the median subtracted by bias and dark (`median_subtracted`).
 - **`tile_compile_cli pcc-run`:** `--saturation-rule`, `--saturation-white-fraction` and `--white-level`; the result holds `saturation`.
