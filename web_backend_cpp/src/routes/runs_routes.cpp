@@ -126,7 +126,6 @@ static crow::response err_resp(const std::string& msg, int status = 400) {
     std::string code = "BAD_REQUEST";
     if (status == 404) code = "NOT_FOUND";
     else if (status == 403) code = "FORBIDDEN";
-    else if (status == 422) code = "UNPROCESSABLE_ENTITY";
     else if (status >= 500) code = "INTERNAL_ERROR";
     return json_resp({{"error", {{"code", code}, {"message", msg}, {"details", nlohmann::json::object()}}}}, status);
 }
@@ -1338,7 +1337,7 @@ void register_runs_routes(CrowApp& app,
 
         std::string prepared_config_yaml = effective_config_yaml(state, config_yaml, color_mode, astap_bin, astap_data_dir);
         if (prepared_config_yaml.empty()) {
-            return err_resp("CONFIG_EMPTY", "effective run config is empty", 422,
+            return err_resp("CONFIG_EMPTY", "effective run config is empty", 400,
                             nlohmann::json::object());
         }
         // Fail closed before snapshotting/launching: validate-config applies the
@@ -1356,7 +1355,7 @@ void register_runs_routes(CrowApp& app,
                 : nlohmann::json::array({cfg_check.stderr_str.empty()
                                              ? std::string("config validation backend unavailable")
                                              : cfg_check.stderr_str});
-            return err_resp("CONFIG_INVALID", "run config failed validation", 422,
+            return err_resp("CONFIG_INVALID", "run config failed validation", 400,
                             {{"errors", details}});
         }
         // Held until the job is registered: a second start or a resume of the same directory waits
@@ -2189,7 +2188,8 @@ void register_runs_routes(CrowApp& app,
             res.body.assign(reinterpret_cast<const char*>(png.data()), png.size());
             return res;
         } catch (const std::exception& e) {
-            return err_resp("PREVIEW_RENDER_FAILED", e.what(), 422, nlohmann::json::object());
+            // Crow knows no 422 and would answer 500.
+            return err_resp("PREVIEW_RENDER_FAILED", e.what(), 400, nlohmann::json::object());
         }
     });
 
