@@ -1409,6 +1409,22 @@
           "description": "Target colour of highlight protection above the knee. ring = the chroma of the unclipped pixels around the clipped area (smallest window of radius 4, 16, 64 or 256 px in which they make up at least 5 %), at the pixel's luminance; neutral where none are near. neutral = grey at the pixel's luminance. Default: ring.",
           "default": "ring"
         },
+        "saturation_rule": {
+          "type": "string",
+          "enum": [
+            "percentile",
+            "white_level"
+          ],
+          "description": "Which rule leaves stars out of the PCC fit as saturated, by the 3x3 maximum at their position in any channel. percentile = 99.5 % of the channel's 99.9th percentile of the positive pixels; this follows star density and nebulosity, not saturation, and in star-poor fields removes most bright stars. white_level = saturation_white_fraction of the sensor's white level W, where W is the clip level of the raw lights minus the median of the bias/dark subtracted, less the background BGE took off. W is taken from the run's records and raw lights and never estimated; where it is not proven (no clipped lights, lights or master dark gone, flat field, mixed frame scales, no run) the percentile rule applies and the PCC event names the reason. Default: percentile.",
+          "default": "percentile"
+        },
+        "saturation_white_fraction": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.95,
+          "description": "Fraction of the white level from which pcc.saturation_rule = white_level leaves a star out. Without effect with percentile. Range [0.30, 0.95]. Default: 0.70.",
+          "default": 0.7
+        },
         "source": {
           "type": "string",
           "enum": [

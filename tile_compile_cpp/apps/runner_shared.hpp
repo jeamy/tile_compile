@@ -2,6 +2,7 @@
 
 #include "tile_compile/registration/registration_sampling_plan.hpp"
 #include "tile_compile/astrometry/astap_paths.hpp"
+#include "tile_compile/astrometry/pcc_white_level.hpp"
 #include "tile_compile/astrometry/photometric_color_cal.hpp"
 #include "tile_compile/astrometry/wcs.hpp"
 #include "tile_compile/config/configuration.hpp"
@@ -276,6 +277,13 @@ void apply_autobge_exclusion_polygons(
     image::BGEConfig &dst);
 /// Convert runner configuration into the astrometry-module PCC runtime config.
 astrometry::PCCConfig to_astrometry_pcc_config(const config::PCCConfig &src);
+
+/// The saturation rule a PCC used, for its event or diagnostics: rule asked for
+/// and applied, white level and thresholds per channel, stars rejected by it.
+/// `white`: the evidence for the white level, null where none was looked for.
+core::json pcc_saturation_json(const astrometry::PCCConfig &config,
+                               const astrometry::SaturationGuard &guard,
+                               const astrometry::PccWhiteLevel *white);
 
 /// Build the downsampled registration proxy used by global registration.
 ///

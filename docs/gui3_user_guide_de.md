@@ -92,7 +92,7 @@ Das Parameter Studio ist in Kategorien gegliedert:
 | **Stacking** | `stacking.per_frame_cosmetic_correction`, `stacking.per_frame_cosmetic_correction_sigma`, `stacking.static_defect_map.*` |
 | **Astrometry** | `astrometry.astap_bin`, `astrometry.astap_data_dir` |
 | **BGE** | `bge.method` (einziger Ein/Aus-Schalter, "none" schaltet BGE ab), `bge.auto_detect.*`, `bge.fit.method`, `bge.autobge`, `bge.autotune` |
-| **PCC** | `pcc.source` (auto/siril/vizier_gaia/vizier_apass), `pcc.mag_limit`, `pcc.siril_catalog_dir` |
+| **PCC** | `pcc.source` (auto/siril/vizier_gaia/vizier_apass), `pcc.mag_limit`, `pcc.saturation_rule` (percentile/white_level), `pcc.siril_catalog_dir` |
 | **Chroma / Luma Denoise** | `chroma_denoise.*`, `luma_denoise.*` |
 | **HyperMetric Stretch** | `hypermetric_stretch.enabled`, `mode`, `sensor_profile`, `target_bg`, `protect_b`, `convergence_power`, `log_d_mode` |
 | **Annotation** | `annotation.*` (beschriftete Vorschau nach dem Stretch) |

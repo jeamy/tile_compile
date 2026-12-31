@@ -1042,6 +1042,10 @@ Config Config::from_yaml(const YAML::Node &node) {
       cfg.pcc.highlight_knee = p["highlight_knee"].as<float>();
     if (yaml_has_value(p["highlight_color"]))
       cfg.pcc.highlight_color = p["highlight_color"].as<std::string>();
+    if (yaml_has_value(p["saturation_rule"]))
+      cfg.pcc.saturation_rule = p["saturation_rule"].as<std::string>();
+    if (yaml_has_value(p["saturation_white_fraction"]))
+      cfg.pcc.saturation_white_fraction = p["saturation_white_fraction"].as<float>();
   }
 
   if (node["hypermetric_stretch"]) {
@@ -1534,6 +1538,8 @@ YAML::Node Config::to_yaml() const {
   node["pcc"]["highlight_protection"] = pcc.highlight_protection;
   node["pcc"]["highlight_knee"] = pcc.highlight_knee;
   node["pcc"]["highlight_color"] = pcc.highlight_color;
+  node["pcc"]["saturation_rule"] = pcc.saturation_rule;
+  node["pcc"]["saturation_white_fraction"] = pcc.saturation_white_fraction;
 
   node["hypermetric_stretch"]["enabled"] = hypermetric_stretch.enabled;
   node["hypermetric_stretch"]["require_successful_pcc"] =
@@ -2418,6 +2424,12 @@ void Config::validate() const {
   }
   if (pcc.highlight_color != "ring" && pcc.highlight_color != "neutral") {
     throw ValidationError("pcc.highlight_color must be 'ring' or 'neutral'");
+  }
+  if (pcc.saturation_rule != "percentile" && pcc.saturation_rule != "white_level") {
+    throw ValidationError("pcc.saturation_rule must be 'percentile' or 'white_level'");
+  }
+  if (!(pcc.saturation_white_fraction >= 0.30f && pcc.saturation_white_fraction <= 0.95f)) {
+    throw ValidationError("pcc.saturation_white_fraction must be in [0.30, 0.95]");
   }
 
   if (hypermetric_stretch.mode != "ready_to_use" &&

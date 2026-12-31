@@ -2129,6 +2129,38 @@ Mit `bge.autotune.enabled: true` wird der eingestellte Schätzer gegen `quantile
 
 **Zweck:** Zielfarbe von `pcc.highlight_protection` oberhalb des Knies. `ring` nimmt die Chroma (R/Y, G/Y, B/Y nach dem PCC-Apply) der nicht abgeschnittenen Pixel um den Bereich, gemittelt im kleinsten Fenster (Radius 4, 16, 64 oder 256 Pixel), in dem sie mindestens 5 % ausmachen; ein Stern behaelt so seine Farbe, ein Nebelkern die des umgebenden Nebels. Pixel ohne solche Nachbarn werden neutral. `neutral` mischt zu Grau bei gleicher Luminanz.
 
+### `pcc.saturation_rule`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | string |
+| **Default** | `percentile` |
+| **Erlaubte Werte** | `percentile`, `white_level` |
+
+**Zweck:** Welche Sterne der PCC-Fit als gesaettigt auslaesst. Ein Stern faellt weg, wenn das 3x3-Maximum an seiner Position in mindestens einem Kanal die Schwelle erreicht. `percentile` setzt die Schwelle auf 99,5 % des 99,9. Perzentils der positiven Pixel des Kanals. Diese Zahl folgt der Sterndichte und dem Nebelanteil, nicht der Saettigung: In den gemessenen Stacks lag sie zwischen 0,4 % (M66) und 85 % (Canon) des Weisspegels, und in sternarmen Feldern entfernt sie die meisten hellen Sterne. `white_level` setzt sie auf `pcc.saturation_white_fraction` des Weisspegels W des Sensors.
+
+**Woher W kommt:** der hoechste Wert der rohen Lights minus dem Median dessen, was die Kalibrierung abgezogen hat (Master-Dark, dazu Bias, falls benutzt), in ADU. Arbeitet PCC auf dem BGE-Ergebnis, wird auch der von BGE entfernte Hintergrund abgezogen (95. Perzentil je Kanal). Jeder Schritt muss belegt sein:
+
+- Bis zu 5 Lights aus der ganzen Sitzung werden gelesen (mindestens 3 muessen lesbar und in der Groesse unveraendert sein). Jedes muss seinen Hoechstwert auf mindestens 8 Pixeln haben, und die Werte muessen auf 0,2 % uebereinstimmen. Sonst war in den Lights nichts abgeschnitten.
+- Der von der Kalibrierung abgezogene Pegel steht im Kalibrierprotokoll des Laufs. Bei aelteren Laeufen ohne diesen Eintrag wird das explizit angegebene Master-Dark gelesen, wenn die Datei unveraendert ist.
+- Hoechstens 1 % der Frames duerfen auf der photometrischen Skala des Stacks unterhalb der Schwelle abschneiden. Lange Belichtungen zwischen kurzen tun das.
+
+**Nicht anwendbar:** mit Flat (der Weisspegel ist dann von Pixel zu Pixel verschieden), bei MONO- oder RGB-Eingaben, in der eigenstaendigen Vorverarbeitung und bei Laeufen, deren Lights oder Master-Dark fehlen. In allen diesen Faellen gilt die Regel `percentile`. Im PCC-Ereignis steht dann `saturation.rule = percentile` und der Grund in `saturation.fallback_reason`, dazu kommt eine Warnung ins Protokoll. `tile_compile_cli pcc-run` hat keinen Lauf, aus dem es lesen koennte: Es benutzt `white_level` nur mit `--white-level` in den Einheiten des Bildes.
+
+**Ausgabe:** Das PCC-Ereignis (`logs/run_events.jsonl`) enthaelt `saturation` mit gewuenschter und benutzter Regel, Schwellen je Kanal, `stars_rejected` und bei `white_level` dem Weisspegel je Kanal samt Herkunft.
+
+**Welche Regel:** `percentile` ist der Default, weil der Nutzen von `white_level` nur fuer ein sternarmes Feld belegt ist: In einer Nachrechnung an vorhandenen Stacks sank der Farbfehler bei M66 von 6,1 auf 3,6 % (R/G) und von 6,9 auf 3,7 % (B/G); sternreiche Felder aenderten sich wenig. `white_level` laesst helle Sterne zu. Hat ein frueherer Schritt deren Kerne beschaedigt, verschieben sie die Gains (gesehen an einem M31-Lauf mit einer alten Kosmetik-Korrektur). Die Regel laesst sich ueber einen PCC-Resume nachtraeglich aendern. Ohne Einschalten bleibt das Ergebnis bitgleich.
+
+### `pcc.saturation_white_fraction`
+
+| Eigenschaft | Wert |
+|-------------|------|
+| **Typ** | number |
+| **Default** | `0.70` |
+| **Bereich** | [0.30, 0.95] |
+
+**Zweck:** Anteil des Weisspegels, ab dem `pcc.saturation_rule = white_level` einen Stern auslaesst. 0,50 und 0,70 waehlten in allen gemessenen Stacks fast dieselben Sterne; ueber 0,90 bleibt kein Abstand zum sichtbaren Beginn der Saettigung. Ohne Wirkung bei `percentile`.
+
 ### `pcc.chroma_strength`
 
 | Eigenschaft | Wert |
@@ -3085,7 +3117,7 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.
 - `pcc.max_condition_number`, `pcc.max_residual_rms`: Stabilitaetsgrenzen fuer Matrix/Fit.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive Radiussteuerung.
 - `pcc.siril_catalog_dir`: optionaler lokaler Siril-Katalogpfad.
-- `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
+- `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`, `pcc.saturation_rule`, `pcc.saturation_white_fraction`: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.
 - `hypermetric_stretch.enabled`: aktiviert VeraLux HyperMetric Stretch nach PCC (Default an; ohne erfolgreiche PCC entscheidet `require_successful_pcc`).
 - `hypermetric_stretch.require_successful_pcc`: `true` überspringt HMS ohne erfolgreiche PCC (eine eingeschaltete, gescheiterte PCC lässt den Lauf scheitern), `false` streckt das unkalibrierte RGB, und ein PCC-Fehler ist nicht fatal.
 - `hypermetric_stretch.mode`: `ready_to_use` mit finalem Scaling/Soft-Clip oder `scientific` (gleicher hyperbolischer Stretch, ohne Ready-to-Use-Polish).

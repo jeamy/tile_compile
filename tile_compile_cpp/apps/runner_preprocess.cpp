@@ -393,6 +393,9 @@ prep::Config parse_preprocessing_config(const json& j) {
         json_string(p, "highlight_protection", cfg.pcc.highlight_protection);
     cfg.pcc.highlight_knee = json_float(p, "highlight_knee", cfg.pcc.highlight_knee);
     cfg.pcc.highlight_color = json_string(p, "highlight_color", cfg.pcc.highlight_color);
+    cfg.pcc.saturation_rule = json_string(p, "saturation_rule", cfg.pcc.saturation_rule);
+    cfg.pcc.saturation_white_fraction =
+        json_float(p, "saturation_white_fraction", cfg.pcc.saturation_white_fraction);
   }
   if (j.contains("hypermetric_stretch") && j["hypermetric_stretch"].is_object()) {
     const auto& h = j["hypermetric_stretch"];
@@ -1595,6 +1598,8 @@ PreprocessPostprocessResult run_preprocess_postprocess(
     } else {
       auto rgb = io::read_fits_rgb(current_rgb);
       astro::PCCConfig pc = runner::to_astrometry_pcc_config(pcc_config);
+      // This stack records neither its raw clip level nor its frame scales.
+      pc.saturation_unproven = "preprocess_stack_not_supported";
       std::string output_mask_error;
       if (!runner::load_canvas_mask_for_rgb(
               output_dir / "canvas_mask.fits", rgb.R, rgb.G, rgb.B,
@@ -1637,6 +1642,7 @@ PreprocessPostprocessResult run_preprocess_postprocess(
            {pcc.white_level.level[0], pcc.white_level.level[1], pcc.white_level.level[2]}},
           {"highlight_pixels", pcc.highlight_pixels},
           {"highlight_neutral_pixels", pcc.highlight_full_pixels},
+          {"saturation", runner::pcc_saturation_json(pc, pcc.saturation, nullptr)},
           {"error", pcc.error_message},
       };
       core::write_text(result.pcc_diag_path, pcc_diag.dump(2));

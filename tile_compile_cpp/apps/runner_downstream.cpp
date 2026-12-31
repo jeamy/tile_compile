@@ -1933,8 +1933,49 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
     }
     pcc_lap("auto_fwhm_s");
 
+    std::optional<astro::PccWhiteLevel> pcc_white;
+    if (pcc_cfg.saturation_rule == "white_level") {
+      pcc_white = astro::resolve_pcc_white_level(run_dir, pcc_cfg.saturation_white_fraction);
+      if (pcc_white->known) {
+        std::array<double, 3> removed = {{0.0, 0.0, 0.0}};
+        bool background_known = true;
+        if (have_bge_linear) {
+          // BGE takes the background off, and with it the white level.
+          try {
+            const auto before = io::read_fits_rgb(rgb_path);
+            const auto *mask = pcc_cfg.common_valid_mask.empty() ? nullptr
+                                                                 : &pcc_cfg.common_valid_mask;
+            removed = {{astro::removed_background_level(before.R, rgb.R, mask),
+                        astro::removed_background_level(before.G, rgb.G, mask),
+                        astro::removed_background_level(before.B, rgb.B, mask)}};
+          } catch (const std::exception &) {
+            background_known = false;
+          }
+        }
+        for (size_t c = 0; c < removed.size(); ++c) {
+          pcc_cfg.saturation_white_level[c] = pcc_white->level - removed[c];
+          background_known = background_known && pcc_cfg.saturation_white_level[c] > 0.0;
+        }
+        if (!background_known) {
+          pcc_cfg.saturation_white_level = {{0.0, 0.0, 0.0}};
+          pcc_cfg.saturation_unproven = "background_shift_unknown";
+        }
+      } else {
+        pcc_cfg.saturation_unproven = pcc_white->reason;
+      }
+      pcc_lap("white_level_s");
+    }
+
     auto result = astro::run_pcc(rgb.R, rgb.G, rgb.B, wcs, stars, pcc_cfg);
     pcc_lap("run_pcc_s");
+    const core::json saturation_json = tile_compile::runner::pcc_saturation_json(
+        pcc_cfg, result.saturation, pcc_white ? &*pcc_white : nullptr);
+    if (!result.saturation.fallback_reason.empty()) {
+      emitter.warning(run_id,
+                      "PCC: pcc.saturation_rule white_level not applied (" +
+                          result.saturation.fallback_reason + "); percentile rule used",
+                      log_file);
+    }
 
     if (!result.success) {
       emitter.phase_end(run_id, Phase::PCC, "skipped",
@@ -1953,6 +1994,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                          {"aperture_radius_px", pcc_cfg.aperture_radius_px},
                          {"annulus_inner_px", pcc_cfg.annulus_inner_px},
                          {"annulus_outer_px", pcc_cfg.annulus_outer_px},
+                         {"saturation", saturation_json},
                          {"source", used_source},
                          {"input_rgb", pcc_input_rgb_path.string()}},
                         log_file);
@@ -2155,6 +2197,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
                         result.white_level.channels_reaching},
                        {"highlight_pixels", result.highlight_pixels},
                        {"highlight_neutral_pixels", result.highlight_full_pixels},
+                       {"saturation", saturation_json},
                        {"radii_mode", pcc_cfg.radii_mode},
                        {"aperture_radius_px", pcc_cfg.aperture_radius_px},
                        {"annulus_inner_px", pcc_cfg.annulus_inner_px},

@@ -1714,6 +1714,15 @@ int cmd_pcc_run(const std::string& input_path,
         result["apply_attenuation"] = resolved_config.apply_attenuation;
         result["chroma_strength"] = resolved_config.chroma_strength;
         result["k_max"] = resolved_config.k_max;
+        result["saturation"] = {
+            {"rule", pcc_result.saturation.rule},
+            {"rule_requested", resolved_config.saturation_rule},
+            {"fallback_reason", pcc_result.saturation.fallback_reason},
+            {"white_level", resolved_config.saturation_white_level},
+            {"white_fraction", resolved_config.saturation_white_fraction},
+            {"threshold", pcc_result.saturation.threshold},
+            {"stars_rejected", pcc_result.saturation.stars_rejected},
+        };
         result["background_model"] = resolved_config.background_model;
         result["max_condition_number"] = resolved_config.max_condition_number;
         result["max_residual_rms"] = resolved_config.max_residual_rms;
@@ -2023,6 +2032,9 @@ int main(int argc, char* argv[]) {
         std::string background_model_str = get_arg("--background-model");
         std::string max_condition_number_str = get_arg("--max-condition-number");
         std::string max_residual_rms_str = get_arg("--max-residual-rms");
+        std::string saturation_rule_str = get_arg("--saturation-rule");
+        std::string saturation_white_fraction_str = get_arg("--saturation-white-fraction");
+        std::string white_level_str = get_arg("--white-level");
         if (!mag_limit_str.empty()) cfg.mag_limit = std::stod(mag_limit_str);
         if (!mag_bright_limit_str.empty()) cfg.mag_bright_limit = std::stod(mag_bright_limit_str);
         if (!min_stars_str.empty()) cfg.min_stars = std::stoi(min_stars_str);
@@ -2041,6 +2053,18 @@ int main(int argc, char* argv[]) {
         if (!background_model_str.empty()) cfg.background_model = background_model_str;
         if (!max_condition_number_str.empty()) cfg.max_condition_number = std::stod(max_condition_number_str);
         if (!max_residual_rms_str.empty()) cfg.max_residual_rms = std::stod(max_residual_rms_str);
+        if (!saturation_rule_str.empty()) cfg.saturation_rule = saturation_rule_str;
+        if (!saturation_white_fraction_str.empty())
+            cfg.saturation_white_fraction = std::stod(saturation_white_fraction_str);
+        // Without a run nothing proves the white level: whoever knows it names it,
+        // in the units of the input image.
+        if (!white_level_str.empty()) cfg.saturation_white_level.fill(std::stod(white_level_str));
+        if ((cfg.saturation_rule != "percentile" && cfg.saturation_rule != "white_level") ||
+            !(cfg.saturation_white_fraction >= 0.30 && cfg.saturation_white_fraction <= 0.95)) {
+            std::cerr << "pcc-run: --saturation-rule is percentile or white_level, "
+                         "--saturation-white-fraction lies in [0.30, 0.95]\n";
+            return 1;
+        }
         return cmd_pcc_run(in_path, out_path, wcs_path, source, siril_catalog_dir, cfg);
     }
 

@@ -81,6 +81,26 @@ struct PCCConfig {
     std::string highlight_protection = "auto"; // auto | off
     double highlight_knee = 0.85;              // (0.5, 0.99)
     std::string highlight_color = "ring";      // ring | neutral
+
+    // Stars left out as saturated, by the 3x3 maximum at their position in
+    // any channel. percentile: 0.995 x the channel's 99.9th percentile of the
+    // positive pixels, which follows star density rather than saturation.
+    // white_level: `saturation_white_fraction` of `saturation_white_level`,
+    // the sensor's white level in the units of this image. The caller has to
+    // prove it (pcc_white_level.hpp); while a channel is 0, percentile
+    // applies and the result names `saturation_unproven`.
+    std::string saturation_rule = "percentile"; // percentile | white_level
+    double saturation_white_fraction = 0.70;    // [0.30, 0.95]
+    std::array<double, 3> saturation_white_level = {{0.0, 0.0, 0.0}};
+    std::string saturation_unproven = "white_level_not_given";
+};
+
+// Which saturation rule measure_stars applied, and what it did.
+struct SaturationGuard {
+    std::string rule = "percentile";     // percentile | white_level
+    std::string fallback_reason;         // why not the white_level asked for
+    std::array<double, 3> threshold = {{0.0, 0.0, 0.0}}; // R, G, B; 0 = none
+    int stars_rejected = 0;
 };
 
 // White level of the input, one per channel (detail::detect_white_level).
@@ -116,6 +136,7 @@ struct PCCResult {
     // denoise pass barely changes (not measured on a run with denoise on).
     std::string highlight_protection = "off";
     WhiteLevel white_level;
+    SaturationGuard saturation;
     long long highlight_pixels = 0;      // pixels changed (weight > 0)
     long long highlight_full_pixels = 0; // pixels made fully neutral
     bool   success;
@@ -127,7 +148,8 @@ std::vector<StarPhotometry> measure_stars(
     const Matrix2Df &R, const Matrix2Df &G, const Matrix2Df &B,
     const WCS &wcs,
     const std::vector<GaiaStar> &catalog_stars,
-    const PCCConfig &config = PCCConfig());
+    const PCCConfig &config = PCCConfig(),
+    SaturationGuard *saturation = nullptr);
 
 // Fit a 3x3 color correction matrix from star measurements
 PCCResult fit_color_matrix(const std::vector<StarPhotometry> &stars,

@@ -2059,6 +2059,38 @@ Photometric Color Calibration settings.
 
 **Purpose:** Target colour of `pcc.highlight_protection` above the knee. `ring` takes the chroma (R/Y, G/Y, B/Y after the PCC apply) of the unclipped pixels around the area, averaged in the smallest window (radius 4, 16, 64 or 256 pixels) in which they make up at least 5 %; a star keeps its colour, a nebula core that of the surrounding nebula. Pixels without such neighbours become neutral. `neutral` blends towards grey at the same luminance.
 
+### `pcc.saturation_rule`
+
+| Property | Value |
+|----------|-------|
+| **Type** | string |
+| **Default** | `percentile` |
+| **Allowed values** | `percentile`, `white_level` |
+
+**Purpose:** Which stars the PCC fit leaves out as saturated. A star is left out when the 3x3 maximum at its position reaches the threshold in at least one channel. `percentile` sets the threshold to 99.5 % of the channel's 99.9th percentile of the positive pixels. That number follows star density and nebulosity rather than saturation: in the measured stacks it lay between 0.4 % (M66) and 85 % (Canon) of the white level, and in star-poor fields it removes most bright stars. `white_level` sets it to `pcc.saturation_white_fraction` of the sensor's white level W.
+
+**Where W comes from:** the highest value of the raw lights minus the median of what calibration subtracted (master dark, and bias if used), in ADU. If PCC works on the BGE result, the background BGE removed (95th percentile per channel) is subtracted as well. Every step must be proven:
+
+- Up to 5 lights from the whole session are read (at least 3 must be readable and unchanged in size). Each must hold its highest value on at least 8 pixels, and the values must agree within 0.2 %. Otherwise nothing in the lights was clipped.
+- The level subtracted by calibration comes from the run's calibration record. Older runs without it are read from their explicit master dark, if that file is unchanged.
+- At most 1 % of the frames may clip below the threshold at the stack's photometric scale. Long exposures among short ones do.
+
+**Not applicable:** with a flat field (the white level then differs from pixel to pixel), with MONO or RGB input, in the standalone preprocessing, and in runs whose lights or master dark are gone. In all these cases the `percentile` rule applies. The PCC event then has `saturation.rule = percentile` and the reason in `saturation.fallback_reason`, and a warning is logged. `tile_compile_cli pcc-run` has no run to read: it uses `white_level` only with a `--white-level` in the units of the image.
+
+**Output:** the PCC event (`logs/run_events.jsonl`) holds `saturation` with the rule asked for and applied, thresholds per channel, `stars_rejected`, and for `white_level` the white level per channel and its evidence.
+
+**Which one:** `percentile` is the default because the benefit of `white_level` is shown only for a star-poor field: in a recalculation on existing stacks the colour error of M66 fell from 6.1 to 3.6 % (R/G) and from 6.9 to 3.7 % (B/G); star-rich fields changed little. `white_level` lets in bright stars. If their cores were damaged by an earlier step, they shift the gains (seen on one M31 run made with an old cosmetic correction). The rule can be changed afterwards with a PCC resume. Without switching it on, the result stays bit-identical.
+
+### `pcc.saturation_white_fraction`
+
+| Property | Value |
+|----------|-------|
+| **Type** | number |
+| **Default** | `0.70` |
+| **Range** | [0.30, 0.95] |
+
+**Purpose:** Fraction of the white level from which `pcc.saturation_rule = white_level` leaves a star out. 0.50 and 0.70 selected nearly the same stars in all measured stacks; above 0.90 no margin to the visible onset of saturation is left. Without effect with `percentile`.
+
 ### `pcc.chroma_strength`
 
 | Property | Value |
@@ -2695,7 +2727,7 @@ protected regions and produces dark pixels/chroma fringing at star edges.
 - `pcc.max_condition_number`, `pcc.max_residual_rms`: matrix/fit stability limits.
 - `pcc.radii_mode`, `pcc.aperture_fwhm_mult`, `pcc.annulus_inner_fwhm_mult`, `pcc.annulus_outer_fwhm_mult`, `pcc.min_aperture_px`: adaptive radius controls.
 - `pcc.siril_catalog_dir`: local Siril catalog path override.
-- `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`: optional PCC apply/background-neutralization controls.
+- `pcc.background_neutralization_mode`, `pcc.chroma_strength`, `pcc.k_max`, `pcc.highlight_protection`, `pcc.highlight_knee`, `pcc.highlight_color`, `pcc.saturation_rule`, `pcc.saturation_white_fraction`: optional PCC apply/background-neutralization controls.
 - `hypermetric_stretch.enabled`: enables VeraLux HyperMetric Stretch after PCC (default on; without a successful PCC `require_successful_pcc` decides).
 - `hypermetric_stretch.require_successful_pcc`: `true` skips HMS without a successful PCC (an enabled PCC that fails fails the run), `false` stretches the uncalibrated RGB and a PCC failure is not fatal.
 - `hypermetric_stretch.mode`: `ready_to_use` with final scaling/soft clip or `scientific` (same hyperbolic stretch, without the ready-to-use polish).

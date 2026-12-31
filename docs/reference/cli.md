@@ -101,6 +101,8 @@ Options: `--project-root <path>`, `--run-id <id>`, `--stdin` (with `--config -`,
 
 # Photometric color calibration (PCC)
 ./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> [--source siril|vizier_gaia|vizier_apass]
+# Saturated stars by the white level (default: percentile); there is no run to prove it, so it is given in image units:
+./tile_compile_cli pcc-run <in.fits> <out.fits> --wcs <wcs.fits> --saturation-rule white_level --white-level 3895 [--saturation-white-fraction 0.70]
 #   Without --source (or any other value): Siril catalogue, then Gaia, then APASS.
 #   Further options: --siril-catalog-dir, --mag-limit, --mag-bright-limit, --min-stars, --sigma-clip,
 #   --aperture-radius-px, --annulus-inner-px, --annulus-outer-px, --radii-mode, --aperture-fwhm-mult,

@@ -763,6 +763,11 @@ struct PCCConfig {
   std::string highlight_protection = "auto";
   float highlight_knee = 0.85f; // (0.5, 0.99)
   std::string highlight_color = "ring"; // ring | neutral
+  // Which stars the fit leaves out as saturated (astrometry::PCCConfig):
+  // percentile = 99.9th percentile of the image, white_level = a fraction of
+  // the sensor's white level, percentile again where that is not proven.
+  std::string saturation_rule = "percentile"; // percentile | white_level
+  float saturation_white_fraction = 0.70f;    // [0.30, 0.95]
 };
 
 struct HyperMetricStretchConfig {

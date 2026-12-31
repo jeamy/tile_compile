@@ -642,7 +642,8 @@ std::vector<StarPhotometry> measure_stars(
     const Matrix2Df &R, const Matrix2Df &G, const Matrix2Df &B,
     const WCS &wcs,
     const std::vector<GaiaStar> &catalog_stars,
-    const PCCConfig &config) {
+    const PCCConfig &config,
+    SaturationGuard *saturation) {
 
     std::vector<StarPhotometry> result;
     result.reserve(catalog_stars.size());
@@ -657,6 +658,30 @@ std::vector<StarPhotometry> measure_stars(
     const float sat_g = sampled_high_percentile(G, 8, 0.999f);
     const float sat_b = sampled_high_percentile(B, 8, 0.999f);
     constexpr float sat_guard_frac = 0.995f;
+    SaturationGuard guard;
+    // One threshold per channel, 0 = the channel rejects nothing.
+    std::array<float, 3> sat_threshold = {{0.0f, 0.0f, 0.0f}};
+    if (config.saturation_rule == "white_level" &&
+        std::all_of(config.saturation_white_level.begin(),
+                    config.saturation_white_level.end(),
+                    [](double w) { return std::isfinite(w) && w > 0.0; })) {
+        guard.rule = "white_level";
+        for (size_t c = 0; c < 3; ++c) {
+            sat_threshold[c] = static_cast<float>(config.saturation_white_fraction *
+                                                  config.saturation_white_level[c]);
+        }
+    } else {
+        if (config.saturation_rule == "white_level") {
+            guard.fallback_reason = config.saturation_unproven;
+        }
+        const std::array<float, 3> sat = {{sat_r, sat_g, sat_b}};
+        for (size_t c = 0; c < 3; ++c) {
+            if (std::isfinite(sat[c]) && sat[c] > 0.0f) {
+                sat_threshold[c] = sat_guard_frac * sat[c];
+            }
+        }
+    }
+    for (size_t c = 0; c < 3; ++c) guard.threshold[c] = sat_threshold[c];
     std::vector<uint8_t> common_support_mask;
     if (config.common_mask_rows == rows &&
         config.common_mask_cols == cols &&
@@ -736,12 +761,9 @@ std::vector<StarPhotometry> measure_stars(
                 }
             }
 
-            const bool near_sat_r = std::isfinite(sat_r) && sat_r > 0.0f &&
-                                    peak_r >= sat_guard_frac * sat_r;
-            const bool near_sat_g = std::isfinite(sat_g) && sat_g > 0.0f &&
-                                    peak_g >= sat_guard_frac * sat_g;
-            const bool near_sat_b = std::isfinite(sat_b) && sat_b > 0.0f &&
-                                    peak_b >= sat_guard_frac * sat_b;
+            const bool near_sat_r = sat_threshold[0] > 0.0f && peak_r >= sat_threshold[0];
+            const bool near_sat_g = sat_threshold[1] > 0.0f && peak_g >= sat_threshold[1];
+            const bool near_sat_b = sat_threshold[2] > 0.0f && peak_b >= sat_threshold[2];
             if (near_sat_r || near_sat_g || near_sat_b) {
                 ++(*n_sat_rejected);
                 continue;
@@ -844,9 +866,23 @@ std::vector<StarPhotometry> measure_stars(
         }
     }
 
-    std::cout << "[PCC] Saturation guard: rejected=" << n_sat_rejected
-              << " sat_r=" << sat_r << " sat_g=" << sat_g << " sat_b=" << sat_b
-              << " frac=" << sat_guard_frac << std::endl;
+    guard.stars_rejected = n_sat_rejected;
+    if (guard.rule == "white_level") {
+        std::cout << "[PCC] Saturation guard: rejected=" << n_sat_rejected
+                  << " rule=white_level white_r=" << config.saturation_white_level[0]
+                  << " white_g=" << config.saturation_white_level[1]
+                  << " white_b=" << config.saturation_white_level[2]
+                  << " frac=" << config.saturation_white_fraction << std::endl;
+    } else {
+        std::cout << "[PCC] Saturation guard: rejected=" << n_sat_rejected
+                  << " sat_r=" << sat_r << " sat_g=" << sat_g << " sat_b=" << sat_b
+                  << " frac=" << sat_guard_frac << std::endl;
+        if (!guard.fallback_reason.empty()) {
+            std::cout << "[PCC] Saturation rule white_level not applied ("
+                      << guard.fallback_reason << "); using percentile" << std::endl;
+        }
+    }
+    if (saturation) *saturation = guard;
     std::cout << "[PCC] Common-support guard: rejected="
               << n_common_rejected
               << " min_ap=" << min_aperture_common_fraction
@@ -2569,7 +2605,8 @@ PCCResult run_pcc(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
     std::cout << "[PCC] Measuring " << catalog_stars.size()
               << " catalog stars in image..." << std::endl;
 
-    auto photometry = measure_stars(R, G, B, wcs, catalog_stars, config);
+    SaturationGuard saturation;
+    auto photometry = measure_stars(R, G, B, wcs, catalog_stars, config, &saturation);
 
     int n_valid = 0;
     for (const auto &s : photometry) if (s.valid) ++n_valid;
@@ -2577,6 +2614,7 @@ PCCResult run_pcc(Matrix2Df &R, Matrix2Df &G, Matrix2Df &B,
               << " stars with valid photometry" << std::endl;
 
     auto result = fit_color_matrix(photometry, config);
+    result.saturation = saturation;
 
     if (result.success) {
         std::cout << "[PCC] Color matrix fit: " << result.n_stars_used

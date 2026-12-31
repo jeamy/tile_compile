@@ -241,6 +241,8 @@ pcc:
   highlight_protection: auto   # auto | off
   highlight_knee: 0.85
   highlight_color: ring        # ring | neutral
+  saturation_rule: percentile  # percentile | white_level
+  saturation_white_fraction: 0.70
 ```
 
 `chroma_strength` limits the PCC color gains, not background neutralization. `auto` fully neutralizes a spatially coherent global color cast while protecting locally varying nebulosity or field color.
@@ -253,6 +255,16 @@ pcc:
   highlight_knee: 0.85         # (0.5, 0.99): lower = softer transition into the halo
   highlight_color: ring        # ring | neutral
 ```
+
+**Few bright stars in the fit (star-poor fields such as M66):** The default rule takes stars for saturated from the 99.9th percentile of the image on. In a field with few star pixels that lies far below the white level, and almost only faint stars remain for the fit. `white_level` uses 70 % of the sensor's real white level instead:
+
+```yaml
+pcc:
+  saturation_rule: white_level     # percentile (default) | white_level
+  saturation_white_fraction: 0.70  # [0.30, 0.95]
+```
+
+To compare, resume a finished run from PCC on a copy of its folder and compare `saturation`, `stars_used`, `residual_rms` and `matrix` of the two PCC events. If `saturation.fallback_reason` is not empty, the white level could not be proven and the default rule was used. In star-rich fields little changes. Do not use it on stacks whose star cores were damaged by an earlier step.
 
 ---
 

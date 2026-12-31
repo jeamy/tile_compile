@@ -243,6 +243,8 @@ pcc:
   highlight_protection: auto   # auto | off
   highlight_knee: 0.85
   highlight_color: ring        # ring | neutral
+  saturation_rule: percentile  # percentile | white_level
+  saturation_white_fraction: 0.70
 ```
 
 `chroma_strength` begrenzt die PCC-Farb-Gains, nicht die Hintergrundneutralisierung. `auto` neutralisiert einen raeumlich kohaerenten globalen Farbstich vollstaendig, schuetzt aber lokal variierende Nebel- oder Feldfarbe.
@@ -255,6 +257,16 @@ pcc:
   highlight_knee: 0.85         # (0.5, 0.99): kleiner = weicherer Uebergang in den Halo
   highlight_color: ring        # ring | neutral
 ```
+
+**Wenige helle Sterne im Fit (sternarme Felder wie M66):** Die Default-Regel haelt Sterne ab dem 99,9. Perzentil des Bildes fuer gesaettigt. In einem Feld mit wenigen Sternpixeln liegt das weit unter dem Weisspegel, und fuer den Fit bleiben fast nur schwache Sterne. `white_level` nimmt stattdessen 70 % des echten Weisspegels des Sensors:
+
+```yaml
+pcc:
+  saturation_rule: white_level     # percentile (Default) | white_level
+  saturation_white_fraction: 0.70  # [0.30, 0.95]
+```
+
+Zum Vergleich einen fertigen Lauf auf einer Kopie seines Ordners ab PCC fortsetzen und `saturation`, `stars_used`, `residual_rms` und `matrix` der beiden PCC-Ereignisse vergleichen. Ist `saturation.fallback_reason` nicht leer, liess sich der Weisspegel nicht belegen, und die Default-Regel wurde benutzt. In sternreichen Feldern aendert sich wenig. Nicht fuer Stacks verwenden, deren Sternkerne ein frueherer Schritt beschaedigt hat.
 
 ---
 

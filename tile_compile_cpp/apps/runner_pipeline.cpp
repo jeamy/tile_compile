@@ -958,6 +958,17 @@ bool run_scan_input_calibration(
                           emitter, log_file, out.artifact["steps"]["flat"]);
   }
 
+  // What the lights lose in ADU: the white level of the stack lies lower by it
+  // (pcc.saturation_rule: white_level).
+  const auto median_of_master = [](const CalibrationMaster &master) {
+    return core::median_of(std::vector<float>(
+        master.data.data(), master.data.data() + master.data.size()));
+  };
+  if (cal.use_bias)
+    out.artifact["steps"]["bias"]["median_subtracted"] = median_of_master(bias_master);
+  if (cal.use_dark)
+    out.artifact["steps"]["dark"]["median_subtracted"] = median_of_master(dark_master);
+
   const fs::path calibrated_dir = run_dir / "outputs" / "calibrated";
   fs::create_directories(calibrated_dir);
   out.calibrated_frames.clear();

@@ -54,6 +54,11 @@ reconstruction method: **CFA Forward Drizzle + Multiband**.
   letting the PCC gains turn them magenta; `neutral` makes them grey;
   without a plateau, and away from clipped areas, the image stays
   bit-identical; `off` disables it),
+  `pcc.saturation_rule: percentile` (default; which stars the PCC fit leaves
+  out as saturated; `white_level` with `pcc.saturation_white_fraction: 0.70`
+  takes 70 % of the sensor's white level instead of an image percentile,
+  which keeps bright stars in star-poor fields, and falls back to
+  `percentile` where the run does not prove the white level),
   `annotation.enabled: true` (default since 2026-12-18; writes
   `outputs/annotated_preview.jpg` after HMS: deep-sky objects, the
   brightest and the faintest verified stars and a panel with field,

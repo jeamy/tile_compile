@@ -222,6 +222,8 @@ pcc:
   highlight_protection: auto
   highlight_knee: 0.85
   highlight_color: ring
+  saturation_rule: percentile
+  saturation_white_fraction: 0.70
   mag_bright_limit: 6
   mag_limit: 14
   max_condition_number: 3

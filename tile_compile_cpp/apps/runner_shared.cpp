@@ -1087,7 +1087,33 @@ astrometry::PCCConfig to_astrometry_pcc_config(const config::PCCConfig &src) {
   dst.highlight_protection = src.highlight_protection;
   dst.highlight_knee = src.highlight_knee;
   dst.highlight_color = src.highlight_color;
+  dst.saturation_rule = src.saturation_rule;
+  dst.saturation_white_fraction = src.saturation_white_fraction;
   return dst;
+}
+
+core::json pcc_saturation_json(const astrometry::PCCConfig &config,
+                               const astrometry::SaturationGuard &guard,
+                               const astrometry::PccWhiteLevel *white) {
+  core::json out = {
+      {"rule", guard.rule},
+      {"rule_requested", config.saturation_rule},
+      {"fallback_reason", guard.fallback_reason},
+      {"threshold", guard.threshold},
+      {"stars_rejected", guard.stars_rejected}};
+  if (guard.rule == "white_level") {
+    out["white_fraction"] = config.saturation_white_fraction;
+    out["white_level"] = config.saturation_white_level;
+  }
+  if (white) {
+    out["evidence"] = {{"raw_max", white->raw_max},
+                       {"raw_frames", white->raw_frames},
+                       {"dark_level", white->dark_level},
+                       {"dark_source", white->dark_source},
+                       {"sensor_white_level", white->level},
+                       {"low_frame_fraction", white->low_frame_fraction}};
+  }
+  return out;
 }
 
 /// @brief Builds registration proxy.
