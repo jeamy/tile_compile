@@ -2549,9 +2549,10 @@ void Config::validate() const {
   const std::string backend =
       normalize_acceleration_backend(runtime_limits.acceleration_backend);
   if (backend != "auto" && backend != "cpu" && backend != "opencv_cuda" &&
-      backend != "opencv_opencl" && backend != "opencl" && backend != "cuda") {
+      backend != "opencv_opencl" && backend != "opencl" && backend != "cuda" &&
+      backend != "metal") {
     throw ValidationError(
-        "runtime_limits.acceleration_backend must be auto, cpu, opencv_cuda, opencv_opencl, opencl, or cuda");
+        "runtime_limits.acceleration_backend must be auto, cpu, opencv_cuda, opencv_opencl, opencl, cuda, or metal");
   }
 }
 

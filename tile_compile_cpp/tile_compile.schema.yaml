@@ -1832,8 +1832,9 @@ properties:
         - opencv_opencl
         - opencl
         - cuda
+        - metal
         default: auto
-        description: 'GPU backend: opencv_cuda and opencv_opencl (opencl is the same choice) accelerate PREWARP, cuda (own CUDA kernel, needs a CUDA build) accelerates FORWARD_DRIZZLE; all other phases run on the CPU. auto takes per phase the first of cuda, opencv_cuda, opencv_opencl, cpu that the phase supports and the machine provides; a missing or unsupported fixed backend falls back to the CPU, and cpu disables the GPU. Default: auto.'
+        description: 'GPU backend: opencv_cuda and opencv_opencl (opencl is the same choice) accelerate PREWARP, cuda (own CUDA kernel, needs a CUDA build) accelerates FORWARD_DRIZZLE; all other phases run on the CPU. auto takes per phase the first of cuda, opencv_cuda, opencv_opencl, cpu that the phase supports and the machine provides; a missing or unsupported fixed backend falls back to the CPU, and cpu disables the GPU. metal (Apple Silicon, needs a Metal build) accelerates FORWARD_DRIZZLE in float32, within a tolerance of the CPU rather than bit for bit; auto does not pick it. Default: auto.'
       hard_abort_hours:
         type: number
         exclusiveMinimum: 0

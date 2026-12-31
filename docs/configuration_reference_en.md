@@ -2409,7 +2409,7 @@ resume path. Exceeding the limit aborts the run with
 |----------|-------|
 | **Type** | string (enum) |
 | **Default** | `auto` |
-| **Valid values** | `auto`, `cpu`, `opencv_cuda`, `opencv_opencl`, `opencl`, `cuda` |
+| **Valid values** | `auto`, `cpu`, `opencv_cuda`, `opencv_opencl`, `opencl`, `cuda`, `metal` |
 
 **Purpose:** GPU acceleration backend. There are two accelerated phases: PREWARP (through OpenCV) and FORWARD_DRIZZLE (through the project's own CUDA kernel); all other phases always run on the CPU.
 
@@ -2419,6 +2419,7 @@ resume path. Exceeding the limit aborts the run with
 - `opencv_opencl` / `opencl` (the same choice): OpenCL through OpenCV, PREWARP only (requires OpenCL-enabled OpenCV build; works with AMD Radeon, Intel iGPU, NVIDIA GPUs).
 - `cpu`: Disables GPU acceleration entirely.
 - `cuda`: the project's own CUDA kernel, FORWARD_DRIZZLE only (requires a build with CUDA).
+- `metal`: Metal backend for Apple Silicon, FORWARD_DRIZZLE only (requires a build with Metal). It computes in float32: results agree with the CPU within a tolerance, not bit for bit as with `cuda`; for mono data at `pixfrac: 1` single pixels can differ more because rounding decides the weighted median there. `auto` does not pick `metal`. Without a Metal build the choice falls back to the CPU (`metal_backend_not_built`); a device error restarts the phase on the CPU. A resume that switches between `metal` and another backend discards the existing bands and recomputes FORWARD_DRIZZLE.
 
 **Hardware compatibility:**
 - **NVIDIA GPUs:** Both `opencv_cuda` (recommended for best performance) and `opencv_opencl` work.

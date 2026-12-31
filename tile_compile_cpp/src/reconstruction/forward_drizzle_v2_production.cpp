@@ -518,7 +518,9 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
   // resume-stable. A device that cannot actually fit a band fails reserve()
   // and the phase restarts on CPU.
   const std::size_t nominal_device_bytes =
-      acceleration_backend == "cuda" ? kV2NominalDeviceDynamicBytes : 0;
+      (acceleration_backend == "cuda" || acceleration_backend == "metal")
+          ? kV2NominalDeviceDynamicBytes
+          : 0;
   out.plan = make_forward_drizzle_v2_run_plan(
       sampling, drizzle_cfg, clipping_cfg, multiband_cfg,
       multiband_cfg.enabled /*emit_profiles*/,
@@ -880,6 +882,7 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
       geometry_cache != nullptr ? geometry_cache->leaf_record_bytes_read() : 0;
   ForwardDrizzleV2DriverOptions opts;
   opts.prefer_cuda = acceleration_backend == "cuda";
+  opts.prefer_metal = acceleration_backend == "metal";
   opts.cached_leaf_capacity = leaf_capacity;
   opts.cpu_workers = cpu_workers;
   // The provider below feeds sigma2 inline (affine samples / halo model) and

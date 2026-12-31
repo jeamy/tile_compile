@@ -580,7 +580,7 @@
   "param.registration.auto_engine_rotation_threshold_deg.short_help": "Rotation pro Frame in Grad, ab der auto_engine die Engine-Überschreibung auslöst. Bereich: > 0. Default: 0.05.",
   "param.registration.auto_engine_rotation_threshold_deg.explain": "Schwelle für den Rotationstest von `auto_engine`: liegt die gemessene Median-Rotation pro Frame darauf oder darüber, wird auf `triangle_star_matching` mit `affine` umgestellt. 0.05 entspricht etwa 0,6°/min bei 5-s-Belichtungen: deutlich über der Restrotation einer äquatorialen Montierung (< 0.01°/Frame) und unter jedem Alt/Az-Wert. Wirkt nur, wenn `auto_engine` überhaupt prüft.",
   "param.runtime_limits.acceleration_backend.label": "Beschleunigungs-Backend",
-  "param.runtime_limits.acceleration_backend.short_help": "GPU-Backend: opencv_cuda und opencv_opencl (opencl = gleiche Wahl) beschleunigen PREWARP, cuda (eigener CUDA-Kernel, CUDA-Build nötig) FORWARD_DRIZZLE; auto wählt je Phase das beste verfügbare, sonst CPU. Zulässige Werte: auto, cpu, opencv_cuda, opencv_opencl, opencl, cuda. Default: auto.",
+  "param.runtime_limits.acceleration_backend.short_help": "GPU-Backend: opencv_cuda und opencv_opencl (opencl = gleiche Wahl) beschleunigen PREWARP, cuda (eigener CUDA-Kernel, CUDA-Build nötig) FORWARD_DRIZZLE; auto wählt je Phase das beste verfügbare, sonst CPU. Zulässige Werte: auto, cpu, opencv_cuda, opencv_opencl, opencl, cuda, metal (Apple Silicon, FORWARD_DRIZZLE in float32, nicht in auto). Default: auto.",
   "ui.title.categories": "Parameter-Kategorien",
   "ui.title.queue": "Run-Queue",
   "ui.title.calibration": "Kalibrierung",

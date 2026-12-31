@@ -182,6 +182,13 @@ struct ForwardDrizzleV2CommitGate {
 // every artifact, evaluates the gate, writes commit.json and publishes
 // current.json. The destructor removes the generation iff publish was
 // never attempted.
+// Bands of the two numeric classes must never meet in one store. Removes the
+// store's generations and current.json when any generation belongs to the other
+// class than `float32`; returns true if it removed something. Call before
+// inspect().
+bool discard_forward_drizzle_v2_store_of_other_numerics(const fs::path &root,
+                                                        bool float32);
+
 class ForwardDrizzleV2StoreWriter {
  public:
   ForwardDrizzleV2StoreWriter(fs::path root, ForwardDrizzleV2RunPlan plan);
@@ -219,6 +226,9 @@ class ForwardDrizzleV2StoreWriter {
 
   const ForwardDrizzleV2RunPlan &plan() const { return plan_; }
   const fs::path &generation() const { return generation_; }
+  // Marks the generation as computed in float32 (Metal). CPU and CUDA are
+  // bit-identical fp64 and leave no mark. Call after begin().
+  void mark_float32();
   int committed_bands() const { return static_cast<int>(bands_.size()); }
   bool published() const { return publish_attempted_; }
 

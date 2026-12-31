@@ -2579,7 +2579,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 |-------------|------|
 | **Typ** | string (enum) |
 | **Default** | `auto` |
-| **Gültige Werte** | `auto`, `cpu`, `opencv_cuda`, `opencv_opencl`, `opencl`, `cuda` |
+| **Gültige Werte** | `auto`, `cpu`, `opencv_cuda`, `opencv_opencl`, `opencl`, `cuda`, `metal` |
 
 **Zweck:** GPU-Beschleunigung. Es gibt zwei beschleunigte Phasen: PREWARP (über OpenCV) und FORWARD_DRIZZLE (über den eigenen CUDA-Kernel); alle anderen Phasen laufen immer auf der CPU.
 
@@ -2589,6 +2589,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 - `opencv_opencl` / `opencl` (gleiche Wahl): OpenCL über OpenCV, nur für PREWARP (benötigt OpenCL-fähigen OpenCV-Build; funktioniert mit AMD Radeon, Intel iGPU, NVIDIA-GPUs).
 - `cpu`: Deaktiviert GPU-Beschleunigung vollständig.
 - `cuda`: Eigener CUDA-Kernel, nur für FORWARD_DRIZZLE (benötigt einen Build mit CUDA).
+- `metal`: Metal-Backend für Apple Silicon, nur für FORWARD_DRIZZLE (benötigt einen Build mit Metal). Rechnet in float32: Die Ergebnisse stimmen mit der CPU innerhalb einer Toleranz überein, nicht bitgleich wie bei `cuda`; bei Mono mit `pixfrac: 1` können einzelne Pixel stärker abweichen, weil der gewichtete Median dort durch Rundung entschieden wird. `auto` wählt `metal` nicht. Ohne Metal-Build fällt die Wahl auf die CPU zurück (`metal_backend_not_built`); ein Gerätefehler startet die Phase auf der CPU neu. Wechselt ein Resume zwischen `metal` und einem anderen Backend, werden die vorhandenen Bänder verworfen und FORWARD_DRIZZLE neu gerechnet.
 
 **Hardware-Kompatibilität:**
 - **NVIDIA-GPUs:** Sowohl `opencv_cuda` (empfohlen für beste Performance) als auch `opencv_opencl` funktionieren.

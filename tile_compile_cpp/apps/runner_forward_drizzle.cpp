@@ -33,6 +33,9 @@
 #include <psapi.h>
 #else
 #include <sys/resource.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 #endif
 
 namespace tile_compile::runner {
@@ -59,7 +62,8 @@ int env_workers(const char *name,int workers) {
   return workers;
 }
 
-// Process-lifetime peak RSS, in KiB (Linux ru_maxrss is already KiB). This is a
+// Process-lifetime peak RSS, in KiB (ru_maxrss is KiB on Linux, bytes on
+// macOS). This is a
 // LIFETIME maximum -- the difference of two such readings is NOT phase-local
 // growth (plan 11.13(4)); it is reported only as `rss_process_peak_kib`.
 long long read_maxrss_kb() {
@@ -70,7 +74,11 @@ long long read_maxrss_kb() {
 #else
   struct rusage ru {};
   if (getrusage(RUSAGE_SELF, &ru) != 0) return 0;
+#ifdef __APPLE__
+  return static_cast<long long>(ru.ru_maxrss / 1024);
+#else
   return static_cast<long long>(ru.ru_maxrss);
+#endif
 #endif
 }
 // Current / peak resident set size from /proc/self/status, in KiB. `VmRSS` is
@@ -98,12 +106,19 @@ long long read_vmrss_kb() {
   PROCESS_MEMORY_COUNTERS pmc{};
   if (!GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) return 0;
   return static_cast<long long>(pmc.WorkingSetSize / 1024);
+#elif defined(__APPLE__)
+  mach_task_basic_info_data_t info{};
+  mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS)
+    return 0;
+  return static_cast<long long>(info.resident_size / 1024);
 #else
   return read_proc_status_kb("VmRSS");
 #endif
 }
 long long read_vmhwm_kb() {
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__APPLE__)
   return read_maxrss_kb();
 #else
   return read_proc_status_kb("VmHWM");
@@ -852,7 +867,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     const auto fd_accel=core::select_acceleration_backend(
         cfg.runtime_limits.acceleration_backend,core::AccelerationPhase::forward_drizzle);
     const std::string fd_backend=
-        fd_accel.selected==core::AccelerationBackend::cuda ? "cuda" : "cpu";
+        fd_accel.selected==core::AccelerationBackend::cuda ? "cuda"
+        : fd_accel.selected==core::AccelerationBackend::metal ? "metal" : "cpu";
     std::string fd_backend_used="cpu", fd_cuda_fallback_reason;
     // The pilot/full-frame estimator is ~25x slower on the host kernel than on
     // CUDA (M42: 9632 s vs 383 s reservoir path); say so up front.

@@ -284,7 +284,7 @@ void validate(const Config& config) {
   }
   if (!one_of(config.runtime_limits.acceleration_backend,
               {"auto", "cpu", "opencv_cuda", "opencv_opencl", "opencl",
-               "cuda"})) {
+               "cuda", "metal"})) {
     throw ValidationError(
         "preprocessing.runtime_limits.acceleration_backend is invalid");
   }

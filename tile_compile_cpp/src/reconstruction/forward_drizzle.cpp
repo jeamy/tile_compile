@@ -20,6 +20,10 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
+
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -338,6 +342,19 @@ size_t available_memory_headroom() {
   size_t maximum = 0, current = 0;
   if ((max_file >> maximum) && (current_file >> current))
     available = std::min(available, maximum > current ? maximum - current : 0);
+#elif defined(__APPLE__)
+  // Free plus inactive pages: the closest counterpart of Linux MemAvailable.
+  const mach_port_t host = mach_host_self();
+  vm_statistics64_data_t vm{};
+  mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+  vm_size_t page = 0;
+  if (host_page_size(host, &page) == KERN_SUCCESS &&
+      host_statistics64(host, HOST_VM_INFO64,
+                        reinterpret_cast<host_info64_t>(&vm),
+                        &count) == KERN_SUCCESS)
+    available = (static_cast<size_t>(vm.free_count) + vm.inactive_count) *
+                static_cast<size_t>(page);
+  mach_port_deallocate(mach_task_self(), host);
 #endif
   return available;
 }

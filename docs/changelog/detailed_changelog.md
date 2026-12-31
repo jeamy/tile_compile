@@ -2,6 +2,11 @@
 
 ### (unreleased)
 
+**Metal backend for Apple Silicon (FORWARD_DRIZZLE):**
+
+- **`acceleration_backend: metal` (new):** the v2 band kernel runs on the Apple GPU (scatter, fold, pilot barrier, finalize). float32, within a tolerance of the CPU; `auto` does not pick it. A resume that switches between `metal` and another backend recomputes FORWARD_DRIZZLE. Needs a build with Xcode's Metal compiler; the release packages do not include it yet.
+- **Fixed on macOS:** the drizzle memory budget did not know the free memory and could grow without bound; the RSS figures of the run report were 0 or in bytes instead of KiB.
+
 **Run queue (MONO filters) starts again:**
 
 - **Fixed:** the queue names each filter's run `<queue>/<filter>`, which the runner refused with `FORWARD_RUN_INVALID_ID`, so no filter started. The runner takes exactly this form, each part of letters, digits, `.`, `_` and `-` and never `.` or `..`; a resume goes on under the whole id, and the report and post-run evaluation name it. A filter named `..` no longer leaves the queue's directory.

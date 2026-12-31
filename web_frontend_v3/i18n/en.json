@@ -580,7 +580,7 @@
   "param.registration.auto_engine_rotation_threshold_deg.short_help": "Rotation per frame in degrees at or above which auto_engine triggers the override. Range: > 0. Default: 0.05.",
   "param.registration.auto_engine_rotation_threshold_deg.explain": "Threshold for the rotation test of `auto_engine`: when the measured median rotation per frame is at or above it, the engine switches to `triangle_star_matching` with `affine`. 0.05 is about 0.6°/min with 5 s exposures: well above the residual rotation of an equatorial mount (< 0.01°/frame) and below any Alt/Az value. It only matters when `auto_engine` probes at all.",
   "param.runtime_limits.acceleration_backend.label": "Acceleration Backend",
-  "param.runtime_limits.acceleration_backend.short_help": "GPU backend: opencv_cuda and opencv_opencl (opencl = same choice) accelerate PREWARP, cuda (own CUDA kernel, needs a CUDA build) FORWARD_DRIZZLE; auto picks the best available per phase, otherwise CPU. Allowed values: auto, cpu, opencv_cuda, opencv_opencl, opencl, cuda. Default: auto.",
+  "param.runtime_limits.acceleration_backend.short_help": "GPU backend: opencv_cuda and opencv_opencl (opencl = same choice) accelerate PREWARP, cuda (own CUDA kernel, needs a CUDA build) FORWARD_DRIZZLE; auto picks the best available per phase, otherwise CPU. Allowed values: auto, cpu, opencv_cuda, opencv_opencl, opencl, cuda, metal (Apple Silicon, FORWARD_DRIZZLE in float32, not part of auto). Default: auto.",
   "ui.title.categories": "Parameter categories",
   "ui.title.queue": "Run Queue",
   "ui.title.calibration": "Calibration",

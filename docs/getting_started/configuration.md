@@ -29,7 +29,7 @@ writes a cleaned file.
 
 ```yaml
 runtime_limits:
-  acceleration_backend: auto  # auto | opencv_cuda | opencv_opencl | cpu
+  acceleration_backend: auto  # auto | cuda | metal | opencv_cuda | opencv_opencl | cpu
   parallel_workers: 8
   memory_budget: 2048
 ```

@@ -33,6 +33,15 @@ The pipeline supports two GPU backends:
 - Works with AMD Radeon (Polaris/Vega/RDNA), Intel integrated GPUs, and NVIDIA GPUs.
 - Generally easier to set up than CUDA on non-NVIDIA hardware.
 
+### Apple Silicon (metal)
+
+- `FORWARD_DRIZZLE` only, with `acceleration_backend: metal`; `auto` does not pick it.
+- Needs an Apple Silicon Mac and Xcode: the Command Line Tools have no Metal compiler. If `xcode-select` points to the Command Line Tools, set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+- `TILE_COMPILE_ENABLE_METAL` is on by default when the compiler is found. The shader is compiled at build time and embedded in the library.
+- Metal computes in float32: results agree with the CPU reference within a tolerance, not bit for bit.
+- Install `libomp` too, otherwise the CPU phases run on one thread.
+- Build and test: `tile_compile_cpp/scripts/metal_test_macos.sh` (`--all` for the whole suite).
+
 ### Auto-selection
 
 - `acceleration_backend: auto` (default) automatically detects available GPU backends at runtime.

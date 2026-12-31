@@ -111,6 +111,38 @@ if(TILE_COMPILE_ENABLE_CUDA)
     endif()
 endif()
 
+# Metal backend (docs/metal_backend_plan_2026-12-22_de.md). On by default only
+# on Apple Silicon when the Metal shader compiler is actually installed (Xcode;
+# the Command Line Tools alone do not ship it).
+set(_tile_compile_metal_default OFF)
+if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+    execute_process(COMMAND xcrun --find metal
+                    OUTPUT_VARIABLE _tile_compile_metal_path
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+                    RESULT_VARIABLE _tile_compile_metal_result ERROR_QUIET)
+    if(_tile_compile_metal_result EQUAL 0)
+        set(_tile_compile_metal_default ON)
+    else()
+        message(STATUS "Metal shader compiler not found (set DEVELOPER_DIR to Xcode): Metal backend off")
+    endif()
+endif()
+option(TILE_COMPILE_ENABLE_METAL "Build the Metal backend (Apple Silicon)"
+       ${_tile_compile_metal_default})
+set(TILE_COMPILE_WITH_METAL OFF)
+if(TILE_COMPILE_ENABLE_METAL)
+    if(NOT APPLE)
+        message(FATAL_ERROR "TILE_COMPILE_ENABLE_METAL requires macOS")
+    endif()
+    execute_process(COMMAND xcrun --find metal
+                    OUTPUT_VARIABLE TILE_COMPILE_METAL_COMPILER
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+                    COMMAND_ERROR_IS_FATAL ANY)
+    set(CMAKE_OBJCXX_STANDARD 20)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    enable_language(OBJCXX)
+    set(TILE_COMPILE_WITH_METAL ON)
+endif()
+
 # Build type
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
@@ -475,6 +507,7 @@ set(LIB_SOURCES
     src/reconstruction/source_quality_artifact.cpp
     src/reconstruction/normalized_source_cache.cpp
     src/reconstruction/forward_drizzle_cuda.cpp
+    src/reconstruction/forward_drizzle_metal.cpp
     src/reconstruction/output_scale.cpp
     src/metrics/metrics.cpp
     src/metrics/tile_metrics.cpp
@@ -501,6 +534,16 @@ set(LIB_SOURCES
 if(TILE_COMPILE_WITH_CUDA)
     list(APPEND LIB_SOURCES
         src/reconstruction/forward_drizzle_cuda_device.cu)
+endif()
+
+if(TILE_COMPILE_WITH_METAL)
+    list(APPEND LIB_SOURCES
+        src/reconstruction/forward_drizzle_metal_device.mm
+        src/reconstruction/forward_drizzle_metal_kernel.mm)
+    set_source_files_properties(
+        src/reconstruction/forward_drizzle_metal_device.mm
+        src/reconstruction/forward_drizzle_metal_kernel.mm
+        PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-ffp-contract=off")
 endif()
 
 # Plan 19.6 numerical contract --- LOAD-BEARING FOR CORRECTNESS, NOT AN
@@ -541,6 +584,7 @@ if(NOT MSVC)
         # pinned identically to the path they validate.
         tests/test_forward_drizzle.cpp
         tests/test_forward_drizzle_v2.cpp
+        tests/test_forward_drizzle_metal.cpp
         PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 if(TILE_COMPILE_WITH_CUDA)
@@ -581,7 +625,33 @@ target_include_directories(tile_compile_lib PRIVATE ${CMAKE_BINARY_DIR}/generate
 
 target_compile_definitions(tile_compile_lib PUBLIC
     TILE_COMPILE_WITH_CUDA=$<BOOL:${TILE_COMPILE_WITH_CUDA}>
+    TILE_COMPILE_WITH_METAL=$<BOOL:${TILE_COMPILE_WITH_METAL}>
 )
+
+if(TILE_COMPILE_WITH_METAL)
+    # Shaders are compiled ahead of time and embedded in the library, so no
+    # separate .metallib has to be located at run time.
+    set(_tc_metal_src ${CMAKE_SOURCE_DIR}/src/reconstruction/forward_drizzle_metal.metal)
+    set(_tc_metal_shared ${CMAKE_SOURCE_DIR}/src/reconstruction/forward_drizzle_metal_shared.h)
+    set(_tc_metal_lib ${CMAKE_BINARY_DIR}/generated/forward_drizzle.metallib)
+    set(_tc_metal_header ${CMAKE_BINARY_DIR}/generated/tile_compile/generated/metal_library.hpp)
+    set(_tc_metal_target ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    if(NOT _tc_metal_target)
+        set(_tc_metal_target 15.0)
+    endif()
+    add_custom_command(
+        OUTPUT ${_tc_metal_header}
+        COMMAND ${TILE_COMPILE_METAL_COMPILER} -mmacosx-version-min=${_tc_metal_target}
+                -fno-fast-math -ffp-contract=off -Wall -Werror
+                -o ${_tc_metal_lib} ${_tc_metal_src}
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${_tc_metal_lib} -DOUTPUT=${_tc_metal_header}
+                -P ${CMAKE_SOURCE_DIR}/cmake/EmbedMetalLibrary.cmake
+        DEPENDS ${_tc_metal_src} ${_tc_metal_shared}
+                ${CMAKE_SOURCE_DIR}/cmake/EmbedMetalLibrary.cmake
+        VERBATIM)
+    target_sources(tile_compile_lib PRIVATE ${_tc_metal_header})
+    target_link_libraries(tile_compile_lib PUBLIC "-framework Metal" "-framework Foundation")
+endif()
 
 target_link_libraries(tile_compile_lib PUBLIC
     Eigen3::Eigen
@@ -669,7 +739,7 @@ include("${TILE_COMPILE_REPOSITORY_ROOT}/cmake/TileCompileBuildInfo.cmake")
 set(_tile_compile_build_info_source
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core/build_info.cpp")
 set(_tile_compile_feature_flags
-    "cuda=${TILE_COMPILE_WITH_CUDA}|openmp=${OpenMP_CXX_FOUND}|cli11=${CLI11_FOUND}|spdlog=${spdlog_FOUND}")
+    "cuda=${TILE_COMPILE_WITH_CUDA}|metal=${TILE_COMPILE_WITH_METAL}|openmp=${OpenMP_CXX_FOUND}|cli11=${CLI11_FOUND}|spdlog=${spdlog_FOUND}")
 tile_compile_add_build_info(tile_compile_runner
     COMPONENT tile_compile_runner
     PROJECT_VERSION "${PROJECT_VERSION}"
@@ -757,6 +827,7 @@ if(BUILD_TESTS)
             tests/test_sampling_geometry.cpp
             tests/test_forward_drizzle.cpp
             tests/test_forward_drizzle_v2.cpp
+            tests/test_forward_drizzle_metal.cpp
             tests/test_forward_drizzle_synthetic_quality.cpp
             tests/test_forward_drizzle_geometry_scaling.cpp
             tests/test_drizzle_geometry_cache.cpp
@@ -861,6 +932,7 @@ message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "TILE_COMPILE_ENABLE_CUDA: ${TILE_COMPILE_ENABLE_CUDA}")
 message(STATUS "TILE_COMPILE_WITH_CUDA: ${TILE_COMPILE_WITH_CUDA}")
 message(STATUS "CUDA nvcc: ${TILE_COMPILE_NVCC_EXECUTABLE}")
+message(STATUS "TILE_COMPILE_WITH_METAL: ${TILE_COMPILE_WITH_METAL}")
 message(STATUS "Eigen3: ${EIGEN3_VERSION}")
 message(STATUS "OpenCV: ${OpenCV_VERSION}")
 

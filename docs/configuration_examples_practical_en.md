@@ -998,7 +998,7 @@ runtime_limits:
   parallel_workers: 8        # parallel workers
   memory_budget: 4096        # MiB; additionally caps parallelism
   hard_abort_hours: 6.0      # hard runtime limit
-  acceleration_backend: auto # auto | cpu | opencv_cuda | opencv_opencl | opencl
+  acceleration_backend: auto # auto | cpu | opencv_cuda | opencv_opencl | opencl | cuda | metal
 ```
 
 ---

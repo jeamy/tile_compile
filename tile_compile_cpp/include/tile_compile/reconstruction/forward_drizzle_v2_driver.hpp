@@ -101,6 +101,9 @@ struct ForwardDrizzleV2SimulatedKill : std::runtime_error {
 
 struct ForwardDrizzleV2DriverOptions {
   bool prefer_cuda = true;
+  // Apple GPU (float32, results within a tolerance of the CPU, not bit for
+  // bit). Ignored when prefer_cuda applies or no Metal device exists.
+  bool prefer_metal = false;
   std::function<void(int band_index, int band_count)> progress;
   // Test-only: after this many band commits of the current attempt, throw
   // ForwardDrizzleV2SimulatedKill and leak the writer (crash simulation).
@@ -127,7 +130,7 @@ struct ForwardDrizzleV2DriverResult {
   int bands_total = 0;
   int bands_committed = 0;        // committed during THIS invocation
   int bands_reused = 0;           // adopted committed prefix
-  std::string backend_used;       // "cuda_v2" | "cpu_v2" | "reused"
+  std::string backend_used;  // "cuda_v2" | "metal_v2" | "cpu_v2" | "reused"
   std::string cuda_fallback_reason;
   ForwardDrizzleV2PrototypeStats totals{};   // summed over computed bands
   std::uint64_t local_samples_discarded = 0;

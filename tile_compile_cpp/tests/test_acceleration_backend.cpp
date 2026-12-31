@@ -120,6 +120,27 @@ TEST_CASE("acceleration_backend_selection_auto_chooses_supported_backend") {
   }
 }
 
+TEST_CASE("acceleration_backend_metal_is_selected_only_on_request") {
+  tile_compile::core::AccelerationBackend backend =
+      tile_compile::core::AccelerationBackend::cpu;
+  REQUIRE(tile_compile::core::parse_acceleration_backend("metal", backend));
+  REQUIRE(tile_compile::core::acceleration_backend_name(backend) == "metal");
+
+  const auto selection = tile_compile::core::select_acceleration_backend(
+      "metal", tile_compile::core::AccelerationPhase::forward_drizzle);
+  if (selection.tile_compile_with_metal) {
+    REQUIRE(selection.request_honored);
+    REQUIRE(selection.using_gpu);
+    REQUIRE(selection.selected == tile_compile::core::AccelerationBackend::metal);
+  } else {
+    REQUIRE_FALSE(selection.request_honored);
+    REQUIRE(selection.fallback_reason == "metal_backend_not_built");
+  }
+  const auto automatic = tile_compile::core::select_acceleration_backend(
+      "auto", tile_compile::core::AccelerationPhase::forward_drizzle);
+  REQUIRE(automatic.selected != tile_compile::core::AccelerationBackend::metal);
+}
+
 TEST_CASE("acceleration_backend_selection_parses_opencl_requests") {
   tile_compile::core::AccelerationBackend backend =
       tile_compile::core::AccelerationBackend::cpu;

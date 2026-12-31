@@ -1,5 +1,6 @@
 #include "../apps/runner_forward_drizzle.hpp"
 #include "../apps/runner_downstream.hpp"
+#include "tile_compile/reconstruction/forward_drizzle_metal.hpp"
 #include "tile_compile/core/atomic_output.hpp"
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/core/acceleration.hpp"
@@ -100,9 +101,9 @@ struct Fixture {
   config::Config cfg;
   registration::RegistrationSamplingPlan plan;
   std::unique_ptr<runner::RunnerFrameCache> cache;
-  Fixture() {
+  explicit Fixture(const std::string &backend = "") {
     fs::create_directories(dir/"artifacts"); fs::create_directories(dir/"logs");
-    const std::string yaml=R"(astrometry:
+    std::string yaml=R"(astrometry:
   enabled: false
 bge:
   method: none
@@ -125,6 +126,9 @@ reconstruction:
     min_channel_n_eff_floor: 1.0
     min_analysis_pixels: 16
 )";
+    if (!backend.empty())
+      yaml.insert(yaml.find("  memory_budget: 32\n"),
+                  "  acceleration_backend: " + backend + "\n");
     core::write_text_atomic(dir/"config.yaml",yaml);
     cfg=config::Config::from_yaml_text(yaml);
     const auto config_hash=core::sha256_file(dir/"config.yaml");
@@ -290,6 +294,44 @@ TEST_CASE("forward downstream BGE resume without BGE denoises once",
     REQUIRE(artifact.at("passes").size() == 1);
     REQUIRE(artifact.at("passes").at(0).at("stage") == "post_stack_linear");
   }
+}
+
+// The production path end to end (planner, provider, driver, v2 store) on the
+// Apple GPU, against the CPU run of the same synthetic input.
+TEST_CASE("forward runner: the Metal backend runs the phase and matches the CPU",
+          "[forward-runner][metal-parity]") {
+  if (!reconstruction::forward_drizzle_metal_runtime_available())
+    SKIP("no Metal backend in this build or no Metal device");
+  auto run = [](const std::string &backend, const std::string &expected) {
+    Fixture f(backend);
+    std::ostringstream log;
+    REQUIRE(f.execute(log));
+    core::json fd_end;
+    for (const auto &event : events(log.str()))
+      if (event["type"] == "phase_end" && event["phase_name"] == "FORWARD_DRIZZLE")
+        fd_end = event;
+    REQUIRE(fd_end.at("acceleration_backend") == expected);
+    REQUIRE_FALSE(fd_end.contains("cuda_fallback_reason"));
+    // Only the float32 store carries the numerics mark.
+    bool marked = false;
+    for (const auto &entry : fs::recursive_directory_iterator(
+             f.dir / "artifacts/forward_drizzle_v2"))
+      marked = marked || entry.path().filename() == "numerics_float32";
+    REQUIRE(marked == (expected == "metal_v2"));
+    return io::read_fits_pixels_float(
+        f.dir / "artifacts/reconstruction_multiband.fits");
+  };
+  const auto cpu = run("cpu", "cpu_v2");
+  const auto metal = run("metal", "metal_v2");
+  REQUIRE(cpu.rows() == metal.rows());
+  REQUIRE(cpu.cols() == metal.cols());
+  for (int y = 0; y < cpu.rows(); ++y)
+    for (int x = 0; x < cpu.cols(); ++x) {
+      REQUIRE(std::isfinite(cpu(y, x)) == std::isfinite(metal(y, x)));
+      if (std::isfinite(cpu(y, x)))
+        CHECK(std::abs(cpu(y, x) - metal(y, x)) <=
+              1e-4f * std::max(1.0f, std::abs(cpu(y, x))));
+    }
 }
 
 TEST_CASE("forward runner: ordered phases retain cache and never create prewarp frames", "[forward-runner]") {

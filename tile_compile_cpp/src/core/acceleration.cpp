@@ -91,6 +91,7 @@ bool phase_supports_backend(AccelerationPhase phase,
   case AccelerationBackend::opencv_opencl:
     return phase == AccelerationPhase::prewarp;
   case AccelerationBackend::cuda:
+  case AccelerationBackend::metal:
     return phase == AccelerationPhase::forward_drizzle;
   }
   return false;
@@ -139,6 +140,7 @@ bool opencv_opencl_runtime_available() {
 /// artifact, and error-handling semantics expected by callers.
 std::string missing_backend_reason(AccelerationBackend backend,
                                    bool tile_compile_with_cuda,
+                                   bool tile_compile_with_metal,
                                    bool opencv_cuda_headers,
                                    bool opencv_cuda_runtime,
                                    bool opencv_opencl_headers,
@@ -165,6 +167,11 @@ std::string missing_backend_reason(AccelerationBackend backend,
   case AccelerationBackend::cuda:
     if (!tile_compile_with_cuda) {
       return "cuda_backend_not_built";
+    }
+    return {};
+  case AccelerationBackend::metal:
+    if (!tile_compile_with_metal) {
+      return "metal_backend_not_built";
     }
     return {};
   }
@@ -536,6 +543,7 @@ AccelerationBackend choose_auto_backend(AccelerationPhase phase,
       continue;
     }
     if (missing_backend_reason(candidate, tile_compile_with_cuda,
+                               /*tile_compile_with_metal=*/false,
                                opencv_cuda_headers,
                                opencv_cuda_runtime,
                                opencv_opencl_headers,
@@ -555,6 +563,7 @@ AccelerationSelection select_with_capabilities(
   AccelerationSelection selection;
   selection.phase = phase;
   selection.tile_compile_with_cuda = capabilities.tile_compile_with_cuda;
+  selection.tile_compile_with_metal = capabilities.tile_compile_with_metal;
   selection.opencv_cuda_headers = opencv_cuda_headers_available(phase);
   selection.opencv_cuda_runtime = capabilities.opencv_cuda_runtime;
   selection.opencv_opencl_headers = capabilities.opencv_opencl_headers;
@@ -585,6 +594,7 @@ AccelerationSelection select_with_capabilities(
 
   const std::string missing = missing_backend_reason(
       requested, selection.tile_compile_with_cuda,
+      selection.tile_compile_with_metal,
       selection.opencv_cuda_headers, selection.opencv_cuda_runtime,
       selection.opencv_opencl_headers, selection.opencv_opencl_runtime);
   if (!missing.empty()) {
@@ -633,6 +643,8 @@ std::string acceleration_backend_name(AccelerationBackend backend) {
     return "opencv_opencl";
   case AccelerationBackend::cuda:
     return "cuda";
+  case AccelerationBackend::metal:
+    return "metal";
   }
   return "cpu";
 }
@@ -660,6 +672,10 @@ bool parse_acceleration_backend(const std::string &name,
     backend_out = AccelerationBackend::cuda;
     return true;
   }
+  if (normalized == "metal") {
+    backend_out = AccelerationBackend::metal;
+    return true;
+  }
   return false;
 }
 
@@ -671,6 +687,7 @@ AccelerationSelection select_acceleration_backend(
     const std::string &requested_backend_name, AccelerationPhase phase) {
   AccelerationCapabilities capabilities;
   capabilities.tile_compile_with_cuda = TILE_COMPILE_WITH_CUDA != 0;
+  capabilities.tile_compile_with_metal = TILE_COMPILE_WITH_METAL != 0;
   capabilities.opencv_cuda_runtime = opencv_cuda_runtime_available();
   capabilities.opencv_opencl_headers = TILE_COMPILE_HAS_OPENCV_OPENCL != 0;
   capabilities.opencv_opencl_runtime = opencv_opencl_runtime_available();
@@ -684,6 +701,7 @@ AccelerationContext::AccelerationContext(std::string requested_backend_name,
   if (requested_backend_name_.empty())
     requested_backend_name_ = "auto";
   capabilities_.tile_compile_with_cuda = TILE_COMPILE_WITH_CUDA != 0;
+  capabilities_.tile_compile_with_metal = TILE_COMPILE_WITH_METAL != 0;
   capabilities_.opencv_cuda_runtime = opencv_cuda_runtime_available();
   capabilities_.opencv_opencl_headers = TILE_COMPILE_HAS_OPENCV_OPENCL != 0;
   capabilities_.opencv_opencl_runtime = opencv_opencl_runtime_available();
@@ -809,6 +827,7 @@ json acceleration_selection_to_json(const AccelerationSelection &selection) {
       {"gpu_requested", selection.gpu_requested},
       {"using_gpu", selection.using_gpu},
       {"tile_compile_with_cuda", selection.tile_compile_with_cuda},
+      {"tile_compile_with_metal", selection.tile_compile_with_metal},
       {"opencv_cuda_headers", selection.opencv_cuda_headers},
       {"opencv_cuda_runtime", selection.opencv_cuda_runtime},
       {"opencv_opencl_headers", selection.opencv_opencl_headers},
@@ -843,6 +862,8 @@ std::string acceleration_selection_summary(
       oss << " [OpenCL]";
     } else if (selection.selected == AccelerationBackend::cuda) {
       oss << " [native CUDA]";
+    } else if (selection.selected == AccelerationBackend::metal) {
+      oss << " [Metal]";
     }
   }
   return oss.str();

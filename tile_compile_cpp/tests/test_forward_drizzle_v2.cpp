@@ -7851,7 +7851,10 @@ ForwardDrizzleV2FrameProvider g10_cached_provider(
     DrizzleCachedLeafWindow &win,
     std::vector<ForwardDrizzleV2CachedLeaf> &conv,
     std::uint64_t *leaves_read = nullptr) {
-  return [&](int band_y0, int band_rows, std::uint64_t order,
+  // Name every capture: pixfrac, scale, meta and leaves_read are parameters of
+  // this factory, so a reference to them would dangle once it has returned.
+  return [&f, &reader, pixfrac, scale, &s2, meta, &win, &conv, leaves_read](
+             int band_y0, int band_rows, std::uint64_t order,
              const ForwardDrizzleV2FramePieceSink &sink) {
     if (order >= f.plan.frames.size()) return false;
     const auto &frame = f.plan.frames[static_cast<std::size_t>(order)];

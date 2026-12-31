@@ -20,6 +20,8 @@ using json = nlohmann::json;
 constexpr std::uint32_t kBandMagic = 0x32564446U;  // "FDV2" little-endian
 constexpr std::size_t kBandHeaderBytes = 64;
 constexpr std::size_t kMaxManifestBytes = 4 * 1024 * 1024;
+// Present in a generation computed in float32 (Metal).
+constexpr const char *kFloat32Marker = "numerics_float32";
 const char *kGenerationPrefix = "forward_drizzle_v2_generation-";
 
 // Self-describing band artifact header, host byte order like the record
@@ -427,6 +429,30 @@ void ForwardDrizzleV2StoreWriter::begin() {
   checkpoint.band_count = plan_.band_count;
   write_checkpoint(generation_, checkpoint);
   begun_ = true;
+}
+
+void ForwardDrizzleV2StoreWriter::mark_float32() {
+  if (!begun_) throw std::runtime_error("FDV2_STORE_NOT_BEGUN");
+  core::write_text_atomic(generation_ / kFloat32Marker, "float32\n");
+}
+
+bool discard_forward_drizzle_v2_store_of_other_numerics(const fs::path &root,
+                                                        bool float32) {
+  std::error_code ec;
+  if (!fs::is_directory(fs::symlink_status(root, ec))) return false;
+  std::vector<fs::path> generations;
+  for (const auto &entry : fs::directory_iterator(root, ec)) {
+    if (entry.is_directory(ec) &&
+        entry.path().filename().string().rfind(kGenerationPrefix, 0) == 0)
+      generations.push_back(entry.path());
+  }
+  bool other = false;
+  for (const auto &generation : generations)
+    other = other || fs::exists(generation / kFloat32Marker, ec) != float32;
+  if (!other) return false;
+  fs::remove(root / "current.json", ec);
+  for (const auto &generation : generations) fs::remove_all(generation, ec);
+  return true;
 }
 
 void ForwardDrizzleV2StoreWriter::adopt(

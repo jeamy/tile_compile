@@ -3,6 +3,7 @@
 // memory contract comes from the kernel's single reserve() per band.
 
 #include "tile_compile/reconstruction/forward_drizzle_v2_driver.hpp"
+#include "tile_compile/reconstruction/forward_drizzle_metal.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -72,8 +73,9 @@ ForwardDrizzleV2KernelConfig kernel_config_for_band(
   return k;
 }
 
-std::unique_ptr<ForwardDrizzleV2Kernel> make_kernel(bool cuda) {
+std::unique_ptr<ForwardDrizzleV2Kernel> make_kernel(bool cuda, bool metal) {
   if (cuda) return std::make_unique<ForwardDrizzleV2CudaKernel>();
+  if (metal) return std::make_unique<ForwardDrizzleV2MetalKernel>();
   return std::make_unique<ForwardDrizzleV2CpuKernel>();
 }
 
@@ -127,10 +129,13 @@ void add_stats(ForwardDrizzleV2PrototypeStats &t,
 bool attempt_backend(const fs::path &store_root,
                      const ForwardDrizzleV2RunPlan &plan, int source_w,
                      int source_h, const ForwardDrizzleV2FrameProvider &provider,
-                     bool cuda, ForwardDrizzleV2DriverResult &result,
+                     bool cuda, bool metal,
+                     ForwardDrizzleV2DriverResult &result,
                      const ForwardDrizzleV2DriverOptions &options,
                      std::string *device_failure) {
   // Re-inspect: a prior failed attempt may have deleted the generation.
+  // A resume across CPU/CUDA (fp64) and Metal (float32) restarts the phase.
+  discard_forward_drizzle_v2_store_of_other_numerics(store_root, metal);
   const auto insp = inspect_forward_drizzle_v2_store(store_root, plan);
   if (insp.status == ForwardDrizzleV2StoreStatus::corrupt)
     throw std::runtime_error("FDV2_DRIVER_STORE_CORRUPT: " + insp.error);
@@ -156,6 +161,7 @@ bool attempt_backend(const fs::path &store_root,
     result.bands_reused += insp.next_band;
   } else {
     writer->begin();
+    if (metal) writer->mark_float32();
   }
 
   const int cols = plan.native_width;  // full-width bands only
@@ -163,7 +169,10 @@ bool attempt_backend(const fs::path &store_root,
   // maximum band height once, rebind per band via begin_band. On a device
   // failure the kernel destructs (frees once) and the CPU attempt creates
   // its own single workspace.
-  auto kernel = make_kernel(cuda);
+  const bool device = cuda || metal;
+  const char *const backend_name =
+      cuda ? "cuda_v2" : (metal ? "metal_v2" : "cpu_v2");
+  auto kernel = make_kernel(cuda, metal);
   // Appends the backend's last_device_error() detail (CUDA error string)
   // when present so the fallback reason identifies the actual failure.
   auto fail_device = [&](const char *where) {
@@ -177,7 +186,7 @@ bool attempt_backend(const fs::path &store_root,
                                  options.cached_leaf_capacity,
                                  options.cpu_workers,
                                  options.device_float_plane_inputs))) {
-    if (!cuda) throw std::runtime_error("FDV2_DRIVER_RESERVE_FAILED");
+    if (!device) throw std::runtime_error("FDV2_DRIVER_RESERVE_FAILED");
     fail_device("reserve()");
     return false;
   }
@@ -217,7 +226,7 @@ bool attempt_backend(const fs::path &store_root,
 
   for (int band = first_band; band < plan.band_count; ++band) {
     // Test hook: pretend the device dies before this band's kernel work.
-    if (cuda && g_fd_v2_cuda_fault_after_bands.load() >= 0 &&
+    if (device && g_fd_v2_cuda_fault_after_bands.load() >= 0 &&
         committed_this_attempt >= g_fd_v2_cuda_fault_after_bands.load()) {
       *device_failure = "injected fault after " +
                         std::to_string(committed_this_attempt) + " bands";
@@ -234,7 +243,7 @@ bool attempt_backend(const fs::path &store_root,
                                          options.cached_leaf_capacity,
                                          options.cpu_workers,
                                          options.device_float_plane_inputs))) {
-      if (!cuda)
+      if (!device)
         throw std::runtime_error("FDV2_DRIVER_BEGIN_BAND_FAILED");
       fail_device("begin_band()");
       return false;
@@ -382,14 +391,14 @@ bool attempt_backend(const fs::path &store_root,
       if (!provider(y_begin, rows, fr, sink))
         throw std::runtime_error("FDV2_DRIVER_FRAME_PROVIDER_FAILED");
       if (!any_piece || emit_failed) {
-        if (!kernel_ok && cuda) {
+        if (!kernel_ok && device) {
           fail_device("accumulate()");
           return false;
         }
         throw std::runtime_error("FDV2_DRIVER_FRAME_PROVIDER_FAILED");
       }
       if (affine_open && !kernel->finish_affine_frame(fr)) {
-        if (!cuda)
+        if (!device)
           throw std::runtime_error("FDV2_DRIVER_ACCUMULATE_FAILED band=" +
                                    std::to_string(band) +
                                    " frame=" + std::to_string(fr));
@@ -397,7 +406,7 @@ bool attempt_backend(const fs::path &store_root,
         return false;
       }
       if (!kernel_ok) {
-        if (!cuda)
+        if (!device)
           throw std::runtime_error("FDV2_DRIVER_ACCUMULATE_FAILED band=" +
                                    std::to_string(band) +
                                    " frame=" + std::to_string(fr));
@@ -412,7 +421,7 @@ bool attempt_backend(const fs::path &store_root,
       // Pilot barrier: the frame stream position is the permuted order; the
       // frame_order handed to the kernel/provider stays the original index.
       if (full_frame && frame_pos + 1 == pilot_count && !kernel->end_pilot()) {
-        if (!cuda) throw std::runtime_error("FDV2_DRIVER_END_PILOT_FAILED");
+        if (!device) throw std::runtime_error("FDV2_DRIVER_END_PILOT_FAILED");
         fail_device("end_pilot()");
         return false;
       }
@@ -430,7 +439,7 @@ bool attempt_backend(const fs::path &store_root,
     result.finalize_seconds += std::chrono::duration<double>(
         std::chrono::steady_clock::now() - finalize_t0).count();
     if (!finalize_ok) {
-      if (!cuda) throw std::runtime_error("FDV2_DRIVER_FINALIZE_FAILED");
+      if (!device) throw std::runtime_error("FDV2_DRIVER_FINALIZE_FAILED");
       fail_device("finalize()");
       return false;
     }
@@ -473,7 +482,7 @@ bool attempt_backend(const fs::path &store_root,
   gate.nonfinite_pixels_inside_source_support = nonfinite_in_support;
   gate.bands_processed = static_cast<std::uint64_t>(plan.band_count);
   gate.telemetry_json =
-      "{\"backend\":\"" + std::string(cuda ? "cuda_v2" : "cpu_v2") +
+      "{\"backend\":\"" + std::string(backend_name) +
       "\",\"frames_processed\":" +
       std::to_string(result.totals.frames_processed) +
       ",\"candidates_streamed\":" +
@@ -495,7 +504,7 @@ bool attempt_backend(const fs::path &store_root,
                              .value("commit_hash", std::string{});
   }
   result.committed = true;
-  result.backend_used = cuda ? "cuda_v2" : "cpu_v2";
+  result.backend_used = backend_name;
   return true;
 }
 
@@ -524,11 +533,14 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
 
   const bool try_cuda =
       options.prefer_cuda && forward_drizzle_cuda_runtime_available();
-  if (try_cuda) {
+  const bool try_metal = !try_cuda && options.prefer_metal &&
+                         forward_drizzle_metal_runtime_available();
+  if (try_cuda || try_metal) {
     std::string device_failure;
     try {
       if (attempt_backend(store_root, plan, source_width, source_height,
-                          provider, true, result, options, &device_failure)) {
+                          provider, try_cuda, try_metal, result, options,
+                          &device_failure)) {
         result.phase_wall_seconds = std::chrono::duration<double>(
             std::chrono::steady_clock::now() - phase_t0)
             .count();
@@ -553,7 +565,7 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
   }
 
   if (!attempt_backend(store_root, plan, source_width, source_height,
-                       provider, false, result, options, nullptr))
+                       provider, false, false, result, options, nullptr))
     throw std::runtime_error("FDV2_DRIVER_CPU_BACKEND_FAILED");
   result.phase_wall_seconds = std::chrono::duration<double>(
       std::chrono::steady_clock::now() - phase_t0)

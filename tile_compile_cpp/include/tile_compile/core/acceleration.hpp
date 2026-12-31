@@ -23,6 +23,7 @@ enum class AccelerationBackend {
   opencv_cuda,
   opencv_opencl,
   cuda,
+  metal,
 };
 
 enum class AccelerationPhase {
@@ -35,6 +36,7 @@ enum class AccelerationPhase {
 
 struct AccelerationCapabilities {
   bool tile_compile_with_cuda = false;
+  bool tile_compile_with_metal = false;
   bool opencv_cuda_runtime = false;
   bool opencv_opencl_headers = false;
   bool opencv_opencl_runtime = false;
@@ -74,6 +76,7 @@ struct AccelerationSelection {
   bool gpu_requested = false;
   bool using_gpu = false;
   bool tile_compile_with_cuda = false;
+  bool tile_compile_with_metal = false;
   bool opencv_cuda_headers = false;
   bool opencv_cuda_runtime = false;
   bool opencv_opencl_headers = false;
