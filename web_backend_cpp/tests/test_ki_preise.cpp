@@ -40,7 +40,8 @@ void rechnen() {
     gleich(kosten(kHaiku, 100000, 0, 0, 10), (100000 * 0.5 + 10 * 2.5) / 1e6, "genau ab der Stufe, auch die Ausgabe");
     gleich(kosten(kHaiku, 1000, 9000, 90000, 10), (1000 * 0.5 + 9000 * 0.625 + 90000 * 0.05 + 10 * 2.5) / 1e6, "Cache-Tokens zaehlen zur Eingabe");
     json zwei = kHaiku;
-    zwei["stufen"].insert(zwei["stufen"].begin(), {{"ab_eingabe_tokens", 500000}, {"eingabe", 3.0}, {"ausgabe", 4.0}});
+    const json ganz_lang = {{"ab_eingabe_tokens", 500000}, {"eingabe", 3.0}, {"ausgabe", 4.0}};
+    zwei["stufen"].insert(zwei["stufen"].begin(), ganz_lang);
     gleich(kosten(zwei, 0, 0, 600000, 0), 600000 * 3.0 / 1e6, "die hoechste erreichte Stufe, in jeder Reihenfolge, ohne Cache-Preis ihr Eingabepreis");
     const json alt = {{"eingabe", 2.0}, {"ausgabe", 10.0}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}};
     gleich(kosten(alt, 10, 20, 30, 40), (60 * 2.0 + 40 * 10.0) / 1e6, "ohne Stufen und Cache-Preise wie bisher");
