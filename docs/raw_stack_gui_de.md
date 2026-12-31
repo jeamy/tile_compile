@@ -105,7 +105,7 @@ Korrigiert thermisches Rauschen und Hot-Pixel. Wenn Bias ebenfalls aktiviert ist
 
 Korrigiert Vignettierung und Pixelempfindlichkeits-Unterschiede. Der Flat-Master wird auf seinen Median normiert (Pixel / Median), sodass Lights nach Division unveraenderte mittlere Helligkeit behalten.
 
-**Ordner oder Master in der Config**: Eine Master-Datei wird nur benutzt, wenn beide Schalter an sind, z. B. `calibration.use_dark: true` und `calibration.dark_use_master: true`. Ein bloß eingetragener `dark_master` schaltet nichts ein. Ist `dark_use_master` aus, kommt der Dark aus `darks_dir`; ein eingetragener Ordner genügt dafür. Einen Ausweichweg von der einen Quelle zur anderen gibt es im Raw Stack nicht. Fuer Dark-Flats gilt `darkflat_use_master` ebenso, sie wirken nur zusammen mit einem Flat.
+**Ordner oder Master in der Config**: Eine Master-Datei wird nur benutzt, wenn beide Schalter an sind, z. B. `calibration.use_dark: true` und `calibration.dark_use_master: true`. Ein bloß eingetragener `dark_master` schaltet nichts ein. Ist `dark_use_master` aus, kommt der Dark aus `darks_dir`; ein eingetragener Ordner genügt dafür. Einen Ausweichweg von der einen Quelle zur anderen gibt es im Raw Stack nicht. Fuer Dark-Flats gilt `darkflat_use_master` ebenso, sie wirken nur zusammen mit einem Flat. Jede eingetragene, aber nicht benutzte Quelle wird vor dem Start gezeigt und steht als Warnung im Protokoll, in `path_check.json` und in `unused_sources` der Phase CALIBRATION.
 
 > **Tipp:** Bias, Dark und Flat sind optional. Werden keine Kalibrierordner angegeben, werden die Lights direkt weiterverarbeitet (Phase wird als `skipped` markiert, kein Fehler).
 
@@ -179,7 +179,7 @@ Streckt den linearen RGB-Stack nichtlinear in den visuell darstellbaren Bereich.
 | `convergence_power` | Konvergenzexponent der Stretch-Kurve | `3.5` |
 | `log_d_mode` | Bestimmung des Log-D-Werts: `auto` oder `fixed` | `auto` |
 | `color_grip` | Staerke der Farbsaettigung (0 = neutral) | `1.0` |
-| `output_rgb` | Ausgabedateiname im `outputs/`-Ordner; ein Name ohne Ordner, Pfade werden abgelehnt | `stacked_rgb_hms.fits` |
+| `output_rgb` | Ausgabedateiname im `outputs/`-Ordner; ein Name ohne Ordner. Pfade und die Namen der eigenen Bilder des Laufs (z. B. `stacked_rgb.fits`) werden abgelehnt | `stacked_rgb_hms.fits` |
 
 ---
 

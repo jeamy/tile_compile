@@ -10,7 +10,7 @@
 namespace tile_compile::config {
 
 /// One finding about a configured (non-empty) filesystem path that does not
-/// exist on this machine. Empty paths are never reported: they keep their
+/// exist on this machine, or, for preprocessing, that is set and not used. Empty paths are never reported: they keep their
 /// documented default behaviour.
 struct PathIssue {
   std::string key;         ///< Config key, e.g. "calibration.dark_master".
@@ -19,7 +19,8 @@ struct PathIssue {
   /// "default_used": a standard location is used instead.
   /// "fallback_used": another configured source of the same data is used.
   /// "online_fallback": the run falls back to an online catalog query.
-  /// "unused": missing, but the run does not read this path.
+  /// "unused": the run does not read this path. It is missing, or (only for
+  /// preprocessing calibration) set but switched off.
   /// "missing": missing and no replacement exists.
   std::string status;
   std::string fallback;    ///< Replacement path, if any.

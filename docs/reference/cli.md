@@ -58,6 +58,7 @@ resume (downstream resume from persisted outputs still works).
 ### Preprocessing pipeline
 
 ```bash
+# With --check it runs nothing and prints missing paths and unused calibration sources as JSON ({"path_issues": [...]})
 ./tile_compile_runner preprocess \
   --config /path/to/preprocess.json \
   --runs-dir /path/to/runs

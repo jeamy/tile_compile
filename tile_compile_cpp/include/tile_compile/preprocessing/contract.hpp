@@ -171,6 +171,19 @@ enum class CalibrationSource { NONE, MASTER_FILE, DIRECTORY };
 /// Without the second one the directory is used; naming a directory is enough to switch the type on.
 CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory);
 
+/// A calibration source the config names and the run leaves aside.
+struct UnusedCalibration {
+  std::string key;    ///< "darks_dir", "calibration.dark_master"
+  std::string path;   ///< as the config has it
+  std::string reason; ///< the switch behind it, and what is used instead
+};
+
+/// Every one of them: a calibration that was filled in is never dropped without a word.
+std::vector<UnusedCalibration> unused_calibration_sources(const Config& config);
+
+/// Whether the run writes a file of this name into its outputs folder itself, capitals aside.
+bool is_own_output_name(const std::string& name);
+
 /// Whether `name` is a plain file name: it stays in the folder it is written to.
 bool is_plain_file_name(const std::string& name);
 

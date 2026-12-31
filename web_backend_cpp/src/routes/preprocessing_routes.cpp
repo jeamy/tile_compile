@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -112,6 +113,14 @@ void validate_preprocessing_config(const nlohmann::json& cfg) {
     if (output_rgb == "." || output_rgb == ".." || output_rgb.find_first_of("/\\:") != std::string::npos) {
         throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb must be a file name without a folder; it is written to the run's outputs folder");
     }
+    // As preprocessing::is_own_output_name of the runner.
+    std::string lower_name = output_rgb;
+    std::transform(lower_name.begin(), lower_name.end(), lower_name.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (one_of(lower_name, {"stacked_linear.fits", "stacked_rgb.fits", "stacked_rgb_bge.fits", "stacked_rgb_pcc.fits",
+                            "canvas_mask.fits", "common_overlap_mask.fits", "hms_r.fit", "hms_g.fit", "hms_b.fit"})) {
+        throw std::runtime_error("preprocessing.hypermetric_stretch.output_rgb: the run writes another image named " + output_rgb);
+    }
 
     if (cfg.contains("tile") && cfg["tile"].is_object()) {
         const auto tile = object_at(cfg, "tile");
@@ -129,6 +138,21 @@ void validate_preprocessing_config(const nlohmann::json& cfg) {
                 {"auto", "cpu", "opencv_cuda", "opencv_opencl", "opencl", "cuda", "metal"})) {
         throw std::runtime_error("preprocessing.runtime_limits.acceleration_backend is invalid");
     }
+}
+
+/// What the config's paths and calibration switches lead to, as the runner itself tells it (`preprocess --check`):
+/// nothing is run or written. Empty with `error` set when the runner gives no answer.
+nlohmann::json preprocessing_path_issues(const AppState& state, const nlohmann::json& config, std::string& error) {
+    const std::string root = state.runtime.project_root.string();
+    const auto res = run_subprocess({state.runtime.runner_exe, "preprocess", "--check", "--config", "-", "--stdin",
+                                     "--runs-dir", state.runtime.runs_dir.string(), "--project-root", root},
+                                    root, config.dump());
+    const auto told = nlohmann::json::parse(res.stdout_str, nullptr, false);
+    if (res.exit_code == 0 && told.is_object() && told.contains("path_issues") && told["path_issues"].is_array()) {
+        return told["path_issues"];
+    }
+    error = res.stderr_str.empty() ? "the runner gave no answer" : res.stderr_str.substr(0, 500);
+    return nlohmann::json::array();
 }
 
 nlohmann::json effective_parameters(const std::shared_ptr<AppState>& state) {
@@ -228,6 +252,25 @@ void register_preprocessing_routes(CrowApp& app,
         return json_resp({{"ok", true}, {"job_id", job_id}, {"status_url", "/api/tools/preprocessing/status?job_id=" + job_id}});
     });
 
+    // The same body as for /run, looked at before anything is started.
+    CROW_ROUTE(app, "/api/tools/preprocessing/check").methods("POST"_method)
+    ([state](const crow::request& req) {
+        const auto body = parse_body_or_object(req);
+        const nlohmann::json config = body.empty() ? effective_parameters(state)
+                                                   : merge_defaults(body.value("config", body));
+        try {
+            validate_preprocessing_config(config);
+        } catch (const std::exception& e) {
+            return err_resp("VALIDATION_ERROR", e.what(), 400);
+        }
+        std::string error;
+        const auto issues = preprocessing_path_issues(*state, config, error);
+        if (!error.empty()) return err_resp("CHECK_FAILED", error, 502);
+        const bool blocked = std::any_of(issues.begin(), issues.end(),
+                                         [](const nlohmann::json& one) { return one.value("blocking", false); });
+        return json_resp({{"ok", !blocked}, {"path_issues", issues}});
+    });
+
     CROW_ROUTE(app, "/api/tools/preprocessing/run").methods("POST"_method)
     ([state](const crow::request& req) {
         const auto body = parse_body_or_object(req);
@@ -304,8 +347,13 @@ void register_preprocessing_routes(CrowApp& app,
             "--run-id",
             run_id,
         };
+        // Told with the start too: not everyone asks /check first. The runner decides what stops the run.
+        std::string check_error;
+        const auto path_issues = preprocessing_path_issues(*state, effective_config, check_error);
         nlohmann::json initial_data = {
             {"process", "preprocessing"},
+            {"path_issues", path_issues},
+            {"path_check_error", check_error},
             {"run_id", run_id},
             {"run_dir", run_dir.string()},
             {"effective_config", effective_config},
@@ -320,7 +368,8 @@ void register_preprocessing_routes(CrowApp& app,
             initial_data,
             effective_config.dump());
 
-        return json_resp({{"ok", true}, {"job_id", job_id}, {"run_id", run_id}, {"run_dir", run_dir.string()}});
+        return json_resp({{"ok", true}, {"job_id", job_id}, {"run_id", run_id}, {"run_dir", run_dir.string()},
+                          {"path_issues", path_issues}, {"path_check_error", check_error}});
     });
 
     CROW_ROUTE(app, "/api/tools/preprocessing/cancel").methods("POST"_method)

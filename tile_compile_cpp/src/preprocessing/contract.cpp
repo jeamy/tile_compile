@@ -3,6 +3,7 @@
 #include "tile_compile/core/errors.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <initializer_list>
 
 namespace tile_compile::preprocessing {
@@ -13,6 +14,10 @@ bool one_of(const std::string& value, std::initializer_list<const char*> allowed
   return std::find_if(allowed.begin(), allowed.end(), [&](const char* item) {
            return value == item;
          }) != allowed.end();
+}
+
+bool is_blank(const std::string& text) {
+  return text.find_first_not_of(" \t\r\n") == std::string::npos;
 }
 
 bool in_unit_interval(float value) {
@@ -90,7 +95,57 @@ const std::vector<std::string>& parameter_groups() {
 
 CalibrationSource calibration_source(bool use_type, bool use_master, const std::string& directory) {
   if (use_master) return use_type ? CalibrationSource::MASTER_FILE : CalibrationSource::NONE;
-  return use_type || !directory.empty() ? CalibrationSource::DIRECTORY : CalibrationSource::NONE;
+  return use_type || !is_blank(directory) ? CalibrationSource::DIRECTORY : CalibrationSource::NONE;
+}
+
+std::vector<UnusedCalibration> unused_calibration_sources(const Config& config) {
+  const auto& cal = config.calibration;
+  std::vector<UnusedCalibration> unused;
+  const auto check = [&](const std::string& kind, const std::string& dir_key, CalibrationSource source,
+                         bool use_master, const std::string& off, const std::string& master,
+                         const std::string& directory) {
+    const std::string master_key = "calibration." + kind + "_master";
+    const std::string master_switch = "calibration." + kind + "_use_master";
+    if (!is_blank(master) && source != CalibrationSource::MASTER_FILE) {
+      std::string reason = off;
+      if (!use_master) reason += (reason.empty() ? "" : ", ") + master_switch + " is off";
+      if (source == CalibrationSource::DIRECTORY && !is_blank(directory)) {
+        reason += "; " + dir_key + " is used instead";
+      }
+      unused.push_back({master_key, master, reason});
+    }
+    if (!is_blank(directory) && source != CalibrationSource::DIRECTORY) {
+      std::string reason = off;
+      if (use_master) reason += (reason.empty() ? "" : ", ") + master_switch + " is on";
+      if (source == CalibrationSource::MASTER_FILE) {
+        reason += is_blank(master) ? "; " + master_key + " is not set" : "; the master file is used instead";
+      }
+      unused.push_back({dir_key, directory, reason});
+    }
+  };
+  const auto type_off = [](bool use, const std::string& kind) {
+    return use ? std::string() : "calibration.use_" + kind + " is off";
+  };
+  const auto flat = calibration_source(cal.use_flat, cal.flat_use_master, config.flats_dir);
+  check("bias", "bias_dir", calibration_source(cal.use_bias, cal.bias_use_master, config.bias_dir),
+        cal.bias_use_master, type_off(cal.use_bias, "bias"), cal.bias_master, config.bias_dir);
+  check("dark", "darks_dir", calibration_source(cal.use_dark, cal.dark_use_master, config.darks_dir),
+        cal.dark_use_master, type_off(cal.use_dark, "dark"), cal.dark_master, config.darks_dir);
+  check("flat", "flats_dir", flat, cal.flat_use_master, type_off(cal.use_flat, "flat"),
+        cal.flat_master, config.flats_dir);
+  // Dark-flats have no switch of their own: they correct the flat.
+  const bool has_flat = flat != CalibrationSource::NONE;
+  check("darkflat", "darkflats_dir", calibration_source(has_flat, cal.darkflat_use_master, has_flat ? config.darkflats_dir : ""),
+        cal.darkflat_use_master, has_flat ? "" : "no flat is applied", cal.darkflat_master, config.darkflats_dir);
+  return unused;
+}
+
+bool is_own_output_name(const std::string& name) {
+  std::string lower = name;
+  std::transform(lower.begin(), lower.end(), lower.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  return one_of(lower, {"stacked_linear.fits", "stacked_rgb.fits", "stacked_rgb_bge.fits", "stacked_rgb_pcc.fits",
+                        "canvas_mask.fits", "common_overlap_mask.fits", "hms_r.fit", "hms_g.fit", "hms_b.fit"});
 }
 
 bool is_plain_file_name(const std::string& name) {
@@ -254,6 +309,10 @@ void validate(const Config& config) {
     throw ValidationError(
         "preprocessing.hypermetric_stretch.output_rgb must be a file name without a folder; "
         "it is written to the run's outputs folder");
+  }
+  if (is_own_output_name(config.hypermetric_stretch.output_rgb)) {
+    throw ValidationError("preprocessing.hypermetric_stretch.output_rgb: the run writes another image named " +
+                          config.hypermetric_stretch.output_rgb);
   }
   if (config.report.formats.empty()) {
     throw ValidationError("preprocessing.report.formats must not be empty");

@@ -1814,7 +1814,8 @@ void write_report_and_manifest(const fs::path& run_dir,
   json phases = json::array({
       {{"phase", "INPUT_SCAN"}, {"status", "ok"}, {"frames_total", static_cast<int>(pp.effective_frames.size())}},
       {{"phase", "CALIBRATION"}, {"status", pp.calibration_applied ? "ok" : "skipped"},
-       {"reason", pp.calibration_applied ? json(nullptr) : json("no calibration configured")}},
+       {"reason", pp.calibration_applied ? json(nullptr) : json("no calibration configured")},
+       {"unused_sources", runner::unused_calibration_json(cfg)}},
       {{"phase", "CFA_CHANNEL_PREP"}, {"status", "ok"},
        {"color_mode", pp.color_mode == tile_compile::ColorMode::OSC ? "OSC" :
                       pp.color_mode == tile_compile::ColorMode::RGB ? "RGB" : "MONO"},
@@ -1994,7 +1995,8 @@ int preprocess_command(const std::string& config_path,
                        const std::string& runs_dir,
                        const std::string& project_root,
                        const std::string& run_id_override,
-                       bool config_from_stdin) {
+                       bool config_from_stdin,
+                       bool check_only) {
   try {
     const bool use_stdin_config = config_from_stdin || config_path == "-";
     std::string raw_config;
@@ -2009,6 +2011,13 @@ int preprocess_command(const std::string& config_path,
     }
     json parsed = json::parse(raw_config);
     prep::Config cfg = parse_preprocessing_config(parsed);
+    const fs::path proj_root =
+        project_root.empty() ? fs::current_path() : fs::path(project_root);
+    if (check_only) {
+      const auto issues = config::check_preprocessing_paths(cfg, proj_root);
+      std::cout << json{{"path_issues", config::path_issues_to_json(issues)}}.dump(2) << std::endl;
+      return 0;
+    }
 
     const std::string run_id =
         run_id_override.empty() ? ("preprocessing_" + core::get_run_id()) : run_id_override;
@@ -2019,8 +2028,6 @@ int preprocess_command(const std::string& config_path,
     } catch (...) {
       run_dir = (runs / run_id).lexically_normal();
     }
-    const fs::path proj_root =
-        project_root.empty() ? fs::current_path() : fs::path(project_root);
     const fs::path artifact_dir = run_dir / "artifacts" / "preprocess";
     try {
       fs::create_directories(artifact_dir);

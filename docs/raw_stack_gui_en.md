@@ -105,7 +105,7 @@ Corrects thermal noise and hot pixels. If bias is also enabled, the dark master 
 
 Corrects vignetting and pixel sensitivity variations. The flat master is normalized to its median (pixel / median), so that lights retain unchanged average brightness after division.
 
-**Folder or master in the config**: A master file is used only with both switches on, e.g. `calibration.use_dark: true` and `calibration.dark_use_master: true`. A `dark_master` that is merely filled in switches nothing on. With `dark_use_master` off, the dark comes from `darks_dir`; naming the folder is enough. The raw stack never falls back from one source to the other. The same holds for `darkflat_use_master`; dark flats only act together with a flat.
+**Folder or master in the config**: A master file is used only with both switches on, e.g. `calibration.use_dark: true` and `calibration.dark_use_master: true`. A `dark_master` that is merely filled in switches nothing on. With `dark_use_master` off, the dark comes from `darks_dir`; naming the folder is enough. The raw stack never falls back from one source to the other. The same holds for `darkflat_use_master`; dark flats only act together with a flat. Every source that is set but not used is shown before the start and stands as a warning in the log, in `path_check.json` and in `unused_sources` of the CALIBRATION phase.
 
 > **Tip:** Bias, Dark, and Flat are all optional. If no calibration directories are specified, light frames are processed directly (phase is marked as `skipped`, no error).
 
@@ -179,7 +179,7 @@ Non-linearly stretches the linear RGB stack into the visually displayable range.
 | `convergence_power` | Convergence exponent of the stretch curve | `3.5` |
 | `log_d_mode` | How to determine the Log-D value: `auto` or `fixed` | `auto` |
 | `color_grip` | Color saturation strength (0 = neutral) | `1.0` |
-| `output_rgb` | Output filename in the `outputs/` folder; a name without a folder, paths are refused | `stacked_rgb_hms.fits` |
+| `output_rgb` | Output filename in the `outputs/` folder; a name without a folder. Paths and the names of the run's own images (e.g. `stacked_rgb.fits`) are refused | `stacked_rgb_hms.fits` |
 
 ---
 

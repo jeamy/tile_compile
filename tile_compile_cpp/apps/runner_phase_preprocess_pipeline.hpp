@@ -13,6 +13,9 @@
 
 namespace tile_compile::runner {
 
+/// The calibration sources the config names and the run leaves aside, as [{key, path, reason}].
+nlohmann::json unused_calibration_json(const preprocessing::Config& cfg);
+
 /// Output bundle from the preprocessing pipeline phases (6):
 /// INPUT_FRAMES, CALIBRATION, CFA_CHANNEL_PREP, REFERENCE_SELECTION,
 /// REGISTRATION, NORMALIZATION.

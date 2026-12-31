@@ -18,6 +18,7 @@ The process is **not** part of the normal Tile-Compile Run Studio. It shares alg
 
 ### Backend
 
+- `POST /api/tools/preprocessing/check` – Takes the same body as `/run`, starts nothing and returns in `path_issues` missing paths and calibration sources that are set but not used.
 - `POST /api/tools/preprocessing/run` – Starts a Raw Stack run as a background job.
 - `GET /api/tools/preprocessing/status?job_id=...` – Returns phase status, artifacts, and metadata.
 - `GET /api/tools/preprocessing/report?job_id=...` – Returns paths to report artifacts and `run_id`.

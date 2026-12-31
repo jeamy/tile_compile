@@ -19,6 +19,18 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && std::string(argv[1]) == "preprocess") {
+        if (std::find(argv + 2, argv + argc, std::string("--check")) != argv + argc) {
+            // One source left aside is enough here; the rules are the runner's own.
+            const auto config = nlohmann::json::parse(std::cin, nullptr, false);
+            nlohmann::json issues = nlohmann::json::array();
+            const auto cal = config.value("calibration", nlohmann::json::object());
+            if (!cal.value("dark_master", std::string()).empty() && !cal.value("dark_use_master", false)) {
+                issues.push_back({{"key", "calibration.dark_master"}, {"status", "unused"}, {"blocking", false},
+                                  {"message", "set but not used"}});
+            }
+            std::cout << nlohmann::json{{"path_issues", issues}}.dump() << std::endl;
+            return 0;
+        }
         std::string runs_dir;
         std::string run_id = "preprocessing_fake";
         for (int i = 2; i < argc; ++i) {

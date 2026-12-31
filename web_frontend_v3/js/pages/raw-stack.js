@@ -8,7 +8,8 @@ import { API_ENDPOINTS } from "../api/endpoints.js";
 import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { t } from "../i18n/i18n.js";
 import { getStore } from "../state/store.js";
-import { rawStackCalibration } from "../utils/raw-stack-calibration.js";
+import { frage } from "../utils/dialog.js";
+import { mayStartRawStack, rawStackCalibration } from "../utils/raw-stack-calibration.js";
 
 const store = getStore("raw-stack", {
   stackData: { input_dir: "", pattern: "*.fits", runs_dir: "", run_name: "", method: "sigma_clip", sigma_low: 3.0, sigma_high: 3.0 },
@@ -95,8 +96,7 @@ async function restoreRunningJob() {
 async function runStack() {
   try {
     const sd = getStackData();
-    toast(t("ui.toast.stack_starting", "Raw Stack wird gestartet..."), "", "info");
-    const result = await api.post(API_ENDPOINTS.preprocessing.run, {
+    const payload = {
       lights_dir: sd.input_dir,
       pattern: sd.pattern,
       runs_dir: sd.runs_dir,
@@ -105,7 +105,18 @@ async function runStack() {
       sigma_low: sd.sigma_low,
       sigma_high: sd.sigma_high,
       ...rawStackCalibration(getCalValues()),
+    };
+    const mayStart = await mayStartRawStack(payload, getCalValues(), {
+      check: (config) => api.post(API_ENDPOINTS.preprocessing.check, config),
+      ask: (text) => frage(`${t("ui.raw_stack.check_ask", "Diese Angaben wirken sich nicht wie eingetragen aus:")}\n\n${text}`, {
+        titel: t("ui.raw_stack.check_title", "Raw Stack vor dem Start"),
+        ok: t("ui.raw_stack.start_anyway", "Trotzdem starten"),
+      }),
+      refuse: (text) => toastError(t("ui.toast.stack_failed", "Start fehlgeschlagen"), text),
     });
+    if (!mayStart) return;
+    toast(t("ui.toast.stack_starting", "Raw Stack wird gestartet..."), "", "info");
+    const result = await api.post(API_ENDPOINTS.preprocessing.run, payload);
     setJobId(result?.job_id || result?.id);
     toastSuccess(t("ui.toast.stack_started", "Raw Stack gestartet"), getJobId() || "");
     pollStatus();

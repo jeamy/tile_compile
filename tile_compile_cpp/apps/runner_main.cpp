@@ -97,6 +97,7 @@ int main(int argc, char *argv[]) {
   int max_frames = 0;
   bool config_from_stdin = false;
   bool preprocess_config_from_stdin = false;
+  bool preprocess_check_only = false;
 
   auto reconstruct_cmd = app.add_subcommand("reconstruct", "Run the CFA forward-drizzle + multiband pipeline to the final reconstruction image");
   reconstruct_cmd->add_option("--config", config_path)->required();
@@ -120,6 +121,8 @@ int main(int argc, char *argv[]) {
   preprocess_cmd->add_option("--run-id", preprocess_run_id, "Optional run-id override");
   preprocess_cmd->add_flag("--stdin", preprocess_config_from_stdin,
                            "Read preprocessing JSON from stdin (use with --config -)");
+  preprocess_cmd->add_flag("--check", preprocess_check_only,
+                           "Print what the paths and calibration switches lead to, and run nothing");
 
   CLI11_PARSE(app, argc, argv);
 
@@ -132,7 +135,7 @@ int main(int argc, char *argv[]) {
   if (preprocess_cmd->parsed()) {
     return preprocess_command(preprocess_config_path, preprocess_runs_dir,
                               preprocess_project_root, preprocess_run_id,
-                              preprocess_config_from_stdin);
+                              preprocess_config_from_stdin, preprocess_check_only);
   }
 
   print_usage();
@@ -156,6 +159,7 @@ int main(int argc, char *argv[]) {
   int max_frames = 0;
   bool config_from_stdin = false;
   bool preprocess_config_from_stdin = false;
+  bool preprocess_check_only = false;
 
   for (int i = 2; i < argc; ++i) {
     std::string arg = argv[i];
@@ -179,6 +183,8 @@ int main(int argc, char *argv[]) {
       dry_run = true;
     else if (arg == "--stdin")
       config_from_stdin = true;
+    else if (arg == "--check")
+      preprocess_check_only = true;
   }
 
   if (command == "reconstruct") {
@@ -210,7 +216,7 @@ int main(int argc, char *argv[]) {
     }
     return preprocess_command(preprocess_config_path, preprocess_runs_dir,
                               preprocess_project_root, preprocess_run_id,
-                              preprocess_config_from_stdin);
+                              preprocess_config_from_stdin, preprocess_check_only);
   }
 
   print_usage();

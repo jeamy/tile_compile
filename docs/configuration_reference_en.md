@@ -2441,6 +2441,7 @@ Raw Stack is a separate preprocessing process and is not part of the normal `til
 - `GET /api/tools/preprocessing/defaults`
 - `GET /api/tools/preprocessing/parameters`
 - `PATCH /api/tools/preprocessing/parameters`
+- `POST /api/tools/preprocessing/check`
 - `POST /api/tools/preprocessing/run`
 
 The process shares code and algorithms with Tile-Compile but does not appear in the normal Run Studio or the normal Parameter Studio.

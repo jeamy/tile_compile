@@ -295,7 +295,23 @@ int main(int argc, char** argv) {
         });
         expect_equal(preprocessing_invalid_patch["_http_status"].get<long>(), 400L, "preprocessing PATCH rejects invalid config");
 
-        for (const std::string name : {"/made-up/elsewhere.fits", "../raw.fits"}) {
+        const nlohmann::json with_unused_dark = {
+            {"lights_dir", (harness.fixture_root() / "lights_mono").string()},
+            {"run_id", "unused_dark"},
+            {"calibration", {{"dark_master", "/made-up/dark.fits"}}}
+        };
+        const auto preprocessing_check = harness.post_json("/api/tools/preprocessing/check", with_unused_dark);
+        expect_equal(preprocessing_check["_http_status"].get<long>(), 200L, "preprocessing check status");
+        expect_true(preprocessing_check["ok"].get<bool>(), "an unused calibration does not stop the start");
+        expect_equal(preprocessing_check["path_issues"].at(0)["key"].get<std::string>(), "calibration.dark_master",
+                     "preprocessing check names the unused calibration");
+        expect_true(!std::filesystem::exists(harness.fixture_root() / "runs" / "unused_dark"), "a check runs nothing");
+        const auto preprocessing_told = harness.post_json("/api/tools/preprocessing/run", with_unused_dark);
+        expect_equal(preprocessing_told["path_issues"].at(0)["key"].get<std::string>(), "calibration.dark_master",
+                     "preprocessing start names the unused calibration");
+        harness.wait_for_job(preprocessing_told["job_id"].get<std::string>());
+
+        for (const std::string name : {"/made-up/elsewhere.fits", "../raw.fits", "stacked_rgb.fits", "HMS_r.fit"}) {
             const auto refused = harness.post_json("/api/tools/preprocessing/run", {
                 {"lights_dir", (harness.fixture_root() / "lights_mono").string()},
                 {"hypermetric_stretch", {{"output_rgb", name}}}

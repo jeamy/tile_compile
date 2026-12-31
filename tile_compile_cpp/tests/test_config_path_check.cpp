@@ -193,6 +193,42 @@ TEST_CASE("path check: preprocess calibration semantics", "[config][path_check]"
     cfg.darks_dir = tmp.path.string();
     check();
   }
+  SECTION("a source that exists and is left aside is told, with the switch behind it") {
+    const std::string master = (tmp.path / "dark.fits").string();
+    const std::string dir = tmp.path.string();
+    const auto told = [&](const std::string &key, const std::string &why) {
+      for (const auto &issue : tile_compile::config::check_preprocessing_paths(cfg, tmp.path)) {
+        if (issue.key != key) continue;
+        CHECK(issue.status == "unused");
+        CHECK_FALSE(issue.blocking);
+        INFO(issue.message);
+        CHECK(issue.message.find(why) != std::string::npos);
+        return;
+      }
+      FAIL("nothing told of " << key);
+    };
+    // Only a master, no switch.
+    cfg.calibration.dark_master = master;
+    told("calibration.dark_master", "calibration.use_dark is off, calibration.dark_use_master is off");
+    // A folder besides: it is what is used.
+    cfg.darks_dir = dir;
+    told("calibration.dark_master", "darks_dir is used instead");
+    // The master is chosen, but the type is off: neither is used.
+    cfg.calibration.dark_use_master = true;
+    told("calibration.dark_master", "calibration.use_dark is off");
+    told("darks_dir", "calibration.use_dark is off");
+    cfg.calibration.use_dark = true;
+    told("darks_dir", "the master file is used instead");
+    // Dark-flats, without a flat and with one.
+    cfg.calibration.darkflat_master = master;
+    told("calibration.darkflat_master", "no flat is applied");
+    cfg.flats_dir = dir;
+    told("calibration.darkflat_master", "calibration.darkflat_use_master is off");
+    cfg.darkflats_dir = dir;
+    cfg.calibration.darkflat_use_master = true;
+    cfg.calibration.darkflat_master.clear();
+    told("darkflats_dir", "calibration.darkflat_master is not set");
+  }
   SECTION("missing directory is unused when the master is used") {
     cfg.calibration.use_dark = true;
     cfg.calibration.dark_use_master = true;

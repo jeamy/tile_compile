@@ -95,6 +95,11 @@ TEST_CASE("preprocessing_contract_keeps_the_stretched_image_in_the_outputs_folde
     cfg.hypermetric_stretch.output_rgb = name;
     CHECK_THROWS_AS(prep::validate(cfg), tile_compile::ValidationError);
   }
+  for (const char* name : {"stacked_rgb.fits", "Stacked_Linear.fits", "hms_R.fit", "canvas_mask.fits"}) {
+    CAPTURE(name);
+    cfg.hypermetric_stretch.output_rgb = name;
+    CHECK_THROWS_AS(prep::validate(cfg), tile_compile::ValidationError);
+  }
   cfg.hypermetric_stretch.output_rgb = "my stack.v2.fits";
   CHECK_NOTHROW(prep::validate(cfg));
 }

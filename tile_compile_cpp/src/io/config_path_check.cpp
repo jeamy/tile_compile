@@ -205,43 +205,27 @@ void check_siril(const std::string &dir_raw, const std::string &source,
   out.push_back(std::move(issue));
 }
 
-// Preprocess calibration semantics (runner_phase_preprocess_pipeline.cpp):
-// preprocessing::calibration_source. The master file needs both switches,
-// a non-empty directory switches its type on. There is no master <-> directory
-// fallback.
-void check_preprocess_kind(const std::string &kind, bool type_used,
-                           bool master_route, const std::string &master_raw,
-                           const std::string &dir_raw, const std::string &dir_key,
-                           const fs::path &project_root, std::vector<PathIssue> &out) {
-  const fs::path master = resolve_relative(project_root, master_raw);
-  const fs::path dir = resolve_relative(project_root, dir_raw);
-  auto report = [&](const std::string &key, const std::string &configured,
-                    const fs::path &resolved, bool needed, const std::string &what) {
-    PathIssue issue;
-    issue.key = key;
-    issue.configured = configured;
-    issue.resolved = resolved.string();
-    if (needed) {
-      issue.status = "missing";
-      issue.blocking = true;
-      issue.message = what + " not found: " + resolved.string() +
-                      "; preprocessing needs it and has no other " + kind + " source";
-    } else {
-      issue.status = "unused";
-      issue.message = what + " not found: " + resolved.string() +
-                      (type_used ? " (not used: the " + kind + (master_route ? " master file" : " directory") +
-                                       " is used instead)"
-                                 : std::string(" (not used by this run)"));
-    }
-    out.push_back(std::move(issue));
-  };
-  if (!master.empty() && !is_file(master)) {
-    report("calibration." + kind + "_master", master_raw, master, type_used && master_route,
-           kind + " master file");
-  }
-  if (!dir.empty() && !is_dir(dir)) {
-    report(dir_key, dir_raw, dir, type_used && !master_route, kind + " directory");
-  }
+// Preprocess calibration semantics: preprocessing::calibration_source. There is
+// no master <-> directory fallback, so a missing source that is used blocks.
+void check_preprocess_kind(const std::string &kind, preprocessing::CalibrationSource source,
+                           const std::string &master_raw, const std::string &dir_raw,
+                           const std::string &dir_key, const fs::path &project_root,
+                           std::vector<PathIssue> &out) {
+  using Source = preprocessing::CalibrationSource;
+  if (source == Source::NONE) return;
+  const bool from_master = source == Source::MASTER_FILE;
+  const std::string &configured = from_master ? master_raw : dir_raw;
+  const fs::path resolved = resolve_relative(project_root, configured);
+  if (resolved.empty() || (from_master ? is_file(resolved) : is_dir(resolved))) return;
+  PathIssue issue;
+  issue.key = from_master ? "calibration." + kind + "_master" : dir_key;
+  issue.configured = configured;
+  issue.resolved = resolved.string();
+  issue.status = "missing";
+  issue.blocking = true;
+  issue.message = kind + (from_master ? " master file" : " directory") + " not found: " + resolved.string() +
+                  "; preprocessing needs it and has no other " + kind + " source";
+  out.push_back(std::move(issue));
 }
 
 } // namespace
@@ -276,24 +260,34 @@ std::vector<PathIssue> check_preprocessing_paths(const preprocessing::Config &cf
                                                  const fs::path &project_root) {
   std::vector<PathIssue> out;
   const auto &cal = cfg.calibration;
-  const auto used = [](bool use_type, bool use_master, const std::string &dir) {
-    return preprocessing::calibration_source(use_type, use_master, trim_copy(dir)) !=
-           preprocessing::CalibrationSource::NONE;
-  };
-  const bool use_flat = used(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
-  check_preprocess_kind("bias", used(cal.use_bias, cal.bias_use_master, cfg.bias_dir),
-                        cal.bias_use_master, cal.bias_master,
-                        cfg.bias_dir, "bias_dir", project_root, out);
-  check_preprocess_kind("dark", used(cal.use_dark, cal.dark_use_master, cfg.darks_dir),
-                        cal.dark_use_master, cal.dark_master,
-                        cfg.darks_dir, "darks_dir", project_root, out);
-  check_preprocess_kind("flat", use_flat, cal.flat_use_master, cal.flat_master,
-                        cfg.flats_dir, "flats_dir", project_root, out);
+  using preprocessing::CalibrationSource;
+  const auto flat = preprocessing::calibration_source(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+  check_preprocess_kind("bias",
+                        preprocessing::calibration_source(cal.use_bias, cal.bias_use_master, cfg.bias_dir),
+                        cal.bias_master, cfg.bias_dir, "bias_dir", project_root, out);
+  check_preprocess_kind("dark",
+                        preprocessing::calibration_source(cal.use_dark, cal.dark_use_master, cfg.darks_dir),
+                        cal.dark_master, cfg.darks_dir, "darks_dir", project_root, out);
+  check_preprocess_kind("flat", flat, cal.flat_master, cfg.flats_dir, "flats_dir", project_root, out);
   // Dark-flats are subtracted from the flat master, so they matter only when
   // a flat is applied.
-  check_preprocess_kind("darkflat", use_flat, cal.darkflat_use_master,
-                        cal.darkflat_master, cfg.darkflats_dir, "darkflats_dir",
-                        project_root, out);
+  if (flat != CalibrationSource::NONE) {
+    check_preprocess_kind("darkflat",
+                          preprocessing::calibration_source(true, cal.darkflat_use_master, cfg.darkflats_dir),
+                          cal.darkflat_master, cfg.darkflats_dir, "darkflats_dir", project_root, out);
+  }
+  // A calibration that is filled in and left aside is told, whether its path exists or not.
+  for (const auto &unused : preprocessing::unused_calibration_sources(cfg)) {
+    const fs::path resolved = resolve_relative(project_root, unused.path);
+    PathIssue issue;
+    issue.key = unused.key;
+    issue.configured = unused.path;
+    issue.resolved = resolved.string();
+    issue.status = "unused";
+    issue.message = "set but not used: " + resolved.string() + " (" + unused.reason + ")" +
+                    (is_file(resolved) || is_dir(resolved) ? "" : "; it does not exist");
+    out.push_back(std::move(issue));
+  }
 
   if (cfg.has_astrometry_config) {
     check_astap(cfg.astrometry.astap_data_dir, cfg.astrometry.astap_bin,

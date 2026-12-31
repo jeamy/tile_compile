@@ -154,6 +154,7 @@ export const API_ENDPOINTS = {
     saveCorrected: "/api/tools/pcc/save-corrected",
   },
   preprocessing: {
+    check: "/api/tools/preprocessing/check",
     run: "/api/tools/preprocessing/run",
     cancel: "/api/tools/preprocessing/cancel",
     status: (jobId = "") => `/api/tools/preprocessing/status?job_id=${encodeURIComponent(String(jobId || ""))}`,

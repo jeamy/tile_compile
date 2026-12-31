@@ -437,6 +437,14 @@ void apply_calib_to_frame(Matrix2Df& img,
 
 } // namespace
 
+nlohmann::json unused_calibration_json(const preprocessing::Config& cfg) {
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& unused : preprocessing::unused_calibration_sources(cfg)) {
+        out.push_back({{"key", unused.key}, {"path", unused.path}, {"reason", unused.reason}});
+    }
+    return out;
+}
+
 bool run_preprocess_pipeline(
     const std::string& run_id,
     const preprocessing::Config& cfg,
@@ -534,16 +542,19 @@ bool run_preprocess_pipeline(
     const bool want_calibration = used(cal.use_bias, cal.bias_use_master, cfg.bias_dir) ||
                                   used(cal.use_dark, cal.dark_use_master, cfg.darks_dir) ||
                                   used(cal.use_flat, cal.flat_use_master, cfg.flats_dir);
+    const nlohmann::json unused_sources = unused_calibration_json(cfg);
     if (!want_calibration) {
         out.effective_frames     = frames;
         out.calibration_applied  = false;
         emitter.phase_end(run_id, pname(preprocessing::Phase::CALIBRATION), "skipped",
-                          {{"reason", "no calibration dirs configured"}},
+                          {{"reason", unused_sources.empty() ? "no calibration dirs configured"
+                                                             : "every configured calibration source is switched off"},
+                           {"unused_sources", unused_sources}},
                           log_file);
     } else {
         // Build master frames (bias, dark, flat)
         PrepCalibMasters cal_masters;
-        nlohmann::json cal_artifact = nlohmann::json::object();
+        nlohmann::json cal_artifact = {{"unused_sources", unused_sources}};
         std::string cal_err;
         if (!build_calib_masters(cfg, proj_root, image_height, image_width,
                                  cal_masters, cal_artifact, cal_err)) {
