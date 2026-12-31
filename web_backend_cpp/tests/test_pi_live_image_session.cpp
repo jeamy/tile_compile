@@ -4,6 +4,8 @@
 #include <iostream>
 #include <thread>
 #include <atomic>
+#include <algorithm>
+#include <chrono>
 
 static int failures = 0;
 
@@ -174,6 +176,64 @@ int main() {
             store.close(many);
         }
 
+        // --- a session made of its steps alone makes each earlier picture anew when it is asked for ---
+        {
+            const nlohmann::json steps = nlohmann::json::array({
+                {{"type", "brightness"}, {"params", {{"midtones", 0.1}, {"shadows", 0.0}, {"highlights", 0.0}}}},
+                {{"type", "clahe"}, {"params", {{"cliplimit", 3.0}, {"tilesize", 8}}}},
+                {{"type", "threshold"}, {"params", {{"black_point", 0.2}, {"white_point", 0.8}}}},
+                {{"type", "contrast"}, {"params", {{"amount", 0.1}}}},
+                {{"type", "sharpen"}, {"params", {{"amount", 0.3}, {"radius", 2.0}}}},
+                {{"type", "saturation"}, {"params", {{"amount", 0.1}}}},
+                {{"type", "contrast"}, {"params", {{"amount", -0.2}}}},
+                {{"type", "invert"}, {"params", nlohmann::json::object()}},
+                {{"type", "contrast"}, {"params", {{"amount", 0.2}}}}});
+            std::vector<cv::Mat> pictures{img};
+            for (const auto& step : steps) pictures.push_back(tile_compile::pi::apply_image_op_fits(pictures.back(), step).image);
+            const std::string again = store.create("again", img, pictures.back(), [&](tile_compile::pi::LiveImageSession& s) {
+                s.operation_history = steps;
+                s.undo_stack.assign(steps.begin(), steps.end());
+                s.undo_snapshots.resize(steps.size());
+            });
+            bool exact = true;
+            for (size_t at = steps.size(); at > 0; --at) exact = exact && images_equal(store.undo(again).image, pictures[at - 1]);
+            EXPECT(exact, "each step taken back leads to exactly the picture before it");
+            for (size_t at = 1; at <= steps.size(); ++at) exact = exact && images_equal(store.redo(again).image, pictures[at]);
+            EXPECT(exact, "and forth again");
+            store.with_session(again, [&](tile_compile::pi::LiveImageSession& s) {
+                const auto held = [](const std::vector<cv::Mat>& all) {
+                    return static_cast<size_t>(std::count_if(all.begin(), all.end(), [](const cv::Mat& one) { return !one.empty(); }));
+                };
+                EXPECT(held(s.undo_snapshots) <= tile_compile::pi::kHeldStates, "few pictures are held");
+            });
+            store.close(again);
+        }
+
+        // --- work on one picture keeps nobody from another ---
+        {
+            const std::string slow = store.create("slow", img), quick = store.create("quick", img);
+            std::atomic<bool> begun = false, reached = false;
+            std::thread other([&] {
+                while (!begun) std::this_thread::yield();
+                store.with_session(quick, [](tile_compile::pi::LiveImageSession&) {});
+                reached = true;
+            });
+            store.with_session(slow, [&](tile_compile::pi::LiveImageSession&) {
+                begun = true;
+                for (int i = 0; i < 500 && !reached; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                EXPECT(reached, "another session is reached while one is worked on");
+            });
+            other.join();
+
+            // Steps that could not be saved are nowhere else.
+            store.with_session(slow, [](tile_compile::pi::LiveImageSession& s) { s.copy_outdated = true; });
+            store.evict_expired(-1, 0);
+            EXPECT(store.unsaved() == std::vector<std::string>{slow}, "an unsaved session stays, however old and many");
+            EXPECT(!store.with_session(quick, [](tile_compile::pi::LiveImageSession&) {}), "a saved one goes");
+            store.close(slow);
+            sid = store.create("test_run", img);
+        }
+
         // --- non-invertible ops use exact pre-operation snapshots ---
         {
             store.reset(sid);
@@ -278,13 +338,12 @@ int main() {
 
         // --- evict_expired ---
         {
-            // Create a session and manually age it
+            // One that is not used for longer than the other
             std::string old_sid = store.create("old_run", img);
-            store.with_session(old_sid, [&](tile_compile::pi::LiveImageSession& s) {
-                s.last_accessed = std::chrono::steady_clock::now() - std::chrono::seconds(3600);
-            });
+            std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+            store.with_session(sid, [](tile_compile::pi::LiveImageSession&) {});
 
-            store.evict_expired(1800, 5);
+            store.evict_expired(1, 5);
 
             bool old_found = store.with_session(old_sid, [](tile_compile::pi::LiveImageSession&) {});
             EXPECT(!old_found, "expired session is evicted");

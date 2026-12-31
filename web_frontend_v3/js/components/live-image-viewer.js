@@ -260,6 +260,12 @@ export function liveEditChoice(err, translate = t) {
 
 function localizedErrorMessage(err) {
   const code = err?.payload?.code;
+  if (code === "LIVE_EDIT_MEMORY") {
+    const unsaved = err.payload.details?.unsaved;
+    return t("liveImage.memory", "Not enough memory: the backend holds editors whose last steps could not be saved ({runs}). Make room on the disk and try again.",
+      { runs: Array.isArray(unsaved) ? unsaved.map((one) => one.run_id).join(", ") : "" });
+  }
+  if (code === "OLD_COPY_IN_USE") return t("liveImage.oldCopies.inUse", "in use");
   if (code === "CONFLICT") return t("liveImage.presetExists", "A preset with this name already exists.");
   if (code === "PRESET_NOT_FOUND") return t("liveImage.presetNotFound", "The preset no longer exists.");
   if (code === "RESULT_AMBIGUOUS" || code === "RESULT_MISSING") {
@@ -271,11 +277,19 @@ function localizedErrorMessage(err) {
   return String(err?.message || err || "");
 }
 
+// Bytes in the unit a person reads.
+export function sizeText(bytes) {
+  const size = Number(bytes) || 0;
+  return size >= 1e9 ? `${(size / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(size / 1e6))} MB`;
+}
+
 // A warning of the backend: a text, or an object with a code when something
 // could not be saved.
 export function warningText(warning) {
   if (warning && typeof warning === "object") {
     const detail = String(warning.message || warning.code || "");
+    if (warning.code === "LIVE_SESSION_UNSAVED")
+      return t("liveImage.warning.unsaved", "An earlier editor of this run is still open in the backend, with {steps} steps that could not all be saved: {detail}", { steps: warning.steps ?? "?", detail: warning.reason || detail });
     if (warning.code === "LIVE_EDIT_SOURCE_CHANGED")
       return t("liveImage.warning.sourceChanged", "The run's result was written again since the editor was opened: the picture edited here is of the earlier one. Reset leads to the present one.");
     if (warning.code === "LIVE_EDIT_REBUILT" && warning.reason === "interrupted")
@@ -662,6 +676,57 @@ export function createLiveImageViewer(runId, runDir, onClose) {
     choiceRow.replaceChildren(said, ...buttons, kept);
     choiceRow.hidden = false;
     buttons[0].focus();
+  }
+
+  // The earlier working copies in outputs/: how many, how large, and each to be deleted by itself.
+  const oldCopiesEl = document.createElement("details");
+  oldCopiesEl.className = "live-image-viewer__old-copies";
+  oldCopiesEl.hidden = true;
+  chatPanel.appendChild(oldCopiesEl);
+
+  function showOldCopies(copies) {
+    const all = Array.isArray(copies) ? copies : [];
+    oldCopiesEl.hidden = all.length === 0;
+    const summary = document.createElement("summary");
+    summary.textContent = t("liveImage.oldCopies.summary", "Earlier pictures kept: {count} ({size})",
+      { count: all.length, size: sizeText(all.reduce((sum, one) => sum + (Number(one.bytes) || 0), 0)) });
+    const list = document.createElement("ul");
+    for (const { file, bytes, modified, in_use: inUse } of all) {
+      const row = document.createElement("li");
+      const text = document.createElement("span");
+      text.textContent = `${new Date(modified * 1000).toLocaleString(uiLocale() || undefined)}, ${sizeText(bytes)}`;
+      text.title = file;
+      row.appendChild(text);
+      if (inUse) {
+        const used = document.createElement("em");
+        used.textContent = t("liveImage.oldCopies.inUse", "in use");
+        row.appendChild(used);
+      } else {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "live-image-viewer__btn";
+        button.dataset.deleteCopy = file;
+        button.textContent = t("liveImage.oldCopies.delete", "Delete");
+        button.addEventListener("click", () => deleteOldCopy(file));
+        row.appendChild(button);
+      }
+      list.appendChild(row);
+    }
+    oldCopiesEl.replaceChildren(summary, list);
+  }
+
+  async function deleteOldCopy(file) {
+    if (state.isLoading) return;
+    if (!await frage(t("liveImage.oldCopies.confirm", "Delete {file}? This cannot be undone.", { file }))) return;
+    setLoading(true);
+    try {
+      const resp = await api.post(API_ENDPOINTS.pi.liveImageChat.oldCopyDelete, { run_id: runId, ...(runDir ? { run_dir: runDir } : {}), file });
+      showOldCopies(resp.old_copies);
+    } catch (err) {
+      alertError(err);
+    } finally {
+      setLoading(false);
+    }
   }
 
   // Shown when the backend has evicted the session.
@@ -1307,6 +1372,7 @@ export function createLiveImageViewer(runId, runDir, onClose) {
       if (resp.chat_history) {
         restoreChatHistory(resp.chat_history);
       }
+      showOldCopies(resp.old_copies);
       if (resp.kept_copy === true)
         addChatBubble("assistant", t("liveImage.keptCopy", "This picture is of an earlier result of the run. Its earlier steps can't be taken back one by one; Reset leads to the present result."));
       showWarnings(resp);

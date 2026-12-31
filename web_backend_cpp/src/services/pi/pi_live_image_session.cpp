@@ -9,6 +9,45 @@
 
 namespace tile_compile::pi {
 
+namespace {
+
+/// Lets go of the oldest states held: each is a whole picture.
+void hold_latest(std::vector<cv::Mat>& states) {
+    for (size_t i = 0; i + kHeldStates < states.size(); ++i) states[i].release();
+}
+
+/// The picture before step `at` of undo_stack, exactly: held, or made of the nearest one before it that is held, at the
+/// latest of the source. The operations give the same picture for the same input. Holds the last ones it comes by.
+/// Empty with `error` set when a step can't be applied.
+cv::Mat state_before(LiveImageSession& s, size_t at, std::string& error) {
+    if (at < s.undo_snapshots.size() && !s.undo_snapshots[at].empty()) return s.undo_snapshots[at];
+    const size_t dropped = s.operation_history.size() - s.undo_stack.size();
+    size_t step = at;
+    while (step > 0 && s.undo_snapshots[step - 1].empty()) --step;
+    cv::Mat image;
+    // `step` counts in operation_history from here on.
+    if (step > 0) {
+        image = s.undo_snapshots[step - 1];
+        step += dropped - 1;
+    } else {
+        image = s.original_fits;
+    }
+    const size_t wanted = dropped + at;
+    for (; step < wanted; ++step) {
+        if (step >= dropped && step + kHeldStates > wanted) s.undo_snapshots[step - dropped] = image;
+        auto next = apply_image_op_fits(image, s.operation_history[step]);
+        if (!next.success) {
+            error = "step " + std::to_string(step + 1) + " can't be applied again: " + next.error;
+            return {};
+        }
+        image = std::move(next.image);
+    }
+    if (at < s.undo_snapshots.size()) s.undo_snapshots[at] = image;
+    return image;
+}
+
+} // namespace
+
 void push_step(LiveImageSession& session, const nlohmann::json& step, const cv::Mat& before) {
     session.undo_stack.push_back(step);
     session.undo_snapshots.push_back(before);
@@ -17,11 +56,37 @@ void push_step(LiveImageSession& session, const nlohmann::json& step, const cv::
         session.undo_stack.erase(session.undo_stack.begin());
         session.undo_snapshots.erase(session.undo_snapshots.begin());
     }
+    hold_latest(session.undo_snapshots);
+}
+
+std::shared_ptr<LiveImageSessionStore::Entry> LiveImageSessionStore::find(const std::string& session_id) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    for (const auto& entry : m_sessions) {
+        if (entry->session.session_id != session_id) continue;
+        entry->last_accessed = std::chrono::steady_clock::now();
+        return entry;
+    }
+    return nullptr;
 }
 
 bool LiveImageSessionStore::has_session_of(const std::filesystem::path& run_dir) {
+    return !sessions_of(run_dir).empty();
+}
+
+std::vector<std::string> LiveImageSessionStore::sessions_of(const std::filesystem::path& run_dir) {
+    std::vector<std::string> ids;
     std::lock_guard<std::mutex> lock(m_mutex);
-    return std::any_of(m_sessions.begin(), m_sessions.end(), [&](const auto& s) { return s->run_dir == run_dir; });
+    for (const auto& entry : m_sessions)
+        if (entry->session.run_dir == run_dir) ids.push_back(entry->session.session_id);
+    return ids;
+}
+
+std::vector<std::string> LiveImageSessionStore::unsaved() {
+    std::vector<std::string> ids;
+    std::lock_guard<std::mutex> lock(m_mutex);
+    for (const auto& entry : m_sessions)
+        if (entry->session.copy_outdated) ids.push_back(entry->session.session_id);
+    return ids;
 }
 
 std::string LiveImageSessionStore::generate_uuid() const {
@@ -43,84 +108,67 @@ std::string LiveImageSessionStore::create(const std::string& run_id, cv::Mat fit
     return create(run_id, fits, fits);
 }
 
-std::string LiveImageSessionStore::create(const std::string& run_id,
-                                          cv::Mat original, cv::Mat current) {
-    auto session = std::make_unique<LiveImageSession>();
-    session->session_id = generate_uuid();
-    session->run_id = run_id;
-    session->original_fits = original.clone();
-    session->current_fits = current.clone();
-    auto now = std::chrono::steady_clock::now();
-    session->created_at = now;
-    session->last_accessed = now;
-
-    std::string id = session->session_id;
+std::string LiveImageSessionStore::create(const std::string& run_id, cv::Mat original, cv::Mat current,
+                                          const std::function<void(LiveImageSession&)>& fill) {
+    // Not copied: no operation writes into the picture it is given.
+    auto entry = std::make_shared<Entry>();
+    auto& session = entry->session;
+    session.session_id = generate_uuid();
+    session.run_id = run_id;
+    session.original_fits = std::move(original);
+    session.current_fits = std::move(current);
+    session.created_at = std::chrono::steady_clock::now();
+    entry->last_accessed = session.created_at;
+    // Whole before anyone can find it.
+    if (fill) fill(session);
+    const std::string id = session.session_id;
 
     std::lock_guard<std::mutex> lock(m_mutex);
-    m_sessions.push_back(std::move(session));
+    m_sessions.push_back(std::move(entry));
     return id;
 }
 
 void LiveImageSessionStore::close(const std::string& session_id) {
     std::lock_guard<std::mutex> lock(m_mutex);
-    m_sessions.erase(
-        std::remove_if(m_sessions.begin(), m_sessions.end(),
-                       [&](const std::unique_ptr<LiveImageSession>& s) {
-                           return s->session_id == session_id;
-                       }),
-        m_sessions.end());
+    std::erase_if(m_sessions, [&](const auto& entry) { return entry->session.session_id == session_id; });
 }
 
 void LiveImageSessionStore::evict_expired(int max_age_seconds, size_t max_sessions) {
     std::lock_guard<std::mutex> lock(m_mutex);
-    auto now = std::chrono::steady_clock::now();
-
-    // Remove expired sessions
-    m_sessions.erase(
-        std::remove_if(m_sessions.begin(), m_sessions.end(),
-                       [&](const std::unique_ptr<LiveImageSession>& s) {
-                           auto age = std::chrono::duration_cast<
-                               std::chrono::seconds>(now - s->last_accessed).count();
-                           return age > max_age_seconds;
-                       }),
-        m_sessions.end());
-
-    // Enforce max_sessions via LRU
-    if (m_sessions.size() > max_sessions) {
-        std::sort(m_sessions.begin(), m_sessions.end(),
-                  [](const std::unique_ptr<LiveImageSession>& a,
-                     const std::unique_ptr<LiveImageSession>& b) {
-                      return a->last_accessed > b->last_accessed;
-                  });
-        m_sessions.resize(max_sessions);
-    }
+    const auto now = std::chrono::steady_clock::now();
+    // Steps that could not be saved are nowhere else: such a session stays, however old it is.
+    const auto may_go = [](const std::shared_ptr<Entry>& entry) { return !entry->session.copy_outdated; };
+    std::erase_if(m_sessions, [&](const auto& entry) {
+        return may_go(entry) && now - entry->last_accessed > std::chrono::seconds(max_age_seconds);
+    });
+    // Beyond the limit those go that were not used for longest.
+    std::stable_sort(m_sessions.begin(), m_sessions.end(),
+                     [](const auto& a, const auto& b) { return a->last_accessed > b->last_accessed; });
+    for (size_t at = m_sessions.size(); at > 0 && m_sessions.size() > max_sessions; --at)
+        if (may_go(m_sessions[at - 1])) m_sessions.erase(m_sessions.begin() + static_cast<std::ptrdiff_t>(at - 1));
 }
 
 bool LiveImageSessionStore::with_session(const std::string& session_id,
                                          const std::function<void(LiveImageSession&)>& fn) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
-            fn(*s);
-            return true;
-        }
-    }
-    return false;
+    const auto entry = find(session_id);
+    if (!entry) return false;
+    std::lock_guard<std::mutex> lock(entry->mutex);
+    fn(entry->session);
+    return true;
 }
 
 ImageOpResult LiveImageSessionStore::apply_operation(const std::string& session_id,
                                                       const nlohmann::json& op) {
     ImageOpResult result;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
-            const cv::Mat before = s->current_fits.clone();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
+            const cv::Mat before = s->current_fits;
             result = apply_image_op_fits(s->current_fits, op);
             if (result.success) {
                 if (op.value("type", "") == "reset") {
-                    s->current_fits = s->original_fits.clone();
+                    s->current_fits = s->original_fits;
                     s->undo_stack.clear();
                     s->redo_stack.clear();
                     s->undo_snapshots.clear();
@@ -157,11 +205,10 @@ ImageOpResult LiveImageSessionStore::apply_preset(const std::string& session_id,
         result.error = "preset operations must be an array";
         return result;
     }
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id != session_id) continue;
-        s->last_accessed = std::chrono::steady_clock::now();
-        const cv::Mat original_current = s->current_fits.clone();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        const cv::Mat original_current = s->current_fits;
         const auto original_undo = s->undo_stack;
         const auto original_redo = s->redo_stack;
         const auto original_undo_snapshots = s->undo_snapshots;
@@ -176,7 +223,7 @@ ImageOpResult LiveImageSessionStore::apply_preset(const std::string& session_id,
             if (!raw_op.is_object() || !raw_op.contains("type")) continue;
             nlohmann::json op = raw_op;
             op["source"] = "preset";
-            const cv::Mat before = s->current_fits.clone();
+            const cv::Mat before = s->current_fits;
             auto op_result = apply_image_op_fits(s->current_fits, op);
             if (!op_result.success) {
                 s->current_fits = original_current;
@@ -200,7 +247,7 @@ ImageOpResult LiveImageSessionStore::apply_preset(const std::string& session_id,
         }
         s->redo_stack.clear();
         s->redo_snapshots.clear();
-        result.image = s->current_fits.clone();
+        result.image = s->current_fits;
         result.success = true;
         return result;
     }
@@ -210,19 +257,18 @@ ImageOpResult LiveImageSessionStore::apply_preset(const std::string& session_id,
 
 ImageOpResult LiveImageSessionStore::repeat_operation(const std::string& session_id) {
     ImageOpResult result;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id != session_id) continue;
-        s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
         if (s->last_repeat_operation.is_null() || s->last_repeat_operation.empty()) {
             result.error = "no repeatable operation set";
             return result;
         }
         result = apply_image_op_fits(s->current_fits, s->last_repeat_operation);
         if (!result.success) return result;
-        const cv::Mat before = s->current_fits.clone();
+        const cv::Mat before = s->current_fits;
         s->current_fits = std::move(result.image);
-        result.image = s->current_fits.clone();
+        result.image = s->current_fits;
         nlohmann::json stack_entry = s->last_repeat_operation;
         stack_entry["source"] = "repeat";
         push_step(*s, stack_entry, before);
@@ -238,10 +284,10 @@ ImageOpResult LiveImageSessionStore::repeat_operation(const std::string& session
 ImageOpResult LiveImageSessionStore::apply_adjust(const std::string& session_id,
                                                    const std::string& direction) {
     ImageOpResult result;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             if (s->last_adjust_step.is_null() || s->last_adjust_step.empty()) {
                 result.error = "no adjust step set";
                 return result;
@@ -257,7 +303,11 @@ ImageOpResult LiveImageSessionStore::apply_adjust(const std::string& session_id,
             const size_t dropped = s->operation_history.size() - s->undo_stack.size();
             if (s->adjust_base_size < dropped) { result.error = "missing undo snapshot"; return result; }
             const size_t base = std::min(s->adjust_base_size - dropped, s->undo_stack.size());
-            cv::Mat rebuilt = base < s->undo_snapshots.size() ? s->undo_snapshots[base] : s->current_fits;
+            cv::Mat rebuilt = s->current_fits;
+            if (base < s->undo_stack.size()) {
+                rebuilt = state_before(*s, base, result.error);
+                if (rebuilt.empty()) return result;
+            }
             std::vector<cv::Mat> befores;
             for (int i = 0; i < new_count; ++i) {
                 auto op_result = apply_image_op_fits(rebuilt, s->last_adjust_step);
@@ -271,13 +321,13 @@ ImageOpResult LiveImageSessionStore::apply_adjust(const std::string& session_id,
             nlohmann::json stack_entry = s->last_adjust_step;
             stack_entry["source"] = "adjust";
             for (const auto& before : befores) push_step(*s, stack_entry, before);
-            s->current_fits = rebuilt.clone();
+            s->current_fits = rebuilt;
             s->redo_stack.clear();
             s->redo_snapshots.clear();
             s->adjust_count = new_count;
             s->edit_history.push_back({{"action", "adjust"}, {"direction", direction},
                                        {"operation", s->last_adjust_step}});
-            result.image = s->current_fits.clone();
+            result.image = s->current_fits;
             result.success = true;
             return result;
         }
@@ -288,34 +338,33 @@ ImageOpResult LiveImageSessionStore::apply_adjust(const std::string& session_id,
 
 UndoRedoResult LiveImageSessionStore::undo(const std::string& session_id) {
     UndoRedoResult result;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             result.can_undo = !s->undo_stack.empty();
             result.can_redo = !s->redo_stack.empty();
             if (s->undo_stack.empty()) {
-                result.image = s->current_fits.clone();
+                result.image = s->current_fits;
                 return result;
             }
             nlohmann::json entry = s->undo_stack.back();
-            if (s->undo_snapshots.empty()) {
-                result.summary = "undo snapshot missing";
-                return result;
-            }
-            cv::Mat after = s->current_fits.clone();
-            cv::Mat before = s->undo_snapshots.back();
+            cv::Mat before = state_before(*s, s->undo_stack.size() - 1, result.error);
+            if (before.empty()) return result;
+            cv::Mat after = s->current_fits;
             s->undo_stack.pop_back();
             s->undo_snapshots.pop_back();
-            s->current_fits = before.clone();
+            s->current_fits = before;
             s->redo_stack.push_back(entry);
             s->redo_snapshots.push_back(std::move(after));
+            hold_latest(s->redo_snapshots);
+            hold_latest(s->undo_snapshots);
             s->operation_history.erase(s->operation_history.size() - 1);
             s->edit_history.push_back({{"action", "undo"}, {"operation", entry}});
             if (entry.value("source", "") == "adjust")
                 s->adjust_count = std::max(0, s->adjust_count - 1);
 
-            result.image = s->current_fits.clone();
+            result.image = s->current_fits;
             result.summary = "Ruckgangig";
             result.can_undo = !s->undo_stack.empty();
             result.can_redo = true;
@@ -329,31 +378,35 @@ UndoRedoResult LiveImageSessionStore::undo(const std::string& session_id) {
 
 UndoRedoResult LiveImageSessionStore::redo(const std::string& session_id) {
     UndoRedoResult result;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             result.can_undo = !s->undo_stack.empty();
             result.can_redo = !s->redo_stack.empty();
             if (s->redo_stack.empty()) {
-                result.image = s->current_fits.clone();
+                result.image = s->current_fits;
                 return result;
             }
             nlohmann::json entry = s->redo_stack.back();
-            if (s->redo_snapshots.empty()) {
-                result.summary = "redo snapshot missing";
-                return result;
-            }
-            cv::Mat before = s->current_fits.clone();
+            cv::Mat before = s->current_fits;
             cv::Mat after = s->redo_snapshots.back();
+            if (after.empty()) {
+                auto again = apply_image_op_fits(before, entry);
+                if (!again.success) {
+                    result.error = "the step can't be applied again: " + again.error;
+                    return result;
+                }
+                after = std::move(again.image);
+            }
             s->redo_stack.pop_back();
             s->redo_snapshots.pop_back();
             push_step(*s, entry, before);
-            s->current_fits = after.clone();
+            s->current_fits = after;
             s->edit_history.push_back({{"action", "redo"}, {"operation", entry}});
             if (entry.value("source", "") == "adjust") ++s->adjust_count;
 
-            result.image = s->current_fits.clone();
+            result.image = s->current_fits;
             result.summary = "Wiederhergestellt";
             result.can_undo = true;
             result.can_redo = !s->redo_stack.empty();
@@ -366,11 +419,11 @@ UndoRedoResult LiveImageSessionStore::redo(const std::string& session_id) {
 }
 
 cv::Mat LiveImageSessionStore::reset(const std::string& session_id) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
-            s->current_fits = s->original_fits.clone();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
+            s->current_fits = s->original_fits;
             s->undo_stack.clear();
             s->redo_stack.clear();
             s->undo_snapshots.clear();
@@ -382,7 +435,7 @@ cv::Mat LiveImageSessionStore::reset(const std::string& session_id) {
             s->last_adjust_step = nullptr;
             s->last_repeat_operation = nullptr;
             s->adjust_base_size = 0;
-            return s->current_fits.clone();
+            return s->current_fits;
         }
     }
     return {};
@@ -390,10 +443,10 @@ cv::Mat LiveImageSessionStore::reset(const std::string& session_id) {
 
 void LiveImageSessionStore::set_adjust_step(const std::string& session_id,
                                              const nlohmann::json& step) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             s->last_adjust_step = step;
             s->adjust_count = 0;
             s->adjust_base_size = s->operation_history.size();
@@ -406,10 +459,10 @@ void LiveImageSessionStore::append_chat(const std::string& session_id,
                                          const std::string& role,
                                          const std::string& content,
                                          const nlohmann::json& operations) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             nlohmann::json msg = {
                 {"role", role},
                 {"content", content}
@@ -424,10 +477,10 @@ void LiveImageSessionStore::append_chat(const std::string& session_id,
 }
 
 nlohmann::json LiveImageSessionStore::get_chat_history(const std::string& session_id) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             return s->chat_history;
         }
     }
@@ -435,10 +488,10 @@ nlohmann::json LiveImageSessionStore::get_chat_history(const std::string& sessio
 }
 
 nlohmann::json LiveImageSessionStore::get_operation_history(const std::string& session_id) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto& s : m_sessions) {
-        if (s->session_id == session_id) {
-            s->last_accessed = std::chrono::steady_clock::now();
+    if (const auto entry = find(session_id)) {
+        std::lock_guard<std::mutex> lock(entry->mutex);
+        auto* const s = &entry->session;
+        {
             return s->operation_history;
         }
     }

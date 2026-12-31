@@ -1,6 +1,7 @@
 #pragma once
 #include <opencv2/core.hpp>
 #include <nlohmann/json.hpp>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <mutex>
@@ -30,7 +31,7 @@ struct LiveImageSession {
     // The working copy that is there is to stay under another name before it is replaced.
     bool keep_old_copy = false;
     // current_fits is not in outputs/live_edit.fits: a write failed, or it is still to come.
-    bool copy_outdated = false;
+    std::atomic<bool> copy_outdated = false;
     // original_fits and current_fits hold linear float data (CV_32F, BGR,
     // values in [0,1]) derived from the source FITS. All image operations are
     // applied to this data; the 8-bit preview JPEG is rendered on demand.
@@ -41,7 +42,8 @@ struct LiveImageSession {
     std::vector<nlohmann::json> redo_stack;
     // Exact pixel states: one pre-operation snapshot per undo entry and one
     // post-operation snapshot per redo entry. This is required for lossy or
-    // non-invertible operations such as threshold, crop and denoise.
+    // non-invertible operations such as threshold, crop and denoise. Only the
+    // latest kHeldStates are held; an empty one is made anew when it is needed.
     std::vector<cv::Mat> undo_snapshots;
     std::vector<cv::Mat> redo_snapshots;
     nlohmann::json chat_history = nlohmann::json::array();
@@ -56,17 +58,20 @@ struct LiveImageSession {
     // Steps in operation_history before the first adjusted one.
     size_t adjust_base_size = 0;
     std::chrono::steady_clock::time_point created_at;
-    std::chrono::steady_clock::time_point last_accessed;
 };
 
 // So many states are kept to go back to. Older steps can't be taken back one by one; they stay in operation_history,
 // from which the picture can be made anew.
 inline constexpr size_t kMaxHistorySnapshots = 100;
+// Of these, so many pictures are held for undo and as many for redo: 175 MB each at 14.5 megapixels.
+inline constexpr size_t kHeldStates = 6;
 // Notes a step that led from `before` to the present picture.
 void push_step(LiveImageSession& session, const nlohmann::json& step, const cv::Mat& before);
 
 struct UndoRedoResult {
     cv::Mat image;
+    // Why there is no image, although there was a step.
+    std::string error;
     std::string summary;
     bool can_undo = false;
     bool can_redo = false;
@@ -76,10 +81,16 @@ struct UndoRedoResult {
 class LiveImageSessionStore {
 public:
     std::string create(const std::string& run_id, cv::Mat image);
-    std::string create(const std::string& run_id, cv::Mat original, cv::Mat current);
+    // `fill` completes the session before anyone else can reach it.
+    std::string create(const std::string& run_id, cv::Mat original, cv::Mat current,
+                       const std::function<void(LiveImageSession&)>& fill = {});
     void close(const std::string& session_id);
     // Whether a session of this run directory is open.
     bool has_session_of(const std::filesystem::path& run_dir);
+    std::vector<std::string> sessions_of(const std::filesystem::path& run_dir);
+    // The sessions with steps that could not be saved.
+    std::vector<std::string> unsaved();
+    // Drops sessions unused for so long, and beyond so many; never one with steps that could not be saved.
     void evict_expired(int max_age_seconds = 1800, size_t max_sessions = 5);
 
     bool with_session(const std::string& session_id,
@@ -105,8 +116,16 @@ public:
     nlohmann::json get_operation_history(const std::string& session_id);
 
 private:
+    // Operations on a large picture take seconds: each session has its own lock, and m_mutex is held for the list alone.
+    // `session_id` and `run_dir` stay as they were when the session was put into the list.
+    struct Entry {
+        std::mutex mutex;
+        LiveImageSession session;
+        std::chrono::steady_clock::time_point last_accessed; // with m_mutex
+    };
+    std::shared_ptr<Entry> find(const std::string& session_id);
     std::mutex m_mutex;
-    std::vector<std::unique_ptr<LiveImageSession>> m_sessions;
+    std::vector<std::shared_ptr<Entry>> m_sessions;
     std::string generate_uuid() const;
 };
 

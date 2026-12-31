@@ -416,6 +416,66 @@ void test_many_steps(BackendHarness& harness) {
     end(harness, opened);
 }
 
+fs::path g_meminfo;
+
+/// A session whose last steps could not be saved is kept, told, and saved once that is possible.
+void test_unsaved(BackendHarness& harness) {
+    const fs::path dir = finished(harness, "unsaved");
+    const auto first = create(harness, "unsaved");
+    step(harness, first["session_id"], 0.2);
+    std::vector<json> others;
+    for (int i = 0; i < 6; ++i) {
+        finished(harness, "beside" + std::to_string(i));
+    }
+    {
+        Locked locked(dir / "outputs");
+        step(harness, first["session_id"], 0.1);
+        // More sessions than are kept otherwise.
+        for (int i = 0; i < 6; ++i) others.push_back(create(harness, "beside" + std::to_string(i)));
+        expect_equal(harness.get_json(kLive + "/state?session_id=" + first["session_id"].get<std::string>())["operation_count"].get<long>(), 2L,
+                     "the unsaved session is still there");
+        const auto again = create(harness, "unsaved");
+        expect_equal(again["warnings"][0]["code"].get<std::string>(), std::string("LIVE_SESSION_UNSAVED"), "and told: " + again["warnings"].dump());
+        expect_equal(again["warnings"][0]["session_id"].get<std::string>(), first["session_id"].get<std::string>(), "by its name");
+        end(harness, again);
+        // Short of memory: nothing more is opened beside it, and it stays.
+        std::ofstream(g_meminfo) << "MemTotal: 1000 kB\nMemAvailable: 1 kB\n";
+        const auto refused = create(harness, "beside0");
+        expect_equal(refused["_http_status"].get<long>(), 503L, "too little memory is told: " + refused.dump().substr(0, 200));
+        expect_equal(refused["code"].get<std::string>(), std::string("LIVE_EDIT_MEMORY"), "as that");
+        expect_equal(refused["details"]["unsaved"][0]["steps"].get<long>(), 2L, "with what holds it");
+    }
+    // The next one to open anything has it saved, whatever memory there is.
+    expect_equal(create(harness, "beside0")["_http_status"].get<long>(), 200L, "with room on the disk it goes on");
+    expect_equal(saved_steps(harness, "unsaved"), 2L, "and the steps are saved");
+    fs::remove(g_meminfo);
+}
+
+void test_old_copies(BackendHarness& harness) {
+    const fs::path dir = finished(harness, "copies"), result = dir / "outputs/stacked_rgb_hms.fits";
+    const auto send = [&](const std::string& file) { return harness.post_json(kLive + "/old-copies/delete", {{"run_id", "copies"}, {"file", file}}); };
+    auto opened = create(harness, "copies");
+    step(harness, opened["session_id"], 0.2);
+    end(harness, opened);
+    picture(result, 0.7f);
+    end(harness, choose(harness, "copies", "fresh", create(harness, "copies")));
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    picture(result, 0.6f);
+    opened = choose(harness, "copies", "keep", create(harness, "copies"));
+    const auto& copies = opened["old_copies"];
+    expect_equal(static_cast<long>(copies.size()), 2L, "both are told: " + copies.dump());
+    expect_true(copies[0]["bytes"].get<long>() > 2000 && !copies[0]["in_use"].get<bool>() && copies[1]["in_use"].get<bool>(), "with size and use");
+    const std::string free = copies[0]["file"], used = copies[1]["file"];
+    expect_equal(send(used)["code"].get<std::string>(), std::string("OLD_COPY_IN_USE"), "the one the steps are made on stays");
+    end(harness, opened);
+    expect_equal(send(used)["code"].get<std::string>(), std::string("OLD_COPY_IN_USE"), "also when no editor is open");
+    for (const std::string& wrong : std::vector<std::string>{"outputs/live_edit.fits", "outputs/stacked_rgb_hms.fits", "../copies/" + free, "live_edit.fits.1.old"})
+        expect_equal(send(wrong)["_http_status"].get<long>(), 404L, wrong + " is none");
+    expect_true(send(free)["ok"].get<bool>(), "another one goes");
+    expect_true(!fs::exists(dir / free) && fs::exists(dir / used) && fs::exists(result), "and nothing else");
+    expect_equal(static_cast<long>(harness.get_json(kLive + "/old-copies?run_id=copies")["old_copies"].size()), 1L, "one is left");
+}
+
 /// The bytes are on the disk before the name is, and a disk that doesn't take them is told.
 void test_sync(const fs::path& dir) {
     const fs::path target = dir / "list.json";
@@ -550,6 +610,9 @@ int main(int argc, char** argv) {
         return 77;
     }
     BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    // Not there: then the memory isn't known, and nothing is refused for it.
+    g_meminfo = fs::temp_directory_path() / ("live_image_files_meminfo_" + std::to_string(getpid()));
+    harness.set_env("TILE_COMPILE_MEMINFO_FILE", g_meminfo.string());
     int failures = 0;
     // Each by itself: one that fails says nothing of the next.
     const auto run = [&](const char* name, const std::function<void()>& test) {
@@ -572,6 +635,8 @@ int main(int argc, char** argv) {
         run("steps at once", [&] { test_at_once(harness); });
         run("interrupted", [&] { test_interrupted(harness); });
         run("many steps", [&] { test_many_steps(harness); });
+        run("unsaved steps", [&] { test_unsaved(harness); });
+        run("old copies", [&] { test_old_copies(harness); });
         run("the disk", [&] {
             const fs::path dir = harness.fixture_root() / "sync";
             fs::create_directories(dir);

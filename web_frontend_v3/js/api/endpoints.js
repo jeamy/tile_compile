@@ -53,6 +53,7 @@ export const API_ENDPOINTS = {
       history: (runId) => `/api/pi/live-image-chat/history?run_id=${encodeURIComponent(String(runId || ""))}`,
       state: "/api/pi/live-image-chat/state",
       close: "/api/pi/live-image-chat/close",
+      oldCopyDelete: "/api/pi/live-image-chat/old-copies/delete",
     },
   },
   config: {

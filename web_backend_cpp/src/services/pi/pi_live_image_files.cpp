@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
 #include <fitsio.h>
 #include <fcntl.h>
@@ -17,6 +18,7 @@
 #include <nlohmann/json.hpp>
 #include <openssl/evp.h>
 #include <regex>
+#include <sstream>
 #include <stdexcept>
 #include <system_error>
 
@@ -443,6 +445,37 @@ std::string set_aside(const fs::path& path) {
         return name;
     }
     throw std::runtime_error("Cannot keep " + path.filename().string() + ": no name is free");
+}
+
+std::vector<KeptCopy> kept_copies(const fs::path& dir) {
+    static const std::regex name_of(R"(live_edit\.fits\.[0-9]{10,16}\.old)");
+    std::vector<KeptCopy> found;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        KeptCopy one{it->path().filename().string(), 0, 0};
+        std::error_code file_ec;
+        if (!std::regex_match(one.name, name_of) || it->symlink_status(file_ec).type() != fs::file_type::regular) continue;
+        one.bytes = it->file_size(file_ec);
+        if (file_ec) continue;
+        // The name has the moment it was kept; the file's own time is that of its last step.
+        one.modified = modified_ns(it->path()) / 1000000000;
+        found.push_back(std::move(one));
+    }
+    std::sort(found.begin(), found.end(), [](const KeptCopy& a, const KeptCopy& b) { return a.name < b.name; });
+    return found;
+}
+
+std::optional<std::uintmax_t> available_memory() {
+    // Another file in the tests: a machine short of memory can't be had there.
+    const char* other = std::getenv("TILE_COMPILE_MEMINFO_FILE");
+    std::ifstream in(other && *other ? other : "/proc/meminfo");
+    std::string key;
+    std::uintmax_t kib = 0;
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream fields(line);
+        if (fields >> key >> kib && key == "MemAvailable:") return kib * 1024;
+    }
+    return std::nullopt;
 }
 
 void remove_leftovers(const fs::path& dir, const std::string& target_prefix, bool own) {

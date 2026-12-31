@@ -939,6 +939,26 @@
   text-align: start;
 }
 
+.live-image-viewer__old-copies {
+  padding: var(--space-2) 0;
+  font-size: 13px;
+}
+
+.live-image-viewer__old-copies ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-image-viewer__old-copies li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .live-image-viewer__presets {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

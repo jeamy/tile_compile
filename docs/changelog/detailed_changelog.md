@@ -33,6 +33,7 @@
 - **Fixed, older picture taken for the new result:** after a resume the editor went on with the working copy of the earlier result and showed and exported it as the new one. Steps and copy now carry the content hash of the file they were made on. When it is not the present result, or unknown as for every copy made before this version, `create` answers `409 LIVE_EDIT_CHOICE_REQUIRED` and the editor asks: apply the steps to the present result, go on with the saved picture, or begin afresh.
 - **Fixed, copy and steps of different states:** two editors of one run, or two steps at the same time, could leave the steps of one beside the image of the other. Changes to a run are now made one after the other, copy and list carry the same revision, an editor that is behind gets `409 LIVE_SESSION_OUTDATED`, and a crash between the two exchanges is noticed and repaired from the steps.
 - **Fixed, more than 100 steps:** only the last 100 were saved, and a copy made anew from them was wrong. All are saved now.
+- **Opening large pictures:** the steps of a saved copy are no longer computed again when the editor opens, and no session waits for the computing of another. A session with steps that could not be saved is kept until they are, or refused beside with `LIVE_EDIT_MEMORY`. The earlier copies (`.old`) are listed with their size and can be deleted one by one.
 - The working copy, steps, exports and presets are flushed to the disk before they replace the old file; what a crash left half written is removed when the editor opens.
 
 ### (2026-12-22)

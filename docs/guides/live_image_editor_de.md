@@ -41,6 +41,14 @@ Eine Kopie, die nicht lesbar oder nicht da ist oder nach einem Absturz einen Sta
 
 Ein Run kann in mehreren Editoren offen sein. Änderungen an einem Run laufen nacheinander. Ein Editor, der zurückliegt, weil ein anderer seither gespeichert hat, bekommt `409 LIVE_SESSION_OUTDATED`: Es wird nichts angewendet, er ist neu zu öffnen. Zeigen und exportieren kann er sein Bild weiterhin, und `close` schreibt dann nichts. Nur wenn seine letzten Schritte nie gespeichert werden konnten, lehnt auch `close` ab, bis es mit `"discard": true` kommt.
 
+### Große Bilder, Speicher und frühere Kopien
+
+Eine gespeicherte Arbeitskopie wird gezeigt, wie sie ist: Ihre Schritte werden beim Öffnen nicht neu berechnet. Das Bild vor einem Schritt entsteht aus der Quelle und den Schritten, wenn dieser zum ersten Mal zurückgenommen wird; das dauert so lange wie diese Schritte. Danach werden die Bilder vor den letzten 6 Schritten gehalten. Jede Sitzung rechnet für sich, ohne die Editoren anderer Runs warten zu lassen.
+
+Eine Sitzung mit Schritten, die sich nicht speichern ließen, wird weder wegen ihres Alters noch wegen mehr als fünf offenen Sitzungen verworfen. Jedes Öffnen eines Editors versucht erneut, sie zu speichern. Gelingt das nicht, warnt `create` beim selben Run mit `LIVE_SESSION_UNSAVED` und lehnt mit `503 LIVE_EDIT_MEMORY` ab, wenn neben solchen Sitzungen zu wenig Speicher ist (frei sein muss das Sechsfache der Ergebnisdatei).
+
+`create` nennt die als `.old` aufbewahrten Kopien in `old_copies` (`file`, `bytes`, `modified`, `in_use`), ebenso `GET /api/pi/live-image-chat/old-copies?run_id=…&run_dir=…`. `POST /api/pi/live-image-chat/old-copies/delete` mit `run_id`, `run_dir` und `file` löscht eine; die Kopie, auf der die Schritte beruhen, wird mit `OLD_COPY_IN_USE` abgelehnt. Der Editor zeigt Zahl und Größe, jede mit einem Knopf zum Löschen.
+
 Was ein Absturz halb geschrieben zurückließ (`.live_edit.fits.<Prozess>-<Nummer>.part` und Ähnliches), wird beim Öffnen entfernt, wenn sein Prozess beendet ist und weder ein Editor noch eine Berechnung des Runs läuft.
 
 Reset stellt das unveränderliche Quell-FITS wieder her, ersetzt `live_edit.fits`, löscht Undo/Redo und Chat-History und aktualisiert die Run-Preview. Alte abgeleitete `live_edit`-PNG/JPEG-Dateien werden entfernt, damit sie nicht mit dem aktuellen FITS verwechselt werden.

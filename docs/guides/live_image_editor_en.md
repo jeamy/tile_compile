@@ -41,6 +41,14 @@ A copy that can't be read or is not there, or that is one state behind its list 
 
 A run can be open in several editors. Changes to one run happen one after the other. An editor that is behind, because another one has saved since, gets `409 LIVE_SESSION_OUTDATED`: nothing is applied, and it has to be opened again. It can still show and export its picture, and `close` writes nothing then. Only when its last steps could never be saved does `close` refuse as well, until it is sent `"discard": true`.
 
+### Large pictures, memory and earlier copies
+
+A saved working copy is shown as it is: its steps are not computed again when the editor opens. The picture before a step is made of the source and the steps when it is first taken back, which takes as long as those steps; the pictures before the last 6 steps are then held. Each session computes by itself, without keeping other runs' editors waiting.
+
+A session with steps that could not be saved is not dropped for its age or because more than five are open. Every opening of an editor tries to save it once more. When that still fails, `create` warns with `LIVE_SESSION_UNSAVED` for the same run, and refuses with `503 LIVE_EDIT_MEMORY` when there is too little memory beside such sessions (six times the result's size has to be available).
+
+`create` names the earlier copies kept as `.old` in `old_copies` (`file`, `bytes`, `modified`, `in_use`), as does `GET /api/pi/live-image-chat/old-copies?run_id=…&run_dir=…`. `POST /api/pi/live-image-chat/old-copies/delete` with `run_id`, `run_dir` and `file` deletes one; the copy the steps are made on is refused with `OLD_COPY_IN_USE`. The editor shows their number and size, each with a button to delete it.
+
 What a crash left half written (`.live_edit.fits.<process>-<number>.part` and the like) is removed when the editor opens, if its process is gone and neither an editor nor a computation of the run is open.
 
 Reset restores the immutable source FITS, replaces `live_edit.fits`, clears undo/redo and chat history, and refreshes the run preview. Old derived `live_edit` PNG/JPEG files are removed so they cannot be mistaken for the current FITS.

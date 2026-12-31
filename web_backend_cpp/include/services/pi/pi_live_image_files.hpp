@@ -67,6 +67,17 @@ std::optional<CopyMark> read_copy_mark(const std::filesystem::path& path);
 /// itself stays until it is replaced. Throws std::runtime_error.
 std::string set_aside(const std::filesystem::path& path);
 
+struct KeptCopy {
+    std::string name;
+    std::uintmax_t bytes = 0;
+    std::int64_t modified = 0; ///< Seconds since 1970.
+};
+/// What set_aside kept in `dir`, the oldest first. Nothing removes these by itself.
+std::vector<KeptCopy> kept_copies(const std::filesystem::path& dir);
+
+/// Memory the system can still give, in bytes. nullopt where that isn't known.
+std::optional<std::uintmax_t> available_memory();
+
 /// Removes what a process that ended while writing left beside `target_prefix`…: files only ReplacementFile names so,
 /// of a process that is gone, or of this one where `own` says that none of them is in use.
 void remove_leftovers(const std::filesystem::path& dir, const std::string& target_prefix, bool own);
