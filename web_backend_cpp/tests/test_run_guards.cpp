@@ -326,6 +326,38 @@ void orphan_after_restart(BackendHarness& harness) {
     expect_true(second["ok"].get<bool>() && other.ends(), "a resume by its directory: " + second.dump());
 }
 
+/// The PCC of the tools page writes into no run that is computed, and none begins while it writes there.
+void pcc_and_an_active_run(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("pcc");
+    const auto dir = resumable(harness, "runs/" + id);
+    const auto image = harness.make_file("images/in.fit", "IMAGE"), wcs = harness.make_file("images/in.wcs", "WCS");
+    const std::string output = (dir / "outputs" / "stacked_slow.fits").string();
+    const auto pcc = [&](const std::string& to) {
+        return harness.post_json("/api/tools/pcc/run", {{"input_rgb", image.string()}, {"output_rgb", to}, {"wcs_file", wcs.string()}});
+    };
+    const auto save = [&](const std::string& to) {
+        return harness.post_json("/api/tools/pcc/save-corrected", {{"source_output_rgb", image.string()}, {"output_rgb", to}});
+    };
+    expect_equal(http(harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}})), 202L, "start");
+    for (const auto& [what, answer] : {std::pair<std::string, json>{"pcc/run", pcc(output)}, {"save-corrected", save(output)}}) {
+        expect_equal(http(answer), 409L, what + ": " + answer.dump());
+        expect_equal(error_code(answer), "RUN_ACTIVE", what);
+    }
+    expect_true(!fs::exists(dir / "outputs"), "nothing was written");
+    expect_equal(http(save((harness.fixture_root() / "images" / "copy.fit").string())), 200L, "elsewhere");
+    expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
+    wait_until([&] { return error_code(resume(harness, id, {{"dry_run", true}})) != "RUN_ACTIVE"; }, "the directory is free");
+
+    const auto started = pcc(output);
+    expect_equal(http(started), 202L, "PCC of the finished run: " + started.dump());
+    const auto refused = resume(harness, id);
+    expect_equal(error_code(refused), "RUN_ACTIVE", "resume while a PCC writes: " + refused.dump());
+    expect_equal(refused["error"]["details"]["job_type"].get<std::string>(), "pcc_run", "names it");
+    expect_equal(error_code(harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}})), "RUN_ACTIVE", "delete while a PCC writes");
+    harness.wait_for_job(started["job_id"].get<std::string>(), 20.0);
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "free afterwards");
+}
+
 /// A finished run is not told by the job of another run of the same id.
 void status_of_two_directories(BackendHarness& harness, const std::string& input) {
     const std::string id = own_id("mixed");
@@ -810,6 +842,7 @@ int main(int argc, char** argv) {
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
         {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
         {"delete_keeps_what_is_mounted", [&] { delete_keeps_what_is_mounted(argv); }},
+        {"pcc_and_an_active_run", [&] { pcc_and_an_active_run(harness, input); }},
         {"status_of_two_directories", [&] { status_of_two_directories(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},

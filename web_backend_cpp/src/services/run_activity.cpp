@@ -161,6 +161,13 @@ std::optional<RunActivity> find_run_activity(const AppState& state, const fs::pa
     const fs::path wanted = canonical_run_dir(run_dir, state.runtime.project_root);
     if (wanted.empty()) return std::nullopt;
     if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt, wanted};
+    // A PCC of the tools page that writes into this directory. It is no run and nothing a stop ends.
+    for (const auto& job : all_jobs(state)) {
+        if (job.type != "pcc_run" || !(is_active(job) || state.subprocess_manager.has_live_process(job.job_id))) continue;
+        const std::string output = job_text(job, "output_rgb");
+        if (!output.empty() && BackendRuntime::is_within_root(canonical_run_dir(output, state.runtime.project_root), wanted))
+            return RunActivity{is_active(job) ? "job_active" : "job_stopping", job.job_id, job.type, job.pid, wanted};
+    }
     return find_activity(state, own_job_id, [&](const fs::path& dir) {
         return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
     });

@@ -1527,6 +1527,9 @@ void register_tools_routes(CrowApp& app,
         }
 
         std::error_code ec;
+        // Not into a run that is being computed; held until the job is known, so none begins beside it.
+        std::unique_lock<std::mutex> activity_lock;
+        if (auto err = refuse_write_into_active_run(state, fs::path(output_rgb), activity_lock)) return std::move(*err);
         fs::create_directories(fs::path(output_rgb).parent_path(), ec);
 
         std::vector<std::string> args = {state->runtime.cli_exe, "pcc-run"};
@@ -1589,6 +1592,7 @@ void register_tools_routes(CrowApp& app,
                                                                    {"source", source},
                                                                    {"catalog_dir", catalog_dir}
                                                                });
+        if (activity_lock) activity_lock.unlock();
         state->ui_event_store.push("tools.pcc.run", "tools.pcc_run", {{"input_rgb", input_rgb}, {"output_rgb", output_rgb}, {"wcs_file", wcs_file}, {"source", source}, {"catalog_dir", catalog_dir}}, std::nullopt, job_id);
         return json_resp({{"job_id", job_id}, {"state", "running"}}, 202);
     });
@@ -1652,6 +1656,8 @@ void register_tools_routes(CrowApp& app,
                 {"output_rgb", normalized_output.string()}
             });
         }
+        std::unique_lock<std::mutex> activity_lock;
+        if (auto err = refuse_write_into_active_run(state, fs::absolute(output_path), activity_lock)) return std::move(*err);
         if (output_path.has_parent_path()) fs::create_directories(output_path.parent_path(), ec);
         std::string copy_error_detail;
         if (!copy_file_portable(source_path, output_path, &copy_error_detail)) {
