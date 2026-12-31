@@ -348,7 +348,7 @@ TEST_CASE("PCC white level: nothing is guessed where the evidence ends") {
   SECTION("a few equal pixels far from any converter's end are no clip") {
     run.tops.assign(9, 900.0f);
     run.clipped = 8;
-    unknown("raw_lights_not_clipped");
+    unknown("raw_clip_not_proven");
   }
   SECTION("a star field that ends by chance on the converter's highest value") {
     run.then = [&](json &entries) {
@@ -423,6 +423,42 @@ TEST_CASE("PCC white level: each colour channel has its own") {
     REQUIRE(white.known);
     CHECK(white.level == std::array<double, 3>{12800.0, 16183.0, 16183.0});
     CHECK(white.clip_evidence == std::array<std::string, 3>{"pile_up", "adu_limit", "adu_limit"});
+  }
+  SECTION("a channel with a weak clip of its own does not take the converter's end") {
+    red = 10000.0f, blue = 16383.0f, count = 15; // 75 pixels in five lights
+    const auto white = run.resolve();
+    CHECK_FALSE(white.known);
+    CHECK(white.reason == "raw_clip_not_proven");
+  }
+  SECTION("a channel that clips differently from light to light does not take it either") {
+    blue = 16383.0f, count = 40;
+    const auto write = run.then;
+    run.then = [&, write](json &entries) {
+      for (size_t i = 0; i < entries.size(); ++i) {
+        red = i % 4 == 0 ? 8000.0f : 9000.0f;
+        json one = json::array({entries[i]});
+        write(one);
+        entries[i] = one[0];
+      }
+    };
+    const auto white = run.resolve();
+    CHECK_FALSE(white.known);
+    CHECK(white.reason == "raw_clip_levels_differ");
+  }
+  SECTION("a channel that gets there in some lights only does") {
+    blue = 16383.0f, count = 1;
+    const auto write = run.then;
+    run.then = [&, write](json &entries) {
+      for (size_t i = 0; i < entries.size(); ++i) {
+        red = i % 4 == 0 ? 16383.0f : 12000.0f;
+        json one = json::array({entries[i]});
+        write(one);
+        entries[i] = one[0];
+      }
+    };
+    const auto white = run.resolve();
+    REQUIRE(white.known);
+    CHECK(white.level[0] == 16183.0);
   }
   SECTION("a channel that does not get there ends where the converter ends") {
     red = 9000.0f, blue = 5000.0f, count = 1;

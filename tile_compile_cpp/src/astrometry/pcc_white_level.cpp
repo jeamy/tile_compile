@@ -188,14 +188,30 @@ bool is_adu_limit(double value) {
     return false;
 }
 
-struct ChannelTop {
-    std::vector<double> maxima;
+// One light's highest value in one channel, and how the pixels lie around it.
+struct Top {
+    double value;
     long long on = 0;
     long long below = 0;
 };
+using ChannelTops = std::vector<Top>;
+
+// Whether pixels pile up at the tops of those lights that end below `under`.
+bool piles_up(const ChannelTops &tops, const Pile &needed,
+              double under = std::numeric_limits<double>::infinity()) {
+    long long on = 0;
+    long long below = 0;
+    for (const Top &top : tops) {
+        if (!(top.value < under)) continue;
+        on += top.on;
+        below += top.below;
+    }
+    return on >= needed.pixels &&
+           static_cast<double>(on) >= needed.over_below * static_cast<double>(below);
+}
 
 void add_light(const Matrix2Df &light, const std::array<std::array<int, 2>, 2> &channel_at,
-               std::array<ChannelTop, 3> &tops) {
+               std::array<ChannelTops, 3> &tops) {
     std::array<float, 3> top;
     top.fill(-std::numeric_limits<float>::infinity());
     for (Eigen::Index y = 0; y < light.rows(); ++y)
@@ -204,15 +220,15 @@ void add_light(const Matrix2Df &light, const std::array<std::array<int, 2>, 2> &
             float &highest = top[static_cast<size_t>(channel_at[y & 1][x & 1])];
             if (std::isfinite(value) && value > highest) highest = value;
         }
+    for (size_t c = 0; c < 3; ++c) tops[c].push_back({top[c]});
     for (Eigen::Index y = 0; y < light.rows(); ++y)
         for (Eigen::Index x = 0; x < light.cols(); ++x) {
             const float value = light(y, x);
             const auto c = static_cast<size_t>(channel_at[y & 1][x & 1]);
             if (!std::isfinite(value) || !(top[c] > 0.0f)) continue;
-            if (value >= (1.0 - kOnBand) * top[c]) ++tops[c].on;
-            else if (value >= (1.0 - kBelowBand) * top[c]) ++tops[c].below;
+            if (value >= (1.0 - kOnBand) * top[c]) ++tops[c].back().on;
+            else if (value >= (1.0 - kBelowBand) * top[c]) ++tops[c].back().below;
         }
-    for (size_t c = 0; c < 3; ++c) tops[c].maxima.push_back(top[c]);
 }
 
 void find_raw_clip(const fs::path &run_dir, const std::string &bayer_pattern,
@@ -233,7 +249,7 @@ void find_raw_clip(const fs::path &run_dir, const std::string &bayer_pattern,
     if (!entries.is_array() || entries.empty()) throw Unknown{"raw_lights_not_recorded"};
     check_acquisition(entries);
     const size_t n = entries.size();
-    std::array<ChannelTop, 3> tops;
+    std::array<ChannelTops, 3> tops;
     size_t last = n;
     for (int k = 0; k < kLights; ++k) {
         const size_t i = static_cast<size_t>(
@@ -256,31 +272,31 @@ void find_raw_clip(const fs::path &run_dir, const std::string &bayer_pattern,
     if (out.raw_frames < kMinLights) throw Unknown{"raw_lights_unavailable"};
 
     double limit = 0.0;
-    bool levels_differ = false;
+    std::array<bool, 3> agree{};
     for (size_t c = 0; c < 3; ++c) {
-        auto &maxima = tops[c].maxima;
-        std::sort(maxima.begin(), maxima.end());
-        const double level = maxima[maxima.size() / 2];
+        std::sort(tops[c].begin(), tops[c].end(),
+                  [](const Top &a, const Top &b) { return a.value < b.value; });
+        const double level = tops[c][tops[c].size() / 2].value;
+        agree[c] = tops[c].back().value - tops[c].front().value <= kMaxSpread * level;
         const bool on_limit = is_adu_limit(level);
-        const Pile needed = on_limit ? kPileOnLimit : kPileElsewhere;
-        const bool piled = tops[c].on >= needed.pixels &&
-                           static_cast<double>(tops[c].on) >=
-                               needed.over_below * static_cast<double>(tops[c].below);
-        if (maxima.back() - maxima.front() > kMaxSpread * level) {
-            levels_differ = levels_differ || piled;
-            continue;
-        }
-        if (!piled) continue;
+        if (!agree[c] || !piles_up(tops[c], on_limit ? kPileOnLimit : kPileElsewhere)) continue;
         out.raw_max[c] = level;
         out.clip_evidence[c] = on_limit ? "adu_limit" : "pile_up";
         if (on_limit) limit = std::max(limit, level);
     }
     for (size_t c = 0; c < 3; ++c) {
         if (out.raw_max[c] > 0.0) continue;
+        // Pixels piled up below the converter's end are a clip of this
+        // channel's own, if not proven well enough to be taken for one. Even a
+        // weak sign of it keeps the converter's end from standing in.
+        const double end = limit > 0.0 ? (1.0 - kOnBand) * limit
+                                       : std::numeric_limits<double>::infinity();
+        if (piles_up(tops[c], kPileOnLimit, end))
+            throw Unknown{agree[c] ? "raw_clip_not_proven" : "raw_clip_levels_differ"};
         // The converter ends at one value for all pixels. A channel whose stars
         // do not get there ends there too; no other pile says that.
-        if (!(limit > 0.0) || tops[c].maxima.back() > limit)
-            throw Unknown{levels_differ ? "raw_clip_levels_differ" : "raw_lights_not_clipped"};
+        if (!(limit > 0.0) || tops[c].back().value > limit)
+            throw Unknown{"raw_lights_not_clipped"};
         out.raw_max[c] = limit;
         out.clip_evidence[c] = "shared_adu_limit";
     }

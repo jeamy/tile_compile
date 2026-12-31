@@ -14,6 +14,7 @@
 - **Raw Stack, calibration switches:** a master file is used only with `calibration.use_<type>` and `calibration.<type>_use_master` both on. Before, any master path that was filled in switched its type on and won over the folder. Configurations that relied on that have to set both switches. The raw stack page now sends the switches and the folders under the names the runner reads; its folders were ignored before.
 - **Raw Stack, `hypermetric_stretch.output_rgb`:** a file name only. A path was followed out of the run's folder and could replace any file; it is refused now, by the backend and by the runner.
 - **Main run, calibration:** when the chosen source of a master fails and the other one is used, the log warns with both paths and the reason. What is used has not changed.
+- **Run provenance:** `run_provenance.json` records `BITPIX` of every light. The checksum over the list (`input_manifest.sha256`) therefore differs from that of older runs made from the same lights; the SHA-256 of each light does not.
 - **`tile_compile_cli pcc-run`:** `--saturation-rule`, `--saturation-white-fraction` and `--white-level`; the result holds `saturation`.
 
 **Live Image Editor — a failed write is told, and the edited file is the run's result:**
