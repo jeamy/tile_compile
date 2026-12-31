@@ -1010,7 +1010,7 @@ static std::string normalize_queue_filter_name(const std::string& raw) {
 struct QueueRefusal {
     std::string code;
     std::string message;
-    int status{422};
+    int status{400};  // Crow knows no 422 and would answer 500.
     nlohmann::json details = nlohmann::json::object();
 };
 
@@ -1079,7 +1079,7 @@ static std::optional<QueueRefusal> prepare_queue_configs(const std::shared_ptr<A
         for (const auto& name : without) names += (names.empty() ? "" : ", ") + name;
         return QueueRefusal{"FLAT_PER_FILTER_REQUIRED",
             "calibration.use_flat with several filters needs flats for each of them (flats_dir, flat_master or "
-            "flat_pattern of the queue entry); missing for: " + names, 422, {{"filters", without}}};
+            "flat_pattern of the queue entry); missing for: " + names, 400, {{"filters", without}}};
     }
 
     for (auto& item : queue) {
@@ -1087,7 +1087,7 @@ static std::optional<QueueRefusal> prepare_queue_configs(const std::shared_ptr<A
         const std::string dir = item.value("flats_dir", ""), master = item.value("flat_master", ""),
                           pattern = item.value("flat_pattern", "");
         const auto invalid = [&](const std::string& why) {
-            return QueueRefusal{"FLAT_SPEC_INVALID", "flats of queue entry " + name + ": " + why, 422,
+            return QueueRefusal{"FLAT_SPEC_INVALID", "flats of queue entry " + name + ": " + why, 400,
                                 {{"filter", name}}};
         };
         const bool own = !dir.empty() || !master.empty() || !pattern.empty();
@@ -1111,14 +1111,14 @@ static std::optional<QueueRefusal> prepare_queue_configs(const std::shared_ptr<A
                                                                             : item.value("flats_dir", ""));
             if (!folder_has_match(in, pattern))
                 return QueueRefusal{"QUEUE_PATTERN_NO_MATCH",
-                    "flat_pattern " + pattern + " of queue entry " + name + " matches no flat in " + in.string(), 422,
+                    "flat_pattern " + pattern + " of queue entry " + name + " matches no flat in " + in.string(), 400,
                     {{"filter", name}, {"pattern", pattern}, {"input_dir", in.string()}}};
         }
         const std::string lights = item.value("pattern", "");
         const fs::path input = resolved(item.value("input_dir", ""));
         if (!lights.empty() && !folder_has_match(input, lights))
             return QueueRefusal{"QUEUE_PATTERN_NO_MATCH",
-                "pattern " + lights + " of queue entry " + name + " matches no light in " + input.string(), 422,
+                "pattern " + lights + " of queue entry " + name + " matches no light in " + input.string(), 400,
                 {{"filter", name}, {"pattern", lights}, {"input_dir", input.string()}}};
 
         if (!own) {
@@ -1479,7 +1479,7 @@ void register_runs_routes(CrowApp& app,
             std::all_of(body["queue"].begin(), body["queue"].end(), [](const nlohmann::json& raw) {
                 return raw.is_object() && raw.contains("enabled") && raw["enabled"] == false;
             }))
-            return err_resp("QUEUE_ALL_DISABLED", "every queue entry is switched off", 422, nlohmann::json::object());
+            return err_resp("QUEUE_ALL_DISABLED", "every queue entry is switched off", 400, nlohmann::json::object());
         if (input_dirs.empty() && queue_items.empty())
             return err_resp("BAD_REQUEST", "input_dir is required", 400, nlohmann::json::object());
 
@@ -1514,7 +1514,7 @@ void register_runs_routes(CrowApp& app,
             for (const auto& item : queue_items) {
                 const std::string id = item.value("run_id", std::string());
                 if (!ids.insert(id).second)
-                    return err_resp("QUEUE_DUPLICATE_ID", "two queue entries would be the run " + id, 422,
+                    return err_resp("QUEUE_DUPLICATE_ID", "two queue entries would be the run " + id, 400,
                                     {{"run_id", id}});
             }
             if (const auto refused = prepare_queue_configs(state, queue_items, prepared_config_yaml, queue_yaml))

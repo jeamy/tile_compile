@@ -16,12 +16,15 @@ import { refreshGuardrails } from "../services/guardrail-service.js";
 import { pollJob } from "../utils/poll.js";
 import { goToSubTab } from "../utils/navigation.js";
 import { t } from "../i18n/i18n.js";
+import { raisedQueue } from "../utils/queue-rows.js";
 
 const inputStore = getStore("input-scan", {
   scanData: { input_dir: "", pattern: "*.fits", runs_dir: "", run_name: "", object_name: "", color_mode: "OSC", frame_min: 30, max_frames: 0, sort: "numeric", with_checksums: false },
   queueItems: [],
   calValues: {},
 });
+const raised = raisedQueue(inputStore.getState());
+if (raised) inputStore.setState(raised);
 
 let backendRunsDir = "";
 

@@ -55,6 +55,8 @@ int main(int argc, char** argv) {
         };
         const auto refused = [&](const json& answer, const std::string& code) {
             expect_equal(answer["error"].value("code", ""), code, "refusal: " + answer.dump());
+            expect_equal(answer["_http_status"].get<long>(), code == "QUEUE_TARGET_EXISTS" ? 409L : 400L,
+                         "status of " + code + ": " + answer.dump());
         };
         const auto finished = [&](const json& answer) {
             expect_equal(answer["_http_status"].get<long>(), 202L, "start: " + answer.dump());

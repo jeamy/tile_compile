@@ -51,7 +51,6 @@ export function createQueueEditor({ items = [], onChange, currentInputDir = "" }
       filter: "",
       input_dir: inputDir,
       pattern: "",
-      run_id: "",
       // A row switched off is left out of the start.
       enabled: true,
     };
@@ -103,20 +102,18 @@ function createQueueRow(item, onUpdate, onRemove) {
   });
   pattern.oninput = () => onUpdate({ pattern: pattern.value });
 
-  // Run ID / Label
-  const runId = el("input", {
-    type: "text", class: "tc-input", value: item.run_id || "", placeholder: "M31_L",
-  });
-  runId.oninput = () => onUpdate({ run_id: runId.value });
-
   // Enabled toggle
+  const state = el("span", {}, item.enabled !== false ? "on" : "off");
   const toggle = el("label", { class: "tc-checkbox" },
     el("input", {
       type: "checkbox", checked: item.enabled !== false,
       "data-queue-field": "enabled",
-      onchange: (e) => onUpdate({ enabled: e.target.checked }),
+      onchange: (e) => {
+        state.textContent = e.target.checked ? "on" : "off";
+        onUpdate({ enabled: e.target.checked });
+      },
     }),
-    el("span", {}, item.enabled !== false ? "on" : "off"),
+    state,
   );
 
   // Remove button – red cross icon
@@ -145,6 +142,6 @@ function createQueueRow(item, onUpdate, onRemove) {
     }),
   );
 
-  row.append(filterWrap, inputDir, pattern, runId, toggle, removeBtn, flats);
+  row.append(filterWrap, inputDir, pattern, toggle, removeBtn, flats);
   return row;
 }
