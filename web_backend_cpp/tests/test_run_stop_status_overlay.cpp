@@ -11,14 +11,6 @@ int main(int argc, char** argv) {
     try {
         harness.start();
 
-        harness.create_run(
-            "stop_overlay_run",
-            {
-                {{"ts", "2026-03-11T12:00:00Z"}, {"type", "phase_start"}, {"phase_name", "REGISTRATION"}},
-                {{"ts", "2026-03-11T12:00:02Z"}, {"type", "phase_progress"}, {"phase_name", "REGISTRATION"}, {"progress", 0.42}},
-            },
-            "OSC");
-
         harness.make_file("inputs/stop_overlay/frame_0001.fit", "fixture\n");
         const std::string input_dir = (harness.fixture_root() / "inputs" / "stop_overlay").string();
 
@@ -29,6 +21,16 @@ int main(int argc, char** argv) {
         });
         expect_equal(started["_http_status"].get<long>(), 202L, "run start status");
         expect_equal(started["run_id"].get<std::string>(), "stop_overlay_run", "explicit run id");
+
+        // The log as a runner leaves it that is ended in the middle of a phase. It is written after the
+        // start: a run begins only where none of its name is (RUN_TARGET_EXISTS).
+        harness.create_run(
+            "stop_overlay_run",
+            {
+                {{"ts", "2026-03-11T12:00:00Z"}, {"type", "phase_start"}, {"phase_name", "REGISTRATION"}},
+                {{"ts", "2026-03-11T12:00:02Z"}, {"type", "phase_progress"}, {"phase_name", "REGISTRATION"}, {"progress", 0.42}},
+            },
+            "OSC");
 
         const auto stopped = harness.post_json("/api/runs/stop_overlay_run/stop", nlohmann::json::object());
         expect_equal(stopped["_http_status"].get<long>(), 200L, "stop status");
