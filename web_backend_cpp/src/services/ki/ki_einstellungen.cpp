@@ -190,7 +190,7 @@ std::string normalisiere(const json& roh, const json& basis, json& out) {
             if (it.value().contains("stufen")) {
                 json stufen;
                 if (const std::string fehler = pruefe_stufen(it.value()["stufen"], "preise." + it.key() + ".stufen", stufen); !fehler.empty()) return fehler;
-                if (!stufen.empty()) p["stufen"] = std::move(stufen);
+                p["stufen"] = std::move(stufen);  // auch leer: geloescht ist etwas anderes als nie gesetzt
             }
             preise[it.key()] = std::move(p);
         }
@@ -305,7 +305,26 @@ json einstellungen_vorgabe() {
         {"budget", {{"monat_usd", nullptr}}}};
 }
 
-json lade_einstellungen() {
+namespace {
+
+/// Ergaenzt fehlende Cache-Preise und Stufen aus der Vorgabe, solange Eingabe- und Ausgabepreis eines Modells noch
+/// die der Vorgabe sind: Wer sie nie geaendert hat, meint die Preise des Anbieters. Nur im Ergebnis, nicht in der Datei.
+/// Ein leerer Cache-Preis (null) gilt als fehlend, eine leere Liste `stufen` als geloescht.
+json mit_vorgabepreisen(json einstellungen) {
+    const json vorgabe = einstellungen_vorgabe()["preise"];
+    for (auto it = vorgabe.begin(); it != vorgabe.end(); ++it) {
+        if (!einstellungen["preise"].contains(it.key())) continue;
+        json& preis = einstellungen["preise"][it.key()];
+        if (preis["eingabe"] != it.value()["eingabe"] || preis["ausgabe"] != it.value()["ausgabe"]) continue;
+        for (const char* feld : {"cache_schreiben", "cache_lesen"})
+            if (preis[feld].is_null()) preis[feld] = it.value()[feld];
+        if (!preis.contains("stufen") && it.value().contains("stufen")) preis["stufen"] = it.value()["stufen"];
+    }
+    return einstellungen;
+}
+
+/// Wie gespeichert, ohne Ergaenzung.
+json lade_gespeicherte() {
     std::lock_guard<std::mutex> lock(datei_mutex());
     const json datei = lies_json(einstellungen_pfad());
     json out;
@@ -317,8 +336,12 @@ json lade_einstellungen() {
     return out;
 }
 
+}  // namespace
+
+json lade_einstellungen() { return mit_vorgabepreisen(lade_gespeicherte()); }
+
 std::string speichere_einstellungen(const json& eingabe, json& gespeichert) {
-    const json basis = lade_einstellungen();
+    const json basis = lade_gespeicherte();  // Ergaenztes wird nicht nebenbei mitgespeichert
     std::lock_guard<std::mutex> lock(datei_mutex());
     json neu;
     // Wer nur die vier Preise kennt (die Oberflaeche), schickt keine Stufen mit und loescht sie damit nicht.
@@ -331,7 +354,7 @@ std::string speichere_einstellungen(const json& eingabe, json& gespeichert) {
     if (!fehler.empty()) return fehler;
     if (!schreibe_atomar(einstellungen_pfad().string(), neu.dump(2) + "\n", false))
         return "Die Einstellungen lassen sich nicht schreiben.";
-    gespeichert = std::move(neu);
+    gespeichert = mit_vorgabepreisen(std::move(neu));
     return "";
 }
 

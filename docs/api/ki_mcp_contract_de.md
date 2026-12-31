@@ -548,9 +548,13 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
   Vorgaben (Eingabe / Ausgabe / Cache schreiben / Cache lesen):
   `claude-sonnet-5-5` 2 / 10 / 2,5 / 0,1, `claude-opus-5-5` 4 / 20 / 5 / 0,2,
   `claude-haiku-5-5` 0,10 / 0,50 / 0,125 / 0,01 und ab 100 000 Tokens Eingabe
-  0,50 / 2,50 / 0,625 / 0,05, `claude-fable-5-2` 8 / 40 / 10 / 0,2. Sie gelten
-  nur, solange keine Preise gespeichert sind; gespeicherte ändert das Programm
-  nicht. Fehlt ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
+  0,50 / 2,50 / 0,625 / 0,05, `claude-fable-5-2` 8 / 40 / 10 / 0,2. Sie gelten,
+  solange keine Preise gespeichert sind. Sind für ein Modell welche gespeichert
+  und Eingabe- und Ausgabepreis noch die der Vorgabe, ergänzt das Programm beim
+  Lesen leere Cache-Preise und fehlende `stufen` daraus; `null` gilt dabei als
+  leer, `stufen: []` als gelöscht. `GET` zeigt das Ergebnis, die Datei ändert
+  erst ein Speichern der Preise. Wer Cache-Tokens zum Eingabepreis rechnen will,
+  trägt diesen als Cache-Preis ein. Fehlt danach noch ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
   Die Person kann jeden Preis überschreiben.
 - **Preisstufen** (`stufen`, freiwillig, höchstens 10 je Modell): Es gilt die
   höchste Stufe, deren `ab_eingabe_tokens` die gesamte Eingabe der Anfrage
@@ -564,7 +568,8 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
 - **Reservierung vor jeder Runde:**
   `geschaetzte_eingabe_tokens × max(eingabe_preis, cache_schreiben_preis) +
   max_ausgabe_tokens × ausgabe_preis`, mit den Preisen der Stufe, in die die
-  geschätzte Eingabe fällt.
+  geschätzte Eingabe fällt. Erreicht sie mit einem Viertel mehr eine höhere
+  Stufe, gilt der höhere der beiden Beträge.
   - Die Schätzung der Eingabe: Bytes von Systemregeln, Werkzeugschemata und
     Verlauf geteilt durch 3, aufgerundet; je Bild `breite × hoehe / 750`,
     aufgerundet. Ab der zweiten Runde eines Gesprächs gilt stattdessen die

@@ -8,7 +8,6 @@
 #include <fstream>
 #include <map>
 #include <mutex>
-#include <utility>
 
 using nlohmann::json;
 
@@ -75,10 +74,9 @@ std::string monat_von(const std::string& zeit) {
     return buf;
 }
 
-}  // namespace
-
-std::optional<double> kosten_von(const json& einstellungen, const KiVerbrauchsPosten& p) {
-    const json* preise = preise_fuer(einstellungen, p.modell, p.eingabe_tokens + p.cache_schreiben_tokens + p.cache_lesen_tokens);
+/// Was der Posten kostet, mit den Preisen fuer eine Anfrage von `eingabe_gesamt` Tokens.
+std::optional<double> kosten_in_stufe(const json& einstellungen, const KiVerbrauchsPosten& p, std::int64_t eingabe_gesamt) {
+    const json* preise = preise_fuer(einstellungen, p.modell, eingabe_gesamt);
     if (!preise) return std::nullopt;
     const auto eingabe = zahl(*preise, "eingabe");
     const auto ausgabe = zahl(*preise, "ausgabe");
@@ -90,17 +88,29 @@ std::optional<double> kosten_von(const json& einstellungen, const KiVerbrauchsPo
             static_cast<double>(p.cache_schreiben_tokens) * schreiben + static_cast<double>(p.cache_lesen_tokens) * lesen) / 1e6;
 }
 
+}  // namespace
+
+std::optional<double> kosten_von(const json& einstellungen, const KiVerbrauchsPosten& p) {
+    return kosten_in_stufe(einstellungen, p, p.eingabe_tokens + p.cache_schreiben_tokens + p.cache_lesen_tokens);
+}
+
 std::optional<double> hoechstbetrag(const json& einstellungen, const std::string& modell,
                                     std::int64_t eingabe_tokens, std::int64_t max_ausgabe_tokens) {
     KiVerbrauchsPosten p;
     p.modell = modell;
-    p.eingabe_tokens = eingabe_tokens;
     p.ausgabe_tokens = max_ausgabe_tokens;
-    const auto ohne_cache = kosten_von(einstellungen, p);
-    // Was in den Cache geschrieben wird, kostet meist mehr als die Eingabe selbst.
-    std::swap(p.eingabe_tokens, p.cache_schreiben_tokens);
-    const auto in_den_cache = kosten_von(einstellungen, p);
-    return ohne_cache && in_den_cache ? std::max(*ohne_cache, *in_den_cache) : ohne_cache;
+    std::optional<double> hoechster;
+    // Die Eingabe ist nur geschaetzt: Bis zu einem Viertel darueber zaehlt auch die Stufe, die sie dann erreichte.
+    // Und was in den Cache geschrieben wird, kostet meist mehr als die Eingabe selbst.
+    for (const std::int64_t erreicht : {eingabe_tokens, eingabe_tokens + (eingabe_tokens + 3) / 4})
+        for (const bool in_den_cache : {false, true}) {
+            p.eingabe_tokens = in_den_cache ? 0 : eingabe_tokens;
+            p.cache_schreiben_tokens = in_den_cache ? eingabe_tokens : 0;
+            const auto kosten = kosten_in_stufe(einstellungen, p, erreicht);
+            if (!kosten) return std::nullopt;
+            hoechster = std::max(hoechster.value_or(0.0), *kosten);
+        }
+    return hoechster;
 }
 
 std::filesystem::path ki_daten_dir(const std::filesystem::path& rueckfall) {

@@ -48,6 +48,11 @@ void rechnen() {
     gleich(hoechst(alt, 1000, 100), (1000 * 2.0 + 100 * 10.0) / 1e6, "Reservierung wie bisher");
     gleich(hoechst(kHaiku, 1000, 100), (1000 * 0.125 + 100 * 0.5) / 1e6, "Reservierung: die Eingabe kann in den Cache geschrieben werden");
     gleich(hoechst(kHaiku, 100000, 100), (100000 * 0.625 + 100 * 2.5) / 1e6, "Reservierung in der Stufe");
+    gleich(hoechst(kHaiku, 79000, 100), (79000 * 0.125 + 100 * 0.5) / 1e6, "Reservierung weit unter der Stufe");
+    gleich(hoechst(kHaiku, 90000, 100), (90000 * 0.625 + 100 * 2.5) / 1e6, "Reservierung knapp unter der Stufe: mit deren Preisen");
+    json billiger = kHaiku;
+    billiger["stufen"][0] = {{"ab_eingabe_tokens", 100000}, {"eingabe", 0.01}, {"ausgabe", 0.01}};
+    gleich(hoechst(billiger, 90000, 100), (90000 * 0.125 + 100 * 0.5) / 1e6, "eine billigere Stufe senkt sie nicht");
     gleich(hoechst({{"eingabe", 1.0}}, 1, 1), -1, "ohne Ausgabepreis kein Betrag");
 }
 
@@ -71,13 +76,27 @@ int main(int argc, char** argv) {
         cache("claude-fable-5-2", 10.0, 0.2);
         expect_equal(vorgabe["claude-haiku-5-5"].dump(), kHaiku.dump(), "haiku mit seiner Stufe");
 
-        // Eine Datei von frueher: Ihre Preise gelten, ohne Cache-Preise und ohne Stufen aus der Vorgabe.
+        // Eine Datei von frueher: Wo die Grundpreise noch die der Vorgabe sind, kommen Cache-Preise und Stufen dazu,
+        // auch fuer null; eigene Preise bleiben. Die Datei selbst bleibt, wie sie ist.
         const fs::path datei = harness.runtime_dir() / "ki_config" / "ki_einstellungen.json";
         fs::create_directories(datei.parent_path());
         const json frueher = {{"schema", "tc.ki-einstellungen.v1"}, {"modus", "lesen"},
-            {"preise", {{"claude-haiku-5-5", {{"eingabe", 0.1}, {"ausgabe", 0.5}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}}}}}};
+            {"preise", {{"claude-haiku-5-5", {{"eingabe", 0.1}, {"ausgabe", 0.5}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}}},
+                        {"claude-opus-5-5", {{"eingabe", 4}, {"ausgabe", 20}, {"cache_schreiben", 7.0}, {"cache_lesen", nullptr}}},
+                        {"claude-sonnet-5-5", {{"eingabe", 3.0}, {"ausgabe", 10.0}, {"cache_schreiben", nullptr}, {"cache_lesen", nullptr}}}}}};
         std::ofstream(datei) << frueher.dump(2);
-        expect_equal(harness.get_json(pfad)["preise"].dump(), frueher["preise"].dump(), "gespeicherte Preise bleiben");
+        const auto preise = [&] { return harness.get_json(pfad)["preise"]; };
+        expect_equal(preise()["claude-haiku-5-5"].dump(), kHaiku.dump(), "Cache-Preise und Stufe ergaenzt");
+        gleich(preise()["claude-opus-5-5"]["cache_schreiben"].get<double>(), 7.0, "ein eigener Cache-Preis bleibt");
+        gleich(preise()["claude-opus-5-5"]["cache_lesen"].get<double>(), 0.2, "der andere kommt dazu");
+        expect_equal(preise()["claude-sonnet-5-5"].dump(), frueher["preise"]["claude-sonnet-5-5"].dump(), "ein eigener Grundpreis: nichts ergaenzt");
+        expect_equal(slurp_file(datei), frueher.dump(2), "die Datei ist nicht umgeschrieben");
+        expect_equal(ki_put(harness, pfad, {{"modus", "schreiben"}})["preise"]["claude-haiku-5-5"].dump(), kHaiku.dump(), "die Antwort auf PUT zeigt dasselbe");
+        expect_equal(json::parse(slurp_file(datei))["preise"].dump(), frueher["preise"].dump(), "anderes speichern schreibt die Preise nicht um");
+        json ohne_stufen = kHaiku;
+        ohne_stufen["stufen"] = json::array();
+        ki_put(harness, pfad, {{"preise", {{"claude-haiku-5-5", ohne_stufen}}}});
+        expect_true(preise()["claude-haiku-5-5"]["stufen"].empty(), "geloeschte Stufen kommen nicht wieder");
 
         const auto setze = [&](const json& preis) { return ki_put(harness, pfad, {{"preise", {{"m", preis}}}}); };
         auto antwort = setze(kHaiku);
@@ -92,7 +111,7 @@ int main(int argc, char** argv) {
         gleich(antwort["preise"]["m"]["eingabe"].get<double>(), 0.2, "der Grundpreis ist neu");
         json leer = ohne;
         leer["stufen"] = json::array();
-        expect_true(!setze(leer)["preise"]["m"].contains("stufen"), "eine leere Liste loescht sie");
+        expect_true(setze(leer)["preise"]["m"]["stufen"].empty(), "eine leere Liste loescht sie");
         const std::string stand = harness.get_json(pfad)["preise"].dump();
         const auto abgelehnt = [&](json stufen, const std::string& was) {
             json preis = ohne;
