@@ -133,6 +133,7 @@ struct PrepCalibMasters {
     Matrix2Df dark;
     Matrix2Df flat;
     std::vector<fs::path> dark_frames;
+    std::vector<fs::path> flat_inputs;  // the frames or the master the flat was made of
     bool have_bias = false;
     bool have_dark = false;
     bool have_flat = false;
@@ -262,6 +263,7 @@ bool build_calib_masters(const preprocessing::Config& cfg,
         if (flat_from == Source::MASTER_FILE) {
             out.flat = load_master_file(resolve(cfg.calibration.flat_master), rows, cols, err);
             if (!err.empty()) return false;
+            out.flat_inputs = {resolve(cfg.calibration.flat_master)};
             artifact["flat"] = {{"source", resolve(cfg.calibration.flat_master).string()},
                                 {"master", true}};
         } else {
@@ -274,6 +276,7 @@ bool build_calib_masters(const preprocessing::Config& cfg,
             auto frames = discover_calibration_frames(dir, cfg.calibration.pattern);
             if (frames.empty()) { err = "flats_dir empty: " + dir.string(); return false; }
             if (!average_calibration_frames(frames, rows, cols, out.flat, err)) return false;
+            out.flat_inputs = frames;
             artifact["flat"] = {
                 {"source", dir.string()}, {"frames", static_cast<int>(frames.size())},
                 {"master", false}
@@ -550,8 +553,17 @@ bool run_preprocess_pipeline(
         PrepCalibMasters cal_masters;
         nlohmann::json cal_artifact = {{"unused_sources", unused_sources}};
         std::string cal_err;
-        if (!build_calib_masters(cfg, proj_root, image_height, image_width,
-                                 cal_masters, cal_artifact, cal_err)) {
+        bool built = build_calib_masters(cfg, proj_root, image_height, image_width,
+                                         cal_masters, cal_artifact, cal_err);
+        // Flats of another filter than the lights give a picture that looks finished and is wrong.
+        std::string filter_warning;
+        if (built && cal_masters.have_flat) {
+            cal_err = check_flat_filters(frames, cal_masters.flat_inputs, filter_warning);
+            built = cal_err.empty();
+        }
+        if (!filter_warning.empty())
+            emitter.warning(run_id, "CALIBRATION: " + filter_warning, log_file);
+        if (!built) {
             emitter.phase_end(run_id, pname(preprocessing::Phase::CALIBRATION), "error",
                               {{"error", cal_err}}, log_file);
             emitter.run_end(run_id, false, "error", log_file,

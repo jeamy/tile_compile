@@ -1174,6 +1174,27 @@ static bool queue_directory_is_free(const fs::path& root, const std::string& roo
     return true;
 }
 
+/// @brief Whether a single run may begin in `dir`: it is new, or holds only what a start that did not come to a run left
+/// behind, as the runner takes it (`run_dir_contains_only_backend_claim`).
+static bool run_directory_is_free(const fs::path& dir) {
+    std::error_code ec;
+    const auto status = fs::symlink_status(dir, ec);
+    if (status.type() == fs::file_type::not_found) return true;
+    if (status.type() != fs::file_type::directory) return false;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        const std::string name = entry.path().filename().string();
+        if (name == "config.yaml" || name == ".config.yaml.pending" || name == ".run_start_config_claim.lock") continue;
+        if (name != "artifacts" || !entry.is_directory()) return false;
+        for (const auto& artifact : fs::directory_iterator(entry.path())) {
+            const std::string file = artifact.path().filename().string();
+            if (file != ".run_start_config_claim.json.pending" && file != "pi_run_provenance.json" &&
+                file != "config_revisions")
+                return false;
+        }
+    }
+    return true;
+}
+
 static std::string derive_queue_run_id(const std::string& base_run_id,
                                        const nlohmann::json& item,
                                        int index,
@@ -1493,6 +1514,11 @@ void register_runs_routes(CrowApp& app,
         if (input_dirs.empty() && queue_items.empty())
             return err_resp("BAD_REQUEST", "input_dir is required", 400, nlohmann::json::object());
 
+        if (queue_items.empty() &&
+            std::set<std::string>(input_dirs.begin(), input_dirs.end()).size() > 1)
+            return err_resp("MULTIPLE_INPUT_DIRS",
+                "one run reads one input folder; several folders need a queue entry each", 400,
+                {{"input_dirs", input_dirs}});
         for (auto& dir : input_dirs) {
             fs::path p(dir);
             if (auto err = tile_compile::routes::validate_path(state, p, !p.is_absolute())) return std::move(*err);
@@ -1577,6 +1603,20 @@ void register_runs_routes(CrowApp& app,
                 return err_resp("QUEUE_TARGET_EXISTS",
                     "the queue would write into an existing run or folder; choose another run name: " + root.string(), 409,
                     {{"run_id", base_run_id}, {"run_dir", root.string()}});
+        }
+        // A single run: before the first write, as the revision and the config below would replace somebody's.
+        if (queue_items.empty()) {
+            for (const std::string& id : {base_run_id, sanitize_run_id(run_id.empty() ? "run" : run_id)}) {
+                const fs::path dir = fs::path(runs_dir) / id;
+                const nlohmann::json details = {{"run_id", id}, {"run_dir", dir.string()}};
+                if (fs::exists(dir / "artifacts" / "run_start_config_claim.json"))
+                    return err_resp("RUN_CONFIG_SNAPSHOT_CONFLICT",
+                        "Run ID collision: run start config is already claimed in " + dir.string(), 409, details);
+                if (!run_directory_is_free(dir))
+                    return err_resp("RUN_TARGET_EXISTS",
+                        "a run or folder of this name exists already; choose another run name: " + dir.string(), 409,
+                        details);
+            }
         }
         // Captured before revision_store.add()/the branches below overwrite
         // state->active_config_revision_id: whichever revision was last applied (AI-apply or

@@ -398,7 +398,7 @@ source:
 
 **Purpose:** Pattern for the flats in `flats_dir` alone, for example when the flats of several filters lie in one folder. Bias and dark files are still found by `calibration.pattern`. The run queue sets it per filter.
 
-**Filter check:** Before calibrating, the runner compares the FITS header `FILTER` of the lights and of the flats used (or the flat master). Where they don't agree the run ends with `FLAT_FILTER_MISMATCH`; lights of several filters have no matching flats. A missing header gives a warning. Spellings such as `Luminance`/`L`, `Red`/`R`, `H-alpha`/`HA` count as the same.
+**Filter check:** Before calibrating, the runner compares the FITS header `FILTER` of the lights and of the flats used (or the flat master). Where they don't agree the run ends with `FLAT_FILTER_MISMATCH`; lights of several filters have no matching flats. A missing header gives a warning. The same are: `Luminance`/`L`, `Red`/`R`, `Green`/`G`, `Blue`/`B`, `H-alpha`/`HA`, `O3`/`OIII`, `S2`/`SII`; a bandwidth (`Ha 7nm`) is not looked at. Where lights and flats belong together under different names, make their `FILTER` headers agree. The raw stack checks the same.
 
 ---
 

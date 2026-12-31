@@ -272,7 +272,7 @@ function runActivityMessage(code, details = {}) {
   if (code === "QUEUE_ALL_DISABLED") {
     return en ? "Every queue row is switched off." : "Alle Queue-Zeilen sind ausgeschaltet.";
   }
-  if (code === "QUEUE_TARGET_EXISTS") {
+  if (code === "QUEUE_TARGET_EXISTS" || code === "RUN_TARGET_EXISTS") {
     return en ? `A run or folder of this name exists already: ${details.run_dir || ""}. Choose another run name.`
       : `Ein Lauf oder Ordner dieses Namens besteht bereits: ${details.run_dir || ""}. Bitte einen anderen Run-Namen wählen.`;
   }

@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
         };
         const auto refused = [&](const json& answer, const std::string& code) {
             expect_equal(answer["error"].value("code", ""), code, "refusal: " + answer.dump());
-            expect_equal(answer["_http_status"].get<long>(), code == "QUEUE_TARGET_EXISTS" ? 409L : 400L,
+            expect_equal(answer["_http_status"].get<long>(), code == "QUEUE_TARGET_EXISTS" || code == "RUN_TARGET_EXISTS" ? 409L : 400L,
                          "status of " + code + ": " + answer.dump());
         };
         const auto finished = [&](const json& answer) {
@@ -115,6 +115,22 @@ int main(int argc, char** argv) {
                         std::string("no revision in ") + id);
         }
         expect_true(!fs::exists(root / "elsewhere" / "L"), "nothing behind the link");
+        // A single run under the name of somebody's run: its config is not touched.
+        for (const char* id : {"single", "stack", "old"}) harness.make_file(std::string("runs/") + id + "/config.yaml", "kept: true\n");
+        for (const char* id : {"single", "stack", "old", "link"}) {
+            refused(harness.post_json("/api/runs/start", {{"run_id", id}, {"input_dir", lights}, {"config_yaml", mono}}),
+                    "RUN_TARGET_EXISTS");
+            expect_true(!fs::exists(runs / id / "artifacts" / "config_revisions"), std::string("no revision in ") + id);
+        }
+        for (const char* id : {"single", "stack", "old"})
+            expect_equal(slurp_file(runs / id / "config.yaml"), "kept: true\n", std::string("config of ") + id);
+        // One run reads one folder.
+        harness.make_file("more/b_L_1.fits");
+        refused(harness.post_json("/api/runs/start", {{"run_id", "two"}, {"config_yaml", mono},
+                                                      {"input_dirs", {lights, (root / "more").string()}}}),
+                "MULTIPLE_INPUT_DIRS");
+        expect_true(!fs::exists(runs / "two"), "nothing written for two folders");
+
         // The same queue name again with other filters is the queue's own folder.
         finished(start("own", json::array({{{"filter", "G"}, {"input_dir", lights}}}), mono));
 

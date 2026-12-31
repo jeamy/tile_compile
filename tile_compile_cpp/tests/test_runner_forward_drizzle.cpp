@@ -1447,7 +1447,12 @@ TEST_CASE("flats of another filter than the lights stop the run", "[forward-runn
   REQUIRE(warning.find("no FILTER header in the flats") != std::string::npos);
   REQUIRE(runner::check_flat_filters({l}, {flat_l, bare}, warning).empty());
   REQUIRE(warning.find("bare.fit") != std::string::npos);
-  REQUIRE(runner::filter_name("H-alpha") == "HA");
+  // The bandwidth and the usual short forms name the same filter; another one stays another.
+  for (const char *same : {"Ha", "H-alpha", "Ha 7nm", "H_alpha 3 nm", "HA-6.5NM"}) REQUIRE(runner::filter_name(same) == "HA");
+  for (const char *same : {"O3", "OIII", "O-III 7nm"}) REQUIRE(runner::filter_name(same) == "OIII");
+  for (const char *same : {"S2", "SII", "S II 6.5 nm"}) REQUIRE(runner::filter_name(same) == "SII");
+  REQUIRE(runner::filter_name("Ha") != runner::filter_name("Hb"));
+  REQUIRE(runner::filter_name("L-eXtreme") == "LEXTREME");
   fs::remove_all(dir);
 }
 

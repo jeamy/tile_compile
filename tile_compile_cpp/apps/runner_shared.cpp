@@ -23,6 +23,7 @@
 #include <map>
 #include <locale>
 #include <optional>
+#include <regex>
 #include <opencv2/core/utility.hpp>
 #include <sstream>
 #include <thread>
@@ -2149,14 +2150,16 @@ std::string run_id_of_directory(const std::filesystem::path &run_dir) {
 }
 
 std::string filter_name(const std::string &header_value) {
+  // The bandwidth of a narrowband filter says nothing about which light it lets through.
+  static const std::regex bandwidth(R"(\d+([.,]\d+)?\s*nm)", std::regex::icase);
   std::string out;
-  for (const unsigned char c : header_value) {
+  for (const unsigned char c : std::regex_replace(header_value, bandwidth, "")) {
     if (std::isspace(c) || c == '_' || c == '-') continue;
     out.push_back(static_cast<char>(std::toupper(c)));
   }
   static const std::unordered_map<std::string, std::string> kSame = {
       {"LUMINANCE", "L"}, {"LUM", "L"}, {"RED", "R"}, {"GREEN", "G"}, {"BLUE", "B"},
-      {"HALPHA", "HA"},   {"NONE", ""}};
+      {"HALPHA", "HA"},   {"O3", "OIII"},  {"S2", "SII"}, {"NONE", ""}};
   const auto same = kSame.find(out);
   return same == kSame.end() ? out : same->second;
 }
@@ -2196,7 +2199,8 @@ std::string check_flat_filters(const std::vector<std::filesystem::path> &lights,
   for (const auto &[name, path] : of_flats) {
     if (of_lights.count(name) && of_lights.size() == 1) continue;
     return "FLAT_FILTER_MISMATCH: lights have FILTER " + name_all(of_lights) + ", flats have FILTER " +
-           name_all(of_flats) + "; give each filter its own flats";
+           name_all(of_flats) + "; give each filter its own flats, or make the FILTER headers agree where they do belong "
+           "together (calibration.use_flat: false leaves flats out)";
   }
   if (!light_without.empty() || !flat_without.empty())
     warning = "flat filter checked only in part: no FILTER header in " +

@@ -96,6 +96,13 @@ fs::path resumable(BackendHarness& harness, const std::string& relative) {
     return harness.fixture_root() / relative;
 }
 
+/// As `resumable`, for a directory a start has already claimed: no run begins into one that holds a run.
+void leave_a_run_in(BackendHarness& harness, const std::string& relative) {
+    const auto config = slurp_file(harness.fixture_root() / relative / "config.yaml");
+    resumable(harness, relative);
+    harness.make_file(relative + "/config.yaml", config);
+}
+
 long http(const json& answer) { return answer["_http_status"].get<long>(); }
 std::string error_code(const json& answer) {
     return answer.contains("error") && answer["error"].is_object() ? answer["error"].value("code", std::string()) : std::string();
@@ -156,9 +163,10 @@ void expect_nothing_stopped(const json& answer, long status, const std::string& 
 }
 
 void resume_while_running(BackendHarness& harness, const std::string& input) {
-    const auto dir = resumable(harness, "runs/" + own_id("busy"));
+    const auto dir = harness.fixture_root() / "runs" / own_id("busy");
     const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", own_id("busy")}, {"color_mode", "OSC"}});
     expect_equal(http(started), 202L, "start: " + started.dump());
+    leave_a_run_in(harness, "runs/" + own_id("busy"));
     const std::string config = slurp_file(dir / "config.yaml");
 
     const auto refused = resume(harness, own_id("busy"));
@@ -361,7 +369,7 @@ void refused_config(BackendHarness& harness, const std::string& input) {
 /// The PCC of the tools page writes into no run that is computed, and none begins while it writes there.
 void pcc_and_an_active_run(BackendHarness& harness, const std::string& input) {
     const std::string id = own_id("pcc");
-    const auto dir = resumable(harness, "runs/" + id);
+    const auto dir = harness.fixture_root() / "runs" / id;
     const auto image = harness.make_file("images/in.fit", "IMAGE"), wcs = harness.make_file("images/in.wcs", "WCS");
     const std::string output = (dir / "outputs" / "stacked_slow.fits").string();
     const auto pcc = [&](const std::string& to) {
@@ -371,6 +379,7 @@ void pcc_and_an_active_run(BackendHarness& harness, const std::string& input) {
         return harness.post_json("/api/tools/pcc/save-corrected", {{"source_output_rgb", image.string()}, {"output_rgb", to}});
     };
     expect_equal(http(harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}})), 202L, "start");
+    leave_a_run_in(harness, "runs/" + id);
     for (const auto& [what, answer] : {std::pair<std::string, json>{"pcc/run", pcc(output)}, {"save-corrected", save(output)}}) {
         expect_equal(http(answer), 409L, what + ": " + answer.dump());
         expect_equal(error_code(answer), "RUN_ACTIVE", what);
@@ -588,9 +597,10 @@ void output_is_kept(char** argv) {
 /// The config in the directory of a run that is computed can't be changed by any route, the shared one can.
 void config_of_an_active_run(BackendHarness& harness, const std::string& input) {
     const std::string id = own_id("config");
-    const auto dir = resumable(harness, "runs/" + id);
+    const auto dir = harness.fixture_root() / "runs" / id;
     const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}, {"config_yaml", kConfig}});
     expect_equal(http(started), 202L, "start: " + started.dump());
+    leave_a_run_in(harness, "runs/" + id);
     const std::string own = (dir / "config.yaml").string();
     const std::string running = slurp_file(own);
     const std::string of_run = harness.get_json("/api/runs/" + id + "/config-revisions")["items"][0]["revision_id"].get<std::string>();
