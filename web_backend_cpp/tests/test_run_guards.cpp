@@ -558,7 +558,8 @@ void run_outlives_the_backend(char** argv) {
         const auto stopped = stop(harness, id, {{"run_dir", dir.string()}});
         expect_true(stopped["ok"].get<bool>(), how + "stop: " + stopped.dump());
         expect_equal(stopped["killed_pids"][0].get<long>(), pid, how + "exactly this process");
-        expect_true(!lives(pid), how + "it has ended");
+        // Its arguments go first, and with them it counts as ended; the entry in /proc goes a moment later.
+        wait_until([&] { return !lives(pid); }, how + "it has ended");
         expect_equal(harness.get_json(status + "?run_dir=" + dir.string())["status"].get<std::string>(), "aborted", how + "and is no longer running");
     }
 }
