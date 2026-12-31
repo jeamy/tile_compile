@@ -602,6 +602,25 @@ void run_without_an_end(char** argv) {
     expect_told(whole, "aborted", false, "stopped, and the backend no longer knows by whom");
 }
 
+/// What was learned from a run is noted for that run, not for whatever comes into its directory later.
+void outcome_belongs_to_one_run(BackendHarness& harness) {
+    const std::string id = own_id("learned");
+    const auto note = [&]() -> json {
+        harness.get_json("/api/runs/" + id + "/status");
+        for (const auto& entry : fs::directory_iterator(harness.fixture_root() / "runs" / ".pi_memory" / "run_outcomes")) return json::parse(slurp_file(entry.path()));
+        return nullptr;
+    };
+    const auto dir = resumable(harness, "runs/" + id);
+    expect_equal(note()["reason"].get<std::string>(), "no_provenance", "a run without provenance is noted for good");
+    fs::remove_all(dir);
+    resumable(harness, "runs/" + id);
+    harness.make_file("runs/" + id + "/artifacts/pi_run_provenance.json", json({{"run_uid", "run_00000000000000000000000000000002"}}).dump());
+    const json second = note();
+    expect_equal(second["reason"].get<std::string>(), "no_quality", "the next run in this directory is looked at anew: " + second.dump());
+    expect_equal(second["run_uid"].get<std::string>(), "run_00000000000000000000000000000002", "noted for this run");
+    expect_true(!fs::exists(dir / "artifacts" / "pi_outcome_recorded.json"), "nothing in the run");
+}
+
 /// A runner somebody started without --run-id: found by the log it holds open, else everything without an end
 /// in its runs directory is left alone.
 void runner_that_names_its_run(BackendHarness& harness) {
@@ -1112,6 +1131,7 @@ int main(int argc, char** argv) {
         {"id_known_from_a_start", [&] { id_known_from_a_start(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"run_without_an_end", [&] { run_without_an_end(argv); }},
+        {"outcome_belongs_to_one_run", [&] { outcome_belongs_to_one_run(harness); }},
         {"runner_that_names_its_run", [&] { runner_that_names_its_run(harness); }},
         {"run_computed_elsewhere", [&] { run_computed_elsewhere(argv); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},

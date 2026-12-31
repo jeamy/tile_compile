@@ -40,9 +40,10 @@ std::optional<json> read_json_file(const fs::path& path) {
     return parsed;
 }
 
-void write_marker(const std::shared_ptr<AppState>& state, const fs::path& run_dir, json marker) {
+void write_marker(const std::shared_ptr<AppState>& state, const fs::path& run_dir, const std::string& run_uid, json marker) {
     const fs::path path = marker_path(state, run_dir);
     marker["run_dir"] = run_dir.string();
+    marker["run_uid"] = run_uid;
     if (const auto before = read_json_file(path); before && *before == marker) return;  // asked again and again
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
@@ -58,14 +59,16 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
     // Fast path: only short-circuit on a genuinely terminal outcome (see marker_is_terminal()).
     // Cheap on purpose either way — this is called from a status-poll route that may fire every
     // second, and a small local JSON read is negligible next to the full memory-store scan below.
-    // The second place is where it was kept before.
-    for (const auto& path : {marker_path(state, run_dir), run_dir / "artifacts" / "pi_outcome_recorded.json"}) {
-        if (const auto existing_marker = read_json_file(path); existing_marker && marker_is_terminal(*existing_marker)) return;
-    }
-
+    // It holds for the run it was made for: another one may have come into the same directory since.
     const auto provenance = read_json_file(run_dir / "artifacts" / "pi_run_provenance.json");
+    const std::string run_uid = provenance ? provenance->value("run_uid", std::string()) : std::string();
+    if (const auto marker = read_json_file(marker_path(state, run_dir));
+        marker && marker_is_terminal(*marker) && marker->contains("run_uid") && (*marker)["run_uid"] == run_uid) return;
+    // Where it was kept before: in the run, so it went with it.
+    if (const auto marker = read_json_file(run_dir / "artifacts" / "pi_outcome_recorded.json"); marker && marker_is_terminal(*marker)) return;
+
     if (!provenance.has_value()) {
-        write_marker(state, run_dir, {{"matched", false}, {"reason", "no_provenance"}});
+        write_marker(state, run_dir, run_uid, {{"matched", false}, {"reason", "no_provenance"}});
         return;
     }
     const std::string prior_revision_id = provenance->value("prior_active_config_revision_id", std::string());
@@ -73,7 +76,7 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
 
     const auto quality = read_json_file(run_dir / "artifacts" / "pi_run_quality.json");
     if (!quality.has_value()) {
-        write_marker(state, run_dir, {{"matched", false}, {"reason", "no_quality"}});
+        write_marker(state, run_dir, run_uid, {{"matched", false}, {"reason", "no_quality"}});
         return;
     }
 
@@ -112,7 +115,7 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
             }
         }
         if (!found) {
-            write_marker(state, run_dir, {{"matched", false}, {"reason", "no_memory_candidate"},
+            write_marker(state, run_dir, run_uid, {{"matched", false}, {"reason", "no_memory_candidate"},
                                    {"prior_active_config_revision_id", prior_revision_id},
                                    {"config_sha256", config_sha256}});
             return;
@@ -157,9 +160,9 @@ void record_run_outcome_if_needed(const std::shared_ptr<AppState>& state,
             // best-effort observability; not worth failing the whole recorder over
         }
 
-        write_marker(state, run_dir, {{"matched", true}, {"memory_id", memory_id}, {"match_kind", match_kind}});
+        write_marker(state, run_dir, run_uid, {{"matched", true}, {"memory_id", memory_id}, {"match_kind", match_kind}});
     } catch (const std::exception& e) {
-        write_marker(state, run_dir, {{"matched", false}, {"reason", "error"}, {"error", e.what()}});
+        write_marker(state, run_dir, run_uid, {{"matched", false}, {"reason", "error"}, {"error", e.what()}});
     }
 }
 
