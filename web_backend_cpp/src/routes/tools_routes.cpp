@@ -986,11 +986,11 @@ void register_tools_routes(CrowApp& app,
             {"progress", 0.0},
             {"resume_enabled", options.resume},
             {"retry_count", options.retry_count},
-        }, [catalog_id, filename, data_dir, options, force_restart, url](std::shared_ptr<AppState> state, const std::string& job_id) {
+        }, [catalog_id, data_dir, options, force_restart, url](std::shared_ptr<AppState> state, const std::string& job_id) {
             try {
                 fs::create_directories(data_dir);
-                fs::path archive = data_dir / filename;
-                if (force_restart) discard_astap_archive(archive);
+                const AstapArchivePlace place(data_dir, catalog_id, force_restart);
+                const fs::path& archive = place.archive();
                 auto dl = download_file_with_retry(
                     url,
                     archive,

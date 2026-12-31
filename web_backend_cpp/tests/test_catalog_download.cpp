@@ -120,6 +120,33 @@ void test_unpacking(BackendHarness& harness) {
     discard_astap_archive(archive);
     expect_true(!is_astap_catalog_installed(dir, "d20"), "loaded anew, it is incomplete until it is unpacked");
     expect_equal(static_cast<long>(fs::file_size(archive)), 0L, "and begins at nothing");
+
+    // An old archive of another platform must not keep the catalog incomplete for good; another catalog's stays.
+    harness.make_binary_file("unpack/d20_star_database.deb", "archive");
+    harness.make_binary_file("unpack/d50_star_database.zip", "archive");
+    install_astap_catalog([&](const fs::path&, const fs::path& dest, std::string&) {
+        parts(dest, 3);
+        return true;
+    }, dir / "d20_star_database.deb", dir, "d20");
+    expect_true(is_astap_catalog_installed(dir, "d20"), "an old archive beside the new one goes with it");
+    expect_true(fs::exists(dir / "d50_star_database.zip"), "another catalog's archive stays");
+
+    // Loaded anew elsewhere, the catalog stays installed until its files are exchanged.
+    {
+        const AstapArchivePlace broken_off(dir, "d20", true);
+        std::ofstream(broken_off.archive()) << "half";
+        expect_true(is_astap_catalog_installed(dir, "d20"), "while it is loaded anew the catalog stays installed");
+    }
+    expect_true(is_astap_catalog_installed(dir, "d20"), "broken off, too");
+    expect_true(!fs::exists(dir / ".d20_refetch"), "and the half archive is gone");
+    const AstapArchivePlace place(dir, "d20", true);
+    const fs::path& refetched = place.archive();
+    std::ofstream(refetched) << "archive";
+    install_astap_catalog([&](const fs::path&, const fs::path& dest, std::string&) {
+        parts(dest, 4);
+        return true;
+    }, refetched, dir, "d20");
+    expect_true(is_astap_catalog_installed(dir, "d20") && fs::exists(dir / "d20_0103.1476"), "the new files take its place");
 }
 
 void test_downloads(BackendHarness& harness) {
@@ -203,6 +230,14 @@ int main(int argc, char** argv) {
         const auto there = harness.post_json("/api/tools/astrometry/catalog/download", {
             {"astap_data_dir", dir.string()}, {"catalog_id", "d05"}});
         expect_true(there["already_installed"].get<bool>(), "an installed catalog isn't loaded again");
+
+        const auto forced = harness.post_json("/api/tools/astrometry/catalog/download", {
+            {"astap_data_dir", dir.string()}, {"catalog_id", "d05"}, {"force_restart", true}, {"retry_count", 0}, {"timeout_s", 5}});
+        expect_equal(harness.wait_for_job(forced["job_id"].get<std::string>(), 30.0)["state"].get<std::string>(), "error",
+                     "a forced refetch fails without a net");
+        const auto still = harness.post_json("/api/tools/astrometry/detect", {{"astap_data_dir", dir.string()}});
+        expect_true(still["catalogs"]["d05"].get<bool>(), "a broken refetch leaves the catalog installed");
+        expect_true(!fs::exists(dir / ".d05_refetch"), "and nothing behind");
 
         test_unpacking(harness);
         test_downloads(harness);
