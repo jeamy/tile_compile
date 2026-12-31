@@ -31,7 +31,7 @@ bool job_works_in(const BackendRuntime& runtime, const Job& job, const std::file
 
 /// @brief What keeps a run directory busy.
 struct RunActivity {
-    std::string reason;  ///< job_active, job_stopping, process_running or being_deleted
+    std::string reason;  ///< job_active, job_stopping, process_running, process_unknown_run, log_recent or being_deleted
     std::string job_id;
     std::string job_type;
     std::optional<int> pid;
@@ -39,6 +39,10 @@ struct RunActivity {
 };
 
 /// @brief Finds a job or a runner process that works in `run_dir`, compared by canonical directory.
+/// @details `process_unknown_run`: a runner that named its run itself and whose directory can't be told; every
+/// run without an end directly in its runs directory counts then. `log_recent`: nothing is seen here, but the
+/// log without an end was written a short while ago, by another machine or a container perhaps. Not after an
+/// end or a stop this backend knows of.
 /// @details To keep the answer true until a new job is registered, hold AppState::run_activity_mutex.
 /// @param own_job_id A job that is not counted: the queue that asks for its own next item.
 /// @param include_below Also counts runs in directories below `run_dir` (the root of a queue).

@@ -211,6 +211,8 @@ void BackendHarness::launch() {
         unsetenv("TILE_COMPILE_KI_ZEITLIMIT_S");
         unsetenv("TILE_COMPILE_KI_ANTHROPIC_KEY");
         unsetenv("ANTHROPIC_API_KEY");
+        // The logs of the fixtures are new and often have no end; no other machine computes them.
+        setenv("TILE_COMPILE_RUN_LOG_RECENT_S", "0", 1);
         for (const auto& [k, v] : _env_overrides) {
             setenv(k.c_str(), v.c_str(), 1);
         }

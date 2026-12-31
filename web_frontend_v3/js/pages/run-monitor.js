@@ -259,6 +259,14 @@ function runActivityMessage(code, details = {}) {
   if (code === "RUN_ACTIVE" && details.reason === "being_deleted") {
     return en ? "The run's files are being deleted." : "Die Dateien des Runs werden gerade gelöscht.";
   }
+  if (code === "RUN_ACTIVE" && details.reason === "log_recent") {
+    return en ? "The run's log was written a short while ago and has no end. Another machine or a container may still compute it. Try again later if you know that nothing does."
+      : "Das Protokoll des Runs wurde vor Kurzem noch geschrieben und hat kein Ende. Vielleicht rechnet ihn ein anderer Rechner oder ein Container. Wenn sicher nichts mehr rechnet, später noch einmal versuchen.";
+  }
+  if (code === "RUN_ACTIVE" && details.reason === "process_unknown_run") {
+    return en ? "A runner started on the command line computes a run in this folder, and which one can't be told. Wait until it ends."
+      : "Ein auf der Kommandozeile gestarteter Runner rechnet in diesem Ordner, und welcher Run es ist, lässt sich nicht feststellen. Bitte sein Ende abwarten.";
+  }
   if (code === "RUN_ACTIVE") {
     return en ? "The run is still being computed or resumed. Wait until it ends, or stop it first."
       : "Der Run rechnet noch oder wird gerade fortgesetzt. Das Ende abwarten oder ihn zuerst stoppen.";

@@ -68,7 +68,17 @@ inline std::filesystem::path runs_dir_of(const std::filesystem::path& run_dir, c
 struct RunnerTarget {
     std::string run_id;             ///< value of --run-id, empty without it
     std::filesystem::path run_dir;  ///< --run-dir, or --runs-dir plus --run-id; canonical, empty if neither is given
+    std::filesystem::path runs_dir; ///< --runs-dir, canonical. Without --run-id the runner names the run itself
 };
+
+/// @brief The run directory an open file tells of: the event log of a run or of a preprocessing. Empty for others.
+inline std::filesystem::path run_dir_of_event_log(const std::filesystem::path& file) {
+    const auto folder = file.parent_path();
+    if (file.filename() == "run_events.jsonl" && folder.filename() == "logs") return folder.parent_path();
+    if (file.filename() == "events.jsonl" && folder.filename() == "preprocess" && folder.parent_path().filename() == "artifacts")
+        return folder.parent_path().parent_path();
+    return {};
+}
 
 /// @brief Reads the run from the arguments of a runner command, value by value.
 /// @param cwd Working directory of the process, for relative paths.
@@ -89,6 +99,7 @@ inline RunnerTarget runner_target_from_argv(const std::vector<std::string>& argv
     target.run_id = option("--run-id");
     const std::string run_dir = option("--run-dir");
     const std::string runs_dir = option("--runs-dir");
+    if (!runs_dir.empty()) target.runs_dir = canonical_run_dir(runs_dir, cwd);
     if (!run_dir.empty()) {
         target.run_dir = canonical_run_dir(run_dir, cwd);
     } else if (!runs_dir.empty() && !target.run_id.empty()) {

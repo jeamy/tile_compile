@@ -133,6 +133,7 @@ int main(int argc, char** argv) {
             if (arg == "--run-dir") run_dir = argv[i + 1];
             if (arg == "--from-phase") phase = argv[i + 1];
         }
+        if (run_id.empty()) run_id = "named_by_the_runner";
         const std::filesystem::path dir = run_dir.empty() ? std::filesystem::path(runs_dir) / run_id : std::filesystem::path(run_dir);
         std::filesystem::create_directories(dir / "logs");
         std::ofstream log(dir / "logs" / "run_events.jsonl", std::ios::app);

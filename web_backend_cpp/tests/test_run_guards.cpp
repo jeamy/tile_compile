@@ -602,6 +602,77 @@ void run_without_an_end(char** argv) {
     expect_told(whole, "aborted", false, "stopped, and the backend no longer knows by whom");
 }
 
+/// A runner somebody started without --run-id: found by the log it holds open, else everything without an end
+/// in its runs directory is left alone.
+void runner_that_names_its_run(BackendHarness& harness) {
+    const auto status_of = [&](const std::string& id) { return harness.get_json("/api/runs/" + id + "/status"); };
+    const std::string began = json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "BGE"}}).dump() + "\n";
+    const std::string open = own_id("open"), done = own_id("done"), named = "named_by_the_runner";
+    const auto open_dir = resumable(harness, "runs/" + open);
+    harness.make_file("runs/" + open + "/logs/run_events.jsonl", began);
+    resumable(harness, "runs/" + done);
+    resumable(harness, "runs/" + named);
+    const std::string runs = open_dir.parent_path().string();
+    {
+        ::setenv("FAKE_TILE_COMPILE_RUNNER_EVENTS", "1", 1);
+        Runner runner({"reconstruct", "--runs-dir", runs});
+        ::unsetenv("FAKE_TILE_COMPILE_RUNNER_EVENTS");
+        wait_until([&] { return slurp_file(fs::path(runs) / named / "logs" / "run_events.jsonl").find("phase_progress") != std::string::npos; }, "it writes its log");
+        expect_equal(status_of(named)["status"].get<std::string>(), "running", "found by its open log");
+        const auto refused = harness.post_json("/api/runs/" + named + "/delete", {{"allow_incomplete_snapshot", true}});
+        expect_equal(error_code(refused), "RUN_ACTIVE", "delete: " + refused.dump());
+        expect_equal(refused["error"]["details"]["reason"].get<std::string>(), "process_running", "reason");
+        expect_equal(error_code(resume(harness, named)), "RUN_ACTIVE", "resume");
+        expect_equal(status_of(open)["status"].get<std::string>(), "aborted", "the others are not its run");
+        expect_true(stop(harness, named)["ok"].get<bool>() && runner.ends(), "stop reaches it by its directory");
+    }
+    {
+        Runner runner({"reconstruct", "--runs-dir", runs});  // opens no log
+        expect_equal(status_of(open)["status"].get<std::string>(), "running", "it may be this one");
+        const auto refused = harness.post_json("/api/runs/" + open + "/delete", {{"allow_incomplete_snapshot", true}});
+        expect_true(fs::exists(open_dir / "config.yaml"), "not deleted: " + refused.dump());
+        expect_equal(refused["error"]["details"]["reason"].get<std::string>(), "process_unknown_run", "reason");
+        expect_equal(http(resume(harness, done, {{"dry_run", true}})), 200L, "a run with an end is none of its");
+        expect_nothing_stopped(stop(harness, open), 200, "RUN_NOT_ACTIVE", "a stop doesn't guess");
+        expect_true(runner.alive(), "it goes on");
+    }
+    expect_equal(status_of(open)["status"].get<std::string>(), "aborted", "without a runner");
+}
+
+/// Computed where this backend sees no process: a container, another machine. A log just written counts.
+void run_computed_elsewhere(char** argv) {
+    ::setenv("FAKE_TILE_COMPILE_RUNNER_EVENTS", "1", 1);
+    struct Reset { ~Reset() { ::unsetenv("FAKE_TILE_COMPILE_RUNNER_EVENTS"); } } reset;
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    harness.set_env("TILE_COMPILE_RUN_LOG_RECENT_S", "600");
+    harness.start();
+    const std::string id = own_id("elsewhere");
+    const auto dir = resumable(harness, "runs/" + id);
+    const auto log = harness.make_file("runs/" + id + "/logs/run_events.jsonl", json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "phase_start"}, {"phase_name", "BGE"}}).dump() + "\n");
+    const auto status = [&] { return harness.get_json("/api/runs/" + id + "/status"); };
+    expect_equal(status()["status"].get<std::string>(), "running", "not taken for broken off");
+    expect_equal(status()["activity"].get<std::string>(), "log_recent", "and why");
+    for (const auto& answer : {harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}}), resume(harness, id), resume(harness, id, {{"dry_run", true}})}) {
+        expect_equal(error_code(answer), "RUN_ACTIVE", "protected: " + answer.dump());
+        expect_equal(answer["error"]["details"]["reason"].get<std::string>(), "log_recent", "reason");
+    }
+    expect_true(fs::exists(dir / "config.yaml"), "still there");
+    fs::last_write_time(log, fs::file_time_type::clock::now() - std::chrono::minutes(11));
+    expect_equal(status()["status"].get<std::string>(), "aborted", "nothing written for a while");
+
+    // A stop of this backend is the end: the resume begins at once, also after a restart.
+    const auto resumed = resume(harness, id);
+    expect_equal(http(resumed), 202L, "resume: " + resumed.dump());
+    wait_until([&] { return slurp_file(log).find("phase_progress") != std::string::npos; }, "it writes");
+    expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
+    wait_until_free(harness);
+    expect_equal(status()["status"].get<std::string>(), "cancelled", "stopped here");
+    wait_until([&] { return http(resume(harness, id, {{"dry_run", true}})) == 200; }, "resume right after the stop");
+    harness.restart();
+    expect_equal(status()["status"].get<std::string>(), "aborted", "the stop is known after a restart");
+    expect_equal(http(resume(harness, id, {{"dry_run", true}})), 200L, "resume after stop and restart");
+}
+
 /// The beginning of an id stands for no run on any route, and nothing is changed by it.
 void beginning_of_an_id(BackendHarness& harness) {
     const std::string part = own_id("short"), whole = part + "-2";
@@ -1041,6 +1112,8 @@ int main(int argc, char** argv) {
         {"id_known_from_a_start", [&] { id_known_from_a_start(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"run_without_an_end", [&] { run_without_an_end(argv); }},
+        {"runner_that_names_its_run", [&] { runner_that_names_its_run(harness); }},
+        {"run_computed_elsewhere", [&] { run_computed_elsewhere(argv); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},

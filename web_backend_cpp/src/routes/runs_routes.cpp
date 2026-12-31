@@ -1931,6 +1931,7 @@ void register_runs_routes(CrowApp& app,
                 {"run_dir", run_dir.string()},
                 {"status", status.value("status", "unknown")},
                 {"has_result_image", status.value("has_result_image", false)},
+                {"activity", status.contains("activity") ? status["activity"] : nlohmann::json(nullptr)},
                 {"color_mode", status.value("color_mode", "UNKNOWN")},
                 {"method", kSingleReconstructionMethod},
                 {"ki_herkunft", status.contains("ki_herkunft") ? status["ki_herkunft"] : nlohmann::json(nullptr)},
@@ -2491,8 +2492,8 @@ void register_runs_routes(CrowApp& app,
             // Marked to the end, also when this throws: no run may begin in a directory that is being
             // removed. The lock itself is only held for the check, other runs don't wait for the removal.
             std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
-            if (find_run_activity(*state, run_dir, "", true))
-                return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
+            if (const auto activity = find_run_activity(*state, run_dir, "", true))
+                return tile_compile::routes::run_active_resp(*activity, run_id, run_dir);
             const RunDirsInDeletion::Mark deleting(state->run_dirs_in_deletion, canonical_run_dir(run_dir));
             activity_lock.unlock();
             const auto mounts = mounts_below(canonical_run_dir(run_dir));

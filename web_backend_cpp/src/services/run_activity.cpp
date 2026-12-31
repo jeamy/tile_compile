@@ -1,7 +1,10 @@
 #include "services/run_activity.hpp"
 #include "services/run_inspector.hpp"
+#include "time_utils.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <functional>
 #include <limits>
 
@@ -115,7 +118,16 @@ std::vector<RunnerProcess> list_runner_processes(const std::string& runner_exe) 
         if (subcommand == argv.end()) return true;
         std::error_code ec;
         const fs::path cwd = fs::read_symlink(proc_dir / "cwd", ec);
-        found.push_back({pid, *subcommand, runner_target_from_argv(argv, ec ? fs::path() : cwd),
+        RunnerTarget target = runner_target_from_argv(argv, ec ? fs::path() : cwd);
+        if (target.run_dir.empty()) {
+            // It holds the event log of its run open.
+            for (fs::directory_iterator it(proc_dir / "fd", ec), end; !ec && it != end && target.run_dir.empty(); it.increment(ec)) {
+                std::error_code link_ec;
+                const fs::path file = fs::read_symlink(it->path(), link_ec);
+                if (!link_ec) target.run_dir = run_dir_of_event_log(file);
+            }
+        }
+        found.push_back({pid, *subcommand, std::move(target),
                          {static_cast<pid_t>(pid), read_process_stat(proc_dir).start_time, argv}});
         return true;
     });
@@ -135,6 +147,69 @@ bool job_works_in(const BackendRuntime& runtime, const Job& job, const fs::path&
     return std::any_of(targets.begin(), targets.end(), [&](const JobTarget& target) {
         return same_run_dir(target.run_dir, wanted) || (job.type == "run_queue" && is_queue_root("", wanted, target));
     });
+}
+
+/// For how long a log that is no longer written may still belong to a run that is computed where it isn't seen.
+static double log_recent_seconds() {
+    if (const char* text = std::getenv("TILE_COMPILE_RUN_LOG_RECENT_S")) {
+        char* end = nullptr;
+        const double seconds = std::strtod(text, &end);
+        if (*text != '\0' && *end == '\0' && seconds >= 0 && seconds <= 86400) return seconds;
+    }
+    return 600;
+}
+
+/// True for a run directory that is there and whose log doesn't tell an end.
+static bool has_no_end(const fs::path& run_dir) {
+    std::error_code ec;
+    if (!fs::is_directory(run_dir, ec)) return false;
+    const std::string told = read_run_status(run_dir).value("status", std::string());
+    return told != "completed" && told != "failed";
+}
+
+/// True if this backend knows how the work ended that wrote the log last, at `written`: its own job, or a stop.
+static bool end_is_known(const AppState& state, const fs::path& run_dir, double written) {
+    constexpr double kLastWords = 10;  // a stopped process may write until it is killed
+    const auto after = [&](const std::string& time) {
+        const auto seconds = parse_iso_utc_seconds(time);
+        return seconds && *seconds + kLastWords >= written;
+    };
+    for (const auto& job : all_jobs(state)) {
+        if (is_run_writing_job_type(job.type) && !is_active(job) && after(job.ended_at) && job_works_in(state.runtime, job, run_dir)) return true;
+    }
+    // The stops are kept over a restart.
+    const int latest = state.ui_event_store.latest_seq();
+    for (const auto& event : state.ui_event_store.list(std::max(0, latest - 1000), 1000)) {
+        if (event.event != "run.stop" || !event.payload.is_object() || !after(event.ts)) continue;
+        if (same_run_dir(canonical_run_dir(event.payload.value("run_dir", std::string()), state.runtime.project_root), run_dir)) return true;
+    }
+    return false;
+}
+
+/// Somebody may compute this run where neither job nor process is seen: a container, another machine.
+static std::optional<RunActivity> recent_log(const AppState& state, const fs::path& run_dir) {
+    const double window = log_recent_seconds();
+    const auto log = window > 0 ? find_run_event_file(run_dir) : std::nullopt;
+    if (!log) return std::nullopt;
+    std::error_code ec;
+    const auto modified = fs::last_write_time(*log, ec);
+    if (ec) return std::nullopt;
+    const double age = std::chrono::duration<double>(fs::file_time_type::clock::now() - modified).count();
+    if (age > window || !has_no_end(run_dir)) return std::nullopt;
+    const double now = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+    if (end_is_known(state, run_dir, now - age)) return std::nullopt;
+    return RunActivity{"log_recent", "", "", std::nullopt, run_dir};
+}
+
+/// The runner that may compute `path`, or what `path` lies in, though it doesn't tell which run it named.
+static std::optional<RunActivity> unknown_runner(const AppState& state, const fs::path& path) {
+    for (const auto& process : list_runner_processes(state.runtime.runner_exe)) {
+        const fs::path& runs_dir = process.target.runs_dir;
+        if (!process.target.run_dir.empty() || runs_dir.empty() || path == runs_dir || !BackendRuntime::is_within_root(path, runs_dir)) continue;
+        const fs::path run = runs_dir / *path.lexically_relative(runs_dir).begin();
+        if (has_no_end(run)) return RunActivity{"process_unknown_run", "", "", process.pid, run};
+    }
+    return std::nullopt;
 }
 
 /// The first job or process whose run directory `works_there` accepts.
@@ -169,18 +244,37 @@ std::optional<RunActivity> find_run_activity(const AppState& state, const fs::pa
         if (!output.empty() && BackendRuntime::is_within_root(canonical_run_dir(output, state.runtime.project_root), wanted))
             return RunActivity{is_active(job) ? "job_active" : "job_stopping", job.job_id, job.type, job.pid, wanted};
     }
-    return find_activity(state, own_job_id, [&](const fs::path& dir) {
-        return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
-    });
+    if (const auto seen = find_activity(state, own_job_id, [&](const fs::path& dir) {
+            return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
+        }))
+        return seen;
+    if (const auto runner = unknown_runner(state, wanted)) return runner;
+    if (const auto recent = recent_log(state, wanted)) return recent;
+    if (include_below) {  // the runs of a queue lie in its root
+        std::error_code ec;
+        for (fs::directory_iterator it(wanted, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code dir_ec;
+            if (!it->is_directory(dir_ec) || dir_ec) continue;
+            if (const auto recent = recent_log(state, it->path())) return recent;
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<RunActivity> find_run_activity_around(const AppState& state, const fs::path& path) {
     const fs::path wanted = canonical_run_dir(path, state.runtime.project_root);
     if (wanted.empty()) return std::nullopt;
     if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt, wanted};
-    return find_activity(state, "", [&](const fs::path& dir) {
-        return !dir.empty() && BackendRuntime::is_within_root(wanted, dir);
-    });
+    if (const auto seen = find_activity(state, "", [&](const fs::path& dir) {
+            return !dir.empty() && BackendRuntime::is_within_root(wanted, dir);
+        }))
+        return seen;
+    if (const auto runner = unknown_runner(state, wanted)) return runner;
+    // The run is the nearest folder above that has an event log.
+    fs::path run = wanted;
+    for (int up = 0; up < 6 && run.has_relative_path(); ++up, run = run.parent_path())
+        if (find_run_event_file(run)) return recent_log(state, run);
+    return std::nullopt;
 }
 
 nlohmann::json live_run_status(const AppState& state, const std::string& run_id, const fs::path& run_dir) {
@@ -197,6 +291,7 @@ nlohmann::json live_run_status(const AppState& state, const std::string& run_id,
     const auto activity = find_run_activity_around(state, run_dir);
     if (activity && activity->reason != "being_deleted") {
         if (told == "unknown") status["status"] = "running";
+        status["activity"] = activity->reason;
     } else {
         mark_run_aborted(status);
     }

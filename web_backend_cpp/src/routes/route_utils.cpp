@@ -143,6 +143,8 @@ crow::response run_active_resp(const RunActivity& activity, const std::string& r
     const std::string why = activity.reason == "job_stopping"
         ? "The run was stopped, but its process has not ended yet"
         : activity.reason == "being_deleted" ? "The run's files are being deleted"
+        : activity.reason == "log_recent" ? "The run's log was written a short while ago and has no end. Another machine or a container may compute it"
+        : activity.reason == "process_unknown_run" ? "A runner started on the command line computes a run in this runs directory, and which one can't be told"
         : "The run is still being computed or resumed";
     // The same form on every route, as the run routes have it: { error: { code, message, details } }.
     const nlohmann::json details = {
