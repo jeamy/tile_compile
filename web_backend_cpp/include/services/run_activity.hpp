@@ -32,6 +32,7 @@ struct RunActivity {
     std::string job_id;
     std::string job_type;
     std::optional<int> pid;
+    std::filesystem::path run_dir;  ///< the busy directory
 };
 
 /// @brief Finds a job or a runner process that works in `run_dir`, compared by canonical directory.
@@ -40,6 +41,9 @@ struct RunActivity {
 /// @param include_below Also counts runs in directories below `run_dir` (the root of a queue).
 std::optional<RunActivity> find_run_activity(const AppState& state, const std::filesystem::path& run_dir,
                                              const std::string& own_job_id = "", bool include_below = false);
+
+/// @brief Finds a job or a runner process whose run directory `path` is or lies in, as `path` a run's config.yaml.
+std::optional<RunActivity> find_run_activity_around(const AppState& state, const std::filesystem::path& path);
 
 /// @brief What a stop request stands for.
 struct StopSelection {

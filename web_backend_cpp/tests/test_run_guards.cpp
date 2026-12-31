@@ -420,6 +420,59 @@ void output_is_kept(char** argv) {
     expect_equal(job["data"]["stdout_bytes"].get<long>(), static_cast<long>(out.size()), "size");
 }
 
+/// The config in the directory of a run that is computed can't be changed by any route, the shared one can.
+void config_of_an_active_run(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("config");
+    const auto dir = resumable(harness, "runs/" + id);
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}, {"config_yaml", kConfig}});
+    expect_equal(http(started), 202L, "start: " + started.dump());
+    const std::string own = (dir / "config.yaml").string();
+    const std::string running = slurp_file(own);
+    const std::string of_run = harness.get_json("/api/runs/" + id + "/config-revisions")["items"][0]["revision_id"].get<std::string>();
+    std::string of_start;
+    const json revisions = harness.get_json("/api/config/revisions");
+    for (const auto& revision : revisions["items"])
+        if (revision["path"].get<std::string>() == own) of_start = revision["revision_id"].get<std::string>();
+    expect_true(!of_start.empty(), "the start left a revision: " + revisions.dump());
+
+    const auto writes = [&] {
+        return std::vector<std::pair<std::string, json>>{
+            {"a revision of the run", harness.post_json("/api/runs/" + id + "/config-revisions/" + of_run + "/restore", json::object())},
+            {"a revision of the parameter editor", harness.post_json("/api/config/revisions/" + of_start + "/restore", json::object())},
+            {"save", harness.post_json("/api/config/save", {{"path", own}, {"yaml", kNewConfig}})},
+            {"patch", harness.post_json("/api/config/patch", {{"path", own}, {"yaml", kNewConfig}, {"persist", true}})},
+            {"another file of the run", harness.post_json("/api/config/save", {{"path", (dir / "artifacts" / "other.yaml").string()}, {"yaml", kNewConfig}})},
+        };
+    };
+    const auto expect_refused = [&](const std::string& reason) {
+        for (const auto& [what, answer] : writes()) {
+            expect_equal(http(answer), 409L, what + ": " + answer.dump());
+            expect_equal(error_code(answer), "RUN_ACTIVE", what);
+            expect_equal(answer["error"]["details"]["reason"].get<std::string>(), reason, what);
+            expect_equal(answer["error"]["details"]["run_dir"].get<std::string>(), fs::weakly_canonical(dir).string(), what + ": names the run");
+        }
+        expect_equal(slurp_file(own), running, "the run's config is untouched");
+        expect_true(!fs::exists(dir / "artifacts" / "other.yaml"), "nothing was written");
+    };
+    expect_refused("job_active");
+    expect_equal(http(harness.post_json("/api/config/patch", {{"path", own}, {"yaml", kNewConfig}, {"persist", false}})), 200L, "a patch that saves nothing");
+    const auto shared = harness.post_json("/api/config/save", {{"yaml", kNewConfig}});
+    expect_equal(http(shared), 200L, "the shared config: " + shared.dump());
+    const auto patched = harness.post_json("/api/config/patch", {{"yaml", kConfig}, {"persist", true}});
+    expect_equal(http(patched), 200L, "the shared config, patched: " + patched.dump());
+    resumable(harness, "runs/" + id + "-2");
+    expect_equal(http(harness.post_json("/api/config/save", {{"path", own.substr(0, own.size() - 12) + "-2/config.yaml"}, {"yaml", kNewConfig}})), 200L, "a run that only begins with the same name");
+    expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
+    // The process is gone a moment before the backend has taken note of it.
+    wait_until([&] { return error_code(resume(harness, id, {{"dry_run", true}})) != "RUN_ACTIVE"; }, "the directory is free");
+    {
+        Runner orphan({"resume-reconstruction", "--run-dir", dir.string()});
+        expect_refused("process_running");
+    }
+    for (const auto& [what, answer] : writes()) expect_equal(http(answer), 200L, what + " after the run: " + answer.dump());
+    expect_equal(slurp_file(own).find("rec709") != std::string::npos ? 1L : 0L, 1L, "written now");
+}
+
 void pending_and_queue(BackendHarness& harness, const std::string& input) {
     auto start = [&](const std::string& id) {
         const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"}});
@@ -648,6 +701,7 @@ int main(int argc, char** argv) {
         {"same_id_in_two_directories", [&] { same_id_in_two_directories(harness, input); }},
         {"foreign_run_of_the_same_id", [&] { foreign_run_of_the_same_id(harness); }},
         {"stop_is_exact", [&] { stop_is_exact(harness); }},
+        {"config_of_an_active_run", [&] { config_of_an_active_run(harness, input); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},
         {"program_left_behind", [&] { program_left_behind(harness); }},

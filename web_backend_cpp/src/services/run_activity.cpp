@@ -1,6 +1,7 @@
 #include "services/run_activity.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 
 namespace fs = std::filesystem;
@@ -127,14 +128,9 @@ bool is_run_writing_job_type(const std::string& type) {
     return type.rfind("run", 0) == 0 || type == "resume" || type == "preprocessing_run";
 }
 
-std::optional<RunActivity> find_run_activity(const AppState& state, const fs::path& run_dir,
-                                             const std::string& own_job_id, bool include_below) {
-    const fs::path wanted = canonical_run_dir(run_dir, state.runtime.project_root);
-    if (wanted.empty()) return std::nullopt;
-    auto works_there = [&](const fs::path& dir) {
-        return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
-    };
-    if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt};
+/// The first job or process whose run directory `works_there` accepts.
+static std::optional<RunActivity> find_activity(const AppState& state, const std::string& own_job_id,
+                                                const std::function<bool(const fs::path&)>& works_there) {
     for (const auto& job : all_jobs(state)) {
         if (!is_run_writing_job_type(job.type) || job.job_id == own_job_id) continue;
         // A stopped job is over for the job store at once; its process needs a moment to end.
@@ -142,13 +138,33 @@ std::optional<RunActivity> find_run_activity(const AppState& state, const fs::pa
         if (!is_active(job) && !stopping) continue;
         for (const auto& target : job_targets(job, state.runtime, true)) {
             if (works_there(target.run_dir))
-                return RunActivity{stopping ? "job_stopping" : "job_active", job.job_id, job.type, job.pid};
+                return RunActivity{stopping ? "job_stopping" : "job_active", job.job_id, job.type, job.pid, target.run_dir};
         }
     }
     for (const auto& process : list_runner_processes(state.runtime.runner_exe)) {
-        if (works_there(process.target.run_dir)) return RunActivity{"process_running", "", "", process.pid};
+        if (works_there(process.target.run_dir))
+            return RunActivity{"process_running", "", "", process.pid, process.target.run_dir};
     }
     return std::nullopt;
+}
+
+std::optional<RunActivity> find_run_activity(const AppState& state, const fs::path& run_dir,
+                                             const std::string& own_job_id, bool include_below) {
+    const fs::path wanted = canonical_run_dir(run_dir, state.runtime.project_root);
+    if (wanted.empty()) return std::nullopt;
+    if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt, wanted};
+    return find_activity(state, own_job_id, [&](const fs::path& dir) {
+        return same_run_dir(dir, wanted) || (include_below && !dir.empty() && BackendRuntime::is_within_root(dir, wanted));
+    });
+}
+
+std::optional<RunActivity> find_run_activity_around(const AppState& state, const fs::path& path) {
+    const fs::path wanted = canonical_run_dir(path, state.runtime.project_root);
+    if (wanted.empty()) return std::nullopt;
+    if (state.run_dirs_in_deletion.overlaps(wanted)) return RunActivity{"being_deleted", "", "", std::nullopt, wanted};
+    return find_activity(state, "", [&](const fs::path& dir) {
+        return !dir.empty() && BackendRuntime::is_within_root(wanted, dir);
+    });
 }
 
 StopSelection select_run_to_stop(const AppState& state, const std::string& run_id, const fs::path& run_dir) {

@@ -245,6 +245,8 @@ void register_config_routes(CrowApp& app,
             return err_resp("BAD_REQUEST", "provide yaml or config object", 400);
         }
 
+        std::unique_lock<std::mutex> activity_lock;
+        if (auto err = refuse_write_into_active_run(state, target, activity_lock)) return std::move(*err);
         std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
         // Optional guard: a caller that names the fingerprint it loaded saves only onto that state.
         if (body.contains("expected_source_sha256")) {
@@ -342,6 +344,9 @@ void register_config_routes(CrowApp& app,
 
         fs::path target = rev->path.empty() ? state->runtime.default_config_path : fs::path(rev->path);
         if (auto err = validate_path(state, target, "revision_path", false)) return std::move(*err);
+        // A revision of a run's start or resume is written back into that run's directory.
+        std::unique_lock<std::mutex> activity_lock;
+        if (auto err = refuse_write_into_active_run(state, target, activity_lock)) return std::move(*err);
         std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
 
         if (!target.parent_path().empty()) fs::create_directories(target.parent_path());
@@ -416,6 +421,8 @@ void register_config_routes(CrowApp& app,
         };
 
         if (persist) {
+            std::unique_lock<std::mutex> activity_lock;
+            if (auto err = refuse_write_into_active_run(state, target, activity_lock)) return std::move(*err);
             std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
             SubprocessResult res = run_subprocess({state->runtime.cli_exe, "save-config", target.string(), "--stdin"},
                                                   state->runtime.project_root.string(),

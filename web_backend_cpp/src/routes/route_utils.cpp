@@ -132,6 +132,35 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
     return std::nullopt;
 }
 
+crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const std::filesystem::path& run_dir) {
+    const std::string why = activity.reason == "job_stopping"
+        ? "The run was stopped, but its process has not ended yet"
+        : activity.reason == "being_deleted" ? "The run's files are being deleted"
+        : "The run is still being computed or resumed";
+    // The same form on every route, as the run routes have it: { error: { code, message, details } }.
+    const nlohmann::json details = {
+        {"run_id", run_id},
+        {"run_dir", run_dir.string()},
+        {"reason", activity.reason},
+        {"job_id", activity.job_id.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_id)},
+        {"job_type", activity.job_type.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_type)},
+        {"pid", activity.pid ? nlohmann::json(*activity.pid) : nlohmann::json(nullptr)}
+    };
+    return json_resp({{"error", {{"code", "RUN_ACTIVE"}, {"message", why + ": " + run_dir.string()}, {"details", details}}}}, 409);
+}
+
+std::optional<crow::response> refuse_write_into_active_run(const std::shared_ptr<AppState>& state,
+                                                           const std::filesystem::path& target,
+                                                           std::unique_lock<std::mutex>& activity_lock) {
+    if (canonical_run_dir(target, state->runtime.project_root) ==
+        canonical_run_dir(state->runtime.default_config_path, state->runtime.project_root))
+        return std::nullopt;
+    activity_lock = std::unique_lock<std::mutex>(state->run_activity_mutex);
+    const auto activity = find_run_activity_around(*state, target);
+    if (!activity) return std::nullopt;
+    return run_active_resp(*activity, activity->run_dir.filename().string(), activity->run_dir);
+}
+
 int parse_int_param(const crow::request& req, const std::string& param_name, int default_value) {
     try {
         auto param = req.url_params.get(param_name);

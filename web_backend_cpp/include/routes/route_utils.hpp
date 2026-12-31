@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "app_state.hpp"
+#include "services/run_activity.hpp"
 
 namespace tile_compile::routes {
 
@@ -89,6 +90,16 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
                                                    const std::string& run_id,
                                                    const std::string& run_dir_hint,
                                                    std::filesystem::path& run_dir);
+
+/// @brief 409 RUN_ACTIVE: something already works in the run directory.
+crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const std::filesystem::path& run_dir);
+
+/// @brief Refuses to write a file in the directory of a run that is being computed (409 RUN_ACTIVE).
+/// @details The shared config is never refused: a run works on its own copy. For any other file
+/// `activity_lock` is taken; keep it until the file is written, and take it before config_write_mutex.
+std::optional<crow::response> refuse_write_into_active_run(const std::shared_ptr<AppState>& state,
+                                                           const std::filesystem::path& target,
+                                                           std::unique_lock<std::mutex>& activity_lock);
 
 /// @brief Safely parses integer parameter from request.
 /// @param req Crow request

@@ -1220,22 +1220,6 @@ static std::vector<int> terminate_runner_processes(const std::vector<RunnerProce
     return killed;
 }
 
-/// @brief 409 RUN_ACTIVE: something already works in the run directory.
-static crow::response run_active_resp(const RunActivity& activity, const std::string& run_id, const fs::path& run_dir) {
-    const std::string why = activity.reason == "job_stopping"
-        ? "The run was stopped, but its process has not ended yet"
-        : activity.reason == "being_deleted" ? "The run's files are being deleted"
-        : "The run is still being computed or resumed";
-    return err_resp("RUN_ACTIVE", why + ": " + run_dir.string(), 409, {
-        {"run_id", run_id},
-        {"run_dir", run_dir.string()},
-        {"reason", activity.reason},
-        {"job_id", activity.job_id.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_id)},
-        {"job_type", activity.job_type.empty() ? nlohmann::json(nullptr) : nlohmann::json(activity.job_type)},
-        {"pid", activity.pid ? nlohmann::json(*activity.pid) : nlohmann::json(nullptr)}
-    });
-}
-
 /// @brief A stop that ended nothing. Keeps the fields of a stop next to the reason.
 static crow::response nothing_stopped_resp(const std::string& run_id, int status, const std::string& code,
                                            const std::string& message,
@@ -1378,7 +1362,7 @@ void register_runs_routes(CrowApp& app,
             for (const auto& target_id : target_ids) {
                 const fs::path target_dir = fs::path(runs_dir) / target_id;
                 if (const auto activity = find_run_activity(*state, target_dir))
-                    return run_active_resp(*activity, target_id, target_dir);
+                    return tile_compile::routes::run_active_resp(*activity, target_id, target_dir);
             }
         }
         // Captured before revision_store.add()/the branches below overwrite
@@ -1908,7 +1892,7 @@ void register_runs_routes(CrowApp& app,
         std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex, std::defer_lock);
         if (!dry_run) activity_lock.lock();
         if (const auto activity = find_run_activity(*state, run_dir))
-            return run_active_resp(*activity, run_id, run_dir);
+            return tile_compile::routes::run_active_resp(*activity, run_id, run_dir);
 
         const fs::path run_config_path = run_dir / "config.yaml";
         std::string requested_yaml = config_yaml;
@@ -2415,6 +2399,10 @@ void register_runs_routes(CrowApp& app,
         } catch (const std::exception& e) {
             return err_resp(e.what(), 404);
         }
+        // Held until the config is written: no run may begin with it halfway.
+        std::lock_guard<std::mutex> activity_lock(state->run_activity_mutex);
+        if (const auto activity = find_run_activity(*state, run_dir))
+            return tile_compile::routes::run_active_resp(*activity, run_id, run_dir);
         auto rev = resolve_config_revision(state, run_dir, rev_id);
         if (!rev) return err_resp("Revision not found: " + rev_id, 404);
         fs::path target = run_dir / "config.yaml";
