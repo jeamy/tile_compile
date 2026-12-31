@@ -2292,7 +2292,12 @@ void register_runs_routes(CrowApp& app,
                                 {{"capture_issues", snapshot["capture_issues"]}, {"run_uid", snapshot["run_uid"]}});
             const std::string run_uid = snapshot["run_uid"];
             learning.mark_artifacts_state(run_uid, "deletion_pending");
-            try { fs::remove_all(run_dir); }
+            try { remove_tree_here(run_dir); }
+            catch (const MountFound& e) {
+                learning.mark_artifacts_state(run_uid, "delete_failed");
+                return err_resp("MOUNT_INSIDE_RUN", "Deleting was broken off: a drive or folder was mounted in the run directory meanwhile. It was not touched; other files of the run are gone: " + e.mount_point.string(),
+                                409, {{"run_dir", run_dir.string()}, {"mount_points", nlohmann::json::array({e.mount_point.string()})}});
+            }
             catch (const std::exception&) { learning.mark_artifacts_state(run_uid, "delete_failed"); throw; }
             learning.mark_artifacts_deleted(run_uid);
             auto context = tile_compile::pi::pi_active_context(state);

@@ -26,7 +26,19 @@ void check(bool ok, const std::string& what) {
 }
 }  // namespace
 
-int main() {
+/// Started once more in a mount namespace, where `argv[2]` is mounted: removes the tree `argv[1]`.
+int remove_with_a_mount(const char* tree) {
+    try {
+        remove_tree_here(tree);
+    } catch (const MountFound& e) {
+        std::cout << e.mount_point.string();
+        return 7;
+    }
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--remove") return remove_with_a_mount(argv[2]);
     // base64url: "M31_F1/x?" with and without padding, '-'/'_' alphabet.
     check(decode_base64url("TTMxX0YxL3g_") == "M31_F1/x?", "base64url decodes '_' as '/'");
     check(decode_base64url("TTMxX0YxL3g_") == decode_base64url("TTMxX0YxL3g_===="), "padding is optional");
@@ -105,11 +117,39 @@ int main() {
     check(mounts_below("/runs/M66", root / "mountinfo") == std::vector<fs::path>{"/runs/M66/own lights"}, "the mount inside, not the neighbour's");
     check(mounts_below("/runs/M66-2", root / "mountinfo") == std::vector<fs::path>{"/runs/M66-2"}, "the directory itself is a mount");
     check(mounts_below(root / "run", root / "mountinfo").empty(), "nothing mounted");
+    if (fs::is_directory("/dev/shm"))
+        check(mounts_below("/dev", root / "mountinfo").empty(), "another device that is no mount, as a btrfs subvolume");
     fs::create_directory_symlink("/proc", root / "run" / "deep" / "link");
     check(mounts_below(root / "run", root / "none").empty(), "a link to another device is not followed");
     if (fs::is_directory("/dev/shm")) {
         const auto devices = mounts_below("/dev", root / "none");
         check(std::find(devices.begin(), devices.end(), fs::path("/dev/shm")) != devices.end(), "another device counts without a mount table");
+    }
+    fs::remove_all(root);
+
+    // The removal itself: links are removed, not followed, and a mount that came after the check is not entered.
+    const fs::path tree = root / "tree", kept = root / "kept";
+    fs::create_directories(tree / "a" / "b");
+    fs::create_directories(kept);
+    std::ofstream(kept / "light.fit") << "LIGHT";
+    std::ofstream(tree / "a" / "b" / "file") << "x";
+    fs::create_directory_symlink(kept, tree / "a" / "link");
+    fs::create_symlink(kept / "gone", tree / "dangling");
+    remove_tree_here(tree);
+    check(!fs::exists(tree) && fs::exists(kept / "light.fit"), "a tree with links");
+    fs::create_directory_symlink(kept, root / "linked");
+    remove_tree_here(root / "linked");
+    check(!fs::exists(fs::symlink_status(root / "linked")) && fs::exists(kept / "light.fit"), "a tree that is a link itself");
+    if (std::system("unshare -Urm true 2>/dev/null") == 0) {
+        fs::create_directories(tree / "mounted");
+        const std::string self = fs::read_symlink("/proc/self/exe").string();
+        const std::string line = "unshare -Urm sh -c 'mount --bind \"$1\" \"$2/mounted\" && exec \"$0\" --remove \"$2\"' '" + self + "' '" +
+                                 kept.string() + "' '" + tree.string() + "' > '" + (root / "said").string() + "'";
+        const int status = std::system(line.c_str());
+        std::ifstream said(root / "said");
+        const std::string where((std::istreambuf_iterator<char>(said)), std::istreambuf_iterator<char>());
+        check(WIFEXITED(status) && WEXITSTATUS(status) == 7 && where == (tree / "mounted").string(), "names the mount: " + where);
+        check(fs::exists(kept / "light.fit"), "a bind mount of the same device is not emptied");
     }
     fs::remove_all(root);
 
