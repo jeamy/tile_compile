@@ -25,7 +25,7 @@ http://localhost:8080
 
 ### Runs
 
-`:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names two directories (one in the runs folder, one opened before by its `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.
+`:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names several directories (in the runs folder, started with a `runs_dir` of its own, or opened before by `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.
 
 - `GET /api/runs` — list runs
 - `GET /api/runs/:id` — run details
@@ -38,7 +38,7 @@ http://localhost:8080
   - Refused before anything is written: `FLAT_PER_FILTER_REQUIRED` (400, `details.filters`; `use_flat` with several filters and an entry without flats), `FLAT_SPEC_INVALID` (400), `QUEUE_PATTERN_NO_MATCH` (400, `details.filter/pattern/input_dir`), `QUEUE_DUPLICATE_ID` (400, `details.run_id`), `QUEUE_ALL_DISABLED` (400), `QUEUE_TARGET_EXISTS` (409, `details.run_dir`; the queue's folder or a run of it exists and is not a queue's)
 - `POST /api/runs/:id/resume` — resume from `from_phase`, with `dry_run` only checked; `409 RUN_ACTIVE` while a job or a runner process works in the run's directory, before `config.yaml` is replaced. `error.details` names `reason` (`job_active`, `job_stopping`, `process_running`, `being_deleted`), `job_id`, `job_type`, `pid` and `run_dir`
 - `POST /api/runs/:id/stop` — stops the job with exactly this id or directory. A runner without a job of this backend is ended only when it works in exactly the run's directory. Optional: `run_dir` in the body or `runs_dir` in the query, then the directory alone decides; `403 PATH_NOT_ALLOWED` outside the allowed roots. The id `pending` stands for the only active run. Answers `ok: true` with `cancelled_jobs` and `killed_pids`; `ok: false` with `reason: RUN_NOT_ACTIVE` when the run isn't active; `404` for an unknown run; `409 RUN_STOP_AMBIGUOUS` when several active runs match. Nothing is ended unless `ok` is `true`
-- `POST /api/runs/:id/delete` — delete the run's files; `409 RUN_ACTIVE` while something works in its directory or below, `409 MOUNT_INSIDE_RUN` with `details.mount_points` when a drive or folder is mounted in it. Links are removed, never followed
+- `POST /api/runs/:id/delete` — delete the run's files; `409 RUN_ACTIVE` while something works in its directory or below, `409 MOUNT_INSIDE_RUN` with `details.mount_points` when a drive or folder is mounted in it. Links are removed, never followed; `409 RUN_DIR_IS_LINK` with `details.target` when the run directory is a link itself
 
 ### Config
 

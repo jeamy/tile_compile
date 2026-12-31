@@ -338,6 +338,7 @@ void register_preprocessing_routes(CrowApp& app,
         std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
         if (const auto activity = find_run_activity(*state, run_dir))
             return run_active_resp(*activity, run_id, run_dir);
+        state->runtime.remember_run_dir(run_id, run_dir);
         std::vector<std::string> args = {
             state->runtime.runner_exe,
             "preprocess",

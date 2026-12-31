@@ -1086,13 +1086,15 @@ int main(int argc, char** argv) {
         harness.make_file("another_root/foreign_advice_run/config.yaml", "data:\n  color_mode: OSC\n");
         const auto conflicting_alias = harness.get_json("/api/runs/foreign_advice_run/config?run_dir=" +
             (harness.fixture_root() / "another_root" / "foreign_advice_run").string());
-        expect_equal(conflicting_alias["_http_status"].get<long>(), 409L,
-                     "same run id cannot be rebound to another live directory");
+        expect_equal(conflicting_alias["_http_status"].get<long>(), 200L, "the named directory counts, also when the id has another one");
+        expect_equal(conflicting_alias["run_dir"].get<std::string>(), (harness.fixture_root() / "another_root" / "foreign_advice_run").string(), "exactly the named one");
+        const auto by_id_alone = harness.get_json("/api/runs/foreign_advice_run/config");
+        expect_equal(by_id_alone["_http_status"].get<long>(), 409L, "the id alone means neither of the two");
+        expect_equal(by_id_alone["error"]["code"].get<std::string>(), "RUN_ID_AMBIGUOUS", "and says so");
         const auto conflicting_selection = harness.post_json("/api/runs/foreign_advice_run/set-current", {
             {"run_dir", (harness.fixture_root() / "another_root" / "foreign_advice_run").string()}
         });
-        expect_equal(conflicting_selection["_http_status"].get<long>(), 409L,
-                     "run selection rejects alias conflict before changing active context");
+        expect_equal(conflicting_selection["_http_status"].get<long>(), 200L, "run selection by its directory");
         const auto new_dir = harness.fixture_root() / "runs" / "uid_thread_moved";
         std::filesystem::rename(old_dir, new_dir);
         const auto thread_relinked = harness.post_json("/api/pi/run-contexts/" + thread_uid + "/relink", {{"confirmed", true}, {"run_dir", new_dir.string()}});

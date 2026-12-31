@@ -219,6 +219,12 @@ json lauf_status(CrowApp& app, const std::string& lauf) {
     return antwort.status == 200 && body.is_object() ? body : json(nullptr);
 }
 
+/// Der Ordner des Laufs, wie ihn der Status nennt: Die Route trifft damit genau diesen Lauf.
+std::string lauf_ordner(CrowApp& app, const std::string& lauf) {
+    const json status = lauf_status(app, lauf);
+    return status.is_object() ? status.value("run_dir", std::string()) : std::string();
+}
+
 /// Warum `lauf_status` nichts hat: Es gibt den Lauf nicht, oder die Kennung passt auf zwei Ordner.
 WerkzeugErgebnis lauf_fehlt(CrowApp& app, const std::string& lauf) {
     const auto antwort = rufe_route(app, "GET", "/api/runs/" + url_kodiert(lauf) + "/status");
@@ -227,10 +233,11 @@ WerkzeugErgebnis lauf_fehlt(CrowApp& app, const std::string& lauf) {
 }
 
 /// Vermerkt die Herkunft einer Lauf-Aktion in der Provenienz des Laufs (Vertrag 6.4).
-bool vermerke_im_lauf(const std::shared_ptr<AppState>& state, const std::string& lauf, const std::string& aktion,
+bool vermerke_im_lauf(const std::string& ordner, const std::string& aktion,
                       const json& herkunft, std::string* run_uid = nullptr) {
     try {
-        const fs::path artefakte = fs::path(state->runtime.resolve_run_dir(lauf)) / "artifacts";
+        if (ordner.empty()) return false;
+        const fs::path artefakte = fs::path(ordner) / "artifacts";
         fs::path datei = artefakte / "pi_run_provenance.json";
         json provenienz;
         {
@@ -301,7 +308,7 @@ Beschreibung beschreibe_start(const std::shared_ptr<AppState>& state, CrowApp& a
     return b;
 }
 
-WerkzeugErgebnis fuehre_start(const std::shared_ptr<AppState>& state, CrowApp& app, const json& a, const json& herkunft) {
+WerkzeugErgebnis fuehre_start(const std::shared_ptr<AppState>&, CrowApp& app, const json& a, const json& herkunft) {
     json body = json::object();
     const json& ordner = a["eingabe_ordner"];
     const std::string muster = a.value("muster", std::string());
@@ -324,7 +331,7 @@ WerkzeugErgebnis fuehre_start(const std::shared_ptr<AppState>& state, CrowApp& a
     if (!out.ok) return out;
     const std::string lauf = out.ergebnis.value("run_id", std::string());
     std::string run_uid;
-    const bool vermerkt = vermerke_im_lauf(state, lauf, "start", herkunft, &run_uid);
+    const bool vermerkt = vermerke_im_lauf(out.ergebnis.value("run_dir", std::string()), "start", herkunft, &run_uid);
     out.ergebnis = {{"lauf", lauf}, {"run_uid", run_uid}, {"job_id", out.ergebnis.value("job_id", std::string())},
                     {"herkunft_vermerkt", vermerkt}};
     out.run_uid = run_uid;
@@ -333,8 +340,11 @@ WerkzeugErgebnis fuehre_start(const std::shared_ptr<AppState>& state, CrowApp& a
 
 // tc_lauf_fortsetzen ------------------------------------------------------------------------------
 
-json resume_body(const json& a) {
+/// `ordner` ist der aus dem Status: Vorschau, Ausfuehrung und Vermerk meinen damit denselben Lauf, auch wenn
+/// es seine Kennung in einem anderen runs_dir noch einmal gibt.
+json resume_body(const json& a, const std::string& ordner) {
     json body = {{"from_phase", a.value("ab_phase", std::string())}};
+    if (!ordner.empty()) body["run_dir"] = ordner;
     if (!a.value("config_revision", std::string()).empty()) body["config_revision_id"] = a["config_revision"];
     if (!a.value("yaml", std::string()).empty()) body["config_yaml"] = a["yaml"];
     return body;
@@ -345,7 +355,8 @@ Beschreibung beschreibe_resume(const std::shared_ptr<AppState>&, CrowApp& app, c
     const json status = lauf_status(app, lauf);
     if (status.is_null()) return nicht_moeglich(lauf_fehlt(app, lauf));
     // Dieselbe Pruefung wie in der GUI: ein Probelauf der Resume-Route (Phase, Umfang, Config-Bereiche).
-    json probe = resume_body(a);
+    const std::string ordner = status.value("run_dir", std::string());
+    json probe = resume_body(a, ordner);
     probe["dry_run"] = true;
     const auto antwort = rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/resume", {}, probe.dump());
     const auto geprueft = aus_route(antwort, "RUN_NOT_FOUND");
@@ -358,22 +369,23 @@ Beschreibung beschreibe_resume(const std::shared_ptr<AppState>&, CrowApp& app, c
     Beschreibung b;
     b.ziel_sha256 = hash_von({{"lauf", status.value("run_id", lauf)}, {"status", status.value("status", std::string())},
                               {"ab_phase", a.value("ab_phase", std::string())}, {"config_revision", a.value("config_revision", std::string())},
-                              {"config", sha256_hex(a.value("yaml", std::string()))}});
+                              {"config", sha256_hex(a.value("yaml", std::string()))}, {"ordner", ordner}});
     b.ziel_art = "lauf";
     b.ziel_name = lauf;
     b.titel = "Lauf fortsetzen ab " + a.value("ab_phase", std::string()) + ": " + lauf;
     b.zusammenfassung = "Setzt den Lauf " + lauf + " (Status " + status.value("status", std::string()) + ") ab der Phase " +
-                        a.value("ab_phase", std::string()) + " fort" + (a.value("yaml", std::string()).empty() ? "." : ", mit der mitgegebenen Config.");
+                        a.value("ab_phase", std::string()) + " fort" + (a.value("yaml", std::string()).empty() ? "." : ", mit der mitgegebenen Config.") + " Ordner: " + ordner;
     b.diff = b.zusammenfassung;
     return b;
 }
 
-WerkzeugErgebnis fuehre_resume(const std::shared_ptr<AppState>& state, CrowApp& app, const json& a, const json& herkunft) {
+WerkzeugErgebnis fuehre_resume(const std::shared_ptr<AppState>&, CrowApp& app, const json& a, const json& herkunft) {
     const std::string lauf = a.value("lauf", std::string());
-    auto out = aus_route(rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/resume", {}, resume_body(a).dump()), "RUN_NOT_FOUND");
+    const std::string ordner = lauf_ordner(app, lauf);
+    auto out = aus_route(rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/resume", {}, resume_body(a, ordner).dump()), "RUN_NOT_FOUND");
     if (!out.ok) return out;
     std::string run_uid;
-    const bool vermerkt = vermerke_im_lauf(state, lauf, "resume", herkunft, &run_uid);
+    const bool vermerkt = vermerke_im_lauf(ordner, "resume", herkunft, &run_uid);
     out.ergebnis = {{"lauf", out.ergebnis.value("run_id", lauf)}, {"ab_phase", a.value("ab_phase", std::string())},
                     {"job_id", out.ergebnis.value("job_id", std::string())}, {"herkunft_vermerkt", vermerkt}};
     out.run_uid = run_uid;
@@ -387,26 +399,26 @@ Beschreibung beschreibe_stop(const std::shared_ptr<AppState>&, CrowApp& app, con
     const json status = lauf_status(app, lauf);
     if (status.is_null()) return nicht_moeglich(lauf_fehlt(app, lauf));
     Beschreibung b;
-    b.ziel_sha256 = hash_von({{"lauf", status.value("run_id", lauf)}, {"status", status.value("status", std::string())}});
+    b.ziel_sha256 = hash_von({{"lauf", status.value("run_id", lauf)}, {"status", status.value("status", std::string())},
+                              {"ordner", status.value("run_dir", std::string())}});
     b.ziel_art = "lauf";
     b.ziel_name = lauf;
     b.titel = "Lauf stoppen: " + lauf;
-    b.zusammenfassung = "Stoppt den Lauf " + lauf + " (Status " + status.value("status", std::string()) + "). Das bricht die laufende Rechnung ab.";
+    b.zusammenfassung = "Stoppt den Lauf " + lauf + " (Status " + status.value("status", std::string()) + "). Das bricht die laufende Rechnung ab. Ordner: " + status.value("run_dir", std::string());
     b.diff = b.zusammenfassung;
     return b;
 }
 
-WerkzeugErgebnis fuehre_stop(const std::shared_ptr<AppState>& state, CrowApp& app, const json& a, const json& herkunft) {
+WerkzeugErgebnis fuehre_stop(const std::shared_ptr<AppState>&, CrowApp& app, const json& a, const json& herkunft) {
     const std::string lauf = a.value("lauf", std::string());
-    // Der Ordner aus dem Status: Die Route trifft damit genau diesen Lauf, auch in einem eigenen runs_dir.
+    const std::string ordner = lauf_ordner(app, lauf);
     json body = json::object();
-    if (const json status = lauf_status(app, lauf); status.is_object() && !status.value("run_dir", std::string()).empty())
-        body["run_dir"] = status["run_dir"];
+    if (!ordner.empty()) body["run_dir"] = ordner;
     auto out = aus_route(rufe_route(app, "POST", "/api/runs/" + url_kodiert(lauf) + "/stop", {}, body.dump()), "RUN_NOT_FOUND");
     if (!out.ok) return out;
     std::string run_uid;
     const bool gestoppt = out.ergebnis.value("ok", false);
-    const bool vermerkt = gestoppt && vermerke_im_lauf(state, lauf, "stop", herkunft, &run_uid);
+    const bool vermerkt = gestoppt && vermerke_im_lauf(ordner, "stop", herkunft, &run_uid);
     out.ergebnis = {{"lauf", lauf}, {"gestoppt", gestoppt},
                     {"beendete_jobs", out.ergebnis.value("cancelled_jobs", json::array())}, {"herkunft_vermerkt", vermerkt}};
     out.run_uid = run_uid;

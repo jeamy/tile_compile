@@ -18,8 +18,8 @@ namespace fs = std::filesystem;
 /// paths that are outside the configured project/input safety roots.
 enum class PathStatus { ok, not_allowed, not_found };
 
-/// @brief A run id that names two directories: the one in the runs directory, and one opened before by its
-/// path. Neither is meant more than the other, so a request has to name the directory.
+/// @brief A run id that names two directories, as the one in the runs directory and one started or opened
+/// before by its path. Neither is meant more than the other, so a request has to name the directory.
 class RunIdAmbiguous : public std::runtime_error {
 public:
     RunIdAmbiguous(const std::string& run_id, std::vector<std::string> dirs)
@@ -92,11 +92,12 @@ struct BackendRuntime {
     /// beginning of a name stands for no run, also when only one run begins with it.
     /// Throws RunIdAmbiguous when the id alone names two directories.
     fs::path resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir = "") const;
-    /// @brief Remembers an allowed directory for a run id outside runs_dir.
-    /// @return False for an invalid path or an ambiguous id already bound to another live run.
+    /// @brief Remembers that a run of this id lies, or is about to be made, in `run_dir`. An id may have
+    /// several: a request that names one of them reaches it, the id alone is then refused (RunIdAmbiguous).
+    /// @return False for a path that is not allowed, or an absolute id that names another directory.
+    bool remember_run_dir(const std::string& run_id, const fs::path& run_dir);
+    /// @brief As remember_run_dir, for a directory that has to be there.
     bool register_run_dir(const std::string& run_id, const fs::path& run_dir);
-    /// @brief True for the directory the id has in runs_dir and for the one remembered for it.
-    bool is_dir_of_run_id(const std::string& run_id, const fs::path& run_dir) const;
     /// @brief Normalizes and validates a user-provided input path.
     PathResolution resolve_input_path(const fs::path& p, bool must_exist = false) const;
     /// @brief Returns whether a path is inside one of the configured or granted roots.
@@ -124,5 +125,5 @@ private:
     mutable std::unique_ptr<std::mutex> _roots_mutex;
     std::unordered_set<std::string> _allowed_roots;
     std::vector<fs::path> _input_search_roots;
-    std::unordered_map<std::string, fs::path> _run_dir_aliases;
+    std::unordered_map<std::string, std::vector<fs::path>> _known_run_dirs;
 };

@@ -419,6 +419,42 @@ void status_of_two_directories(BackendHarness& harness, const std::string& input
     wait_until_free(harness);
 }
 
+/// A start in a runs directory of its own is enough for the id to mean two runs; and a run that is a link.
+void id_known_from_a_start(BackendHarness& harness, const std::string& input) {
+    const std::string id = own_id("twin");
+    const auto standard = resumable(harness, "runs/" + id);
+    const auto started = harness.post_json("/api/runs/start", {{"input_dir", input}, {"run_id", id}, {"color_mode", "OSC"},
+        {"runs_dir", (harness.fixture_root() / "own_runs").string()}});
+    expect_equal(http(started), 202L, "start: " + started.dump());
+    const fs::path outside = started["run_dir"].get<std::string>();
+    expect_true(stop(harness, id, {{"run_dir", outside.string()}})["ok"].get<bool>(), "stop");
+    wait_until([&] { return error_code(resume(harness, id, {{"run_dir", outside.string()}, {"dry_run", true}})) != "RUN_ACTIVE"; }, "free");
+    const auto refused = harness.post_json("/api/runs/" + id + "/delete", {{"allow_incomplete_snapshot", true}});
+    expect_true(fs::exists(standard / "config.yaml"), "the one in the runs directory is not deleted: " + refused.dump());
+    expect_equal(error_code(refused), "RUN_ID_AMBIGUOUS", "delete by the id alone");
+    expect_equal(error_code(resume(harness, id)), "RUN_ID_AMBIGUOUS", "resume by the id alone");
+
+    // A third one, and each is reached by its directory.
+    const auto third = resumable(harness, "third_runs/" + id);
+    for (const auto& dir : {standard, third})
+        expect_equal(http(resume(harness, id, {{"run_dir", dir.string()}, {"dry_run", true}})), 200L, "named: " + dir.string());
+    expect_equal(http(harness.post_json("/api/runs/" + id + "/delete", {{"run_dir", third.string()}, {"allow_incomplete_snapshot", true}})), 200L, "delete the third");
+    expect_true(!fs::exists(third) && fs::exists(standard) && fs::exists(outside), "only the named one");
+
+    const std::string linked = own_id("link");
+    const auto target = resumable(harness, "elsewhere/" + linked);
+    const auto link = harness.fixture_root() / "runs" / linked;
+    fs::create_directory_symlink(target, link);
+    for (const json& body : {json{{"allow_incomplete_snapshot", true}}, json{{"allow_incomplete_snapshot", true}, {"run_dir", link.string()}},
+                             json{{"allow_incomplete_snapshot", true}, {"run_dir", link.string() + "/"}}}) {
+        const auto answer = harness.post_json("/api/runs/" + linked + "/delete", body);
+        expect_true(fs::is_symlink(link) && fs::exists(target / "config.yaml"), "link and run are still there: " + answer.dump());
+        expect_equal(http(answer), 409L, "delete of a link");
+        expect_equal(error_code(answer), "RUN_DIR_IS_LINK", "code");
+        expect_equal(answer["error"]["details"]["target"].get<std::string>(), fs::weakly_canonical(target).string(), "names where it leads");
+    }
+}
+
 /// Two directories of one id, the second one remembered from an earlier request: the id alone changes neither.
 void id_of_two_directories(BackendHarness& harness) {
     const std::string id = own_id("double");
@@ -883,6 +919,7 @@ int main(int argc, char** argv) {
         {"refused_config", [&] { refused_config(harness, input); }},
         {"pcc_and_an_active_run", [&] { pcc_and_an_active_run(harness, input); }},
         {"status_of_two_directories", [&] { status_of_two_directories(harness, input); }},
+        {"id_known_from_a_start", [&] { id_known_from_a_start(harness, input); }},
         {"id_of_two_directories", [&] { id_of_two_directories(harness); }},
         {"beginning_of_an_id", [&] { beginning_of_an_id(harness); }},
         {"pending_and_queue", [&] { pending_and_queue(harness, input); }},

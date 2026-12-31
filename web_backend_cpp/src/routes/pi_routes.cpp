@@ -2112,13 +2112,10 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         }
         const std::string run_dir_hint = body->contains("run_dir") && (*body)["run_dir"].is_string()
             ? (*body)["run_dir"].get<std::string>() : std::string();
-        if (!run_dir_hint.empty()) {
-            fs::path hinted;
-            if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, hinted)) return std::move(*err);
-        }
+        fs::path run_dir;
+        if (auto err = resolve_hinted_run_dir(state, run_id, run_dir_hint, run_dir)) return std::move(*err);
         try {
             // Kontext aus dem Run lesen
-            const fs::path run_dir = state->runtime.resolve_run_dir(run_id);
             const nlohmann::json context_signature = body->contains("context_signature") &&
                                                       (*body)["context_signature"].is_object()
                 ? (*body)["context_signature"]

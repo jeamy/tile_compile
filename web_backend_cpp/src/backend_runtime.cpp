@@ -471,25 +471,6 @@ bool BackendRuntime::is_within_root(const fs::path& candidate, const fs::path& r
 /// access, process handling, and error reporting localized to this backend component.
 fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::string& alt_runs_dir) const {
     if (run_id.empty()) throw std::invalid_argument("run_id is empty");
-    // A registered alias maps run ids located outside runs_dir (custom runs_dir,
-    // network drives) to their concrete directory. The entry is skipped once the
-    // directory no longer exists.
-    fs::path alias;
-    {
-        std::lock_guard<std::mutex> lk(*_roots_mutex);
-        const auto it = _run_dir_aliases.find(run_id);
-        if (it != _run_dir_aliases.end()) alias = it->second;
-    }
-    std::error_code alias_ec;
-    if (alt_runs_dir.empty() && !alias.empty() && fs::is_directory(alias, alias_ec) &&
-        !alias_ec && is_path_allowed(alias)) {
-        // Since the directory was remembered, a run of the same id may have come to the runs directory.
-        const fs::path standard = runs_dir / run_id;
-        std::error_code ec;
-        if (!fs::path(run_id).is_absolute() && fs::is_directory(standard, ec) && !ec && normalize_path(standard) != normalize_path(alias))
-            throw RunIdAmbiguous(run_id, {standard.string(), alias.string()});
-        return alias;
-    }
     // An absolute run_id names the run directory itself (custom runs_dir,
     // network drives); it must lie inside an allowed root like any other path.
     const fs::path id_path(run_id);
@@ -513,6 +494,31 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
         }
     }
 
+    // Directories outside runs_dir (custom runs_dir, network drives) are known from a start or from a
+    // request that named them. With the one in runs_dir they are what the id alone can mean.
+    if (alt_runs_dir.empty()) {
+        std::vector<fs::path> known;
+        {
+            std::lock_guard<std::mutex> lk(*_roots_mutex);
+            const auto it = _known_run_dirs.find(run_id);
+            if (it != _known_run_dirs.end()) known = it->second;
+        }
+        known.insert(known.begin(), runs_dir / run_id);
+        std::vector<fs::path> meant;
+        std::vector<std::string> names;
+        for (const auto& dir : known) {
+            std::error_code ec;
+            if (!fs::is_directory(dir, ec) || ec) continue;
+            const std::string name = normalize_path(dir).string();
+            if (std::find(names.begin(), names.end(), name) != names.end()) continue;
+            meant.push_back(dir);
+            names.push_back(name);
+        }
+        if (meant.size() > 1) throw RunIdAmbiguous(run_id, names);
+        if (meant.size() == 1) return meant.front();
+        throw std::runtime_error("run_dir not found for run_id: " + run_id);
+    }
+
     auto lookup = [&](const fs::path& root) -> std::optional<fs::path> {
         std::error_code ec;
         const fs::path exact = root / run_id;
@@ -530,32 +536,21 @@ fs::path BackendRuntime::resolve_run_dir(const std::string& run_id, const std::s
 /// @brief Implements register run dir.
 /// @details This implementation resolves backend runtime paths, environment overrides, and filesystem safety roots; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-bool BackendRuntime::register_run_dir(const std::string& run_id, const fs::path& run_dir) {
+bool BackendRuntime::remember_run_dir(const std::string& run_id, const fs::path& run_dir) {
     if (run_id.empty() || run_dir.empty()) return false;
     const fs::path normalized = normalize_path(run_dir);
-    std::error_code ec;
-    if (!fs::is_directory(normalized, ec) || ec || !is_path_allowed(normalized)) return false;
+    if (!is_path_allowed(normalized)) return false;
     const fs::path id_path(run_id);
-    if (id_path.is_absolute()) {
-        if (normalize_path(id_path) != normalized) return false;
-    }
-    const fs::path default_path = normalize_path(runs_dir / run_id);
-    if (default_path != normalized && fs::is_directory(default_path, ec) && !ec) return false;
+    if (id_path.is_absolute()) return normalize_path(id_path) == normalized;
     std::lock_guard<std::mutex> lk(*_roots_mutex);
-    const auto it = _run_dir_aliases.find(run_id);
-    if (it != _run_dir_aliases.end() && it->second != normalized && fs::is_directory(it->second, ec) && !ec)
-        return false;
-    _run_dir_aliases[run_id] = normalized;
+    auto& known = _known_run_dirs[run_id];
+    if (std::find(known.begin(), known.end(), normalized) == known.end()) known.push_back(normalized);
     return true;
 }
 
-bool BackendRuntime::is_dir_of_run_id(const std::string& run_id, const fs::path& run_dir) const {
-    const fs::path normalized = normalize_path(run_dir);
-    if (run_id.empty() || normalized.empty() || fs::path(run_id).is_absolute()) return false;
-    if (normalized == normalize_path(runs_dir / run_id)) return true;
-    std::lock_guard<std::mutex> lk(*_roots_mutex);
-    const auto it = _run_dir_aliases.find(run_id);
-    return it != _run_dir_aliases.end() && it->second == normalized;
+bool BackendRuntime::register_run_dir(const std::string& run_id, const fs::path& run_dir) {
+    std::error_code ec;
+    return fs::is_directory(run_dir, ec) && !ec && remember_run_dir(run_id, run_dir);
 }
 
 /// @brief Resolves input path.

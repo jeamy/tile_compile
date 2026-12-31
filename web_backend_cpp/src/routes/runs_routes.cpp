@@ -476,10 +476,20 @@ static std::optional<crow::response> resolve_request_run_dir(const std::shared_p
     if (resolved.status == PathStatus::not_found || !fs::is_directory(run_dir)) {
         return err_resp("PATH_NOT_FOUND", "run_dir does not exist: " + run_dir.string(), 404, {{"path", run_dir.string()}});
     }
-    // Of the two directories an ambiguous id names, the one given here counts. A third one is refused.
-    if (!state->runtime.register_run_dir(run_id, run_dir) && !state->runtime.is_dir_of_run_id(run_id, run_dir))
+    if (!state->runtime.register_run_dir(run_id, run_dir))
         return err_resp("RUN_ID_ALIAS_CONFLICT", "Run id does not identify this allowed directory", 409, nlohmann::json::object());
     return std::nullopt;
+}
+
+/// @brief The path a request names its run by, when that is a link itself; empty otherwise. `run_dir` is the
+/// resolved directory, in which a given `hint` can no longer be told as a link.
+static fs::path link_named_as_run(const std::shared_ptr<AppState>& state, const fs::path& run_dir, const std::string& hint) {
+    fs::path named = hint.empty() ? run_dir : fs::path(hint);
+    if (named.is_relative()) named = state->runtime.project_root / named;
+    named = named.lexically_normal();
+    if (!named.has_filename()) named = named.parent_path();
+    std::error_code ec;
+    return fs::is_symlink(named, ec) ? named : fs::path();
 }
 
 static std::string persist_required_run_config_revision(
@@ -1555,6 +1565,8 @@ void register_runs_routes(CrowApp& app,
                 if (const auto activity = find_run_activity(*state, target_dir))
                     return tile_compile::routes::run_active_resp(*activity, target_id, target_dir);
             }
+            // From now on the id alone may mean a run in another runs directory as well.
+            for (const auto& target_id : target_ids) state->runtime.remember_run_dir(target_id, fs::path(runs_dir) / target_id);
         }
         if (!queue_items.empty()) {
             const fs::path root = fs::path(runs_dir) / base_run_id;
@@ -2431,6 +2443,12 @@ void register_runs_routes(CrowApp& app,
             fs::path run_dir;
             if (auto error = resolve_request_run_dir(state, run_id, body->value("run_dir", std::string()), run_dir))
                 return std::move(*error);
+            // The run would only seem to be deleted: with the link gone, its files stay where they are.
+            if (const auto link = link_named_as_run(state, run_dir, body->value("run_dir", std::string())); !link.empty()) {
+                const std::string target = canonical_run_dir(link).string();
+                return err_resp("RUN_DIR_IS_LINK", "Nothing was deleted: the run directory is a link to " + target + ". Name that directory to delete it.",
+                                409, {{"run_dir", link.string()}, {"target", target}});
+            }
             // Marked to the end, also when this throws: no run may begin in a directory that is being
             // removed. The lock itself is only held for the check, other runs don't wait for the removal.
             std::unique_lock<std::mutex> activity_lock(state->run_activity_mutex);
@@ -2438,20 +2456,16 @@ void register_runs_routes(CrowApp& app,
                 return err_resp("RUN_ACTIVE", "cannot delete active run", 409, nlohmann::json::object());
             const RunDirsInDeletion::Mark deleting(state->run_dirs_in_deletion, canonical_run_dir(run_dir));
             activity_lock.unlock();
-            // A run directory that is itself a link is not entered: only the link is removed.
-            std::error_code link_ec;
-            if (!fs::is_symlink(run_dir, link_ec)) {
-                const auto mounts = mounts_below(canonical_run_dir(run_dir));
-                if (!mounts.empty()) {
-                    nlohmann::json names = nlohmann::json::array();
-                    std::string listed;
-                    for (const auto& mount : mounts) {
-                        names.push_back(mount.string());
-                        listed += (listed.empty() ? "" : ", ") + mount.string();
-                    }
-                    return err_resp("MOUNT_INSIDE_RUN", "Nothing was deleted: a drive or folder is mounted in the run directory. Unmount it first: " + listed,
-                                    409, {{"run_dir", run_dir.string()}, {"mount_points", names}});
+            const auto mounts = mounts_below(canonical_run_dir(run_dir));
+            if (!mounts.empty()) {
+                nlohmann::json names = nlohmann::json::array();
+                std::string listed;
+                for (const auto& mount : mounts) {
+                    names.push_back(mount.string());
+                    listed += (listed.empty() ? "" : ", ") + mount.string();
                 }
+                return err_resp("MOUNT_INSIDE_RUN", "Nothing was deleted: a drive or folder is mounted in the run directory. Unmount it first: " + listed,
+                                409, {{"run_dir", run_dir.string()}, {"mount_points", names}});
             }
             auto jobs = state->job_store.list(500);
             for (const auto& job : jobs) {

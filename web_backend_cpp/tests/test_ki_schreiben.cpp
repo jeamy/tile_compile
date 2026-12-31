@@ -360,6 +360,24 @@ int laeufe(char** argv) {
         expect_equal(aktionen["ki_aktionen"].back()["preview_id"].get<std::string>(), r1["details"]["preview_id"].get<std::string>(), "resume action carries the preview");
         expect_true(bestaetige(harness, "tc_lauf_fortsetzen", resume, r1["details"], "einmal-resume-1")["ergebnis"].value("wiederholt", false), "resume replay");
 
+        // Dieselbe Kennung in zwei Ordnern: Gemeint ist der Ordner, den der Status und die Karte nennen.
+        fertiger_lauf(harness, "zwilling");
+        harness.make_file("inputs/zwilling/frame_0001.fit", "fixture\n");
+        const json zwilling = harness.post_json("/api/runs/start", {{"input_dir", (harness.fixture_root() / "inputs" / "zwilling").string()},
+            {"run_id", "zwilling"}, {"color_mode", "OSC"}, {"config_yaml", yaml}, {"runs_dir", (harness.fixture_root() / "eigene").string()}});
+        harness.wait_for_job(zwilling["job_id"].get<std::string>());
+        fs::copy(harness.fixture_root() / "runs" / "zwilling", harness.fixture_root() / "eigene" / "zwilling", fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        const json weiter = {{"lauf", "zwilling"}, {"ab_phase", "BGE"}, {"yaml", yaml}};
+        const auto z1 = werkzeug(harness, "tc_lauf_fortsetzen", weiter);
+        expect_equal(code(z1), "REVIEW_REQUIRED", "resume of a run whose id exists twice: " + z1.dump());
+        expect_true(z1["details"]["zusammenfassung"].get<std::string>().find(zwilling["run_dir"].get<std::string>()) != std::string::npos, "the review names the directory");
+        const auto z2 = bestaetige(harness, "tc_lauf_fortsetzen", weiter, z1["details"], "einmal-zwilling-1");
+        expect_equal(code(z2), "OK", "resumed: " + z2.dump());
+        expect_true(z2["ergebnis"]["herkunft_vermerkt"].get<bool>(), "noted");
+        const json fortgesetzt = harness.wait_for_job(z2["ergebnis"]["job_id"].get<std::string>());
+        expect_equal(fortgesetzt["data"]["run_dir"].get<std::string>(), zwilling["run_dir"].get<std::string>(), "exactly this run was resumed");
+        expect_true(!fs::exists(harness.fixture_root() / "runs" / "zwilling" / "artifacts" / "ki_aktionen.json"), "nothing is noted in the other one");
+
         // Stoppen: Der Lauf hat sich seit der Vorschau geaendert.
         fertiger_lauf(harness, "ruhig");
         for (const char* werkzeug_name : {"tc_lauf_stoppen", "tc_lauf_status", "tc_lauf_config"})
