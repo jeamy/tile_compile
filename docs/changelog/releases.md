@@ -1,5 +1,20 @@
 # Release Notes
 
+## v0.6.3 (2026-12-31)
+
+**The Apple Silicon package works again, Metal on Apple Silicon, safer handling of running runs, Live Image Editor keeps steps and picture together:**
+
+- **Fixed, macOS Apple Silicon:** in v0.6.2 `tile_compile_runner` was killed at start (invalid code signature of the bundled libraries), so no run could start. Use v0.6.3.
+- **Fixed, macOS (both packages):** built with OpenMP now; before, the runner's OpenMP loops ran on one thread.
+- **New, `runtime_limits.acceleration_backend: metal`:** FORWARD_DRIZZLE on the GPU of an Apple Silicon Mac. It computes in float32 and agrees with the CPU within a tolerance, not bit for bit; `auto` does not pick it. On an M1 Max, FORWARD_DRIZZLE of 645 DWARF II frames of M31 took 238 s against 638 s on its CPU (one run each).
+- Runs: one runner per run directory, a run goes on when the backend ends and is found again, broken-off runs are shown as such, and deleting or preprocessing no longer reaches into a directory that is in use. The filter queue (MONO) starts again and takes flats per filter.
+- New `pcc.saturation_rule` (default unchanged): `white_level` leaves stars out of the PCC fit from the sensor's proven white level on.
+- Live Image Editor: a failed write is reported, the edited picture is the run's result, and steps and picture stay together.
+- Raw Stack: the calibration switches and the settings of the page take effect as written; a configured source that is not used is named before the start. Configurations that relied on a filled-in path switching its type on have to set `calibration.use_<type>`.
+- AI: cache prices and price tiers, config revisions and run config snapshots.
+
+All changes: [detailed changelog](detailed_changelog.md).
+
 ## v0.6.2 (2026-12-22)
 
 **Master dark scaled to the lights, sensor pattern above `smooth_px`, star cores kept by the per-frame cosmetic correction, wrong motion estimate fixed, AI chat formatting:**

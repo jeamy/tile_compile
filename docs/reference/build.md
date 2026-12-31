@@ -39,7 +39,7 @@ The pipeline supports two GPU backends:
 - Needs an Apple Silicon Mac and Xcode: the Command Line Tools have no Metal compiler. If `xcode-select` points to the Command Line Tools, set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 - `TILE_COMPILE_ENABLE_METAL` is on by default when the compiler is found. The shader is compiled at build time and embedded in the library.
 - Metal computes in float32: results agree with the CPU reference within a tolerance, not bit for bit.
-- Install `libomp` too, otherwise the CPU phases run on one thread.
+- Install `libomp` too, otherwise the CPU phases run on one thread. A plain `cmake` call needs `-DOpenMP_ROOT=$(brew --prefix libomp)`; the packaging script sets it.
 - Build and test: `tile_compile_cpp/scripts/metal_test_macos.sh` (`--all` for the whole suite).
 
 ### Auto-selection
@@ -96,7 +96,7 @@ sudo dnf install -y \
 
 ```bash
 xcode-select --install
-brew install cmake ninja pkg-config eigen cfitsio yaml-cpp nlohmann-json openssl curl
+brew install cmake ninja pkg-config eigen cfitsio yaml-cpp nlohmann-json openssl curl libomp
 brew install opencv
 brew upgrade yaml-cpp  # ensure >= 0.8 to avoid linker errors on Intel Macs
 ```

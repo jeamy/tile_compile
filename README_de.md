@@ -44,6 +44,16 @@ Release-Bundle starten:
 
 Öffnen: http://127.0.0.1:8080/ui/
 
+## GPU-Beschleunigung
+
+Jede GPU ist optional; jede Phase hat einen CPU-Weg.
+
+- **NVIDIA (CUDA):** FORWARD_DRIZZLE und, mit einem OpenCV mit CUDA, PREWARP. Braucht einen Build aus dem Quellcode.
+- **AMD / Intel / NVIDIA (OpenCL):** PREWARP, sofern OpenCV OpenCL anbietet.
+- **Apple Silicon (Metal):** FORWARD_DRIZZLE, gewählt mit `runtime_limits.acceleration_backend: metal`. Im macOS-Paket für Apple Silicon enthalten. Die Ergebnisse stimmen mit der CPU innerhalb einer Toleranz überein.
+
+Details: [Aus dem Source bauen](docs/reference/build.md).
+
 ## Dokumentation
 
 Vollständige Dokumentation: **[https://jeamy.github.io/tile_compile/](https://jeamy.github.io/tile_compile/)**

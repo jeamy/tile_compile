@@ -1,10 +1,22 @@
 ## Changelog
 
-### (unreleased)
+### (2026-12-31)
+
+**v0.6.3 — runs, their directories and the backend:**
+
+- One runner per run directory: a second one is refused, and a stop ends exactly the run that is named. A run is taken by its whole id, never by its beginning; an id that names two directories is refused.
+- A run goes on when the backend ends and is found again after a restart. Its status is told by the jobs in its own directory; a broken-off run or resume is shown as such, also in the report, and the run monitor says when a run is still active, a stop ended nothing or files are being deleted.
+- While a run is computed its config is kept as it is, the PCC tool and a new preprocessing stay out of its directory, and a run that a runner or a machine computes without telling which is left alone.
+- Deleting a run directory is refused while something is mounted in it; no folder that opens the whole system or every drive is granted, and allowed roots with control characters are refused.
+- Run output stays off the memory disk, with its event log apart from it.
+- AI: config revisions and run config snapshots; prices of the prompt cache and prices that depend on the length of a request, with the tiers shown.
+- A change of the input selection no longer keeps the old run directory.
 
 **Metal backend for Apple Silicon (FORWARD_DRIZZLE):**
 
-- **`acceleration_backend: metal` (new):** the v2 band kernel runs on the Apple GPU (scatter, fold, pilot barrier, finalize). float32, within a tolerance of the CPU; `auto` does not pick it. A resume that switches between `metal` and another backend recomputes FORWARD_DRIZZLE. Needs a build with Xcode's Metal compiler; the release packages do not include it yet.
+- **`acceleration_backend: metal` (new):** the v2 band kernel runs on the Apple GPU (scatter, fold, pilot barrier, finalize). float32, within a tolerance of the CPU; `auto` does not pick it. A resume that switches between `metal` and another backend recomputes FORWARD_DRIZZLE. Needs a build with Xcode's Metal compiler; the Apple Silicon release package is built with it.
+- **Fixed, macOS Apple Silicon package:** `tile_compile_runner` was killed at start (code signature invalid): the packaging step rewrites the bundled library paths and did not sign the files again, so no run could start. They are signed ad hoc now, and the build fails if the bundled runner does not start.
+- **Fixed, macOS release packages:** they were built without OpenMP, so the runner's OpenMP loops ran on one thread. The build now uses Homebrew's `libomp` and bundles it.
 - **Fixed on macOS:** the drizzle memory budget did not know the free memory and could grow without bound; the RSS figures of the run report were 0 or in bytes instead of KiB.
 
 **Run queue (MONO filters) starts again:**

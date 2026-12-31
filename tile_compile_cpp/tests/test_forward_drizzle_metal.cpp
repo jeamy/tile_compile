@@ -398,10 +398,10 @@ TEST_CASE("a v2 store never mixes float32 and fp64 bands",
   auto make = [&](bool float32) {
     fs::remove_all(root);
     fs::create_directories(root / "forward_drizzle_v2_generation-1");
-    std::FILE *f = std::fopen((root / "current.json").c_str(), "w");
+    std::FILE *f = std::fopen((root / "current.json").string().c_str(), "w");
     std::fclose(f);
     if (float32) {
-      f = std::fopen((root / "forward_drizzle_v2_generation-1/numerics_float32").c_str(), "w");
+      f = std::fopen((root / "forward_drizzle_v2_generation-1/numerics_float32").string().c_str(), "w");
       std::fclose(f);
     }
   };

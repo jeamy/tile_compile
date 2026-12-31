@@ -11,7 +11,7 @@
 
 Tile-Compile is a scientific-grade image stacking pipeline designed for astrophotography. It reconstructs high-quality images from multiple light frames through:
 
-- **CFA Forward Drizzle + Multiband** — The pipeline's single reconstruction method: CFA-aware forward drizzle with quality maps and a robust sigma clip, then multiband fusion. It runs on the CPU or on CUDA and can resume from any band boundary.
+- **CFA Forward Drizzle + Multiband** — The pipeline's single reconstruction method: CFA-aware forward drizzle with quality maps and a robust sigma clip, then multiband fusion. It runs on the CPU, on CUDA, or on the GPU of an Apple Silicon Mac (Metal), and can resume from any band boundary.
 - **Advanced Registration** — Cascaded global + sequential alignment with a plausibility gate and astrometric fallback
 - **Background Gradient Extraction (BGE)** — Remove light pollution gradients
 - **Photometric Color Calibration (PCC)** — Accurate color using reference stars
@@ -29,8 +29,8 @@ Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works 
 ```bash
 # Linux GUI3 (Browser Interface)
 curl -L -o tile_compile_gui3.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.2.zip
-unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.6.2
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.3.zip
+unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.6.3
 
 # Start GUI3 (browser opens automatically)
 ./start_gui3.sh  # http://127.0.0.1:8080/ui/

@@ -328,10 +328,13 @@ jobs:
             variant_name: Apple Silicon
             artifact_suffix: macos-apple
             deployment_target: '15.0'
+            # Fail the build rather than ship without Metal or OpenMP.
+            runner_cmake_args: -DTILE_COMPILE_ENABLE_METAL=ON -DCMAKE_REQUIRE_FIND_PACKAGE_OpenMP=ON
           - runner: macos-15-intel
             variant_name: Intel
             artifact_suffix: macos-intel
             deployment_target: '15.0'
+            runner_cmake_args: -DCMAKE_REQUIRE_FIND_PACKAGE_OpenMP=ON
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -344,7 +347,7 @@ jobs:
           # No brew opencv: the formula drags in a huge dependency tree
           # (ffmpeg/qt/vtk/numpy/gcc) and its dep builds keep breaking on the
           # runner images. A minimal static OpenCV is built in a later step.
-          brew install cmake ninja pkg-config eigen cfitsio yaml-cpp nlohmann-json openssl@3
+          brew install cmake ninja pkg-config eigen cfitsio yaml-cpp nlohmann-json openssl@3 libomp
           # openssl@4 headers in the prefix include dir are picked up via other
           # formulae's -I paths and break the bundled asio (OpenSSL 4 removed
           # OPENSSL_VERSION_NUMBER, so asio takes the pre-1.1 code path).
@@ -404,6 +407,8 @@ jobs:
 
       - name: Build, bundle and smoke test GUI3
         shell: bash
+        env:
+          GUI3_RUNNER_CMAKE_ARGS: ${{ matrix.runner_cmake_args }}
         run: |
           set -euo pipefail
           TAG="${{ needs.meta.outputs.tag }}"

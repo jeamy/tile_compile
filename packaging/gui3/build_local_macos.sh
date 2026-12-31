@@ -33,6 +33,7 @@ Options:
 Environment overrides:
   TAG, ARTIFACT_PREFIX, BUILD_TYPE, BUILD_SUFFIX, PORT, MACOSX_DEPLOYMENT_TARGET,
   GUI3_PACKAGE_DEBUG, GUI3_MACOS_SMOKE_TIMEOUT_SECONDS
+  GUI3_RUNNER_CMAKE_ARGS  extra CMake arguments for tile_compile_cpp
 EOF
 }
 
@@ -90,6 +91,7 @@ preflight_macos() {
   require_cmd pkg-config "Install pkg-config, for example with: brew install pkg-config"
   require_cmd otool "Xcode Command Line Tools are required."
   require_cmd install_name_tool "Xcode Command Line Tools are required."
+  require_cmd codesign "Xcode Command Line Tools are required."
   require_cmd ditto "macOS system tool 'ditto' is required."
   require_cmd python3 "Install Python 3, for example with: brew install python"
 
@@ -117,10 +119,24 @@ preflight_macos() {
 }
 
 build_all() {
+  # AppleClang finds Homebrew's keg-only libomp only when told where it is;
+  # without it the runner's OpenMP loops run on one thread. collect_macos_libs
+  # puts the dylib into the bundle.
+  local runner_args=()
+  if command -v brew >/dev/null 2>&1 && brew list --versions libomp >/dev/null 2>&1; then
+    runner_args+=("-DOpenMP_ROOT=$(brew --prefix libomp)")
+  else
+    echo "[gui3-package] libomp not installed: building without OpenMP (brew install libomp)" >&2
+  fi
+  local extra=()
+  read -r -a extra <<< "${GUI3_RUNNER_CMAKE_ARGS:-}"
+  runner_args+=(${extra[@]+"${extra[@]}"})
+
   cmake -S "${PROJECT_ROOT}/tile_compile_cpp" -B "${RUNNER_BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}" \
-    -DBUILD_TESTS=OFF
+    -DBUILD_TESTS=OFF \
+    ${runner_args[@]+"${runner_args[@]}"}
   cmake --build "${RUNNER_BUILD_DIR}" -j"$(sysctl -n hw.ncpu)"
 
   cmake -S "${PROJECT_ROOT}/web_backend_cpp" -B "${BACKEND_BUILD_DIR}" -G Ninja \
@@ -401,6 +417,32 @@ rewrite_macos_bundle_refs() {
   rm -f "$targets_file"
 }
 
+# install_name_tool voids the code signature, and Apple Silicon kills a process
+# that loads such a file (SIGKILL, "Code Signature Invalid"). Sign everything
+# again, ad hoc, libraries first.
+sign_macos_bundle() {
+  local f
+  for f in "${PAYLOAD}/tile_compile_cpp/lib/"*.dylib \
+      "${PAYLOAD}/tile_compile_cpp/build/"tile_compile_* \
+      "${PAYLOAD}/web_backend_cpp/build/"tile_compile_*; do
+    [[ -f "$f" ]] || continue
+    otool -h "$f" >/dev/null 2>&1 || continue
+    codesign --force --sign - "$f"
+    codesign --verify --strict "$f"
+  done
+}
+
+# The smoke test starts the backend only; the runner has to start as well.
+check_macos_bundle_starts() {
+  local bin
+  for bin in tile_compile_runner tile_compile_cli; do
+    if ! "${PAYLOAD}/tile_compile_cpp/build/${bin}" --version >/dev/null; then
+      echo "[gui3-package] Bundled ${bin} does not start" >&2
+      exit 1
+    fi
+  done
+}
+
 assemble_bundle() {
   rm -rf "${ROOT}"
   mkdir -p "${ARTIFACTS_DIR}" "${PAYLOAD}/tile_compile_cpp/build" "${PAYLOAD}/tile_compile_cpp/lib" "${PAYLOAD}/web_backend_cpp/build"
@@ -434,6 +476,9 @@ assemble_bundle() {
   printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
   echo "[gui3-package] Verifying bundled library references"
   verify_macos_bundle_refs
+  echo "[gui3-package] Signing bundled binaries (ad hoc)"
+  sign_macos_bundle
+  check_macos_bundle_starts
   ditto -c -k --sequesterRsrc --keepParent "${ROOT}" "${ARTIFACTS_DIR}/${BUNDLE_NAME}.zip"
 }
 

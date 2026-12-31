@@ -44,6 +44,16 @@ Release bundle start:
 
 Open: http://127.0.0.1:8080/ui/
 
+## GPU Acceleration
+
+All GPUs are optional; every phase has a CPU path.
+
+- **NVIDIA (CUDA):** FORWARD_DRIZZLE and, with a CUDA-enabled OpenCV, PREWARP. Needs a build from source.
+- **AMD / Intel / NVIDIA (OpenCL):** PREWARP, where OpenCV offers OpenCL.
+- **Apple Silicon (Metal):** FORWARD_DRIZZLE, chosen with `runtime_limits.acceleration_backend: metal`. Included in the macOS Apple Silicon bundle. Results agree with the CPU within a tolerance.
+
+Details: [Build from Source](docs/reference/build.md).
+
 ## Documentation
 
 Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy.github.io/tile_compile/)**
