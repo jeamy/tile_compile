@@ -20,12 +20,22 @@
 #include <thread>
 #include <vector>
 
+/// Text of a file below /proc, empty if unreadable. The process may end after the file was opened: the
+/// read then fails, which a stream buffer read directly throws.
+inline std::string read_proc_text(const std::filesystem::path& file) {
+    try {
+        std::ifstream in(file, std::ios::binary);
+        if (!in) return {};
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
 /// argv of a process from /proc/<pid>/cmdline (empty if unreadable). An empty argument is kept: it is
 /// the value of the option before it.
 inline std::vector<std::string> read_process_argv(const std::filesystem::path& proc_dir) {
-    std::ifstream cmdline(proc_dir / "cmdline", std::ios::binary);
-    if (!cmdline) return {};
-    const std::string raw((std::istreambuf_iterator<char>(cmdline)), std::istreambuf_iterator<char>());
+    const std::string raw = read_proc_text(proc_dir / "cmdline");
     std::vector<std::string> argv;
     size_t start = 0;
     while (start < raw.size()) {
@@ -92,8 +102,7 @@ struct ProcessStat {
 
 /// Process group and start time from /proc/<pid>/stat.
 inline ProcessStat read_process_stat(const std::filesystem::path& proc_dir) {
-    std::ifstream in(proc_dir / "stat");
-    const std::string stat((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string stat = read_proc_text(proc_dir / "stat");
     // "pid (comm) state ppid pgrp ... starttime": comm may contain spaces and parentheses.
     const auto close = stat.rfind(')');
     if (close == std::string::npos) return {};

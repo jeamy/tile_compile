@@ -113,6 +113,17 @@ int main() {
     }
     fs::remove_all(root);
 
+    // A process may end between the opening and the reading of its files: the read fails, and that is no error.
+    fs::create_directories(root / "ending");
+    for (const char* name : {"stat", "cmdline"}) fs::create_symlink("/proc/self/mem", root / "ending" / name);  // opens, then EIO
+    try {
+        check(read_process_argv(root / "ending").empty(), "no arguments of a process that is gone");
+        check(read_process_stat(root / "ending").start_time == 0, "no start time of a process that is gone");
+    } catch (const std::exception& e) {
+        check(false, std::string("a process that ends while it is read: ") + e.what());
+    }
+    fs::remove_all(root);
+
     // A signal goes to the process that was found, not to whatever has its pid now.
     const auto sleeper = [](const char* script) {
         const pid_t pid = fork();

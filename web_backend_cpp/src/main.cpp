@@ -78,8 +78,7 @@ bool process_cmdline_references_path(const fs::path& target_path,
 
 /// @brief Parent pid from /proc/<pid>/stat (-1 if unreadable).
 int read_parent_pid(const fs::path& proc_entry) {
-    std::ifstream in(proc_entry / "stat");
-    std::string stat((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string stat = read_proc_text(proc_entry / "stat");
     // "pid (comm) state ppid ...": comm may contain spaces and parentheses.
     const auto close = stat.rfind(')');
     if (close == std::string::npos) return -1;
