@@ -218,7 +218,7 @@ void register_system_routes(CrowApp& app,
     CROW_ROUTE(app, "/api/fs/grant-root").methods("POST"_method)
     ([state](const crow::request& req) {
         auto body_opt = parse_body(req);
-        if (!body_opt || !body_opt->contains("path"))
+        if (!body_opt || !body_opt->contains("path") || !(*body_opt)["path"].is_string())
             return err_resp("BAD_REQUEST", "path is required", 400, nlohmann::json::object());
         auto& body = *body_opt;
         std::string path = body["path"].get<std::string>();
@@ -233,13 +233,18 @@ void register_system_routes(CrowApp& app,
         if (!fs::is_directory(candidate)) {
             return err_resp("NOT_A_DIRECTORY", "path is not a directory", 400, {{"path", candidate.string()}});
         }
+        // Judged by where it leads, not by its name: a link to /etc is /etc.
+        if (BackendRuntime::is_too_broad_root(candidate)) {
+            return err_resp("ROOT_NOT_GRANTABLE", "This folder can't be granted as a whole: " + candidate.string() + ". Choose the folder that holds the data.",
+                            403, {{"path", candidate.string()}, {"requested", path}});
+        }
         state->runtime.grant_root(candidate);
 
         nlohmann::json allowed_roots = nlohmann::json::array();
         for (const auto& root : state->runtime.allowed_roots()) {
             allowed_roots.push_back(normalized_existing_path(root).string());
         }
-        return json_resp({{"ok", true}, {"path", candidate.string()}, {"allowed_roots", allowed_roots}});
+        return json_resp({{"ok", true}, {"path", candidate.string()}, {"requested", path}, {"allowed_roots", allowed_roots}});
     });
 
     CROW_ROUTE(app, "/api/fs/open").methods("POST"_method)

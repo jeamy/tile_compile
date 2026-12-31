@@ -219,6 +219,11 @@ int main(int argc, char* argv[]) {
 #endif
         auto state = std::make_shared<AppState>();
         state->runtime = BackendRuntime::from_env();
+        for (const auto& root : state->runtime.broad_roots) {
+            std::cerr << "[tile_compile_web_backend] Warning: the allowed root " << root
+                      << " opens the whole system or every drive to this backend. It stays in force; to withdraw it, remove it from "
+                      << state->runtime.allowed_roots_file.string() << " or TILE_COMPILE_ALLOWED_ROOTS." << std::endl;
+        }
         state->job_store.configure_retention(state->runtime.guard_limits.retained_jobs);
         state->subprocess_manager.configure_limits(state->runtime.guard_limits);
         state->ui_event_store.configure(state->runtime.ui_events_path);

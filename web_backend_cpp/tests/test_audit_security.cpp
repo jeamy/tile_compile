@@ -122,6 +122,49 @@ void check_resolve_run_dir(const fs::path& scratch) {
                  "alt_runs_dir inside an allowed root");
 }
 
+/// What may be granted as an allowed root, and what is left in force from before.
+void check_grant_root(char** argv, const fs::path& scratch) {
+    for (const char* broad : {"/", "/home", "/mnt", "/media", "/Volumes", "/etc", "/etc/ssl", "/usr", "/usr/bin", "/proc/self", "/dev", "/home/", "/home/../etc"})
+        expect_true(BackendRuntime::is_too_broad_root(broad), std::string("too broad: ") + broad);
+    for (const char* fine : {"/home/someone", "/media/drive", "/mnt/nas/astro", "/Volumes/Astro", "/run/media/someone/Drive", "/opt/astap", "/homestead", "/data"})
+        expect_true(!BackendRuntime::is_too_broad_root(fine), std::string("may be granted: ") + fine);
+
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    const fs::path roots = scratch / "granted_roots";
+    std::ofstream(roots) << "/usr/share/zoneinfo\n";
+    harness.set_env("TILE_COMPILE_ALLOWED_ROOTS_FILE", roots.string());
+    harness.start();
+    expect_true(slurp_file(harness.log_path()).find("Warning: the allowed root") == std::string::npos, "no warning about a narrow root");
+    const std::string before = slurp_file(roots);
+    fs::create_directory_symlink("/etc", harness.fixture_root() / "to_etc");
+    fs::create_directory_symlink("/", harness.fixture_root() / "to_root");
+    const auto refused = [&](const std::string& path, const std::string& resolved) {
+        const auto answer = harness.post_json("/api/fs/grant-root", {{"path", path}});
+        expect_equal(answer["_http_status"].get<long>(), 403L, "grant " + path + ": " + answer.dump());
+        expect_equal(answer["code"].get<std::string>(), std::string("ROOT_NOT_GRANTABLE"), path);
+        expect_equal(answer["details"]["path"].get<std::string>(), resolved, path + ": the resolved path");
+    };
+    refused("/", "/");
+    refused("/home", fs::weakly_canonical("/home").string());
+    refused((harness.fixture_root() / "to_etc").string(), "/etc");
+    refused((harness.fixture_root() / "to_root").string(), "/");
+    refused((harness.fixture_root() / "to_root" / "etc").string(), "/etc");
+    expect_equal(slurp_file(roots), before, "nothing was written down");
+    fs::create_directories(harness.fixture_root() / "real");
+    fs::create_directory_symlink(harness.fixture_root() / "real", harness.fixture_root() / "link");
+    const auto granted = harness.post_json("/api/fs/grant-root", {{"path", (harness.fixture_root() / "link").string()}});
+    expect_equal(granted["_http_status"].get<long>(), 200L, "a folder of one's own: " + granted.dump());
+    expect_equal(granted["path"].get<std::string>(), fs::weakly_canonical(harness.fixture_root() / "real").string(), "the answer names where it leads");
+
+    // Granted before this rule: kept as it is, but told.
+    std::ofstream(roots, std::ios::app) << "/\n";
+    const std::string with_root = slurp_file(roots);
+    harness.restart();
+    expect_true(slurp_file(harness.log_path()).find("Warning: the allowed root / opens") != std::string::npos, "warned at the start: " + slurp_file(harness.log_path()));
+    expect_equal(slurp_file(roots), with_root, "the entry is not removed");
+    expect_equal(harness.get_json("/api/fs/list?path=/usr")["_http_status"].get<long>(), 200L, "and still in force");
+}
+
 fs::path write_open_fixture(const fs::path& dir, const fs::path& out) {
     const fs::path script = dir / "fake_open.sh";
     std::ofstream f(script);
@@ -167,6 +210,7 @@ int main(int argc, char** argv) {
     BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
     try {
         check_resolve_run_dir(scratch);
+        check_grant_root(argv, scratch);
 
         const fs::path open_out = scratch / "opened.txt";
         const fs::path opener = write_open_fixture(scratch, open_out);

@@ -7,8 +7,9 @@ import { t } from "../i18n/i18n.js";
 
 export async function promptGrantRoot(path, _allowedRoots) {
   return new Promise((resolve) => {
-    const rootToGrant = path.replace(/\/[^/]*$/, "") || path;
+    let rootToGrant = path.replace(/\/[^/]*$/, "") || path;
 
+    const shown = el("code", { class: "tc-code-block" }, rootToGrant);
     const overlay = el("div", { class: "tc-modal-overlay" });
 
     const modal = el("div", { class: "tc-modal" },
@@ -21,7 +22,7 @@ export async function promptGrantRoot(path, _allowedRoots) {
         el("p", { style: "font-size: var(--text-sm); margin: 0 0 0.5em;" },
           t("ui.grant_root.message",
             "Der Pfad liegt außerhalb der erlaubten Verzeichnisse. Soll er für diese Sitzung freigegeben werden?")),
-        el("code", { class: "tc-code-block" }, rootToGrant),
+        shown,
       ),
       el("div", { class: "tc-modal-footer" },
         el("button", { class: "tc-btn", onclick: () => close(false) },
@@ -44,6 +45,14 @@ export async function promptGrantRoot(path, _allowedRoots) {
         await api.post(API_ENDPOINTS.fs.grantRoot, { path: rootToGrant });
         close(true);
       } catch (e) {
+        // The folder above holds every drive or every user (/media, /home): offer the chosen folder itself.
+        // It is shown first and granted only by another press.
+        const code = e?.payload?.code || e?.payload?.error?.code;
+        if (code === "ROOT_NOT_GRANTABLE" && rootToGrant !== path) {
+          rootToGrant = path;
+          shown.textContent = path;
+          return;
+        }
         close(false);
       }
     }

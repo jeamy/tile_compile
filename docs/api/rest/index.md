@@ -49,6 +49,7 @@ http://localhost:8080
 
 - `GET /api/files/list` — list directory
 - `GET /api/files/grant` — request path access
+- `POST /api/fs/grant-root` — allows a folder; answers its resolved `path`. `403 ROOT_NOT_GRANTABLE` for the file system's root, system folders, and `/home`, `/mnt`, `/media`, `/run/media`, `/Volumes` as a whole, also through a link. Folders below the last five may be granted. Such an entry granted earlier stays in force; the backend warns of it as it starts
 - `POST /api/files/scan` — scan for frames
 
 ### PCC

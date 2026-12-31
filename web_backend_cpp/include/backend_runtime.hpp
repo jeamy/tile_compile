@@ -90,6 +90,11 @@ struct BackendRuntime {
     bool is_path_allowed(const fs::path& p) const;
     /// @brief Adds a normalized directory to the allowed-root set for the current backend process.
     void grant_root(const fs::path& p);
+    /// @brief True for a directory that must not be granted as a whole: the file system's root, folders of
+    /// the operating system, and those that hold every user or every drive. Links are resolved first.
+    static bool is_too_broad_root(const fs::path& p);
+    /// Granted or configured roots of that kind that were there already. They stay in force.
+    std::vector<std::string> broad_roots;
     /// @brief Returns a snapshot of all roots currently accepted by path guardrails.
     std::vector<fs::path> allowed_roots() const;
     /// @brief Returns roots searched when resolving relative input paths.

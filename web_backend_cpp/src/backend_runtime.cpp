@@ -391,8 +391,13 @@ BackendRuntime BackendRuntime::from_env() {
 #endif
 
     std::string allowed_roots = env_string("TILE_COMPILE_ALLOWED_ROOTS", "");
+    const auto note_broad = [&rt](const std::string& root) {
+        if (is_too_broad_root(root) && std::find(rt.broad_roots.begin(), rt.broad_roots.end(), root) == rt.broad_roots.end())
+            rt.broad_roots.push_back(root);
+    };
     for (const auto& root : split_colon_paths(allowed_roots)) {
         rt._allowed_roots.insert(rt.normalize_path(fs::path(root)).string());
+        note_broad(rt.normalize_path(fs::path(root)).string());
     }
 
     std::string input_roots = env_string("TILE_COMPILE_INPUT_SEARCH_ROOTS", "");
@@ -418,6 +423,7 @@ BackendRuntime BackendRuntime::from_env() {
                 if (trimmed.empty()) continue;
                 const std::string normalized = rt.normalize_path(fs::path(trimmed)).string();
                 if (!normalized.empty()) rt._allowed_roots.insert(normalized);
+                note_broad(normalized);
             }
         }
     }
@@ -588,6 +594,29 @@ std::vector<fs::path> BackendRuntime::allowed_roots() const {
     roots.reserve(_allowed_roots.size());
     for (const auto& root : _allowed_roots) roots.emplace_back(root);
     return roots;
+}
+
+bool BackendRuntime::is_too_broad_root(const fs::path& p) {
+#ifdef _WIN32
+    // Every drive is an allowed root there from the start.
+    (void)p;
+    return false;
+#else
+    const fs::path dir = normalize_path(p);
+    if (dir.empty()) return false;
+    if (!dir.has_relative_path()) return true;
+    // Only as a whole: a folder of a user, a drive or a program below them may be granted.
+    for (const char* whole : {"/home", "/Users", "/mnt", "/media", "/run/media", "/Volumes", "/opt", "/srv", "/usr", "/usr/local",
+                              "/usr/local/share", "/usr/share", "/var", "/var/lib", "/private", "/private/var"})
+        if (dir == normalize_path(whole)) return true;
+    if (normalized_within(dir, "/run/media")) return false;
+    // With everything below them.
+    for (const char* tree : {"/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys",
+                             "/usr/bin", "/usr/lib", "/usr/lib64", "/usr/libexec", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin", "/var/log",
+                             "/System", "/Library", "/private/etc"})
+        if (normalized_within(dir, normalize_path(tree))) return true;
+    return false;
+#endif
 }
 
 /// @brief Implements grant root.
