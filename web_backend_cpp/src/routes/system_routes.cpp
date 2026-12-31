@@ -227,6 +227,9 @@ void register_system_routes(CrowApp& app,
             return err_resp("PATH_INVALID", "path must be absolute", 400, {{"path", path}});
         }
         candidate = normalized_existing_path(candidate);
+        if (BackendRuntime::has_control_character(path) || BackendRuntime::has_control_character(candidate.string())) {
+            return err_resp("PATH_INVALID", "path must not contain line breaks or other control characters", 400, {{"path", candidate.string()}});
+        }
         if (!fs::exists(candidate)) {
             return err_resp("PATH_NOT_FOUND", "path does not exist", 400, {{"path", candidate.string()}});
         }

@@ -156,6 +156,25 @@ void check_grant_root(char** argv, const fs::path& scratch) {
     expect_equal(granted["_http_status"].get<long>(), 200L, "a folder of one's own: " + granted.dump());
     expect_equal(granted["path"].get<std::string>(), fs::weakly_canonical(harness.fixture_root() / "real").string(), "the answer names where it leads");
 
+    // A name with a line break would write a second line, a folder nobody granted.
+    const fs::path hidden = harness.fixture_root() / "a\n" / "usr" / "share";
+    fs::create_directories(hidden);
+    fs::create_directory_symlink(hidden, harness.fixture_root() / "harmless");
+    const std::string lines = slurp_file(roots);
+    for (const fs::path& path : {hidden, harness.fixture_root() / "harmless"}) {
+        const auto answer = harness.post_json("/api/fs/grant-root", {{"path", path.string()}});
+        expect_equal(slurp_file(roots), lines, "nothing written for " + path.filename().string());
+        expect_equal(answer["_http_status"].get<long>(), 400L, "a line break in the path: " + answer.dump());
+        expect_equal(answer["code"].get<std::string>(), std::string("PATH_INVALID"), "line break");
+    }
+    std::ofstream(roots, std::ios::app) << "/usr/share/tab\there\nusr/share\n";
+    {
+        setenv("TILE_COMPILE_ALLOWED_ROOTS_FILE", roots.c_str(), 1);
+        const auto known = BackendRuntime::from_env().allowed_roots();
+        unsetenv("TILE_COMPILE_ALLOWED_ROOTS_FILE");
+        for (const auto& root : known) expect_true(root.string().find('\t') == std::string::npos && root.filename() != "share", "not taken from the file: " + root.string());
+    }
+
     // Granted before this rule: kept as it is, but told.
     std::ofstream(roots, std::ios::app) << "/\n";
     const std::string with_root = slurp_file(roots);

@@ -420,7 +420,7 @@ BackendRuntime BackendRuntime::from_env() {
                 auto trimmed = line;
                 while (!trimmed.empty() && (trimmed.back() == ' ' || trimmed.back() == '\r' || trimmed.back() == '\n'))
                     trimmed.pop_back();
-                if (trimmed.empty()) continue;
+                if (trimmed.empty() || has_control_character(trimmed) || !fs::path(trimmed).is_absolute()) continue;
                 const std::string normalized = rt.normalize_path(fs::path(trimmed)).string();
                 if (!normalized.empty()) rt._allowed_roots.insert(normalized);
                 note_broad(normalized);
@@ -638,15 +638,22 @@ bool BackendRuntime::is_too_broad_root(const fs::path& p) {
 /// @brief Implements grant root.
 /// @details This implementation resolves backend runtime paths, environment overrides, and filesystem safety roots; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
-void BackendRuntime::grant_root(const fs::path& p) {
+bool BackendRuntime::has_control_character(const std::string& path) {
+    return std::any_of(path.begin(), path.end(), [](unsigned char ch) { return ch < 0x20 || ch == 0x7f; });
+}
+
+bool BackendRuntime::grant_root(const fs::path& p) {
+    const std::string root = normalize_path(p).string();
+    if (has_control_character(root)) return false;
     std::lock_guard<std::mutex> lk(*_roots_mutex);
-    _allowed_roots.insert(normalize_path(p).string());
+    _allowed_roots.insert(root);
 
     // Persist to file so granted roots survive backend restarts
     if (!allowed_roots_file.empty()) {
         std::ofstream out(allowed_roots_file, std::ios::app);
         if (out) {
-            out << normalize_path(p).string() << "\n";
+            out << root << "\n";
         }
     }
+    return true;
 }

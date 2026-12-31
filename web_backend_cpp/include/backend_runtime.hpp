@@ -102,7 +102,11 @@ struct BackendRuntime {
     /// @brief Returns whether a path is inside one of the configured or granted roots.
     bool is_path_allowed(const fs::path& p) const;
     /// @brief Adds a normalized directory to the allowed-root set for the current backend process.
-    void grant_root(const fs::path& p);
+    /// @return False, and nothing is granted, for a path with a control character.
+    bool grant_root(const fs::path& p);
+    /// @brief True if a path holds a control character. The roots are kept one on a line, so a name with a
+    /// line break would write down another folder.
+    static bool has_control_character(const std::string& path);
     /// @brief True for a directory that must not be granted as a whole: the file system's root, folders of
     /// the operating system, and those that hold every user or every drive. Links are resolved first.
     static bool is_too_broad_root(const fs::path& p);
