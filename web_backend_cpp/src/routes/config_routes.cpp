@@ -345,6 +345,16 @@ void register_config_routes(CrowApp& app,
         return json_resp({{"items", items}, {"active_revision_id", state->locked_active_config_revision_id()}});
     });
 
+    // The text of one revision, so that a client can look at it or take single values from it without writing it back.
+    CROW_ROUTE(app, "/api/config/revisions/<string>").methods("GET"_method)
+    ([state](const crow::request&, std::string rev_id) {
+        auto rev = state->revision_store.get(rev_id);
+        if (!rev) return err_resp("NOT_FOUND", "revision '" + rev_id + "' not found", 404);
+        auto item = config_revision_to_json(*rev);
+        item["config"] = rev->yaml_text;
+        return json_resp(item);
+    });
+
     CROW_ROUTE(app, "/api/config/revisions/<string>/restore").methods("POST"_method)
     ([state](const crow::request&, std::string rev_id) {
         auto rev = state->revision_store.get(rev_id);

@@ -52,6 +52,7 @@ header and need no setting. Only a listed origin gets CORS headers. See `docs/re
 ### Config
 
 - `POST /api/config/validate` — validate config YAML; returns `ok`, `errors`, `warnings` and `path_issues` (configured paths missing on this machine, each with `key`, `status`, `fallback`, `blocking`, `message`)
+- `GET /api/config/revisions/:id` — one revision of the list with its text (`config`); the list is kept in memory and begins anew with the backend
 - `POST /api/config/save`, `POST /api/config/patch` with `persist`, `POST /api/config/revisions/:id/restore` and `POST /api/runs/:id/config-revisions/:revision/restore` write a config; `409 RUN_ACTIVE` when the file lies in the directory of a run that is being computed or resumed. The shared config stays writable: a run works on its own copy
 - `POST /api/config/suggest` — parameter suggestions
 - `GET /api/config/schema` — config schema

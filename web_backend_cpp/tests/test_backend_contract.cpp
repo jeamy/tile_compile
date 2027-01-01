@@ -65,6 +65,13 @@ int main(int argc, char** argv) {
         });
         expect_equal(matched_sha["_http_status"].get<long>(), 200L, "matching source fingerprint permits save");
         expect_equal(slurp_file(harness.config_path()), original_yaml, "matching save restores original config");
+        const auto saved_revisions = harness.get_json("/api/config/revisions")["items"];
+        const auto one = harness.get_json("/api/config/revisions/" + saved_revisions[0]["revision_id"].get<std::string>());
+        expect_equal(one["_http_status"].get<long>(), 200L, "a revision can be read: " + one.dump());
+        expect_equal(one["config"].get<std::string>(), original_yaml, "with the text that was saved");
+        expect_equal(harness.get_json("/api/config/revisions/cfg_nowhere")["_http_status"].get<long>(), 404L,
+                     "an unknown revision");
+        expect_equal(slurp_file(harness.config_path()), original_yaml, "reading writes nothing");
 
         const auto wrapped = harness.post_json("/api/config/save", {{"yaml", "config:\n  data:\n    color_mode: RGB\nok: true\n"}});
         expect_equal(wrapped["_http_status"].get<long>(), 400L, "a text that is no config is refused");
