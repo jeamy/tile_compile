@@ -22,6 +22,10 @@ subdirectories may add or override rules for their subtree.
   order, and what must be verified — never how long it takes. (User directive
   2026-09-09.)
 
+- **Run only necessary tests, never whole suites again and again.** See
+  "C++ Build And Tests". This applies to every repository part and every agent.
+  (User directive 2027-01-01.)
+
 ## Running Services
 
 - Assume `tile_compile_web_backend` is always running and available at
@@ -99,8 +103,10 @@ cmake --build build --target tile_compile_runner tests -j2 > /tmp/out_cpp_build.
 ./build/tests > /tmp/out_cpp_tests.txt 2>&1
 ```
 
-- For a narrow change, run the relevant Catch2 filter first, then the complete
-  suite when practical.
+- Run only the tests a change affects (Catch2 filter, single ctest names, single
+  files). No complete suites between steps, after rebases or after merges. The
+  complete suites run once, at the end of a larger piece of work, for everyone
+  together. (User directive 2027-01-01.)
 - Build `tile_compile_runner` when modifying files under `tile_compile_cpp/apps/`;
   the library-only test target does not compile every runner phase.
 - Run native CUDA tests with actual GPU access when CUDA behavior changed. Keep
