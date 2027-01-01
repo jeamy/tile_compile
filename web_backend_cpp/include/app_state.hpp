@@ -3,6 +3,7 @@
 #include "job_store.hpp"
 #include "subprocess_manager.hpp"
 #include "ui_event_store.hpp"
+#include "v4_store.hpp"
 #include "runner_commands.hpp"
 #include "services/config_revisions.hpp"
 #include <algorithm>
@@ -59,6 +60,7 @@ struct AppState {
     InMemoryJobStore job_store;
     SubprocessManager subprocess_manager{job_store};
     UiEventStore ui_event_store;
+    V4Store v4_store{ui_event_store};
     ConfigRevisionStore revision_store;
 
     mutable std::mutex state_mutex;

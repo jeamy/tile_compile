@@ -3,6 +3,7 @@
 #include "time_utils.hpp"
 #include "services/run_inspector.hpp"
 #include "services/run_activity.hpp"
+#include "routes/route_utils.hpp"
 #include "runner_commands.hpp"
 #include <nlohmann/json.hpp>
 #include <thread>
@@ -150,6 +151,8 @@ struct JobWsContext {
 
 struct SystemWsContext {
     std::shared_ptr<AppState> state;
+    bool events{false};  ///< also the UI events after `cursor`
+    int cursor{0};
     std::atomic<bool> stop{false};
     std::thread worker;
 };
@@ -491,8 +494,27 @@ void stream_job(crow::websocket::connection& conn, const std::shared_ptr<JobWsCo
 /// @details This implementation streams run, job, and system updates over WebSockets; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
 void stream_system(crow::websocket::connection& conn, const std::shared_ptr<SystemWsContext>& ctx) {
+    const auto& events = ctx->state->ui_event_store;
+    // Sends what happened after the cursor. False when the connection is gone.
+    const auto send_events = [&]() {
+        const int latest = events.latest_seq();
+        if (latest == ctx->cursor) return true;
+        const auto news = latest > ctx->cursor ? events.list(ctx->cursor, 200) : std::vector<UiEvent>{};
+        if (news.empty() || news.front().seq != ctx->cursor + 1) {
+            // Older than what is kept, or of a time this backend knows nothing of.
+            ctx->cursor = latest;
+            return send_json(conn, {{"type", "ui_events_gap"}, {"latest_seq", latest}});
+        }
+        for (const auto& event : news) {
+            json message = ui_event_to_json(event);
+            message["type"] = "ui_event";
+            if (!send_json(conn, message)) return false;
+            ctx->cursor = event.seq;
+        }
+        return true;
+    };
     while (!ctx->stop.load()) {
-        if (!send_json(conn, {
+        json heartbeat = {
             {"type", "system_heartbeat"},
             {"ts", utc_now_iso()},
             {"status", "ok"},
@@ -500,11 +522,20 @@ void stream_system(crow::websocket::connection& conn, const std::shared_ptr<Syst
                 {"cli", ctx->state->runtime.cli_exe},
                 {"runner", ctx->state->runtime.runner_exe}
             }}
-        })) {
+        };
+        if (ctx->events) {
+            heartbeat["latest_seq"] = events.latest_seq();
+            heartbeat["backend_id"] = ctx->state->v4_store.backend_id();
+        }
+        if (!send_json(conn, heartbeat)) {
             ctx->stop.store(true);
             break;
         }
         for (int i = 0; i < 50 && !ctx->stop.load(); ++i) {
+            if (ctx->events && !send_events()) {
+                ctx->stop.store(true);
+                break;
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
@@ -595,7 +626,11 @@ void register_ws_routes(CrowApp& app,
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
         if (!guard_allows(req)) return false;
-        *userdata = new std::shared_ptr<SystemWsContext>(make_system_ctx(state));
+        auto ctx = make_system_ctx(state);
+        const char* wanted = req.url_params.get("events");
+        ctx->events = wanted && std::string(wanted) == "1";
+        ctx->cursor = std::max(0, tile_compile::routes::parse_int_param(req, "after_seq", state->ui_event_store.latest_seq()));
+        *userdata = new std::shared_ptr<SystemWsContext>(ctx);
         return true;
     });
 }

@@ -2,6 +2,7 @@
 #include "routes/system_routes.hpp"
 #include "routes/jobs_routes.hpp"
 #include "routes/app_state_routes.hpp"
+#include "routes/v4_routes.hpp"
 #include "routes/scan_routes.hpp"
 #include "routes/pi_routes.hpp"
 #include "routes/config_routes.hpp"
@@ -228,6 +229,7 @@ int main(int argc, char* argv[]) {
         state->subprocess_manager.configure_output_dir(state->runtime.runtime_dir / "run_output");
         state->ui_event_store.configure(state->runtime.ui_events_path);
         state->revision_store.configure(state->runtime.runtime_dir / "config_revisions.json");
+        state->v4_store.configure(state->runtime.runtime_dir / "v4");
 #ifdef __linux__
         cleanup_orphan_backend_processes(state->runtime);
 #endif
@@ -238,10 +240,12 @@ int main(int argc, char* argv[]) {
         const bool pi_gesperrt = tile_compile::ki::altbestand_bereinigen(state).value("gesperrt", false);
 
         CrowApp app;
+        app.get_middleware<OrderMiddleware>().store = &state->v4_store;
 
         register_system_routes(app, state);
         register_jobs_routes(app, state);
         register_app_state_routes(app, state);
+        register_v4_routes(app, state);
         register_scan_routes(app, state);
         tile_compile::routes::register_pi_routes(app, state);
         register_config_routes(app, state);
@@ -298,15 +302,18 @@ int main(int argc, char* argv[]) {
                 res.set_header("Location", "/ui/");
                 return res;
             });
-
-            CROW_ROUTE(app, "/<path>")
-            ([&serve_ui_file](const crow::request&, std::string path) {
-                if (path == "ui" || path == "ui/") {
-                    return serve_ui_file("index.html");
-                }
-                return serve_ui_file(path, false);
-            });
         }
+
+        const bool ui_there = fs::is_directory(state->runtime.ui_dir);
+        CROW_ROUTE(app, "/<path>")
+        ([&serve_ui_file, &state, ui_there](const crow::request&, std::string path) {
+            if (path == "v4/") return serve_v4_page(*state);
+            if (!ui_there) return crow::response(404);
+            if (path == "ui" || path == "ui/") {
+                return serve_ui_file("index.html");
+            }
+            return serve_ui_file(path, false);
+        });
 
         CROW_ROUTE(app, "/api/<path>")
         ([](const crow::request&, std::string) {

@@ -184,10 +184,12 @@ set(BACKEND_SOURCES
     src/job_store.cpp
     src/subprocess_manager.cpp
     src/ui_event_store.cpp
+    src/v4_store.cpp
     src/routes/route_utils.cpp
     src/routes/system_routes.cpp
     src/routes/jobs_routes.cpp
     src/routes/app_state_routes.cpp
+    src/routes/v4_routes.cpp
     src/routes/scan_routes.cpp
     src/routes/pi_routes.cpp
     src/routes/config_routes.cpp
@@ -482,6 +484,8 @@ if(BUILD_TESTS)
         src/backend_runtime.cpp
         src/job_store.cpp
         src/subprocess_manager.cpp
+        src/ui_event_store.cpp
+        src/v4_store.cpp
         src/services/pi/pi_feature_vector.cpp
         src/services/pi/pi_param_model.cpp
     )
@@ -551,6 +555,8 @@ if(BUILD_TESTS)
     add_test(NAME web_backend_cpp_shared_helpers COMMAND web_backend_cpp_shared_helpers)
     add_backend_cpp_test(web_backend_cpp_audit_security tests/test_audit_security.cpp)
     target_sources(web_backend_cpp_audit_security PRIVATE src/backend_runtime.cpp src/job_store.cpp)
+    add_backend_cpp_test(web_backend_cpp_v4_state_orders tests/test_v4_state_orders.cpp)
+    target_sources(web_backend_cpp_v4_state_orders PRIVATE src/ui_event_store.cpp src/v4_store.cpp)
     add_backend_cpp_test(web_backend_cpp_report_phase_issues tests/test_report_phase_issues.cpp)
     add_backend_cpp_test(web_backend_cpp_report_forward_drizzle tests/test_report_forward_drizzle.cpp)
     add_backend_cpp_test(web_backend_cpp_pi_image_ops tests/test_pi_image_ops.cpp)
@@ -594,6 +600,8 @@ if(BUILD_TESTS)
         src/backend_runtime.cpp
         src/job_store.cpp
         src/subprocess_manager.cpp
+        src/ui_event_store.cpp
+        src/v4_store.cpp
         src/services/pi/pi_live_edit_recorder.cpp
         src/services/pi/pi_database.cpp
         src/services/pi/pi_memory_store.cpp

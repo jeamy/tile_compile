@@ -31,6 +31,12 @@ preflight: `403 HOST_NOT_ALLOWED` for a `Host` that is neither an address, `loca
 `TILE_COMPILE_ALLOWED_ORIGINS`, and for `Sec-Fetch-Site: cross-site` or `same-site` without one. Programs send neither
 header and need no setting. Only a listed origin gets CORS headers. See `docs/reference/docker.md`.
 
+### Web v4: shared values, orders, events
+
+`order_id` in the JSON body of any request with an effect makes it an order that is carried out only once, also after a
+lost answer or a crash. Values with a version: `/api/app/state/v4`; orders: `/api/orders`; events over
+`/api/ws/system?events=1`. All of it: `docs/api/v4_state_orders_de.md`.
+
 ### Runs
 
 `:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names several directories (in the runs folder, started with a `runs_dir` of its own, or opened before by `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.

@@ -36,6 +36,7 @@ void UiEventStore::configure(const fs::path& path) {
             return;
         }
         load_jsonl_locked();
+        _log_out.clear();
         _log_out.open(_path, std::ios::app);
     }
 }
@@ -87,7 +88,12 @@ int UiEventStore::latest_seq() const {
 /// @details This implementation persists and serves bounded UI event streams; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
 void UiEventStore::append_jsonl(const UiEvent& e) {
-    if (!_log_out.is_open()) return;
+    if (_path.empty()) return;
+    if (!_log_out) {
+        // The disk was full, perhaps in the middle of a line. A failed stream writes nothing any more.
+        _log_out = std::ofstream(_path, std::ios::app);
+        _log_out << '\n';
+    }
     _log_out << ui_event_to_json(e).dump() << '\n';
     _log_out.flush();
 }

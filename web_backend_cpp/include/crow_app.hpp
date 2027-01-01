@@ -1,4 +1,5 @@
 #pragma once
+#include "order_middleware.hpp"
 #include "origin_guard.hpp"
 #include <crow.h>
 
@@ -64,4 +65,4 @@ struct OriginGuardMiddleware {
 };
 
 /// @brief Crow application type shared by all route registration modules.
-using CrowApp = crow::App<OriginGuardMiddleware>;
+using CrowApp = crow::App<OriginGuardMiddleware, OrderMiddleware>;

@@ -219,6 +219,7 @@ void register_app_state_routes(CrowApp& app,
             {"color_modes", {"OSC", "MONO", "RGB"}},
             {"temp_root", temp_root.string()},
             {"features", runner_features(state)},
+            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4"}},
         });
     });
 
@@ -235,6 +236,7 @@ void register_app_state_routes(CrowApp& app,
         auto events = state->ui_event_store.list(std::max(0, since), std::max(1, limit));
         nlohmann::json items = nlohmann::json::array();
         for (auto& e : events) items.push_back(ui_event_to_json(e));
-        return json_resp({{"items", items}, {"latest_seq", state->ui_event_store.latest_seq()}});
+        return json_resp({{"items", items}, {"latest_seq", state->ui_event_store.latest_seq()},
+                          {"backend_id", state->v4_store.backend_id()}});
     });
 }

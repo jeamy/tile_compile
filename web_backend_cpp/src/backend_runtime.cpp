@@ -278,6 +278,9 @@ BackendRuntime BackendRuntime::from_env() {
     else
         rt.ui_dir = fs::path(ui_str);
 
+    const std::string ui_v4_str = env_string("TILE_COMPILE_UI_V4_DIR", "");
+    rt.ui_v4_dir = ui_v4_str.empty() ? rt.project_root / "web_frontend_v4" : fs::path(ui_v4_str);
+
     std::string runtime_dir_str = env_string("TILE_COMPILE_RUNTIME_DIR", "");
     if (runtime_dir_str.empty())
         rt.runtime_dir = rt.project_root / "web_backend_cpp" / "runtime";

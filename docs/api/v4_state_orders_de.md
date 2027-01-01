@@ -1,8 +1,9 @@
 # Vertrag: gemeinsame Werte, Aufträge und Auslieferung für Web v4
 
 Grundlage: `docs/web_v4_plan_2027-01-01_de.md`, Abschnitt 5. Gilt für das Backend in `web_backend_cpp`.
-Fehler haben immer die Form `{"error":{"code","message","details":{}}}`. Programme entscheiden nach `code`, nie nach
-`message`.
+Alle Fehler dieses Vertrags haben die Form `{"error":{"code","message","details":{}}}`. Die vorhandenen Routen behalten
+ihre, meist `{"error":true,"code","message","details"}`, auch bei einer Wiederholung. Programme entscheiden nach `code`,
+nie nach `message`.
 
 Was vorhanden ist, sagt `GET /api/app/constants` in `api_features`. Fehlt ein Eintrag, kann das Backend es nicht:
 
@@ -30,11 +31,11 @@ Ein Wert hat einen Namen (`[a-z][a-z0-9_.-]{0,63}`), beliebiges JSON und eine **
 
 ```json
 PUT /api/app/state/v4/plan
-{"base_version": 1798800007, "value": {"input_dir": "/data/m31"}, "by": "Telefon"}
+{"base_version": 1798800007000, "value": {"input_dir": "/data/m31"}, "by": "Telefon"}
 
-200 {"name":"plan","version":1798800008,"value":{"input_dir":"/data/m31"},"by":"Telefon","updated_at":"2027-01-01T20:00:00Z","unchanged":false}
+200 {"name":"plan","version":1798800008000,"value":{"input_dir":"/data/m31"},"by":"Telefon","updated_at":"2027-01-01T20:00:00Z","unchanged":false}
 
-409 {"error":{"code":"STATE_CONFLICT","message":"…","details":{"current":{"name":"plan","version":1798800011,"value":{…},"by":"Rechner","updated_at":"…"}}}}
+409 {"error":{"code":"STATE_CONFLICT","message":"…","details":{"current":{"name":"plan","version":1798800011000,"value":{…},"by":"Rechner","updated_at":"…"}}}}
 ```
 
 - `base_version` ist Pflicht, `0` zum Anlegen. `value: null` löscht. `by` ist freier Text bis 80 Zeichen, für die Anzeige.
@@ -61,7 +62,7 @@ Karten), `/api/orders/*` und `/api/app/state/v4/*`. Ohne `order_id` verhält sic
 ```json
 POST /api/runs/start
 {"order_id":"k3J9_q0vT1mZx8Rb2LwYfA", "order_by":"Telefon",
- "expected":{"plan":1798800008}, "claims":["plan"],
+ "expected":{"plan":1798800008000}, "claims":["plan"],
  "input_dir":"/data/m31", "run_name":"m31"}
 
 202 {"job_id":"…","run_id":"m31_…","run_dir":"…","order_id":"k3J9_q0vT1mZx8Rb2LwYfA","replayed":false}
@@ -74,7 +75,8 @@ POST /api/runs/start
 | `expected` | Versionen gemeinsamer Werte, die der Mensch vor sich hatte |
 | `claims` | Namen aus `expected`, die dieser Auftrag verbraucht |
 
-Die vier Felder nimmt das Backend heraus; die Route sieht sie nie.
+Die vier Felder nimmt das Backend heraus; die Route sieht sie nie. `order_by` und `by` sind eine Selbstauskunft. Mit der
+Kopplung von Geräten setzt das Backend dort deren Namen ein, und `release` verlangt dann das Recht zu bedienen.
 
 **Ablauf.** Das Backend prüft Nummer, `expected` und `claims`, schreibt den Auftrag auf die Platte und führt ihn erst dann
 aus. Gelingt das Schreiben nicht, geschieht nichts. Eine Anfrage, die nicht vollständig ankam, wird nie ausgeführt.
@@ -101,7 +103,11 @@ Config sichert `expected_source_sha256` bei `/api/config/save` (`CONFIG_SOURCE_C
 | `unclear` | das Backend endete mittendrin. Ob etwas geschah, muss ein Mensch nachsehen. Wird nie von selbst wiederholt |
 | `released` | war `unclear`, ein Mensch hat nachgesehen; die `claims` sind frei, die Nummer bleibt verbraucht |
 
-`job_id` in einem alten Ergebnis kann nach einem Neustart unbekannt sein; `run_id` und `run_dir` gelten weiter.
+`job_id` und `session_id` in einem alten Ergebnis können nach einem Neustart unbekannt sein; `run_id` und `run_dir`
+gelten weiter. Bei einer Warteschlange ist der ganze Start ein Auftrag, seine `claims` gelten für alle Teile.
+
+Im Live-Editor sind Öffnen, Export und das Löschen alter Kopien Aufträge. Die einzelnen Schritte nicht: Jeder Auftrag
+schreibt auf die Platte, und dort schützt schon die Revision der Sitzung.
 
 **Abfragen und freigeben**
 
@@ -120,9 +126,9 @@ Config sichert `expected_source_sha256` bei `/api/config/save` (`CONFIG_SOURCE_C
 
 - `subject` nennt nur, was zum Nachsehen nötig ist: `run_id`, `run_name`, `run_dir`, `runs_dir`, `input_dir`, `path`,
   `from_phase`. Der Körper der Anfrage wird nicht gespeichert.
-- In der Liste fehlt `result.body`. Ist eine Antwort größer als 256 KiB, steht statt ihrer `"omitted": true`; die
-  Wiederholung antwortet dann mit `{"order_id","replayed":true,"omitted":true}`.
-- Nach 30 Tagen entfällt das Ergebnis, die Nummer bleibt bekannt (`ORDER_EXPIRED`). Offene Aufträge altern nicht.
+- In der Liste fehlt `result.body`. Von einer Antwort über 64 KiB werden nur Felder bis 4 KiB behalten, also etwa
+  `session_id`, aber kein Bild; die Wiederholung trägt dann zusätzlich `"omitted": true`.
+- Nach 30 Tagen oder 2000 neueren Aufträgen entfällt das Ergebnis, die Nummer bleibt bekannt (`ORDER_EXPIRED`). Offene Aufträge altern nicht.
 
 **Nach einem Abbruch:** `GET /api/orders/<id>` fragen. 404: nie angekommen, dieselbe Anfrage mit derselben Nummer noch
 einmal senden. `running`: warten. Sonst steht das Ergebnis da. Einfach noch einmal senden ist ebenso sicher.
