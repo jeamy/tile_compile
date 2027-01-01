@@ -29,6 +29,15 @@ void check_origin_rules() {
     for (const char* host : {"evil.example:8080", "nas.local:8080", "127.0.0.1.evil.example", "localhost.evil.example:8080", "x.localhost", "localhost@evil.example",
                              "1.2.3", "127.0.0.1:8080:1", "[evil.example]:8080"})
         expect_true(!host_allowed(host, plain), std::string("host refused: ") + host);
+    const Config own = make_config("0.0.0.0", "", "", "luxpc");
+    for (const char* host : {"luxpc:8080", "luxpc.local", "LUXPC.fritz.box:8080", "luxpc.tail12ab.ts.net", "luxpc.netbird.cloud:8080"})
+        expect_true(host_allowed(host, own), std::string("the name of this computer: ") + host);
+    for (const char* host : {"luxpc.evil.example", "luxpc2", "evil-luxpc.local", "luxpc.ts.net.evil.example", "other.tail12ab.ts.net"})
+        expect_true(!host_allowed(host, own), std::string("not its name: ") + host);
+    for (const char* peer : {"", "127.0.0.1", "192.168.1.9", "100.92.1.2", "::ffff:10.0.0.3", "fe80::1", "fd00::1"})
+        expect_true(judge({"GET", "/api/runs", "192.168.1.5:8080", "", "", "", peer}, own) == Verdict::allowed, std::string("at home or in the VPN: ") + peer);
+    for (const char* peer : {"8.8.8.8", "::ffff:8.8.8.8", "100.128.0.1", "172.32.0.1", "2001:db8::1"})
+        expect_true(judge({"GET", "/ui/", "192.168.1.5:8080", "", "", "", peer}, own) == Verdict::peer_not_allowed, std::string("the internet: ") + peer);
     const Config named = make_config("nas", "Tile.example.org, http://proxy.local:443", "https://desk.example");
     for (const char* host : {"nas:8080", "tile.example.org", "TILE.example.org.:8080", "proxy.local", "desk.example"})
         expect_true(host_allowed(host, named), std::string("configured host: ") + host);
@@ -114,11 +123,8 @@ void check_foreign_pages(char** argv) {
     harness.set_env("TILE_COMPILE_ALLOWED_HOSTS", "nas.local,tile.example.org");
     harness.set_env("TILE_COMPILE_ALLOWED_ORIGINS", "http://localhost:5173");
     harness.restart();
-    for (const std::string host : {"localhost:18123", "127.0.0.1:18123"})
+    for (const std::string host : {"localhost:18123", "127.0.0.1:18123", "192.168.1.5:18123", "nas.local:18123", "tile.example.org"})
         expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: http://" + host, "Content-Type: application/json"}).status_code, 200L, "container: " + host);
-    // Names let in here are still not the own computer: test_access.cpp.
-    for (const std::string host : {"nas.local:18123", "tile.example.org"})
-        expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: http://" + host, "Content-Type: application/json"}).status_code, 401L, "a name: " + host);
     refused(harness.get_with_headers("/api/runs", {"Host: " + evil}), "HOST_NOT_ALLOWED", "rebinding of a container");
     const auto dev = harness.get_with_headers("/api/runs", {"Origin: http://localhost:5173"});
     expect_equal(dev.status_code, 200L, "a page that is set");
@@ -376,7 +382,7 @@ int main(int argc, char** argv) {
         expect_equal(harness.get_with_headers("/api/health", {"Origin: " + self}).status_code, 200L,
                      "same-origin GET");
         expect_equal(harness.get_with_headers("/api/health", {"Origin: http://192.168.1.5:8080", "Host: 192.168.1.5:8080"}).status_code,
-                     401L, "the LAN needs the access control");
+                     200L, "same host over the LAN");
         expect_equal(harness.get_with_headers("/api/health", {"Origin: https://evil.example"}).status_code, 403L,
                      "foreign GET is rejected");
 

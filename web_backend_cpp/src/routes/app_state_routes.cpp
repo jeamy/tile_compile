@@ -219,8 +219,8 @@ void register_app_state_routes(CrowApp& app,
             {"color_modes", {"OSC", "MONO", "RGB"}},
             {"temp_root", temp_root.string()},
             {"features", runner_features(state)},
-            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4", "access", "preview_edge"}},
-            {"access", state->access.me(state->access.who(access_request(req)))},
+            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4", "own_machine", "preview_edge"}},
+            {"own_machine", own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host))},
         });
     });
 

@@ -8,7 +8,7 @@ Stand 01.01.2027. Plan, noch nichts gebaut. Grundlage: Plugin `pi-roam-tile-comp
 - **Weg:** nicht neu schreiben, sondern die Oberfläche des Plugins in einen gemeinsamen Kern und zwei dünne Hüllen teilen: eine für Pi Roam, eine für das Web.
 - **Mobil:** Jeder Einzelschritt ist auf dem Telefon vollständig bedienbar. Der Tisch selbst wird per Finger bedienbar: schieben, zoomen, antippen, umordnen.
 - **Parallelbetrieb:** v3 bleibt unter `/ui/`, v4 kommt unter `/v4/`. Abgelöst wird v3 erst auf ausdrückliche Entscheidung.
-- **Voraussetzung für Telefon und Tablet:** Das Backend hat heute keine Anmeldung und ist nur am eigenen Rechner erreichbar. Vor einem Zugriff aus dem Netz braucht es einen Zugangsschutz (Abschnitt 6).
+- **Telefon und Tablet:** Die Seite ist im eigenen WLAN und VPN ohne Anmeldung da (Abschnitt 6).
 
 ## 2. Ausgangslage
 
@@ -18,7 +18,7 @@ Stand 01.01.2027. Plan, noch nichts gebaut. Grundlage: Plugin `pi-roam-tile-comp
 | Aufbau | Seiten mit Unterreitern | Tisch mit 10 Kacheln und Großansichten | wie Plugin |
 | Spricht mit dem Backend | Browser direkt | nur der Plugin-Server | Browser direkt |
 | Zustand | nur Browser | Speicher von Pi | Backend (gemeinsam) und Browser (Ansicht) |
-| Rechte | keine | Rollen von Pi | ein Zugang mit Anmeldung |
+| Rechte | keine | Rollen von Pi | keine; weniges nur am eigenen Rechner |
 
 **Was sich übernehmen lässt** (gezählt am Quelltext, ohne Tests):
 
@@ -33,7 +33,7 @@ Stand 01.01.2027. Plan, noch nichts gebaut. Grundlage: Plugin `pi-roam-tile-comp
 ```
 gemeinsamer Kern (MIT)             Hülle Pi Roam           Hülle Web v4
 --------------------------         ----------------        ------------------------
-Ansichten: Tisch, Kacheln,         Rollen von Pi           Anmeldung am Backend
+Ansichten: Tisch, Kacheln,         Rollen von Pi           eigener Rechner ja/nein
   Großansichten, Dialoge           Speicher von Pi         Speicher: Backend + Browser
 Regeln: Config, Prüfungen,         Server sendet           Browser sendet
   Startplan, Löschplan             ans Backend             ans Backend
@@ -134,21 +134,18 @@ Jeder Schritt hat eine eigene Adresse. Zurück im Browser führt immer zum vorig
 2. Gemeinsame Werte mit Version in einer eigenen Datei (`GET /api/app/state/v4`, `PUT /api/app/state/v4/<name>` mit `base_version`). Wer veraltet schreibt, bekommt 409 samt aktuellem Wert. Nicht in `ui-state`: Diese Route ersetzt immer den ganzen Inhalt.
 3. Auftragsnummer (`order_id`) bei allem, was etwas bewirkt. Sie wird vor der Ausführung auf Platte vermerkt; dieselbe Nummer liefert das erste Ergebnis, nach einem Absturz „ungeklärt“, nie eine stille Wiederholung. Prüfen und Belegen eines Laufordners geschieht unter einer Sperre, damit auch zwei Geräte mit zwei Nummern nur einmal starten.
 4. Offene Aufträge abfragen und freigeben (`/api/orders`), damit jedes Gerät sieht, was unterwegs ist. Erkennbar über `api_features` in `/api/app/constants`.
-5. Zugangsschutz, siehe Abschnitt 6.
+5. Zugang, siehe Abschnitt 6.
 6. Vorschaubilder mit wählbarer Breite überall dort, wo es sie noch nicht gibt.
 7. Text alter Config-Versionen liefern. Damit lassen sie sich in v4 und im Plugin zurückholen.
 
 ## 6. Zugang und Sicherheit
 
-**Heute:** Das Backend hört nur auf `127.0.0.1`, kennt keine Anmeldung und erlaubt Anfragen fremder Webseiten (CORS `*`, außer bei KI und MCP). Wer es erreicht, kann Läufe starten und löschen und Ordner lesen. Es einfach im Netz zu öffnen wäre deshalb nicht vertretbar.
+Entschieden von Lux: Die Seite ist auf dem Rechner, im eigenen WLAN und im VPN einfach da. Keine Anmeldung, kein Koppeln, kein Schalter.
 
-**Vorgesehen:**
-
-- Am eigenen Rechner weiter ohne Anmeldung.
-- Aus dem Netz nur, wenn es ausdrücklich eingeschaltet ist, und nur mit gekoppeltem Gerät: v4 am Rechner zeigt einen QR-Code, das Telefon tauscht ihn einmalig gegen einen eigenen Schlüssel. Geräte sind einzeln benannt und widerrufbar.
-- Zwei Stufen je Gerät: **ansehen** oder **bedienen**. Löschen, Ordnerfreigabe, Programmpfade und KI-Schlüssel nur am eigenen Rechner.
-- Anfragen fremder Webseiten abweisen; v3 und v4 brauchen sie nicht.
-- Verschlüsselung über einen vorgeschalteten Server oder ein privates Netz (VPN). Das Backend selbst spricht kein HTTPS.
+- `start_backend.sh` lauscht auf allen Schnittstellen und nennt beim Start je Adresse eine Zeile zum Öffnen. `--host 127.0.0.1` beschränkt auf diesen Rechner. Docker veröffentlicht weiter nur auf `127.0.0.1`, solange nichts anderes eingestellt ist.
+- **Folge, bewusst in Kauf genommen:** Wer im selben Netz ist, kann Läufe starten und löschen und die freigegebenen Ordner sehen. Im WLAN ist http nicht verschlüsselt, im VPN schon.
+- Nur am eigenen Rechner: Schlüssel, Anbieter und Budget der KI, MCP, Ordnerfreigabe, Programmpfade, Installationen. Alles andere geht vom Telefon, auch Löschen (mit Eingabe des Namens) und Fragen an die KI. `own_machine` in `/api/app/constants` sagt der Oberfläche, welche Knöpfe sie sperrt.
+- Abgewiesen werden Anfragen fremder Webseiten und von öffentlichen Adressen. Keine Portfreigabe am Router.
 
 ## 7. Phasen
 
@@ -174,8 +171,8 @@ Jede Phase endet mit etwas Benutzbarem und einer Prüfung durch einen Agenten, d
 - *Abnahme:* alle Ansichten bei 360, 390, 768 und 1280 Punkten Breite, hoch und quer, ohne seitliches Rollen; Bedienung mit echten Zeigereignissen geprüft, am Tisch und in der Großansicht.
 
 **Phase 4: Zugang aus dem Netz**
-- Abschnitt 6 vollständig. Vorher bleibt v4 am eigenen Rechner.
-- *Abnahme:* eigene Sicherheitsprüfung; ohne Schlüssel keine Antwort außer der Anmeldeseite.
+- Abschnitt 6 vollständig.
+- *Abnahme:* `http://<Adresse>:8080` öffnet am Telefon ohne Einstellung; fremde Webseiten und öffentliche Adressen werden abgewiesen; was dem eigenen Rechner vorbehalten ist, geht vom Telefon nicht.
 
 **Phase 5: Bedienen**
 - Lights und Scan, Kalibrierung, Parameter und Speichern, dann Starten, Fortsetzen, Stoppen, Queue, zuletzt Löschen.
@@ -210,7 +207,7 @@ Entschieden am 01.01.2027:
 | Frage | Entscheidung |
 |---|---|
 | Gemeinsamer Kern oder eigener Code für v4? | gemeinsamer Kern |
-| Zugriff vom Telefon | zu Hause per Kopplung und unterwegs über VPN, nicht direkt über das Internet |
+| Zugriff vom Telefon | im eigenen WLAN und im VPN einfach da: ohne Anmeldung, ohne Koppeln, ohne Schalter; nicht direkt über das Internet |
 | Telefon startet mit Ablauf oder Tisch? | Ablauf, umschaltbar |
 | Womit anfangen? | klickbarer Entwurf (Phase 0) |
 

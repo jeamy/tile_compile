@@ -1,5 +1,4 @@
 #pragma once
-#include "access_control.hpp"
 #include "backend_runtime.hpp"
 #include "job_store.hpp"
 #include "subprocess_manager.hpp"
@@ -67,7 +66,6 @@ struct AppState {
     SubprocessManager subprocess_manager{job_store};
     UiEventStore ui_event_store;
     V4Store v4_store{ui_event_store};
-    access_control::Access access;
     std::shared_ptr<tile_compile::web::PreviewCache> previews;  ///< set by main
     ConfigRevisionStore revision_store;
 

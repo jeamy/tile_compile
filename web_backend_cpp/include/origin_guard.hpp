@@ -6,8 +6,8 @@
 // headers alone don't stop it: a text/plain POST or a form needs no preflight, a WebSocket knows no CORS,
 // and with a name that is pointed to 127.0.0.1 after the page has loaded (DNS rebinding) the browser even
 // takes the backend for the page's own origin. So each request is judged here by what the browser says of it:
-//   - Host must be an address (127.0.0.1, [::1], the one in the LAN), localhost, the name the backend is
-//     bound to, or one of TILE_COMPILE_ALLOWED_HOSTS. A rebound name is none of them; an address can't be one.
+//   - Host must be an address (127.0.0.1, [::1], the one in the LAN), localhost, the name of this computer or
+//     the one the backend is bound to, or one of TILE_COMPILE_ALLOWED_HOSTS. A rebound name is none of them; an address can't be one.
 //   - Origin, where there is one, must be the page this backend serves, also as localhost beside 127.0.0.1,
 //     or one of TILE_COMPILE_ALLOWED_ORIGINS. Programs (curl, the MCP bridge, a plugin's server) send none.
 //   - Without an Origin (an image, a script, a link) Sec-Fetch-Site tells whether another site asks.
@@ -24,6 +24,10 @@
 #include <string>
 #include <vector>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 namespace origin_guard {
 
 using tile_compile::ki::grenze_klein;
@@ -31,6 +35,7 @@ using tile_compile::ki::grenze_trim;
 
 struct Config {
     std::string bound_host;            ///< the address or name the backend listens on
+    std::string own_name;              ///< of this computer, without a domain
     std::vector<std::string> hosts;    ///< TILE_COMPILE_ALLOWED_HOSTS, names without port
     std::vector<std::string> origins;  ///< TILE_COMPILE_ALLOWED_ORIGINS, as scheme://host[:port]
 };
@@ -43,9 +48,10 @@ struct Request {
     std::string origin;
     std::string referer;
     std::string fetch_site;
+    std::string peer;  ///< the address at the other end
 };
 
-enum class Verdict { allowed, host_not_allowed, origin_not_allowed };
+enum class Verdict { allowed, host_not_allowed, origin_not_allowed, peer_not_allowed };
 
 struct Authority {
     std::string host;  ///< lowercased, a v6 address without brackets, no final dot
@@ -106,6 +112,37 @@ inline bool is_address(const std::string& host) {
     return host.find(':') != std::string::npos || tile_compile::ki::grenze_ipv4(host, v4);
 }
 
+/// True for an address on the internet: not private, not link-local, not of a VPN (100.64/10).
+inline bool is_public_address(const std::string& ip) {
+    if (grenze_trim(ip).empty() || tile_compile::ki::ist_private_adresse(ip)) return false;
+    int v4[4];
+    if (tile_compile::ki::grenze_ipv4(ip, v4)) return !((v4[0] == 169 && v4[1] == 254) || (v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127));
+    return grenze_klein(ip).rfind("fe80:", 0) != 0;
+}
+
+/// True if `host` is the name of this computer, alone or as the home network, mDNS or a VPN write it. Nobody else can
+/// point such a name here: these endings are not given out on the internet, or only by the VPN itself.
+inline bool is_own_name(const std::string& host, const std::string& own_name) {
+    if (own_name.empty() || host.rfind(own_name, 0) != 0) return false;
+    const std::string rest = host.substr(own_name.size());
+    for (const char* ending : {"", ".local", ".lan", ".home", ".home.arpa", ".internal", ".fritz.box", ".netbird.cloud", ".netbird.selfhosted"})
+        if (rest == ending) return true;
+    const std::string tailscale = ".ts.net";
+    return rest.size() > tailscale.size() + 1 && rest.front() == '.' && rest.compare(rest.size() - tailscale.size(), tailscale.size(), tailscale) == 0;
+}
+
+/// The name of this computer, lowercased and without a domain.
+inline std::string computer_name() {
+#ifdef _WIN32
+    std::string name = tile_compile::ki::grenze_env("COMPUTERNAME");
+#else
+    char text[256] = {};
+    std::string name = gethostname(text, sizeof(text) - 1) == 0 ? text : "";
+#endif
+    name = grenze_klein(name);
+    return name.substr(0, name.find('.'));
+}
+
 inline std::vector<std::string> split_list(const std::string& text) {
     std::vector<std::string> out;
     std::stringstream list(text);
@@ -114,8 +151,8 @@ inline std::vector<std::string> split_list(const std::string& text) {
     return out;
 }
 
-inline Config make_config(const std::string& bound_host, const std::string& hosts, const std::string& origins) {
-    Config out{parse_authority(bound_host).host, {}, split_list(origins)};
+inline Config make_config(const std::string& bound_host, const std::string& hosts, const std::string& origins, const std::string& own_name = "") {
+    Config out{parse_authority(bound_host).host, own_name, {}, split_list(origins)};
     for (const auto& item : split_list(hosts)) {
         // Written with a port or as an address of a page it is meant all the same.
         const Origin page = parse_origin(item);
@@ -130,7 +167,7 @@ inline const Config& config() {
     static const Config value = [] {
         const auto text = [](const char* name) { return tile_compile::ki::grenze_env(name); };
         const std::string bound = std::getenv("TILE_COMPILE_HOST") ? text("TILE_COMPILE_HOST") : text("HOST");
-        return make_config(bound, text("TILE_COMPILE_ALLOWED_HOSTS"), text("TILE_COMPILE_ALLOWED_ORIGINS"));
+        return make_config(bound, text("TILE_COMPILE_ALLOWED_HOSTS"), text("TILE_COMPILE_ALLOWED_ORIGINS"), computer_name());
     }();
     return value;
 }
@@ -140,7 +177,7 @@ inline bool host_allowed(const std::string& host_header, const Config& cfg) {
     if (grenze_trim(host_header).empty()) return true;
     const std::string host = parse_authority(host_header).host;
     if (host.empty()) return false;
-    if (host == "localhost" || is_address(host) || host == cfg.bound_host) return true;
+    if (host == "localhost" || is_address(host) || host == cfg.bound_host || is_own_name(host, cfg.own_name)) return true;
     for (const auto& allowed : cfg.hosts) if (host == allowed) return true;
     for (const auto& allowed : cfg.origins) if (host == parse_origin(allowed).at.host) return true;
     return false;
@@ -172,13 +209,14 @@ inline bool is_below(const std::string& path, const std::string& prefix) {
     return path.rfind(prefix, 0) == 0 && (path.size() == prefix.size() || path[prefix.size()] == '/' || path[prefix.size()] == '?');
 }
 
-/// Routes that judge the Host themselves, with answers of their own (contract 8).
+/// Routes with a narrower boundary and answers of their own (contract 8).
 inline bool has_own_boundary(const std::string& path) {
     return is_below(path, "/mcp") || is_below(path, "/api/ki") || is_below(path, "/ws/ki");
 }
 
 inline Verdict judge(const Request& request, const Config& cfg) {
-    if (!has_own_boundary(request.path) && !host_allowed(request.host, cfg)) return Verdict::host_not_allowed;
+    if (is_public_address(request.peer)) return Verdict::peer_not_allowed;
+    if (!host_allowed(request.host, cfg)) return Verdict::host_not_allowed;
     if (!grenze_trim(request.origin).empty())
         return origin_allowed(request.origin, request.host, cfg) ? Verdict::allowed : Verdict::origin_not_allowed;
     const std::string site = grenze_klein(grenze_trim(request.fetch_site));
@@ -198,7 +236,9 @@ inline void report(Verdict verdict, const Request& request) {
         return text.size() > 120 ? text.substr(0, 120) + "..." : text;
     };
     std::string line;
-    if (verdict == Verdict::host_not_allowed) {
+    if (verdict == Verdict::peer_not_allowed) {
+        line = "Refused a request from the public address " + clean(request.peer) + ". Is the port forwarded on the router? Use a VPN instead.";
+    } else if (verdict == Verdict::host_not_allowed) {
         const std::string host = clean(request.host);
         line = "Refused a request for the host \"" + host + "\" (HOST_NOT_ALLOWED). If the backend is meant to be reached under this name, "
                "through a reverse proxy or in the LAN, start it with TILE_COMPILE_ALLOWED_HOSTS=" + clean(parse_authority(request.host).host);

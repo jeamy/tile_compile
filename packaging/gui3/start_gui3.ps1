@@ -46,7 +46,7 @@ function Sync-Payload {
   
   if ($IsUpdate) {
     # Selective update: only replace app directories, preserve user data
-    # Values, orders, config versions and paired devices lie in the backend's runtime folder. Older releases kept it
+    # Values, orders and config versions lie in the backend's runtime folder. Older releases kept it
     # among the app files, where an update would delete it.
     $OldRuntime = Join-Path $InstallRoot "web_backend_cpp\runtime"
     $NewRuntime = Join-Path $InstallRoot "runtime"

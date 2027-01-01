@@ -25,12 +25,8 @@ crow::response bad_name() {
 
 crow::response bad_request(const std::string& message) { return refuse(400, "BAD_REQUEST", message); }
 
-/// The optional name of who asks; false if it is none. A paired device goes by its own name.
-bool read_by(AppState& state, const crow::request& req, const nlohmann::json& body, std::string& by) {
-    if (const auto caller = state.access.who(access_request(req)); caller.is_device()) {
-        by = caller.device_name;
-        return true;
-    }
+/// The optional name of who asks; false if it is none.
+bool read_by(const nlohmann::json& body, std::string& by) {
     if (!body.contains("by")) return true;
     if (!body["by"].is_string() || body["by"].get_ref<const std::string&>().size() > V4Store::max_by) return false;
     by = body["by"].get<std::string>();
@@ -110,7 +106,7 @@ void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
         if (!body.contains("base_version") || !body["base_version"].is_number_unsigned()) return bad_request("base_version must be a version, or 0 for a new value");
         if (!body.contains("value")) return bad_request("value is missing");
         std::string by;
-        if (!read_by(*state, req, body, by)) return bad_request("by must be a short text");
+        if (!read_by(body, by)) return bad_request("by must be a short text");
         return respond(state->v4_store.put(name, body["base_version"].get<std::uint64_t>(), body["value"], by));
     });
 
@@ -129,7 +125,7 @@ void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     ([state](const crow::request& req, const std::string& id) {
         const auto body = req.body.empty() ? nlohmann::json::object() : nlohmann::json::parse(req.body, nullptr, false);
         std::string by;
-        if (!body.is_object() || !read_by(*state, req, body, by)) return bad_request("by must be a short text");
+        if (!body.is_object() || !read_by(body, by)) return bad_request("by must be a short text");
         if (body.contains("force") && !body["force"].is_boolean()) return bad_request("force must be true or false");
         return respond(state->v4_store.release(id, by, body.value("force", false)));
     });

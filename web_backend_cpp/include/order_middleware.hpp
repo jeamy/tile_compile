@@ -2,7 +2,6 @@
 // Orders on every route that has an effect: a request whose JSON body names an order_id is written down
 // before its route runs, and carried out only once (docs/api/v4_state_orders_de.md, section 2).
 // Requests without order_id pass untouched, unless their JSON nests so deep that it would end the backend.
-#include "access_middleware.hpp"
 #include "json_guard.hpp"
 #include "order_effect.hpp"
 #include "sha256_hex.hpp"
@@ -20,7 +19,6 @@ struct OrderMiddleware {
     };
 
     V4Store* store{nullptr};
-    access_control::Access* access{nullptr};
 
     void before_handle(crow::request& req, crow::response& res, context& ctx) {
         ctx.order_id.clear();
@@ -44,8 +42,6 @@ struct OrderMiddleware {
             OrderRequest order;
             if (const std::string wrong = read_order(body, order); !wrong.empty())
                 return answer(res, refusal("ORDER_INVALID", wrong));
-            // Who a paired device is, is known.
-            if (const auto caller = access ? access->who(access_request(req)) : access_control::Caller{}; caller.is_device()) order.by = caller.device_name;
             order.method = crow::method_name(req.method);
             order.path = req.url;
             // The keys of a parsed object are sorted: their order in the text doesn't count.

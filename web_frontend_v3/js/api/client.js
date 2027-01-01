@@ -2,19 +2,14 @@
 
 import { t } from "../i18n/i18n.js";
 
-/** What a paired phone or tablet may not do, in the words of the person; "" for any other answer (docs/api/v4_access_de.md). */
-export function accessMessage(payload) {
+/** What only the computer itself may do, in the words of the person; "" for any other answer. */
+export function ownMachineMessage(payload) {
   const error = payload?.error;
-  if (error?.code === "ACCESS_LEVEL" && error.details?.needed === "operate") {
-    return t("ui.error.access_operate", "Dieses Gerät darf nur ansehen. Zum Bedienen am Rechner selbst unter /pair/ mit „bedienen“ neu koppeln.");
+  if (error?.code !== "OWN_MACHINE_ONLY") return "";
+  if (String(error.details?.field || "").startsWith("astap")) {
+    return t("ui.error.own_machine_program", "Welche Programme laufen, lässt sich nur am Rechner selbst ändern (http://127.0.0.1). Nichts wurde gespeichert oder gestartet.");
   }
-  if (error?.code === "ACCESS_LEVEL") return t("ui.error.access_local", "Das geht nur am Rechner selbst, nicht von einem gekoppelten Gerät.");
-  if (error?.code === "ACCESS_KI") return t("ui.error.access_ki", "Dieses Gerät darf die KI nicht benutzen. Das lässt sich am Rechner selbst einschalten.");
-  if (error?.code === "PROGRAM_PATH_LOCAL_ONLY") {
-    return t("ui.error.access_program", "Welche Programme laufen, lässt sich nur am Rechner selbst ändern. Nichts wurde gespeichert oder gestartet.");
-  }
-  if (error?.code === "ACCESS_REQUIRED") return t("ui.error.access_required", "Dieses Gerät ist nicht mehr gekoppelt. Bitte unter /pair/ neu koppeln.");
-  return "";
+  return t("ui.error.own_machine", "Das geht nur am Rechner selbst (http://127.0.0.1).");
 }
 
 class ApiClient {
@@ -89,12 +84,12 @@ class ApiClient {
       }
 
       if (!resp.ok) {
-        const access = accessMessage(payload);
-        const message = access || payload?.message || payload?.error?.message || payload?.detail?.error?.message || `HTTP ${resp.status}`;
+        const reserved = ownMachineMessage(payload);
+        const message = reserved || payload?.message || payload?.error?.message || payload?.detail?.error?.message || `HTTP ${resp.status}`;
         const e = new Error(message);
         e.status = resp.status;
         // Pages that read the answer themselves find the same words there.
-        if (access) payload.error.message = access;
+        if (reserved) payload.error.message = reserved;
         e.payload = payload;
         throw e;
       }

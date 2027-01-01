@@ -33,7 +33,8 @@ rem --- Allowed roots (semicolon-separated on Windows) ---
 if not defined TILE_COMPILE_ALLOWED_ROOTS set "TILE_COMPILE_ALLOWED_ROOTS=%PROJECT_ROOT%;%TILE_COMPILE_RUNS_DIR%;%PROJECT_ROOT%\tmp"
 
 rem --- Host / port ---
-if not defined HOST set "HOST=127.0.0.1"
+rem All interfaces: phones and tablets at home or in the VPN open it by the address of this computer.
+if not defined HOST set "HOST=0.0.0.0"
 if not defined PORT set "PORT=8080"
 
 set "DO_BUILD=1"
@@ -84,7 +85,6 @@ rem --- Parse command-line args ---
 :parse_args
 if "%~1"=="" goto args_done
 if /i "%~1"=="--host" ( set "HOST=%~2" & shift & shift & goto parse_args )
-if /i "%~1"=="--network" ( set "TILE_COMPILE_NETWORK=1" & set "HOST=0.0.0.0" & shift & goto parse_args )
 if /i "%~1"=="--port" ( set "PORT=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--build-dir" ( set "BUILD_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--cpp-build-dir" ( set "CPP_BUILD_DIR=%~2" & shift & shift & goto parse_args )
@@ -160,7 +160,13 @@ set "TILE_COMPILE_HOST=%HOST%"
 set "TILE_COMPILE_PORT=%PORT%"
 
 echo [backend] Starting: %BACKEND_BIN%
-echo [backend] UI: http://%HOST%:%PORT%/ui/
+if "%HOST%"=="0.0.0.0" (
+  echo [backend] Open: http://127.0.0.1:%PORT%/ui/ ^(this computer^)
+  powershell -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object { $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)' -and $_.InterfaceAlias -notmatch 'WSL|Docker|VirtualBox|VMware|vEthernet' } | ForEach-Object { '[backend] Open: http://' + $_.IPAddress + ':%PORT%/ui/ (' + $_.InterfaceAlias + ')' }"
+  echo [backend] Everyone in these networks can use it, without a login. Only this computer: --host 127.0.0.1
+) else (
+  echo [backend] UI: http://%HOST%:%PORT%/ui/
+)
 echo [backend] Runner: %TILE_COMPILE_RUNNER%
 echo [backend] CLI:    %TILE_COMPILE_CLI%
 echo [backend] Config: %TILE_COMPILE_CONFIG%
@@ -175,8 +181,8 @@ exit /b %BACKEND_EXIT%
 echo Usage: %~nx0 [options]
 echo.
 echo Options:
-echo   --host ^<host^>         Backend bind host (default: %HOST%)
-echo   --network             Let paired phones and tablets in from the network ^(docs\reference\access.md^)
+echo   --host ^<host^>         Address to listen on ^(default: %HOST%^); 0.0.0.0 is all, for phones too,
+echo                         127.0.0.1 this computer only
 echo   --port ^<port^>         Backend port (default: %PORT%)
 echo   --build-dir ^<path^>    CMake build directory (default: %BUILD_DIR%)
 echo   --cpp-build-dir ^<p^>   C++ core build directory (default: %CPP_BUILD_DIR%)

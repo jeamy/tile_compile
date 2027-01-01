@@ -11,7 +11,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 
 run_script() {
   # Keine .env des Checkouts, kein Token aus der Umgebung des Aufrufers.
-  env -u TILE_COMPILE_NETWORK -u TILE_COMPILE_PUBLIC_ADDRESSES -u TILE_COMPILE_MCP_TOKEN -u TILE_COMPILE_DOCKER_BIND -u HOST_PORT \
+  env -u TILE_COMPILE_MCP_TOKEN -u TILE_COMPILE_DOCKER_BIND -u HOST_PORT \
     ENV_FILE="${WORK}/keine.env" DATA_DIR="${WORK}/data" MCP_TOKEN_FILE="${WORK}/token" KI_DIR="${WORK}/ki" \
     INPUT_DIR="${WORK}/in" RUNS_DIR="${WORK}/runs" ASTAP_DATA_DIR="${WORK}/astap" SIRIL_CATALOG_DIR="${WORK}/siril" \
     bash "${REPO_ROOT}/start_gui3_docker.sh" --dry-run --port 18123 "$@"
@@ -39,7 +39,7 @@ grep -q -- '-e ANTHROPIC_API_KEY ' <<<"${out}" || fail "anthropic key is passed 
 grep -q -- '-e TILE_COMPILE_KI_LOKAL_KEY ' <<<"${out}" || fail "offering key is passed by name"
 if grep -q -- 'TILE_COMPILE_KI_LEER_KEY' <<<"${out}"; then fail "an empty key is not passed"; fi
 if grep -q -- 'sk-schein' <<<"${out}"; then fail "key values must not be printed"; fi
-out="$(ANTHROPIC_API_KEY=sk-schein-docker TILE_COMPILE_KI_LOKAL_KEY=sk-schein-zwei run_script --network)"
+out="$(ANTHROPIC_API_KEY=sk-schein-docker TILE_COMPILE_KI_LOKAL_KEY=sk-schein-zwei run_script --bind 0.0.0.0)"
 if grep -qE -- '-e (ANTHROPIC_API_KEY|TILE_COMPILE_KI_LOKAL_KEY)' <<<"${out}"; then fail "LAN must not pass provider keys"; fi
 
 # Ein zweiter Start behaelt das Token.
@@ -69,17 +69,10 @@ echo "mine: 1" > "${kept}"; echo "a: 3" > "${WORK}/image.yaml"; entry "${kept}"
 entry "${WORK}/image.yaml"
 [[ ! -e "${WORK}/image.yaml.from_image" ]] || fail "a container without the data folder is left as it was"
 
-# Ohne Zugangsschutz wird nichts ins Netz veroeffentlicht.
-if run_script --bind 0.0.0.0 >/dev/null 2>&1; then fail "--bind 0.0.0.0 alone must not start"; fi
 grep -q -- '-e TILE_COMPILE_CONTAINER=1' <<<"${out}" || fail "the backend knows that it is in a container"
 
-# LAN: nur mit Kopplung, kein Container-Modus, kein Token.
-out="$(run_script --network 192.168.7.7)"
-grep -q -- '-p 192.168.7.7:18123:8080' <<<"${out}" || fail "an address can be chosen"
-grep -q -- '-e TILE_COMPILE_PUBLIC_ADDRESSES=192.168.7.7' <<<"${out}" || fail "and is offered to phones"
-out="$(run_script --network)"
-grep -q -- '-e TILE_COMPILE_NETWORK=1' <<<"${out}" || fail "the access control is on"
-grep -q -- '-e TILE_COMPILE_PUBLIC_PORT=18123' <<<"${out}" || fail "published port is passed"
+# LAN: offene Freigabe, kein Container-Modus, kein Token.
+out="$(run_script --bind 0.0.0.0)"
 grep -q -- '-p 0.0.0.0:18123:8080' <<<"${out}" || fail "LAN publishes on 0.0.0.0"
 if grep -q -- 'TILE_COMPILE_KI_CONTAINER' <<<"${out}"; then fail "LAN must not enable container mode"; fi
 if grep -q -- 'TILE_COMPILE_MCP_TOKEN' <<<"${out}"; then fail "LAN must not pass a token"; fi

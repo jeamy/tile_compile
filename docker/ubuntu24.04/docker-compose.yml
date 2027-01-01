@@ -19,8 +19,7 @@ services:
     container_name: tile-compile-web-backend
     ports:
       # Published on the host's loopback only: the backend has no login. For access from the
-      # LAN set TILE_COMPILE_NETWORK=1 and TILE_COMPILE_DOCKER_BIND=0.0.0.0 in .env: then paired
-      # devices get in (docs/reference/access.md); the built-in KI and /mcp are off.
+      # LAN set TILE_COMPILE_DOCKER_BIND=0.0.0.0 in .env; the built-in KI and /mcp are then off.
       - "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}:${HOST_PORT:-8080}:8080"
     volumes:
       - "${INPUT_DIR:-./tmp/docker-input}:/data/input"
@@ -29,7 +28,7 @@ services:
       - "${SIRIL_CATALOG_DIR:-./tmp/docker-siril}:/data/siril"
       # Settings, keys and conversations of the KI survive `docker rm` here.
       - "${KI_DIR:-./tmp/docker-ki}:/data/ki"
-      # The shared config and its versions, values and orders of web v4, granted folders, paired devices.
+      # The shared config and its versions, values and orders of web v4, granted folders.
       - "${DATA_DIR:-./tmp/docker-data}:/data/app"
     extra_hosts:
       # A model server on the host (Ollama, LM Studio) is reachable under this name.
@@ -62,9 +61,6 @@ services:
       TILE_COMPILE_CONTAINER: "1"
       TILE_COMPILE_RUNTIME_DIR: /data/app/runtime
       TILE_COMPILE_ALLOWED_ROOTS_FILE: /data/app/runtime/allowed_roots
-      TILE_COMPILE_NETWORK: "${TILE_COMPILE_NETWORK:-}"
-      # Addresses of this computer that a phone opens, comma separated, e.g. 192.168.1.5
-      TILE_COMPILE_PUBLIC_ADDRESSES: "${TILE_COMPILE_PUBLIC_ADDRESSES:-}"
       # Host names (reverse proxy, LAN) and other web pages the backend answers to; docs/reference/docker.md.
       TILE_COMPILE_ALLOWED_HOSTS: "${TILE_COMPILE_ALLOWED_HOSTS:-}"
       TILE_COMPILE_ALLOWED_ORIGINS: "${TILE_COMPILE_ALLOWED_ORIGINS:-}"

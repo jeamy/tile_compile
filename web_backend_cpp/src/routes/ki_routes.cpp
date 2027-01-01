@@ -1,6 +1,5 @@
 #include "routes/ki_routes.hpp"
 
-#include "routes/access_routes.hpp"
 #include "routes/route_utils.hpp"
 #include "services/ki/ki_altbestand.hpp"
 #include "services/ki/ki_bezug.hpp"
@@ -63,15 +62,6 @@ struct KiWsContext {
     std::atomic<bool> abbruch{false};
     std::atomic<bool> laeuft{false};
     std::thread worker;
-    std::string geraet;                 // das gekoppelte Geraet am anderen Ende; leer = eigener Rechner
-
-    /// Beendet die Verbindung, z. B. nach dem Widerruf des Geraets.
-    void beende() {
-        abbruch.store(true);
-        std::lock_guard<std::mutex> lock(mutex);
-        if (offen && conn) conn->close("access ended");
-        offen = false;
-    }
 
     void sende(const json& nachricht) {
         std::lock_guard<std::mutex> lock(mutex);
@@ -83,23 +73,6 @@ struct KiWsContext {
 std::shared_ptr<KiWsContext> ki_ctx(crow::websocket::connection& conn) {
     auto* holder = static_cast<std::shared_ptr<KiWsContext>*>(conn.userdata());
     return holder ? *holder : nullptr;
-}
-
-/// Darf das Geraet am anderen Ende die KI noch benutzen?
-bool darf_noch(const AppState& state, const KiWsContext& ctx) {
-    if (ctx.geraet.empty()) return true;
-    const auto geraet = state.access.device(ctx.geraet);
-    return geraet && geraet->ki;
-}
-
-/// Die offenen Verbindungen gekoppelter Geraete, damit ein Widerruf sie sofort beendet.
-struct KiVerbindungen {
-    std::mutex mutex;
-    std::vector<std::weak_ptr<KiWsContext>> liste;
-};
-KiVerbindungen& ki_verbindungen() {
-    static KiVerbindungen alle;
-    return alle;
 }
 
 /// HTTP-Status zu einem Fehlercode des Bezugs.
@@ -289,34 +262,15 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
 }
 
 void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_compile::ki::GrenzKonfig& grenze) {
-    state->access.on_change([state = std::weak_ptr<AppState>(state)]() {
-        const auto lebt = state.lock();
-        if (!lebt) return;
-        std::vector<std::shared_ptr<KiWsContext>> beenden;
-        {
-            auto& alle = ki_verbindungen();
-            std::lock_guard<std::mutex> lock(alle.mutex);
-            for (const auto& eintrag : alle.liste)
-                if (auto ctx = eintrag.lock(); ctx && !darf_noch(*lebt, *ctx)) beenden.push_back(std::move(ctx));
-        }
-        for (const auto& ctx : beenden) ctx->beende();
-    });
-
     CROW_WEBSOCKET_ROUTE(app, "/ws/ki")
-    .onaccept([state, grenze](const crow::request& req, void** userdata) -> bool {
+    .onaccept([grenze](const crow::request& req, void** userdata) -> bool {
         // Reihenfolge nach Vertrag 3.1: Modus, lokale Grenze, Host, Origin. Ablehnen heisst: kein Upgrade.
         if (tile_compile::ki::aktueller_modus() == tile_compile::ki::KiModus::aus) return false;
-        const auto caller = channel_caller(state, req);
-        if (!caller || ki_grenze_status(state, grenze, req, false) != 0) return false;
-        auto ctx = std::make_shared<KiWsContext>();
-        ctx->geraet = caller->device_id;
-        if (!ctx->geraet.empty()) {
-            auto& alle = ki_verbindungen();
-            std::lock_guard<std::mutex> lock(alle.mutex);
-            std::erase_if(alle.liste, [](const auto& eintrag) { return eintrag.expired(); });
-            alle.liste.push_back(ctx);
-        }
-        *userdata = new std::shared_ptr<KiWsContext>(ctx);
+        if (!guard_allows(req)) return false;
+        if (tile_compile::ki::pruefe_grenze(grenze, req.remote_ip_address, req.get_header_value("Host"),
+                                            req.get_header_value("Origin"), "", false) != 0)
+            return false;
+        *userdata = new std::shared_ptr<KiWsContext>(std::make_shared<KiWsContext>());
         return true;
     })
     .onopen([](crow::websocket::connection& conn) {
@@ -332,7 +286,6 @@ void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_co
     .onmessage([state, &app](crow::websocket::connection& conn, const std::string& data, bool is_binary) {
         auto ctx = ki_ctx(conn);
         if (!ctx || is_binary) return;
-        if (!darf_noch(*state, *ctx)) return ctx->beende();
         const json nachricht = json::parse(data, nullptr, false);
         if (!nachricht.is_object()) return;
         const std::string typ = nachricht.value("typ", std::string());

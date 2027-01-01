@@ -3,7 +3,7 @@
 #include "time_utils.hpp"
 #include "services/run_inspector.hpp"
 #include "services/run_activity.hpp"
-#include "routes/access_routes.hpp"
+#include "routes/own_machine_check.hpp"
 #include "routes/route_utils.hpp"
 #include "runner_commands.hpp"
 #include <nlohmann/json.hpp>
@@ -133,7 +133,6 @@ size_t count_existing_event_lines(const fs::path& run_dir) {
 
 struct RunWsContext {
     std::shared_ptr<AppState> state;
-    std::string device;  ///< the paired device at the other end; empty for the own computer
     std::string run_id;
     std::string alt_runs_dir;
     std::atomic<bool> stop{false};
@@ -146,7 +145,6 @@ struct RunWsContext {
 
 struct JobWsContext {
     std::shared_ptr<AppState> state;
-    std::string device;  ///< the paired device at the other end; empty for the own computer
     std::string job_id;
     std::atomic<bool> stop{false};
     std::thread worker;
@@ -154,7 +152,6 @@ struct JobWsContext {
 
 struct SystemWsContext {
     std::shared_ptr<AppState> state;
-    std::string device;  ///< the paired device at the other end; empty for the own computer
     bool events{false};  ///< also the UI events after `cursor`
     int cursor{0};
     std::atomic<bool> stop{false};
@@ -345,15 +342,6 @@ bool send_json(crow::websocket::connection& conn, const json& j) {
     }
 }
 
-/// @brief Ends a channel whose device was revoked meanwhile. True if it was.
-template <typename T>
-bool ended_by_access(crow::websocket::connection& conn, const std::shared_ptr<T>& ctx) {
-    if (ctx->device.empty() || ctx->state->access.device(ctx->device)) return false;
-    ctx->stop.store(true);
-    try { conn.close("access ended"); } catch (...) {}
-    return true;
-}
-
 /// @brief Streams run.
 /// @details This implementation streams run, job, and system updates over WebSockets; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
@@ -473,7 +461,6 @@ void stream_run(crow::websocket::connection& conn, const std::shared_ptr<RunWsCo
             }
         }
         for (int i = 0; i < 10 && !ctx->stop.load(); ++i) {
-            if (ended_by_access(conn, ctx)) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
@@ -499,7 +486,6 @@ void stream_job(crow::websocket::connection& conn, const std::shared_ptr<JobWsCo
             break;
         }
         for (int i = 0; i < 10 && !ctx->stop.load(); ++i) {
-            if (ended_by_access(conn, ctx)) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
@@ -547,7 +533,6 @@ void stream_system(crow::websocket::connection& conn, const std::shared_ptr<Syst
             break;
         }
         for (int i = 0; i < 50 && !ctx->stop.load(); ++i) {
-            if (ended_by_access(conn, ctx)) break;
             if (ctx->events && !send_events()) {
                 ctx->stop.store(true);
                 break;
@@ -604,14 +589,13 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<RunWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        const auto caller = channel_caller(state, req);
-        if (!caller) return false;
+        if (!guard_allows(req)) return false;
+        // Crow runs the middlewares before an upgrade, but not their answers.
+        if (!own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host)) && reserved_field(state, req)) return false;
         std::string run_id = run_id_from_ws_url(req.url);
         if (run_id.empty()) return false;  // a refused upgrade never reaches onclose
         const std::string run_dir = req.url_params.get("run_dir") ? req.url_params.get("run_dir") : "";
-        auto ctx = make_run_ctx(state, run_id, run_dir);
-        ctx->device = caller->device_id;
-        *userdata = new std::shared_ptr<RunWsContext>(ctx);
+        *userdata = new std::shared_ptr<RunWsContext>(make_run_ctx(state, run_id, run_dir));
         return true;
     });
 
@@ -626,13 +610,10 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<JobWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        const auto caller = channel_caller(state, req);
-        if (!caller) return false;
+        if (!guard_allows(req)) return false;
         std::string job_id = last_path_component(req.url);
         if (job_id.empty()) return false;  // a refused upgrade never reaches onclose
-        auto ctx = make_job_ctx(state, job_id);
-        ctx->device = caller->device_id;
-        *userdata = new std::shared_ptr<JobWsContext>(ctx);
+        *userdata = new std::shared_ptr<JobWsContext>(make_job_ctx(state, job_id));
         return true;
     });
 
@@ -647,10 +628,8 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<SystemWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        const auto caller = channel_caller(state, req);
-        if (!caller) return false;
+        if (!guard_allows(req)) return false;
         auto ctx = make_system_ctx(state);
-        ctx->device = caller->device_id;
         const char* wanted = req.url_params.get("events");
         ctx->events = wanted && std::string(wanted) == "1";
         ctx->cursor = std::max(0, tile_compile::routes::parse_int_param(req, "after_seq", state->ui_event_store.latest_seq()));

@@ -46,8 +46,7 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 | `--image-tag <tag>` | Docker image tag | `tile-compile-web-backend:ubuntu24.04` |
 | `--name <name>` | Container name | `tile-compile-web-backend` |
 | `--port <port>` | Host port → container 8080 | `8080` |
-| `--bind <address>` | Host address the port is published on; anything but `127.0.0.1` needs `--network` | `127.0.0.1` |
-| `--network [address]` | Let in paired phones and tablets, published on this address ([Access](access.md)); switches the built-in KI and `/mcp` off | off; `0.0.0.0` |
+| `--bind <address>` | Host address the port is published on; anything but `127.0.0.1` switches the built-in KI and `/mcp` off | `127.0.0.1` |
 | `--input-dir <path>` | Host input data mount | `./tmp/docker-input` |
 | `--runs-dir <path>` | Host runs output mount | `./tmp/docker-runs` |
 | `--no-build` | Skip `docker build` | (build by default) |
@@ -94,7 +93,7 @@ data folder (`DATA_DIR`):
 
 - `config/tile_compile.yaml`: the shared config. It is taken from the image at the first start and follows the image's until
   you change it; `tile_compile.yaml.from_image` tells which one that was.
-- `runtime/`: versions of the config, values and orders of web v4, granted folders, paired devices, previews.
+- `runtime/`: versions of the config, values and orders of web v4, granted folders, previews.
 
 Before this folder existed, all of that was lost with the container. To keep a config you have changed in a container of an
 older version, copy it before you start the new one:
@@ -122,22 +121,36 @@ docker compose --env-file .env -f docker/ubuntu24.04/docker-compose.yml down
 The `env_file` directive in the compose file additionally hands the variables of `.env` to the backend in the container.
 Unlike the start scripts, compose does not generate an MCP token: KI and `/mcp` are enabled only when `TILE_COMPILE_MCP_TOKEN` is set in `.env`.
 
+## Phones, tablets and other computers
+
+Started with `start_backend.sh`, the backend listens on all addresses of the computer and prints them: open one on the phone,
+at home over Wi-Fi or anywhere over your VPN. There is no login: **everyone in these networks can start and delete runs and
+see the allowed folders**, and Wi-Fi doesn't encrypt http. `--host 127.0.0.1` keeps it to this computer. In Docker the port is
+published on `127.0.0.1` unless you use `--bind 0.0.0.0`.
+
+- Requests from public addresses are refused (`403 PUBLIC_ADDRESS`). That is a safety net and may not see through Docker or a
+  proxy: never forward the port on your router.
+- Done at the computer itself only, under `http://127.0.0.1` or `http://localhost`: keys, provider and budget of the KI, MCP,
+  granting folders, program paths and installations (`403 OWN_MACHINE_ONLY`). Through a proxy, or in a container published
+  beyond `127.0.0.1`, nobody counts as the computer itself. A proxy on the same computer that adds no `X-Forwarded-For` or
+  similar header can't be told from it.
+
 ## Host names, reverse proxy, other web pages
 
 The backend refuses requests that other web sites send through your browser (`403`, code `HOST_NOT_ALLOWED` or
-`ORIGIN_NOT_ALLOWED`). Without any setting it answers under `localhost` and under every address, on any published port,
-and to programs such as `curl`, the MCP bridge or the server of the Pi plugin. Requests that don't come from the
-computer itself need a paired device as well, whatever is set here: [Access](access.md).
+`ORIGIN_NOT_ALLOWED`). Without any setting it answers under `localhost`, under every address and under the
+name of the computer (also as `name.local`, `name.fritz.box` or in Tailscale), on any published port, and to programs such as
+`curl`, the MCP bridge or the server of the Pi plugin.
 
 | Variable | Needed for | Example |
 |----------|------------|---------|
-| `TILE_COMPILE_ALLOWED_HOSTS` | a host name: a reverse proxy, `nas.local` in the LAN. Names without port, comma separated | `nas.local,tile.example.org` |
+| `TILE_COMPILE_ALLOWED_HOSTS` | another host name, as of a reverse proxy. Names without port, comma separated | `tile.example.org` |
 | `TILE_COMPILE_ALLOWED_ORIGINS` | a page served elsewhere that calls the backend: a dev server, a proxy that replaces the `Host` header. Full origins, comma separated | `http://localhost:5173` |
 
 Set them in `.env` (the start scripts and compose pass them on) or in the environment of `start_backend.sh`. A reverse
 proxy should hand on the original `Host` header; then only `TILE_COMPILE_ALLOWED_HOSTS` is needed. When a request is
-refused, the backend's log names the variable and the value that would allow it. Without network access `/mcp`,
-`/api/ki/*` and `/ws/ki` stay on loopback and don't follow these settings.
+refused, the backend's log names the variable and the value that would allow it. `/api/ki/*` and
+`/ws/ki` answer the backend's own page only, whatever is listed here.
 
 ## KI and MCP in the container
 
@@ -146,7 +159,7 @@ the following hold (contract `docs/api/ki_mcp_contract_de.md`, section 8); other
 and `/ws/ki` answer 404:
 
 - **Port published on `127.0.0.1`.** This is the default of the start scripts and of the compose file
-  (`TILE_COMPILE_DOCKER_BIND`). With `--network` paired devices reach the GUI, and KI and MCP
+  (`TILE_COMPILE_DOCKER_BIND`). With `--bind 0.0.0.0` the GUI is reachable from the LAN and KI and MCP
   are off.
 - **Token.** `/mcp` accepts a request only with `Authorization: Bearer <token>`. The token is
   `TILE_COMPILE_MCP_TOKEN`. If the variable is not set, the start scripts generate one once and store it

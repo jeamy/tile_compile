@@ -765,9 +765,8 @@ Gilt für `/mcp`, `/api/ki/*` und `/ws/ki`.
 
 | Betrieb | Bedingung | Verhalten |
 | --- | --- | --- |
-| Loopback | Backend lauscht auf `127.0.0.1` oder `::1` | aktiv; die Peer-Adresse muss Loopback sein, sonst 404 |
-| Netzzugang | `TILE_COMPILE_NETWORK=1`, kein Container | aktiv für den eigenen Rechner und für gekoppelte Geräte mit „bedienen“ und `ki` (`docs/api/v4_access_de.md`); `/mcp`, Einstellungen, Keys, Ereignisse, Löschen und die Freigabe eines Bezugs nur am eigenen Rechner. Statt der Schritte 2 und 3 gilt: `Origin` fehlt oder ist genau die Seite, die dieses Backend unter `Host` ausliefert |
-| Container im Netz | `TILE_COMPILE_NETWORK=1` oder Port nicht auf Loopback | 404, auch mit Token |
+| Rechner | Backend läuft nicht im Container | aktiv, auch für Geräte im eigenen Netz. Nur am eigenen Rechner (`own_machine.hpp`, sonst 403 `OWN_MACHINE_ONLY`): `/mcp`, Einstellungen und Keys ändern, `modelle`, `pruefen`, Bezug für MCP freigeben, Karten mit Programmpfaden |
+| Container im LAN | Docker veröffentlicht den Port nicht nur auf Loopback | 404, auch mit Token |
 | Container | `TILE_COMPILE_KI_CONTAINER=1`, `TILE_COMPILE_MCP_TOKEN` gesetzt und `TILE_COMPILE_DOCKER_BIND` leer oder Loopback | aktiv; die Peer-Adresse muss privat sein, sonst 404; `Host` und `Origin` gegen den Port aus `TILE_COMPILE_PUBLIC_PORT`; `/mcp` nur mit Token |
 
 Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
@@ -776,16 +775,13 @@ Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
 | --- | --- | --- |
 | 0 | Modus `aus` (nur `/mcp` und `/ws/ki`) bzw. Betrieb nicht erlaubt | 404 |
 | 1 | Methode | 405 |
-| 2 | `Host` ist `127.0.0.1:<port>`, `localhost:<port>` oder `[::1]:<port>` | 400 |
-| 3 | `Origin` fehlt oder ist exakt die eigene GUI (Schema, Host, Port) | 403 |
+| 2 | Ein lokaler `Host` (`127.0.0.1`, `localhost`, `[::1]`) nennt den eigenen Port; im Container gibt es nur diese | 400 |
+| 3 | `Origin` fehlt oder ist exakt die eigene GUI, also die Seite unter diesem `Host` | 403 |
 | 4 | `Authorization: Bearer <token>`, wenn `TILE_COMPILE_MCP_TOKEN` gesetzt ist (nur `/mcp`) | 401 |
 
-- Davor gilt für `Origin` die Regel aller Routen (`origin_guard.hpp`, 403
-  `ORIGIN_NOT_ALLOWED`). Die dort einstellbaren Namen und Ursprünge
-  (`TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`) erweitern
-  diese Grenze nicht.
-- Noch davor steht der Zugangsschutz (`docs/api/v4_access_de.md`): Ein fremder `Host` oder ein Kopf einer Weiterleitung
-  ergibt 401 `ACCESS_REQUIRED`. Die 400 aus Schritt 2 bleibt für einen lokalen Namen mit falschem Port.
+- Davor gilt für `Host` und `Origin` die Regel aller Routen (`origin_guard.hpp`,
+  403 `HOST_NOT_ALLOWED` oder `ORIGIN_NOT_ALLOWED`). Die dort einstellbaren
+  Ursprünge (`TILE_COMPILE_ALLOWED_ORIGINS`) erweitern diese Grenze nicht.
 - Der Vergleich des Tokens läuft in konstanter Zeit.
 - Für diese Routen gibt es keine CORS-Freigabe. `OPTIONS` beantwortet Crow
   selbst mit 204; die Antwort trägt kein `Access-Control-Allow-Origin`, ein

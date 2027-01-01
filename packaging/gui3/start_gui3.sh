@@ -54,7 +54,7 @@ copy_payload() {
   
   if [[ "${is_update}" == "true" ]]; then
     # Selective update: only replace app directories, preserve user data
-    # Values, orders, config versions and paired devices lie in the backend's runtime folder. Older releases kept it
+    # Values, orders and config versions lie in the backend's runtime folder. Older releases kept it
     # among the app files, where an update would delete it.
     if [[ -d "${INSTALL_ROOT}/web_backend_cpp/runtime" && ! -e "${INSTALL_ROOT}/runtime" ]]; then
       mv "${INSTALL_ROOT}/web_backend_cpp/runtime" "${INSTALL_ROOT}/runtime"

@@ -2,8 +2,8 @@
 // Lokale Grenze fuer /mcp, /api/ki/* und /ws/ki (docs/api/ki_mcp_contract_de.md, Abschnitt 8).
 //
 // Reine Funktionen ohne Crow, damit die Regeln ohne laufenden Server pruefbar sind. Fuer alle Routen gilt
-// zuerst origin_guard.hpp. Hier ist es enger: nur Loopback mit genau dem eigenen Port, keine eingestellten
-// Namen oder Urspruenge (TILE_COMPILE_ALLOWED_HOSTS, TILE_COMPILE_ALLOWED_ORIGINS).
+// zuerst origin_guard.hpp. Hier ist es enger: nur die eigene Seite, keine eingestellten Urspruenge
+// (TILE_COMPILE_ALLOWED_ORIGINS). Was nur der eigene Rechner darf, steht in own_machine.hpp.
 
 #include <algorithm>
 #include <cctype>
@@ -16,9 +16,9 @@ struct GrenzKonfig {
     std::string bind_host;   // Adresse, auf der das Backend lauscht
     int port{0};             // Port des Listeners
     bool container{false};   // TILE_COMPILE_KI_CONTAINER=1 und Token gesetzt
+    bool im_container{false};  // laeuft in Docker, mit oder ohne KI
     int public_port{0};      // TILE_COMPILE_PUBLIC_PORT (nur Container-Modus)
     std::string token;       // TILE_COMPILE_MCP_TOKEN ("" = keins)
-    bool netz{false};        // Netzzugang an, kein Container: wer fragt, entscheidet access_control.hpp
 };
 
 inline std::string grenze_klein(std::string value) {
@@ -82,25 +82,29 @@ inline bool lauscht_auf_loopback(const std::string& bind_host) {
 /// Schritt 0: Sind die Routen in diesem Betrieb ueberhaupt da?
 inline bool betrieb_erlaubt(const GrenzKonfig& cfg, const std::string& peer_ip) {
     if (cfg.container) return ist_private_adresse(peer_ip);
-    if (!lauscht_auf_loopback(cfg.bind_host)) return false;
-    return ist_loopback_adresse(peer_ip);
+    return !cfg.im_container;
 }
 
 inline int grenze_port(const GrenzKonfig& cfg) {
     return cfg.container && cfg.public_port > 0 ? cfg.public_port : cfg.port;
 }
 
-/// Schritt 2: Host ist genau 127.0.0.1:<port>, localhost:<port> oder [::1]:<port>.
+/// Schritt 2: Ein lokaler Host hat genau den eigenen Port. Andere Namen hat origin_guard.hpp schon geprueft; im
+/// Container gibt es nur die lokalen.
 inline bool host_erlaubt(const GrenzKonfig& cfg, const std::string& host_header) {
     const std::string host = grenze_klein(grenze_trim(host_header));
+    const std::string name = host.rfind("[::1]", 0) == 0 ? "::1" : host.substr(0, host.find(':'));
+    if (!cfg.container && name != "localhost" && !ist_loopback_adresse(name)) return true;
     const std::string port = ":" + std::to_string(grenze_port(cfg));
     return host == "127.0.0.1" + port || host == "localhost" + port || host == "[::1]" + port;
 }
 
-/// Schritt 3: Origin fehlt oder ist genau die eigene GUI.
-inline bool origin_erlaubt(const GrenzKonfig& cfg, const std::string& origin_header) {
+/// Schritt 3: Origin fehlt oder ist genau die eigene GUI, also die Seite unter diesem Host.
+inline bool origin_erlaubt(const GrenzKonfig& cfg, const std::string& origin_header, const std::string& host_header) {
     const std::string origin = grenze_klein(grenze_trim(origin_header));
     if (origin.empty()) return true;
+    const std::string host = grenze_klein(grenze_trim(host_header));
+    if (!cfg.container && !host.empty() && (origin == "http://" + host || origin == "https://" + host)) return true;
     const std::string port = ":" + std::to_string(grenze_port(cfg));
     return origin == "http://127.0.0.1" + port || origin == "http://localhost" + port ||
            origin == "http://[::1]" + port;
@@ -130,7 +134,7 @@ inline int pruefe_grenze(const GrenzKonfig& cfg, const std::string& peer_ip, con
                          const std::string& origin, const std::string& authorization, bool mit_token) {
     if (!betrieb_erlaubt(cfg, peer_ip)) return 404;
     if (!host_erlaubt(cfg, host)) return 400;
-    if (!origin_erlaubt(cfg, origin)) return 403;
+    if (!origin_erlaubt(cfg, origin, host)) return 403;
     if (mit_token && !token_erlaubt(cfg, authorization)) return 401;
     return 0;
 }
@@ -151,9 +155,7 @@ inline GrenzKonfig grenze_aus_umgebung(const std::string& bind_host, int port) {
     // Ist sie nicht Loopback, bleibt der Container-Modus aus, auch wenn er verlangt wurde.
     const std::string docker_bind = grenze_env("TILE_COMPILE_DOCKER_BIND");
     const bool bind_lokal = docker_bind.empty() || lauscht_auf_loopback(docker_bind);
-    const std::string netz = grenze_klein(grenze_env("TILE_COMPILE_NETWORK"));
-    const bool im_container = container == "1" || grenze_klein(container) == "true" || !grenze_env("TILE_COMPILE_CONTAINER").empty();
-    cfg.netz = (netz == "1" || netz == "true" || netz == "yes") && !im_container;
+    cfg.im_container = !container.empty() || !grenze_env("TILE_COMPILE_CONTAINER").empty();
     cfg.container = (container == "1" || grenze_klein(container) == "true") && !cfg.token.empty() && bind_lokal;
     try {
         const std::string public_port = grenze_env("TILE_COMPILE_PUBLIC_PORT");

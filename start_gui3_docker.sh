@@ -25,10 +25,9 @@ EXTRA_ALLOWED_ROOTS="${EXTRA_ALLOWED_ROOTS:-}"
 # and /mcp. 0.0.0.0 opens it to the LAN and switches both off.
 DOCKER_BIND="${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
 KI_DIR="${KI_DIR:-${PROJECT_ROOT}/tmp/docker-ki}"
-# The shared config and its versions, values and orders of web v4, granted folders and paired
-# devices: all that has to survive `docker rm`.
+# The shared config and its versions, values and orders of web v4, granted folders:
+# all that has to survive `docker rm`.
 DATA_DIR="${DATA_DIR:-${PROJECT_ROOT}/tmp/docker-data}"
-NETWORK="${TILE_COMPILE_NETWORK:-}"
 MCP_TOKEN_FILE="${MCP_TOKEN_FILE:-${PROJECT_ROOT}/.tile_compile_mcp_token}"
 DRY_RUN="${TILE_COMPILE_DOCKER_DRY_RUN:-0}"
 
@@ -42,10 +41,7 @@ Options:
   --name <name>            Container name (default: ${CONTAINER_NAME})
   --port <port>            Host port mapped to container 8080 (default: ${HOST_PORT})
   --bind <address>         Host address the port is published on (default: ${DOCKER_BIND});
-                           anything but 127.0.0.1 needs --network
-  --network [address]      Let paired phones and tablets in, published on this address
-                           (default: 0.0.0.0). Switches the built-in KI and /mcp off.
-                           See docs/reference/access.md
+                           anything but 127.0.0.1 switches the built-in KI and /mcp off
   --input-dir <path>       Host input data directory mount (default: ${INPUT_DIR})
   --runs-dir <path>        Host runs output directory mount (default: ${RUNS_DIR})
   --extra-root <path>      Additional allowed root inside container at /data/extra
@@ -56,7 +52,7 @@ Options:
 Environment overrides:
   IMAGE_TAG, CONTAINER_NAME, HOST_PORT, INPUT_DIR, RUNS_DIR,
   EXTRA_ALLOWED_ROOTS, TILE_COMPILE_DOCKER_BIND,
-  DATA_DIR (config, values, orders and paired devices; default: tmp/docker-data),
+  DATA_DIR (config, values and orders; default: tmp/docker-data),
   KI_DIR (settings, keys and conversations of the KI), TILE_COMPILE_MCP_TOKEN
   (default: generated once into ${MCP_TOKEN_FILE})
 EOF
@@ -69,10 +65,6 @@ while [[ $# -gt 0 ]]; do
     --name) CONTAINER_NAME="$2"; shift 2 ;;
     --port) HOST_PORT="$2"; shift 2 ;;
     --bind) DOCKER_BIND="$2"; shift 2 ;;
-    --network)
-      NETWORK=1
-      if [[ $# -gt 1 && "$2" != -* ]]; then DOCKER_BIND="$2"; shift; else DOCKER_BIND="0.0.0.0"; fi
-      shift ;;
     --dry-run) DRY_RUN=1; DO_BUILD=0; shift ;;
     --input-dir) INPUT_DIR="$2"; shift 2 ;;
     --runs-dir) RUNS_DIR="$2"; shift 2 ;;
@@ -82,22 +74,6 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
   esac
 done
-
-NETWORK_ON=0
-if [[ -n "${NETWORK}" && "${NETWORK}" != "0" ]]; then NETWORK_ON=1; fi
-if [[ "${DOCKER_BIND}" != "127.0.0.1" && "${DOCKER_BIND}" != "localhost" && "${NETWORK_ON}" != "1" ]]; then
-  echo "[docker] Not started: published on ${DOCKER_BIND}, anyone in the network could start and delete runs." >&2
-  echo "[docker] Use --network to let in paired devices only (docs/reference/access.md)." >&2
-  exit 1
-fi
-# The container can't see the addresses of this computer that a phone has to open.
-if [[ "${NETWORK_ON}" == "1" && -z "${TILE_COMPILE_PUBLIC_ADDRESSES:-}" ]]; then
-  if [[ "${DOCKER_BIND}" != "0.0.0.0" ]]; then
-    TILE_COMPILE_PUBLIC_ADDRESSES="${DOCKER_BIND}"
-  elif command -v ip >/dev/null 2>&1; then
-    TILE_COMPILE_PUBLIC_ADDRESSES="$(ip -4 -o addr show up scope global | awk '$2 !~ /^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|podman|cni)/ { sub(/\/.*/, "", $4); print $4 }' | paste -sd, -)"
-  fi
-fi
 
 # KI and /mcp only when the port is published on the host's loopback
 # (docs/api/ki_mcp_contract_de.md, section 8).
@@ -172,9 +148,7 @@ echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/ui/"
   -e TILE_COMPILE_RUNTIME_DIR="/data/app/runtime" \
   -e TILE_COMPILE_ALLOWED_ROOTS_FILE="/data/app/runtime/allowed_roots" \
   -e TILE_COMPILE_CONTAINER=1 \
-  -e TILE_COMPILE_NETWORK="${NETWORK}" \
   -e TILE_COMPILE_PUBLIC_PORT="${HOST_PORT}" \
-  -e TILE_COMPILE_PUBLIC_ADDRESSES="${TILE_COMPILE_PUBLIC_ADDRESSES:-}" \
   -e TILE_COMPILE_DOCKER_BIND="${DOCKER_BIND}" \
   -e TILE_COMPILE_ALLOWED_HOSTS="${TILE_COMPILE_ALLOWED_HOSTS:-}" \
   -e TILE_COMPILE_ALLOWED_ORIGINS="${TILE_COMPILE_ALLOWED_ORIGINS:-}" \
@@ -198,15 +172,4 @@ if [[ "${DRY_RUN}" == "1" ]]; then exit 0; fi
 
 echo "[docker] Container logs:"
 docker logs --tail 30 "${CONTAINER_NAME}" || true
-if [[ "${NETWORK_ON}" == "1" ]]; then
-  OWNER_KEY=""
-  for _ in $(seq 20); do
-    OWNER_KEY="$(docker exec "${CONTAINER_NAME}" cat /data/app/runtime/access/owner_key 2>/dev/null || true)"
-    [[ -n "${OWNER_KEY}" ]] && break
-    sleep 0.5
-  done
-  echo "[docker] Open once in the browser of this computer (keep the link to yourself):"
-  echo "[docker]   http://127.0.0.1:${HOST_PORT}/pair/#owner=${OWNER_KEY}"
-  echo "[docker] It is known as the owner then, and pairs phones and tablets on that page."
-fi
 echo "[docker] Open: http://127.0.0.1:${HOST_PORT}/ui/"

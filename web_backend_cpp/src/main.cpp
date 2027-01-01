@@ -5,7 +5,8 @@
 #include "routes/v4_routes.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/preview_images.hpp"
-#include "routes/access_routes.hpp"
+#include "routes/own_machine_check.hpp"
+#include "network_addresses.hpp"
 #include "routes/scan_routes.hpp"
 #include "routes/pi_routes.hpp"
 #include "routes/config_routes.hpp"
@@ -222,11 +223,6 @@ int main(int argc, char* argv[]) {
 #endif
         auto state = std::make_shared<AppState>();
         state->runtime = BackendRuntime::from_env();
-        const auto access = access_control::Settings::from_env(state->runtime.host, state->runtime.port, state->runtime.runtime_dir);
-        if (const std::string refusal = access.refusal(); !refusal.empty()) {
-            std::cerr << "[tile_compile_web_backend] Not started. " << refusal << " See docs/reference/access.md." << std::endl;
-            return 1;
-        }
         for (const auto& root : state->runtime.broad_roots) {
             std::cerr << "[tile_compile_web_backend] Warning: the allowed root " << root
                       << " opens the whole system or every drive to this backend. It stays in force; to withdraw it, remove it from "
@@ -238,8 +234,7 @@ int main(int argc, char* argv[]) {
         state->ui_event_store.configure(state->runtime.ui_events_path);
         state->revision_store.configure(state->runtime.runtime_dir / "config_revisions.json");
         state->v4_store.configure(state->runtime.runtime_dir / "v4");
-        state->access.configure(access);
-        state->runtime.closed_paths = {access.dir, tile_compile::ki::ki_config_dir() / "ki_keys.json"};
+        state->runtime.closed_paths = {tile_compile::ki::ki_config_dir() / "ki_keys.json"};
         {
             std::uint64_t disk_mb = 512;
             try { disk_mb = std::stoull(tile_compile::ki::grenze_env("TILE_COMPILE_PREVIEW_CACHE_MB")); } catch (...) {}
@@ -258,13 +253,14 @@ int main(int argc, char* argv[]) {
 
         CrowApp app;
         app.get_middleware<OrderMiddleware>().store = &state->v4_store;
-        app.get_middleware<OrderMiddleware>().access = &state->access;
+        const auto own = own_machine::settings_from_env(state->runtime.host);
+        app.get_middleware<OwnMachineMiddleware>().settings = own;
+        app.get_middleware<OwnMachineMiddleware>().reserved_field = [state](const crow::request& req) { return reserved_field(state, req); };
 
         register_system_routes(app, state);
         register_jobs_routes(app, state);
         register_app_state_routes(app, state);
         register_v4_routes(app, state);
-        register_access_routes(app, state);
         register_scan_routes(app, state);
         tile_compile::routes::register_pi_routes(app, state);
         register_config_routes(app, state);
@@ -327,7 +323,6 @@ int main(int argc, char* argv[]) {
         CROW_ROUTE(app, "/<path>")
         ([&serve_ui_file, &state, ui_there](const crow::request&, std::string path) {
             if (path == "v4/") return serve_v4_page(*state);
-            if (path == "pair/") return serve_pair_page();
             if (!ui_there) return crow::response(404);
             if (path == "ui" || path == "ui/") {
                 return serve_ui_file("index.html");
@@ -359,10 +354,19 @@ int main(int argc, char* argv[]) {
         int port = state->runtime.port;
         std::cout << "[tile_compile_web_backend] Starting on http://"
                   << state->runtime.host << ":" << port << "/ui" << std::endl;
-        if (access.network) {
-            std::cout << "[access] The access from the network is on. Pair phones and tablets on this computer under /pair/. Addresses:";
-            for (const auto& one : state->access.addresses()) std::cout << " " << one.url << " (" << one.kind << ")";
-            std::cout << std::endl << "[access] For a host name, as behind a proxy, set TILE_COMPILE_ALLOWED_HOSTS and TILE_COMPILE_PUBLIC_ADDRESSES." << std::endl;
+        // One line for each address, to be opened on a phone.
+        const std::string& bound = state->runtime.host;
+        const bool v4_there = fs::is_regular_file(state->runtime.ui_v4_dir / "index.html");
+        const auto tell = [&](const std::string& address, const std::string& where) {
+            std::cout << "  http://" << address << ":" << port << (v4_there ? "/v4/" : "/ui/") << "  (" << where << ")" << std::endl;
+        };
+        if (!own.container && !tile_compile::ki::lauscht_auf_loopback(bound)) {
+            std::cout << "[tile_compile_web_backend] Open:" << std::endl;
+            if (bound == "0.0.0.0" || bound == "::") tell("127.0.0.1", "this computer");
+            for (const auto& one : network_addresses())
+                if (bound == "0.0.0.0" || bound == "::" || bound == one.address)
+                    tell(one.address, one.kind == "vpn" ? "VPN, at home and away" : one.kind == "wifi" ? "Wi-Fi" : one.kind == "lan" ? "home network" : one.interface);
+            std::cout << "[tile_compile_web_backend] Everyone in these networks can use it, without a login. Only this computer: --host 127.0.0.1" << std::endl;
         }
 
         // Run deletion-journal recovery before binding the HTTP listener: a crash after the

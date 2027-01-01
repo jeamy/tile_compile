@@ -185,14 +185,14 @@ set(BACKEND_SOURCES
     src/subprocess_manager.cpp
     src/ui_event_store.cpp
     src/v4_store.cpp
-    src/access_control.cpp
+    src/network_addresses.cpp
     src/program_paths.cpp
     src/routes/route_utils.cpp
     src/routes/system_routes.cpp
     src/routes/jobs_routes.cpp
     src/routes/app_state_routes.cpp
     src/routes/v4_routes.cpp
-    src/routes/access_routes.cpp
+    src/routes/own_machine_check.cpp
     src/services/preview_images.cpp
     src/routes/scan_routes.cpp
     src/routes/pi_routes.cpp
@@ -490,7 +490,6 @@ if(BUILD_TESTS)
         src/subprocess_manager.cpp
         src/ui_event_store.cpp
         src/v4_store.cpp
-        src/access_control.cpp
         src/services/pi/pi_feature_vector.cpp
         src/services/pi/pi_param_model.cpp
     )
@@ -566,9 +565,8 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_previews tests/test_previews.cpp)
     target_include_directories(web_backend_cpp_previews PRIVATE ${CFITSIO_INCLUDE_DIRS} ${OPENCV4_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_previews PRIVATE ${CFITSIO_LINK_LIBRARIES} ${OPENCV4_LINK_LIBRARIES})
-    add_backend_cpp_test(web_backend_cpp_access tests/test_access.cpp)
-    target_sources(web_backend_cpp_access PRIVATE src/ui_event_store.cpp src/v4_store.cpp src/access_control.cpp)
-    target_link_libraries(web_backend_cpp_access PRIVATE OpenSSL::Crypto)
+    add_backend_cpp_test(web_backend_cpp_own_machine tests/test_own_machine.cpp)
+    target_sources(web_backend_cpp_own_machine PRIVATE src/network_addresses.cpp)
     add_backend_cpp_test(web_backend_cpp_report_phase_issues tests/test_report_phase_issues.cpp)
     add_backend_cpp_test(web_backend_cpp_report_forward_drizzle tests/test_report_forward_drizzle.cpp)
     add_backend_cpp_test(web_backend_cpp_pi_image_ops tests/test_pi_image_ops.cpp)
@@ -614,7 +612,6 @@ if(BUILD_TESTS)
         src/subprocess_manager.cpp
         src/ui_event_store.cpp
         src/v4_store.cpp
-        src/access_control.cpp
         src/services/pi/pi_live_edit_recorder.cpp
         src/services/pi/pi_database.cpp
         src/services/pi/pi_memory_store.cpp

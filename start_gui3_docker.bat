@@ -42,7 +42,6 @@ if /i "%~1"=="--image-tag" ( set "IMAGE_TAG=%~2" & shift & shift & goto parse_ar
 if /i "%~1"=="--name" ( set "CONTAINER_NAME=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--port" ( set "HOST_PORT=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--bind" ( set "TILE_COMPILE_DOCKER_BIND=%~2" & shift & shift & goto parse_args )
-if /i "%~1"=="--network" ( set "TILE_COMPILE_NETWORK=1" & set "TILE_COMPILE_DOCKER_BIND=0.0.0.0" & shift & goto parse_args )
 if /i "%~1"=="--input-dir" ( set "INPUT_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--runs-dir" ( set "RUNS_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--no-build" ( set "DO_BUILD=0" & shift & goto parse_args )
@@ -53,14 +52,6 @@ call :usage
 exit /b 1
 :args_done
 
-if not "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" if not "%TILE_COMPILE_NETWORK%"=="1" (
-  echo [docker] Not started: published on %TILE_COMPILE_DOCKER_BIND%, anyone in the network could start and delete runs.
-  echo [docker] Use --network to let in paired devices only ^(docs\reference\access.md^).
-  exit /b 1
-)
-if "%TILE_COMPILE_NETWORK%"=="1" if not defined TILE_COMPILE_PUBLIC_ADDRESSES (
-  echo [docker] Set TILE_COMPILE_PUBLIC_ADDRESSES to the address of this computer that the phone opens, see ipconfig.
-)
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 if not exist "%INPUT_DIR%" mkdir "%INPUT_DIR%"
 if not exist "%RUNS_DIR%" mkdir "%RUNS_DIR%"
@@ -118,9 +109,7 @@ docker run -d ^
   -e TILE_COMPILE_RUNTIME_DIR="/data/app/runtime" ^
   -e TILE_COMPILE_ALLOWED_ROOTS_FILE="/data/app/runtime/allowed_roots" ^
   -e TILE_COMPILE_CONTAINER=1 ^
-  -e TILE_COMPILE_NETWORK="%TILE_COMPILE_NETWORK%" ^
   -e TILE_COMPILE_PUBLIC_PORT="%HOST_PORT%" ^
-  -e TILE_COMPILE_PUBLIC_ADDRESSES="%TILE_COMPILE_PUBLIC_ADDRESSES%" ^
   -e TILE_COMPILE_DOCKER_BIND="%TILE_COMPILE_DOCKER_BIND%" ^
   -e TILE_COMPILE_ALLOWED_HOSTS="%TILE_COMPILE_ALLOWED_HOSTS%" ^
   -e TILE_COMPILE_ALLOWED_ORIGINS="%TILE_COMPILE_ALLOWED_ORIGINS%" ^
@@ -147,11 +136,6 @@ if errorlevel 1 (
 
 echo [docker] Container logs:
 docker logs --tail 30 "%CONTAINER_NAME%" 2>&1
-if "%TILE_COMPILE_NETWORK%"=="1" (
-  timeout /t 3 /nobreak >nul
-  echo [docker] Open once in the browser of this computer: http://127.0.0.1:%HOST_PORT%/pair/#owner=^<key^> with this key:
-  docker exec "%CONTAINER_NAME%" cat /data/app/runtime/access/owner_key
-)
 echo [docker] Open: http://127.0.0.1:%HOST_PORT%/ui/
 exit /b 0
 
@@ -163,8 +147,7 @@ echo   --image-tag ^<tag^>        Docker image tag (default: %IMAGE_TAG%)
 echo   --name ^<name^>            Container name (default: %CONTAINER_NAME%)
 echo   --port ^<port^>            Host port mapped to container 8080 (default: %HOST_PORT%)
 echo   --bind ^<address^>         Host address the port is published on (default: 127.0.0.1);
-echo                            anything else needs --network
-echo   --network                Let paired phones and tablets in; built-in KI and /mcp are off then
+echo                            anything else switches the built-in KI and /mcp off
 echo   --input-dir ^<path^>       Host input data directory mount (default: %INPUT_DIR%)
 echo   --runs-dir ^<path^>        Host runs output directory mount (default: %RUNS_DIR%)
 echo   --no-build               Skip docker build

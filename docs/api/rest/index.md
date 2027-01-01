@@ -26,17 +26,18 @@ http://localhost:8080
 ### Who is answered
 
 Requests of other web sites are refused on every route, also WebSocket upgrades, `GET` and requests without a
-preflight: `403 HOST_NOT_ALLOWED` for a `Host` that is neither an address, `localhost`, the bound name nor listed in
+preflight: `403 HOST_NOT_ALLOWED` for a `Host` that is neither an address, `localhost`, the computer's name, the bound name nor listed in
 `TILE_COMPILE_ALLOWED_HOSTS`; `403 ORIGIN_NOT_ALLOWED` for an `Origin` other than the backend's own page or one of
 `TILE_COMPILE_ALLOWED_ORIGINS`, and for `Sec-Fetch-Site: cross-site` or `same-site` without one. Programs send neither
 header and need no setting. Only a listed origin gets CORS headers. See `docs/reference/docker.md`.
 
-### Access from the network
+### Only at the computer itself
 
-Requests that don't come from the computer itself need a paired device: `401 ACCESS_REQUIRED` without one, `403
-ACCESS_LEVEL`, `ACCESS_KI` or `PROGRAM_PATH_LOCAL_ONLY` where it may not. What each route needs stands in
-`web_backend_cpp/include/access_table.hpp`; a new route needs a line there, or it is closed to the network. Pairing and
-devices: `/api/access/*`, contract `docs/api/v4_access_de.md`, for users `docs/reference/access.md`.
+Other devices at home and in the VPN may use every route without a login, except what decides over the computer: `403
+OWN_MACHINE_ONLY` for keys, settings, models and checks of the KI, `/mcp`, `fs/grant-root`, `fs/open`, installations and catalog
+downloads, and for a request that names a program path (`astap_bin`, `astap_cli`, `astap_data_dir`) other than the saved
+config's, a `run_dir` that is no run, or a config file that isn't YAML (`details.field`). `GET /api/app/constants` tells with
+`own_machine` whether the asking browser is the computer's own. Requests from public addresses: `403 PUBLIC_ADDRESS`.
 
 ### Web v4: shared values, orders, events
 
