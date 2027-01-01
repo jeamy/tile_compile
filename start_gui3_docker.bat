@@ -27,6 +27,7 @@ if not defined HOST_PORT set "HOST_PORT=8080"
 rem Host address the port is published on. 127.0.0.1 keeps the backend (no login) off
 rem the LAN and is the condition for the built-in KI and /mcp.
 if not defined TILE_COMPILE_DOCKER_BIND set "TILE_COMPILE_DOCKER_BIND=127.0.0.1"
+if not defined ACCESS_DIR set "ACCESS_DIR=%PROJECT_ROOT%\tmp\docker-access"
 if not defined KI_DIR set "KI_DIR=%PROJECT_ROOT%\tmp\docker-ki"
 if not defined MCP_TOKEN_FILE set "MCP_TOKEN_FILE=%PROJECT_ROOT%\.tile_compile_mcp_token"
 if not defined INPUT_DIR set "INPUT_DIR=%PROJECT_ROOT%\tmp\docker-input"
@@ -41,6 +42,7 @@ if /i "%~1"=="--image-tag" ( set "IMAGE_TAG=%~2" & shift & shift & goto parse_ar
 if /i "%~1"=="--name" ( set "CONTAINER_NAME=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--port" ( set "HOST_PORT=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--bind" ( set "TILE_COMPILE_DOCKER_BIND=%~2" & shift & shift & goto parse_args )
+if /i "%~1"=="--network" ( set "TILE_COMPILE_NETWORK=1" & set "TILE_COMPILE_DOCKER_BIND=0.0.0.0" & shift & goto parse_args )
 if /i "%~1"=="--input-dir" ( set "INPUT_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--runs-dir" ( set "RUNS_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--no-build" ( set "DO_BUILD=0" & shift & goto parse_args )
@@ -51,6 +53,15 @@ call :usage
 exit /b 1
 :args_done
 
+if not "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" if not "%TILE_COMPILE_NETWORK%"=="1" (
+  echo [docker] Not started: published on %TILE_COMPILE_DOCKER_BIND%, anyone in the network could start and delete runs.
+  echo [docker] Use --network to let in paired devices only ^(docs\reference\access.md^).
+  exit /b 1
+)
+if "%TILE_COMPILE_NETWORK%"=="1" if not defined TILE_COMPILE_PUBLIC_ADDRESSES (
+  echo [docker] Set TILE_COMPILE_PUBLIC_ADDRESSES to the address of this computer that the phone opens, see ipconfig.
+)
+if not exist "%ACCESS_DIR%" mkdir "%ACCESS_DIR%"
 if not exist "%INPUT_DIR%" mkdir "%INPUT_DIR%"
 if not exist "%RUNS_DIR%" mkdir "%RUNS_DIR%"
 
@@ -85,7 +96,7 @@ if "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" (
   )
   if not exist "%KI_DIR%" mkdir "%KI_DIR%"
   rem The token is passed by name: its value comes from the environment.
-  set "KI_FLAGS=-v "%KI_DIR%:/data/ki" --add-host=host.docker.internal:host-gateway -e TILE_COMPILE_KI_CONTAINER=1 -e TILE_COMPILE_PUBLIC_PORT=%HOST_PORT% -e TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config -e TILE_COMPILE_KI_DATA_DIR=/data/ki/data -e TILE_COMPILE_MCP_TOKEN"
+  set "KI_FLAGS=-v "%KI_DIR%:/data/ki" --add-host=host.docker.internal:host-gateway -e TILE_COMPILE_KI_CONTAINER=1 -e TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config -e TILE_COMPILE_KI_DATA_DIR=/data/ki/data -e TILE_COMPILE_MCP_TOKEN"
   rem Provider keys by name only: ANTHROPIC_API_KEY and TILE_COMPILE_KI_<NAME>_KEY (one per offering).
   if defined ANTHROPIC_API_KEY set "KI_FLAGS=!KI_FLAGS! -e ANTHROPIC_API_KEY"
   for /f "tokens=1 delims==" %%V in ('set TILE_COMPILE_KI_ 2^>nul ^| findstr /r /b /c:"TILE_COMPILE_KI_[A-Z0-9_]*_KEY="') do set "KI_FLAGS=!KI_FLAGS! -e %%V"
@@ -103,6 +114,12 @@ docker run -d ^
   -v "%ASTAP_DATA_DIR%:/data/astap" ^
   -v "%SIRIL_CATALOG_DIR%:/data/siril" ^
   !KI_FLAGS! ^
+  -v "%ACCESS_DIR%:/data/access" ^
+  -e TILE_COMPILE_ACCESS_DIR="/data/access" ^
+  -e TILE_COMPILE_CONTAINER=1 ^
+  -e TILE_COMPILE_NETWORK="%TILE_COMPILE_NETWORK%" ^
+  -e TILE_COMPILE_PUBLIC_PORT="%HOST_PORT%" ^
+  -e TILE_COMPILE_PUBLIC_ADDRESSES="%TILE_COMPILE_PUBLIC_ADDRESSES%" ^
   -e TILE_COMPILE_DOCKER_BIND="%TILE_COMPILE_DOCKER_BIND%" ^
   -e TILE_COMPILE_ALLOWED_HOSTS="%TILE_COMPILE_ALLOWED_HOSTS%" ^
   -e TILE_COMPILE_ALLOWED_ORIGINS="%TILE_COMPILE_ALLOWED_ORIGINS%" ^
@@ -129,6 +146,11 @@ if errorlevel 1 (
 
 echo [docker] Container logs:
 docker logs --tail 30 "%CONTAINER_NAME%" 2>&1
+if "%TILE_COMPILE_NETWORK%"=="1" (
+  timeout /t 3 /nobreak >nul
+  echo [docker] Open once in the browser of this computer: http://127.0.0.1:%HOST_PORT%/pair/#owner=^<key^> with this key:
+  docker exec "%CONTAINER_NAME%" cat /data/access/owner_key
+)
 echo [docker] Open: http://127.0.0.1:%HOST_PORT%/ui/
 exit /b 0
 
@@ -140,7 +162,8 @@ echo   --image-tag ^<tag^>        Docker image tag (default: %IMAGE_TAG%)
 echo   --name ^<name^>            Container name (default: %CONTAINER_NAME%)
 echo   --port ^<port^>            Host port mapped to container 8080 (default: %HOST_PORT%)
 echo   --bind ^<address^>         Host address the port is published on (default: 127.0.0.1);
-echo                            anything else switches the built-in KI and /mcp off
+echo                            anything else needs --network
+echo   --network                Let paired phones and tablets in; built-in KI and /mcp are off then
 echo   --input-dir ^<path^>       Host input data directory mount (default: %INPUT_DIR%)
 echo   --runs-dir ^<path^>        Host runs output directory mount (default: %RUNS_DIR%)
 echo   --no-build               Skip docker build

@@ -18,6 +18,7 @@ struct GrenzKonfig {
     bool container{false};   // TILE_COMPILE_KI_CONTAINER=1 und Token gesetzt
     int public_port{0};      // TILE_COMPILE_PUBLIC_PORT (nur Container-Modus)
     std::string token;       // TILE_COMPILE_MCP_TOKEN ("" = keins)
+    bool netz{false};        // Netzzugang an, kein Container: wer fragt, entscheidet access_control.hpp
 };
 
 inline std::string grenze_klein(std::string value) {
@@ -150,6 +151,9 @@ inline GrenzKonfig grenze_aus_umgebung(const std::string& bind_host, int port) {
     // Ist sie nicht Loopback, bleibt der Container-Modus aus, auch wenn er verlangt wurde.
     const std::string docker_bind = grenze_env("TILE_COMPILE_DOCKER_BIND");
     const bool bind_lokal = docker_bind.empty() || lauscht_auf_loopback(docker_bind);
+    const std::string netz = grenze_klein(grenze_env("TILE_COMPILE_NETWORK"));
+    const bool im_container = container == "1" || grenze_klein(container) == "true" || !grenze_env("TILE_COMPILE_CONTAINER").empty();
+    cfg.netz = (netz == "1" || netz == "true" || netz == "yes") && !im_container;
     cfg.container = (container == "1" || grenze_klein(container) == "true") && !cfg.token.empty() && bind_lokal;
     try {
         const std::string public_port = grenze_env("TILE_COMPILE_PUBLIC_PORT");

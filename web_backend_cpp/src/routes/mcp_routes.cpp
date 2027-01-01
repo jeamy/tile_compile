@@ -1,5 +1,6 @@
 #include "routes/mcp_routes.hpp"
 
+#include "routes/access_routes.hpp"
 #include "routes/ki_routes.hpp"
 #include "routes/route_utils.hpp"
 #include "services/ki/ki_ereignis_speicher.hpp"
@@ -50,6 +51,20 @@ std::string client_name(const crow::request& req) {
 
 }  // namespace
 
+int ki_grenze_status(const std::shared_ptr<AppState>& state, const tile_compile::ki::GrenzKonfig& grenze, const crow::request& req, bool mit_token) {
+    namespace ki = tile_compile::ki;
+    if (!grenze.netz)
+        return ki::pruefe_grenze(grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"),
+                                 req.get_header_value("Authorization"), mit_token);
+    // Mit Netzzugang: der eigene Rechner und gekoppelte Geraete, und nur von der Seite dieses Backends aus.
+    const auto caller = state->access.who(access_request(req));
+    if (access_by_route(caller, crow::method_name(req.method), req.url)) return 404;
+    const std::string origin = req.get_header_value("Origin");
+    if (!ki::grenze_trim(origin).empty() && !origin_guard::is_own_page(origin_guard::parse_origin(origin), req.get_header_value("Host"))) return 403;
+    if (mit_token && !ki::token_erlaubt(grenze, req.get_header_value("Authorization"))) return 401;
+    return 0;
+}
+
 void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     const tile_compile::ki::GrenzKonfig grenze =
         tile_compile::ki::grenze_aus_umgebung(state->runtime.host, state->runtime.port);
@@ -58,8 +73,8 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
         if (!container.empty() && container != "0" && !grenze.container)
             std::cerr << "[ki] TILE_COMPILE_KI_CONTAINER ist gesetzt, aber TILE_COMPILE_MCP_TOKEN fehlt: "
                          "Container-Modus bleibt aus, /mcp und /api/ki sind nicht erreichbar." << std::endl;
-        if (grenze.container || tile_compile::ki::lauscht_auf_loopback(grenze.bind_host))
-            std::cout << "[ki] /mcp aktiv (" << (grenze.container ? "Container-Modus" : "Loopback")
+        if (grenze.container || grenze.netz || tile_compile::ki::lauscht_auf_loopback(grenze.bind_host))
+            std::cout << "[ki] /mcp aktiv (" << (grenze.container ? "Container-Modus" : grenze.netz ? "nur eigener Rechner" : "Loopback")
                       << (grenze.token.empty() ? ", ohne Token" : ", mit Token") << ")" << std::endl;
         else
             std::cout << "[ki] /mcp und /api/ki aus: Das Backend lauscht nicht auf Loopback." << std::endl;
@@ -71,15 +86,13 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
                                     "OPTIONS"_method, "HEAD"_method)
     ([state, grenze, &app](const crow::request& req) {
         if (tile_compile::ki::aktueller_modus() == tile_compile::ki::KiModus::aus) return grenz_antwort(404);
-        if (!tile_compile::ki::betrieb_erlaubt(grenze, req.remote_ip_address)) return grenz_antwort(404);
+        if (!grenze.netz && !tile_compile::ki::betrieb_erlaubt(grenze, req.remote_ip_address)) return grenz_antwort(404);
         if (req.method != crow::HTTPMethod::Post) {
             auto res = grenz_antwort(405);
             res.set_header("Allow", "POST");
             return res;
         }
-        const int status = tile_compile::ki::pruefe_grenze(
-            grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"),
-            req.get_header_value("Authorization"), true);
+        const int status = ki_grenze_status(state, grenze, req, true);
         if (status != 0) return grenz_antwort(status);
         if (req.body.size() > kMaxMcpRumpf) return status_antwort(413, "PAYLOAD_TOO_LARGE", "request body too large");
 
@@ -96,8 +109,7 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     // Werkzeug-Protokoll (Vertrag 9.2). Auch im Modus "aus" lesbar.
     CROW_ROUTE(app, "/api/ki/ereignisse").methods("GET"_method)
     ([state, grenze](const crow::request& req) {
-        const int status = tile_compile::ki::pruefe_grenze(
-            grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"), "", false);
+        const int status = ki_grenze_status(state, grenze, req, false);
         if (status != 0) return grenz_antwort(status);
         const char* lauf = req.url_params.get("lauf");
         const char* weg = req.url_params.get("weg");
@@ -117,8 +129,7 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     // Alles andere unter /api/ki: erst die Grenze, dann die Route (routes/ki_routes.cpp).
     CROW_ROUTE(app, "/api/ki/<path>").methods("GET"_method, "POST"_method, "PUT"_method, "DELETE"_method)
     ([state, grenze, &app](const crow::request& req, const std::string& pfad) {
-        const int status = tile_compile::ki::pruefe_grenze(
-            grenze, req.remote_ip_address, req.get_header_value("Host"), req.get_header_value("Origin"), "", false);
+        const int status = ki_grenze_status(state, grenze, req, false);
         if (status != 0) return grenz_antwort(status);
         return ki_api(state, app, grenze, req, pfad);
     });

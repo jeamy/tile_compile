@@ -41,6 +41,7 @@ ALLOWED_ROOTS="${TILE_COMPILE_ALLOWED_ROOTS:-${ALLOWED_ROOTS_DEFAULT}}"
 
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8080}"
+NETWORK="${TILE_COMPILE_NETWORK:-}"
 DO_BUILD="1"
 
 usage() {
@@ -50,6 +51,8 @@ Usage: $(basename "$0") [options] [-- <extra backend args>]
 Options:
   --host <host>         Backend bind host (default: ${HOST})
   --port <port>         Backend port (default: ${PORT})
+  --network [address]   Let paired phones and tablets in from the network, listening on
+                        this address (default: 0.0.0.0, all). See docs/reference/access.md
   --build-dir <path>    CMake build directory (default: ${BUILD_DIR_DEFAULT})
   --cpp-build-dir <p>   C++ core build directory (default: ${CPP_BUILD_DIR_DEFAULT})
   --backend-bin <path>  Backend binary path (default: <build-dir>/tile_compile_web_backend)
@@ -59,7 +62,7 @@ Options:
   -h, --help            Show this help
 
 Env overrides:
-  HOST, PORT, BUILD_DIR, CPP_BUILD_DIR, BUILD_TYPE, BACKEND_BIN,
+  HOST, PORT, TILE_COMPILE_NETWORK, BUILD_DIR, CPP_BUILD_DIR, BUILD_TYPE, BACKEND_BIN,
   TILE_COMPILE_CLI, TILE_COMPILE_RUNNER,
   TILE_COMPILE_CONFIG, TILE_COMPILE_SCHEMA,
   TILE_COMPILE_PRESETS_DIR, TILE_COMPILE_UI_DIR,
@@ -76,6 +79,10 @@ while [[ $# -gt 0 ]]; do
       HOST="$2"; shift 2;;
     --port)
       PORT="$2"; shift 2;;
+    --network)
+      NETWORK=1
+      if [[ $# -gt 1 && "$2" != -* ]]; then HOST="$2"; shift; else HOST="0.0.0.0"; fi
+      shift;;
     --build-dir)
       BUILD_DIR="$2"; shift 2;;
     --cpp-build-dir)
@@ -176,6 +183,7 @@ fi
 export TILE_COMPILE_PROJECT_ROOT="${PROJECT_ROOT}"
 export TILE_COMPILE_HOST="${HOST}"
 export TILE_COMPILE_PORT="${PORT}"
+export TILE_COMPILE_NETWORK="${NETWORK}"
 export TILE_COMPILE_CLI="${CLI_BIN}"
 export TILE_COMPILE_RUNNER="${RUNNER_BIN}"
 export TILE_COMPILE_CONFIG="${CONFIG_PATH}"
@@ -197,5 +205,9 @@ if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
 fi
 
 echo "[backend] Starting: ${BACKEND_CMD[*]}"
-echo "[backend] UI: http://${HOST}:${PORT}/ui/"
+if [[ "${HOST}" == "0.0.0.0" ]]; then
+  echo "[backend] UI: http://127.0.0.1:${PORT}/ui/ (pair phones and tablets: http://127.0.0.1:${PORT}/pair/)"
+else
+  echo "[backend] UI: http://${HOST}:${PORT}/ui/"
+fi
 "${BACKEND_CMD[@]}"

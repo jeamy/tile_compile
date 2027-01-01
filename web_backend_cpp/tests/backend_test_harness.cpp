@@ -111,7 +111,7 @@ HttpResponse http_request(const std::string& method,
     curl_easy_cleanup(curl);
 
     if (rc != CURLE_OK) {
-        throw TestFailure(std::string("HTTP request failed: ") + curl_easy_strerror(rc));
+        throw TestFailure("HTTP request failed: " + method + " " + url + ": " + curl_easy_strerror(rc));
     }
     return {status_code, response_body, response_headers};
 }
@@ -206,6 +206,7 @@ void BackendHarness::launch() {
         unsetenv("TILE_COMPILE_ALLOWED_HOSTS");
         unsetenv("TILE_COMPILE_ALLOWED_ORIGINS");
         unsetenv("TILE_COMPILE_MCP_TOKEN");
+        for (const char* name : {"TILE_COMPILE_NETWORK", "TILE_COMPILE_PROXY", "TILE_COMPILE_CONTAINER", "TILE_COMPILE_ACCESS_DIR", "TILE_COMPILE_PUBLIC_ADDRESSES"}) unsetenv(name);
         unsetenv("TILE_COMPILE_KI_CONTAINER");
         unsetenv("TILE_COMPILE_PUBLIC_PORT");
         unsetenv("TILE_COMPILE_DOCKER_BIND");
@@ -263,7 +264,8 @@ void BackendHarness::wait_until_ready() const {
         }
         try {
             HttpResponse response = get("/api/health");
-            if (response.status_code == 200) return;
+            // 401: it runs, and lets nobody in without the owner's key.
+            if (response.status_code == 200 || response.status_code == 401) return;
         } catch (...) {}
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }

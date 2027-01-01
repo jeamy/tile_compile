@@ -46,7 +46,8 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 | `--image-tag <tag>` | Docker image tag | `tile-compile-web-backend:ubuntu24.04` |
 | `--name <name>` | Container name | `tile-compile-web-backend` |
 | `--port <port>` | Host port → container 8080 | `8080` |
-| `--bind <address>` | Host address the port is published on; anything but `127.0.0.1` switches the built-in KI and `/mcp` off | `127.0.0.1` |
+| `--bind <address>` | Host address the port is published on; anything but `127.0.0.1` needs `--network` | `127.0.0.1` |
+| `--network [address]` | Let in paired phones and tablets, published on this address ([Access](access.md)); switches the built-in KI and `/mcp` off | off; `0.0.0.0` |
 | `--input-dir <path>` | Host input data mount | `./tmp/docker-input` |
 | `--runs-dir <path>` | Host runs output mount | `./tmp/docker-runs` |
 | `--no-build` | Skip `docker build` | (build by default) |
@@ -102,9 +103,10 @@ Unlike the start scripts, compose does not generate an MCP token: KI and `/mcp` 
 
 ## Host names, reverse proxy, other web pages
 
-The backend has no login, so it refuses requests that other web sites send through your browser (`403`, code
-`HOST_NOT_ALLOWED` or `ORIGIN_NOT_ALLOWED`). Without any setting it answers under `localhost` and under every
-address, on any published port, and to programs such as `curl`, the MCP bridge or the server of the Pi plugin.
+The backend refuses requests that other web sites send through your browser (`403`, code `HOST_NOT_ALLOWED` or
+`ORIGIN_NOT_ALLOWED`). Without any setting it answers under `localhost` and under every address, on any published port,
+and to programs such as `curl`, the MCP bridge or the server of the Pi plugin. Requests that don't come from the
+computer itself need a paired device as well, whatever is set here: [Access](access.md).
 
 | Variable | Needed for | Example |
 |----------|------------|---------|
@@ -113,8 +115,8 @@ address, on any published port, and to programs such as `curl`, the MCP bridge o
 
 Set them in `.env` (the start scripts and compose pass them on) or in the environment of `start_backend.sh`. A reverse
 proxy should hand on the original `Host` header; then only `TILE_COMPILE_ALLOWED_HOSTS` is needed. When a request is
-refused, the backend's log names the variable and the value that would allow it. `/mcp`, `/api/ki/*` and `/ws/ki` stay
-on loopback and don't follow these settings.
+refused, the backend's log names the variable and the value that would allow it. Without network access `/mcp`,
+`/api/ki/*` and `/ws/ki` stay on loopback and don't follow these settings.
 
 ## KI and MCP in the container
 
@@ -123,8 +125,8 @@ the following hold (contract `docs/api/ki_mcp_contract_de.md`, section 8); other
 and `/ws/ki` answer 404:
 
 - **Port published on `127.0.0.1`.** This is the default of the start scripts and of the compose file
-  (`TILE_COMPILE_DOCKER_BIND`). With `--bind 0.0.0.0` the GUI is reachable from the LAN and KI and MCP
-  are off. The backend has no login.
+  (`TILE_COMPILE_DOCKER_BIND`). With `--network` paired devices reach the GUI, and KI and MCP
+  are off.
 - **Token.** `/mcp` accepts a request only with `Authorization: Bearer <token>`. The token is
   `TILE_COMPILE_MCP_TOKEN`. If the variable is not set, the start scripts generate one once and store it
   in `.tile_compile_mcp_token` in the project root (Linux/macOS: mode 600). The token is handed to the

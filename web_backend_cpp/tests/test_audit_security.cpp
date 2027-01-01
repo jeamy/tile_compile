@@ -109,12 +109,16 @@ void check_foreign_pages(char** argv) {
 
     // In a container, published under another port; and under names and for a page that are set.
     harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
+    harness.set_env("TILE_COMPILE_CONTAINER", "1");
+    harness.set_env("TILE_COMPILE_DOCKER_BIND", "127.0.0.1");
     harness.set_env("TILE_COMPILE_ALLOWED_HOSTS", "nas.local,tile.example.org");
     harness.set_env("TILE_COMPILE_ALLOWED_ORIGINS", "http://localhost:5173");
     harness.restart();
-    for (const std::string host : {"localhost:18123", "127.0.0.1:18123", "192.168.1.5:18123", "nas.local:18123"})
+    for (const std::string host : {"localhost:18123", "127.0.0.1:18123"})
         expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: http://" + host, "Content-Type: application/json"}).status_code, 200L, "container: " + host);
-    expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: tile.example.org", "Origin: https://tile.example.org", "Content-Type: application/json"}).status_code, 200L, "TLS proxy");
+    // Names let in here are still not the own computer: test_access.cpp.
+    for (const std::string host : {"nas.local:18123", "tile.example.org"})
+        expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: http://" + host, "Content-Type: application/json"}).status_code, 401L, "a name: " + host);
     refused(harness.get_with_headers("/api/runs", {"Host: " + evil}), "HOST_NOT_ALLOWED", "rebinding of a container");
     const auto dev = harness.get_with_headers("/api/runs", {"Origin: http://localhost:5173"});
     expect_equal(dev.status_code, 200L, "a page that is set");
@@ -372,7 +376,7 @@ int main(int argc, char** argv) {
         expect_equal(harness.get_with_headers("/api/health", {"Origin: " + self}).status_code, 200L,
                      "same-origin GET");
         expect_equal(harness.get_with_headers("/api/health", {"Origin: http://192.168.1.5:8080", "Host: 192.168.1.5:8080"}).status_code,
-                     200L, "same host over the LAN");
+                     401L, "the LAN needs the access control");
         expect_equal(harness.get_with_headers("/api/health", {"Origin: https://evil.example"}).status_code, 403L,
                      "foreign GET is rejected");
 

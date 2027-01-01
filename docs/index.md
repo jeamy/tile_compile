@@ -102,6 +102,7 @@ The online help is intentionally split into four levels:
 
 - [Build from Source](reference/build.md)
 - [Docker](reference/docker.md)
+- [Access from phones and tablets](reference/access.md)
 - [Outputs & Artifacts](reference/outputs.md)
 - [Calibration & External Tools](reference/calibration.md)
 - [Project Structure](reference/project_structure.md)

@@ -211,7 +211,7 @@ void register_app_state_routes(CrowApp& app,
     });
 
     CROW_ROUTE(app, "/api/app/constants").methods("GET"_method)
-    ([state](const crow::request&) {
+    ([state](const crow::request& req) {
         const fs::path temp_root = detect_temp_root(state);
         return json_resp({
             {"phases", FORWARD_DRIZZLE_PHASE_ORDER},
@@ -219,7 +219,8 @@ void register_app_state_routes(CrowApp& app,
             {"color_modes", {"OSC", "MONO", "RGB"}},
             {"temp_root", temp_root.string()},
             {"features", runner_features(state)},
-            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4"}},
+            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4", "access"}},
+            {"access", state->access.me(state->access.who(access_request(req)))},
         });
     });
 

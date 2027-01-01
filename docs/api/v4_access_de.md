@@ -45,8 +45,8 @@ neues Image überleben.
 |---|---|
 | `none` | nur `/pair/` und die Kopplung |
 | `view` (ansehen) | lesen: Läufe, Protokolle, Bilder, Config, Werte, Aufträge, Live-Kanäle |
-| `operate` (bedienen) | dazu starten, stoppen, fortsetzen, scannen, Config speichern, Werkzeuge, Live-Editor, Ordner auflisten |
-| `local` (eigener Rechner) | dazu Löschen, Ordnerfreigabe, Programmpfade, KI, MCP, Geräte, Installationen und Kataloge, Lernarchiv ändern |
+| `operate` (bedienen) | dazu starten, stoppen, fortsetzen, scannen, Config speichern, Werkzeuge, Live-Editor, Ordner auflisten, und mit `ki` die KI |
+| `local` (eigener Rechner) | dazu Löschen, Ordnerfreigabe, Programmpfade, MCP, Geräte, Installationen und Kataloge, Lernarchiv ändern, Einstellungen und Keys der KI |
 
 - **Eine Tabelle** ordnet jede Route einer Stufe zu (`access_table.hpp`). Was nicht darin steht, ist aus dem Netz
   gesperrt. Ein Test vergleicht sie mit allen Routen im Quelltext.
@@ -56,10 +56,18 @@ neues Image überleben.
   Config, kommt 403 `PROGRAM_PATH_LOCAL_ONLY`, gleich ob als Feld, im Config-Text oder in einem Teil der Warteschlange.
   Gleiche oder leere Werte gehen durch. Eine Config speichern Geräte nur an den üblichen Ort.
 
+**KI.** Ein Gerät mit `operate` darf fragen (`/ws/ki`), Gespräche und Verbrauch lesen, Bezüge anlegen und Karten annehmen
+oder verwerfen; die KI darf dabei Schritte im Live-Editor ausführen. Das Feld `ki` am Gerät schaltet das ab. Karten, die
+einen Lauf starten, fortsetzen oder stoppen, nimmt ein Gerät nicht an (`ACCESS_LEVEL`): Das geht dort über die normalen
+Wege. Karten mit Programmpfaden auch nicht. Nur am eigenen Rechner: Keys, Anbieter, Modell, Preise, Budget, Protokoll,
+Gespräche löschen, Bezug für MCP freigeben. Das Monatsbudget gilt für alle zusammen. Anfragen nimmt die KI nur von der
+eigenen Seite an, nicht von `TILE_COMPILE_ALLOWED_ORIGINS`.
+
 | Status | `code` | Wann |
 |---|---|---|
 | 401 | `ACCESS_REQUIRED` | nicht gekoppelt, widerrufen, oder der Netzzugang ist aus. Sagt nie mehr als das |
 | 403 | `ACCESS_LEVEL` | gekoppelt, aber die Stufe reicht nicht; `details.needed`: `operate` oder `local` |
+| 403 | `ACCESS_KI` | die KI ist für dieses Gerät ausgeschaltet |
 | 403 | `PROGRAM_PATH_LOCAL_ONLY` | siehe oben; `details.field` |
 
 Ein Aufruf von `/`, `/ui/` oder `/v4/` ohne Kopplung leitet auf `/pair/`. Ob es einen unbekannten Pfad gibt, beantwortet
@@ -81,18 +89,19 @@ Das Gerät bekommt ein zufälliges Geheimnis (256 Bit). Im Backend liegt nur des
 
 | Route | Stufe | |
 |---|---|---|
-| `GET /api/access/me` | jeder | `{"level":"view","device":{"id":"…","name":"Telefon"},"network":true}`; `device` ist sonst `null` |
-| `POST /api/access/pair` | jeder | `{"code":"K7QF-3MXA","name":"Telefon"}` → `{"level","device"}` und das Cookie |
+| `GET /api/access/me` | jeder | `{"level":"operate","ki":true,"device":{"id":"…","name":"Telefon"},"network":true}`; `device` ist sonst `null` |
+| `POST /api/access/pair` | jeder | `{"code":"K7QF-3MXA","name":"Telefon"}` → wie `me`, und das Cookie |
 | `POST /api/access/owner` | jeder | `{"key":"…"}` → das Cookie des Besitzers (Abschnitt 2) |
 | `POST /api/access/leave` | `view` | dieses Gerät abmelden |
-| `GET /api/access/addresses` | `local` | `{"items":[{"address":"192.168.1.5","interface":"wlan0","kind":"wifi","url":"http://192.168.1.5:8080"}]}` |
-| `POST /api/access/codes` | `local` | `{"level":"view","address":"192.168.1.5"}` → `{"code","level","url","expires_at"}` |
+| `GET /api/access/addresses` | `local` | `{"items":[{"address":"192.168.1.5","interface":"wlan0","kind":"wifi","url":"http://192.168.1.5:8080"}]}`, die empfohlene zuerst |
+| `POST /api/access/codes` | `local` | `{"level":"operate","ki":true,"address":"192.168.1.5"}` → `{"code","level","ki","address","url","expires_at"}`; `ki` ist ohne Angabe `true`, `address` die empfohlene |
 | `DELETE /api/access/codes` | `local` | den offenen Code verwerfen |
-| `GET /api/access/devices` | `local` | `{"items":[{"id","name","level","kind","created_at","last_seen_at","last_address"}]}` |
-| `PATCH /api/access/devices/<id>` | `local` | `name` und/oder `level` ändern |
+| `GET /api/access/devices` | `local` | `{"items":[{"id","name","level","ki","kind","created_at","last_seen_at","last_address"}]}` |
+| `PATCH /api/access/devices/<id>` | `local` | `name`, `level`, `ki` ändern. Wird aus `view` `operate`, ist `ki` an, wenn nichts anderes dabeisteht |
 | `DELETE /api/access/devices/<id>` | `local` | widerrufen |
 
-- `kind` einer Adresse: `wifi`, `lan`, `vpn`, `other`. Im Container und hinter TLS kennt das Backend die Adressen nicht:
+- `kind` einer Adresse: `tls`, `vpn`, `wifi`, `lan`, `other`, in dieser Reihenfolge empfohlen. Netze von Docker und
+  virtuellen Maschinen fehlen. Im Container und hinter TLS kennt das Backend die Adressen nicht:
   `TILE_COMPILE_PUBLIC_ADDRESSES=192.168.1.5,https://tile.example.org`. `address` nimmt nur, was in der Liste steht.
 - `last_seen_at` steht spätestens nach einer Stunde auf der Platte.
 - Widerruf und neue Stufe wirken sofort, auch für offene WebSockets (sie schließen binnen einer Sekunde).
@@ -109,7 +118,7 @@ Das Gerät bekommt ein zufälliges Geheimnis (256 Bit). Im Backend liegt nur des
 
 ## 5. Für die Oberfläche
 
-`GET /api/app/constants` enthält `"access":{"level","device","network"}`. Knöpfe danach sperren; das Backend prüft
+`GET /api/app/constants` enthält `"access":{"level","ki","device","network"}`. Knöpfe danach sperren; das Backend prüft
 trotzdem. Bei `ACCESS_REQUIRED` auf einer offenen Seite: nach `/pair/`.
 
 `by` und `order_by` (`docs/api/v4_state_orders_de.md`) setzt das Backend bei gekoppelten Geräten auf deren Namen.
@@ -127,4 +136,5 @@ demselben Rechner braucht das Plugin nichts.
   Cookies hängen an der Adresse: Wer WLAN- und VPN-Adresse nutzen will, koppelt je Adresse einmal.
 - **TLS davor** (Caddy, nginx): Betrieb „Netz hinter TLS“, den Namen in `TILE_COMPILE_ALLOWED_HOSTS` und
   `TILE_COMPILE_PUBLIC_ADDRESSES`. Der Proxy muss `Host` durchreichen und `X-Forwarded-Proto` setzen.
+- In Docker sieht das Backend oft nur die Adresse des Docker-Netzes; die Sperre öffentlicher Adressen greift dann nicht.
 - Keine Portfreigabe am Router. Programme auf dem eigenen Rechner sind nicht ausgesperrt, sie gelten als er.

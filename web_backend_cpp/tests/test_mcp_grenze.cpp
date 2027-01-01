@@ -61,7 +61,7 @@ int laeufe(char** argv) {
         expect_equal(mcp_post(harness, ping, {"Origin: http://localhost:3000"}).status_code, 403L, "other loopback port");
         expect_equal(mcp_post(harness, ping, {"Origin: http://app.localhost:" + port}).status_code, 403L, "*.localhost origin");
         expect_equal(mcp_post(harness, ping, {"Origin: https://example.com"}).status_code, 403L, "foreign origin");
-        expect_equal(mcp_post(harness, ping, {"Host: example.com:" + port}).status_code, 400L, "foreign host");
+        expect_equal(mcp_post(harness, ping, {"Host: example.com:" + port}).status_code, 401L, "foreign host");
         expect_equal(mcp_post(harness, ping, {"Host: 127.0.0.1:1"}).status_code, 400L, "wrong port in host");
         // Keine CORS-Freigabe auf /mcp und /api/ki.
         // Crow beantwortet OPTIONS selbst; ohne CORS-Kopfzeilen scheitert der Preflight im Browser.
@@ -84,7 +84,7 @@ int laeufe(char** argv) {
         expect_equal(harness.get("/api/ki/einstellungen").status_code, 200L, "settings route answers");
         expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Origin: http://localhost:3000"}).status_code, 403L,
                      "settings route refuses a foreign origin");
-        expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Host: example.com"}).status_code, 400L,
+        expect_equal(harness.get_with_headers("/api/ki/einstellungen", {"Host: example.com"}).status_code, 401L,
                      "settings route refuses a foreign host");
         expect_equal(harness.get("/api/ki/gespraeche").status_code, 200L, "the conversation list answers");
         expect_equal(harness.get("/api/ki/karten").status_code, 404L, "later KI routes do not exist yet");
@@ -113,17 +113,17 @@ int laeufe(char** argv) {
         expect_equal(harness.get("/api/ki/ereignisse").status_code, 200L, "/api/ki stays reachable when off");
         harness.stop();
     }
-    // Bindung an alle Interfaces: aus, auch mit Token.
+    // Netzzugang: fuer den eigenen Rechner an, mit Token nur mit ihm. Mehr dazu in test_access.cpp.
     {
         BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
         harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
+        harness.set_env("TILE_COMPILE_NETWORK", "1");
         harness.set_env("TILE_COMPILE_MCP_TOKEN", "test-token-123");
         harness.start();
-        expect_equal(mcp_post(harness, ping, {"Authorization: Bearer test-token-123"}).status_code, 404L, "/mcp on a LAN listener");
-        expect_equal(harness.get("/mcp").status_code, 404L, "GET /mcp on a LAN listener");
-        expect_equal(harness.get("/api/ki/ereignisse").status_code, 404L, "/api/ki on a LAN listener");
-        expect_equal(harness.get("/api/ki/einstellungen").status_code, 404L, "settings on a LAN listener");
-        expect_equal(harness.get("/api/health").status_code, 200L, "the rest still answers");
+        expect_equal(mcp_post(harness, ping, {"Authorization: Bearer test-token-123"}).status_code, 200L, "network: /mcp for the own computer");
+        expect_equal(mcp_post(harness, ping).status_code, 401L, "network: /mcp without the token");
+        expect_equal(mcp_post(harness, ping, {"Host: 192.168.1.5", "Authorization: Bearer test-token-123"}).status_code, 401L, "network: /mcp for others");
+        expect_equal(harness.get("/api/ki/einstellungen").status_code, 200L, "network: settings for the own computer");
         harness.stop();
     }
     // Container-Modus: veroeffentlichter Port, Token Pflicht.
@@ -131,6 +131,7 @@ int laeufe(char** argv) {
         BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
         harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
         harness.set_env("TILE_COMPILE_KI_CONTAINER", "1");
+        harness.set_env("TILE_COMPILE_DOCKER_BIND", "127.0.0.1");
         harness.set_env("TILE_COMPILE_PUBLIC_PORT", "18999");
         harness.set_env("TILE_COMPILE_MCP_TOKEN", "test-token-123");
         harness.start();
@@ -151,6 +152,7 @@ int laeufe(char** argv) {
         BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
         harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
         harness.set_env("TILE_COMPILE_KI_CONTAINER", "1");
+        harness.set_env("TILE_COMPILE_DOCKER_BIND", "127.0.0.1");
         harness.set_env("TILE_COMPILE_PUBLIC_PORT", "18999");
         harness.start();
         expect_equal(mcp_post(harness, ping, {"Host: 127.0.0.1:18999"}).status_code, 404L, "container mode needs a token to start");
@@ -162,6 +164,7 @@ int laeufe(char** argv) {
         harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
         harness.set_env("TILE_COMPILE_KI_CONTAINER", "1");
         harness.set_env("TILE_COMPILE_DOCKER_BIND", "0.0.0.0");
+        harness.set_env("TILE_COMPILE_NETWORK", "1");
         harness.set_env("TILE_COMPILE_PUBLIC_PORT", "18999");
         harness.set_env("TILE_COMPILE_MCP_TOKEN", "test-token-123");
         harness.start();

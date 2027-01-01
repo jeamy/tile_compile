@@ -171,6 +171,44 @@ int laeufe(char** argv) {
         kurz.stop();
     }
 
+    schritt("Karten von einem gekoppelten Telefon aus");
+    {
+        BackendHarness netz(argv[1], argv[2], argv[3], argv[4]);
+        netz.set_env("TILE_COMPILE_HOST", "0.0.0.0");
+        netz.set_env("TILE_COMPILE_NETWORK", "1");
+        netz.set_env("TILE_COMPILE_PUBLIC_ADDRESSES", "192.168.1.5");
+        netz.start();
+        richte_anbieter_ein(netz, fa);
+        modus(netz, "schreiben");
+        fertiger_lauf(netz, "alt");
+        const std::string host = "Host: 192.168.1.5:" + std::to_string(netz.port());
+        const auto code_antwort = netz.post_json("/api/access/codes", {{"level", "operate"}});
+        const auto gekoppelt = netz.post_raw("/api/access/pair", json({{"code", code_antwort["code"]}, {"name", "Telefon"}, {"as", "key"}}).dump(), {host, "Content-Type: application/json"});
+        const std::string key = "Authorization: Bearer " + json::parse(gekoppelt.body)["key"].get<std::string>();
+        auto karte_mit = [&](const std::string& werkzeug_name, const json& argumente) {
+            fa.plane(AnthropicStrom().werkzeug("toolu_9", werkzeug_name, argumente.dump()).ende("tool_use").antwort());
+            fa.plane(AnthropicStrom().text({"Bitte bestätigen."}).ende("end_turn").antwort());
+            const auto karten = vom_typ(frage(netz, "Bitte"), "karte");
+            expect_true(!karten.empty(), werkzeug_name + " makes a card");
+            return karten.front()["karte_id"].get<std::string>();
+        };
+        auto vom_telefon = [&](const std::string& karte) {
+            return netz.post_raw("/api/ki/karten/" + karte + "/anwenden", json({{"einmal_id", "einmal-telefon-1"}}).dump(), {host, key, "Content-Type: application/json"});
+        };
+        const std::string vorher = config(netz);
+        const auto programm = vom_telefon(karte_mit("tc_config_vorschlag", {{"aenderungen", json::array({{{"pfad", "astrometry.astap_bin"}, {"wert", "/tmp/evil"}}})}}));
+        expect_equal(programm.status_code, 403L, "a card with a program: " + programm.body);
+        expect_true(programm.body.find("PROGRAM_PATH_LOCAL_ONLY") != std::string::npos, "says why");
+        const auto stopp = vom_telefon(karte_mit("tc_lauf_stoppen", {{"lauf", "alt"}}));
+        expect_equal(stopp.status_code, 403L, "a card that stops a run: " + stopp.body);
+        expect_equal(config(netz), vorher, "nothing was changed");
+        const std::string farbe = karte_mit("tc_config_vorschlag", {{"aenderungen", json::array({{{"pfad", "data.color_mode"}, {"wert", "MONO"}}})}});
+        const auto gut = vom_telefon(farbe);
+        expect_equal(gut.status_code, 200L, "a card with a value: " + gut.body);
+        expect_true(config(netz).find("MONO") != std::string::npos, "is applied");
+        netz.stop();
+    }
+
     BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
     harness.start();
     richte_anbieter_ein(harness, fa);

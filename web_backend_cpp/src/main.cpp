@@ -3,6 +3,7 @@
 #include "routes/jobs_routes.hpp"
 #include "routes/app_state_routes.hpp"
 #include "routes/v4_routes.hpp"
+#include "routes/access_routes.hpp"
 #include "routes/scan_routes.hpp"
 #include "routes/pi_routes.hpp"
 #include "routes/config_routes.hpp"
@@ -219,6 +220,11 @@ int main(int argc, char* argv[]) {
 #endif
         auto state = std::make_shared<AppState>();
         state->runtime = BackendRuntime::from_env();
+        const auto access = access_control::Settings::from_env(state->runtime.host, state->runtime.port, state->runtime.runtime_dir);
+        if (const std::string refusal = access.refusal(); !refusal.empty()) {
+            std::cerr << "[tile_compile_web_backend] Not started. " << refusal << " See docs/reference/access.md." << std::endl;
+            return 1;
+        }
         for (const auto& root : state->runtime.broad_roots) {
             std::cerr << "[tile_compile_web_backend] Warning: the allowed root " << root
                       << " opens the whole system or every drive to this backend. It stays in force; to withdraw it, remove it from "
@@ -230,6 +236,7 @@ int main(int argc, char* argv[]) {
         state->ui_event_store.configure(state->runtime.ui_events_path);
         state->revision_store.configure(state->runtime.runtime_dir / "config_revisions.json");
         state->v4_store.configure(state->runtime.runtime_dir / "v4");
+        state->access.configure(access);
 #ifdef __linux__
         cleanup_orphan_backend_processes(state->runtime);
 #endif
@@ -241,11 +248,13 @@ int main(int argc, char* argv[]) {
 
         CrowApp app;
         app.get_middleware<OrderMiddleware>().store = &state->v4_store;
+        app.get_middleware<OrderMiddleware>().access = &state->access;
 
         register_system_routes(app, state);
         register_jobs_routes(app, state);
         register_app_state_routes(app, state);
         register_v4_routes(app, state);
+        register_access_routes(app, state);
         register_scan_routes(app, state);
         tile_compile::routes::register_pi_routes(app, state);
         register_config_routes(app, state);
@@ -297,9 +306,9 @@ int main(int argc, char* argv[]) {
             });
 
             CROW_ROUTE(app, "/ui")
-            ([](const crow::request&) {
-                crow::response res(302);
-                res.set_header("Location", "/ui/");
+            ([](const crow::request& req) {
+                crow::response res;
+                redirect_here(req, res, "/ui/");
                 return res;
             });
         }
@@ -308,6 +317,7 @@ int main(int argc, char* argv[]) {
         CROW_ROUTE(app, "/<path>")
         ([&serve_ui_file, &state, ui_there](const crow::request&, std::string path) {
             if (path == "v4/") return serve_v4_page(*state);
+            if (path == "pair/") return serve_pair_page();
             if (!ui_there) return crow::response(404);
             if (path == "ui" || path == "ui/") {
                 return serve_ui_file("index.html");
@@ -330,18 +340,19 @@ int main(int argc, char* argv[]) {
 
         // Redirect root to /ui
         CROW_ROUTE(app, "/")
-        ([]() {
-            crow::response res(302);
-            res.set_header("Location", "/ui/");
+        ([](const crow::request& req) {
+            crow::response res;
+            redirect_here(req, res, "/ui/");
             return res;
         });
 
         int port = state->runtime.port;
         std::cout << "[tile_compile_web_backend] Starting on http://"
                   << state->runtime.host << ":" << port << "/ui" << std::endl;
-        if (!tile_compile::ki::lauscht_auf_loopback(state->runtime.host)) {
-            std::cout << "[tile_compile_web_backend] Reachable from other machines by address, e.g. http://192.168.1.10:" << port
-                      << "/ui/. For a host name, as behind a reverse proxy, set TILE_COMPILE_ALLOWED_HOSTS=<name>[,<name>]." << std::endl;
+        if (access.network) {
+            std::cout << "[access] The access from the network is on. Pair phones and tablets on this computer under /pair/. Addresses:";
+            for (const auto& one : state->access.addresses()) std::cout << " " << one.url << " (" << one.kind << ")";
+            std::cout << std::endl << "[access] For a host name, as behind a proxy, set TILE_COMPILE_ALLOWED_HOSTS and TILE_COMPILE_PUBLIC_ADDRESSES." << std::endl;
         }
 
         // Run deletion-journal recovery before binding the HTTP listener: a crash after the

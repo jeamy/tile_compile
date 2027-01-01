@@ -766,7 +766,8 @@ Gilt für `/mcp`, `/api/ki/*` und `/ws/ki`.
 | Betrieb | Bedingung | Verhalten |
 | --- | --- | --- |
 | Loopback | Backend lauscht auf `127.0.0.1` oder `::1` | aktiv; die Peer-Adresse muss Loopback sein, sonst 404 |
-| LAN | Backend lauscht auf einer anderen Adresse, kein Container-Modus | 404, auch mit Token |
+| Netzzugang | `TILE_COMPILE_NETWORK=1`, kein Container | aktiv für den eigenen Rechner und für gekoppelte Geräte mit „bedienen“ und `ki` (`docs/api/v4_access_de.md`); `/mcp`, Einstellungen, Keys, Ereignisse, Löschen und die Freigabe eines Bezugs nur am eigenen Rechner. Statt der Schritte 2 und 3 gilt: `Origin` fehlt oder ist genau die Seite, die dieses Backend unter `Host` ausliefert |
+| Container im Netz | `TILE_COMPILE_NETWORK=1` oder Port nicht auf Loopback | 404, auch mit Token |
 | Container | `TILE_COMPILE_KI_CONTAINER=1`, `TILE_COMPILE_MCP_TOKEN` gesetzt und `TILE_COMPILE_DOCKER_BIND` leer oder Loopback | aktiv; die Peer-Adresse muss privat sein, sonst 404; `Host` und `Origin` gegen den Port aus `TILE_COMPILE_PUBLIC_PORT`; `/mcp` nur mit Token |
 
 Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
@@ -783,6 +784,8 @@ Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
   `ORIGIN_NOT_ALLOWED`). Die dort einstellbaren Namen und Ursprünge
   (`TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`) erweitern
   diese Grenze nicht.
+- Noch davor steht der Zugangsschutz (`docs/api/v4_access_de.md`): Ein fremder `Host` oder ein Kopf einer Weiterleitung
+  ergibt 401 `ACCESS_REQUIRED`. Die 400 aus Schritt 2 bleibt für einen lokalen Namen mit falschem Port.
 - Der Vergleich des Tokens läuft in konstanter Zeit.
 - Für diese Routen gibt es keine CORS-Freigabe. `OPTIONS` beantwortet Crow
   selbst mit 204; die Antwort trägt kein `Access-Control-Allow-Origin`, ein

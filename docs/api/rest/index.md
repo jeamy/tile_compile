@@ -31,6 +31,13 @@ preflight: `403 HOST_NOT_ALLOWED` for a `Host` that is neither an address, `loca
 `TILE_COMPILE_ALLOWED_ORIGINS`, and for `Sec-Fetch-Site: cross-site` or `same-site` without one. Programs send neither
 header and need no setting. Only a listed origin gets CORS headers. See `docs/reference/docker.md`.
 
+### Access from the network
+
+Requests that don't come from the computer itself need a paired device: `401 ACCESS_REQUIRED` without one, `403
+ACCESS_LEVEL`, `ACCESS_KI` or `PROGRAM_PATH_LOCAL_ONLY` where it may not. What each route needs stands in
+`web_backend_cpp/include/access_table.hpp`; a new route needs a line there, or it is closed to the network. Pairing and
+devices: `/api/access/*`, contract `docs/api/v4_access_de.md`, for users `docs/reference/access.md`.
+
 ### Web v4: shared values, orders, events
 
 `order_id` in the JSON body of any request with an effect makes it an order that is carried out only once, also after a

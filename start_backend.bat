@@ -84,6 +84,7 @@ rem --- Parse command-line args ---
 :parse_args
 if "%~1"=="" goto args_done
 if /i "%~1"=="--host" ( set "HOST=%~2" & shift & shift & goto parse_args )
+if /i "%~1"=="--network" ( set "TILE_COMPILE_NETWORK=1" & set "HOST=0.0.0.0" & shift & goto parse_args )
 if /i "%~1"=="--port" ( set "PORT=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--build-dir" ( set "BUILD_DIR=%~2" & shift & shift & goto parse_args )
 if /i "%~1"=="--cpp-build-dir" ( set "CPP_BUILD_DIR=%~2" & shift & shift & goto parse_args )
@@ -175,6 +176,7 @@ echo Usage: %~nx0 [options]
 echo.
 echo Options:
 echo   --host ^<host^>         Backend bind host (default: %HOST%)
+echo   --network             Let paired phones and tablets in from the network ^(docs\reference\access.md^)
 echo   --port ^<port^>         Backend port (default: %PORT%)
 echo   --build-dir ^<path^>    CMake build directory (default: %BUILD_DIR%)
 echo   --cpp-build-dir ^<p^>   C++ core build directory (default: %CPP_BUILD_DIR%)

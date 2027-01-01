@@ -76,11 +76,13 @@ COPY docker/ubuntu24.04/entrypoint.sh /opt/tile_compile/entrypoint.sh
 RUN chmod +x /opt/tile_compile/entrypoint.sh
 
 # Default runtime paths inside container
-RUN mkdir -p /data/input /data/runs /data/astap /data/siril /opt/tile_compile/web_backend_cpp/build
+RUN mkdir -p /data/access /data/input /data/runs /data/astap /data/siril /opt/tile_compile/web_backend_cpp/build
 
 ENV TILE_COMPILE_CLI=/opt/tile_compile/tile_compile_cpp/build/tile_compile_cli
 ENV TILE_COMPILE_RUNNER=/opt/tile_compile/tile_compile_cpp/build/tile_compile_runner
 ENV TILE_COMPILE_HOST=0.0.0.0
+ENV TILE_COMPILE_CONTAINER=1
+ENV TILE_COMPILE_ACCESS_DIR=/data/access
 ENV TILE_COMPILE_PORT=8080
 ENV TILE_COMPILE_RUNS_DIR=/data/runs
 ENV TILE_COMPILE_INPUT_DIR=/data/input

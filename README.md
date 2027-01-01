@@ -101,6 +101,7 @@ Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy
 
 - [Build from Source](docs/reference/build.md) — Build requirements, GPU acceleration, package installs
 - [Docker](docs/reference/docker.md) — Container build, run, and configuration
+- [Access](docs/reference/access.md) — Phones, tablets and other computers
 - [CLI Reference](docs/reference/cli.md) — Runner, scan, config, resume, report generation
 - [Outputs & Artifacts](docs/reference/outputs.md) — Run output directory structure
 - [Calibration & External Tools](docs/reference/calibration.md) — Bias/dark/flat, ASTAP, Siril catalog

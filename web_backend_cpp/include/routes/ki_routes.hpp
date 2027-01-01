@@ -12,6 +12,9 @@ namespace tile_compile::routes {
 crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, const tile_compile::ki::GrenzKonfig& grenze,
                       const crow::request& req, const std::string& pfad);
 
+/// @brief Die lokale Grenze mit oder ohne Netzzugang: 0 = erlaubt, sonst der HTTP-Status.
+int ki_grenze_status(const std::shared_ptr<AppState>& state, const tile_compile::ki::GrenzKonfig& grenze, const crow::request& req, bool mit_token);
+
 /// @brief Registriert den WebSocket /ws/ki.
 void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_compile::ki::GrenzKonfig& grenze);
 
