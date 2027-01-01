@@ -142,6 +142,7 @@ else:
         pass
     raise SystemExit("backend smoke test failed")
 PY
+  python3 "${PROJECT_ROOT}/packaging/gui3/check_web_pages.py" "${PORT}"
   kill "${start_pid}" 2>/dev/null || true
   wait "${start_pid}" 2>/dev/null || true
   trap - EXIT

@@ -1,5 +1,32 @@
 # Release Notes
 
+## v0.7.0 (2027-01-01)
+
+**A new interface for computer, tablet and phone, open in your own network:**
+
+- **Web v4 is the start page.** All steps of the work stand on one table: lights, calibration, parameters, start, run monitor, statistics, comparison, live editor and the AI. Open `http://127.0.0.1:8080/`. User guide: [English](../web_v4_user_guide_en.md), [German](../web_v4_user_guide_de.md).
+- **The table arranges itself:** on the first start all tiles are in sight, fitted to your window. Once you move one, your arrangement stays.
+- **Made for the phone too:** there it opens on the flow of the work, step by step, and every step can be done by finger. On a tablet the open step stands beside the table. Put it on the home screen if you like.
+- **Live editor:** before and after always one press away, steps taken back one by one, and the same picture on computer and phone without one overwriting the other.
+- **Draw on the preview** of the background extraction: exclusion areas and sample points, by mouse or finger.
+- **The old interface stays** at `http://127.0.0.1:8080/ui/`, with a link to the new one.
+- **Nothing starts twice:** in web v4 a start, resume or deletion is carried out once, also when the connection breaks, you press again or two devices press at the same time.
+- **Older versions of the config are kept** over a restart and can be taken back in web v4.
+- Fixed in the old interface: *Reset* on the parameter page could save a broken config file; *Frames Minimum* had no effect; the plate solver's position and scale were not shown; the checks in the header showed fixed texts.
+
+**What changes when you update:**
+
+- **`start_backend.sh` and `start_backend.bat` are open to your network now** and print the addresses to open on a phone, for Wi-Fi and VPN. There is no login: everyone in these networks can start and delete runs and see the allowed folders. `--host 127.0.0.1` keeps it to this computer.
+- **The release packages still answer this computer only.** Start them with `--host 0.0.0.0` to use your phone.
+- Keys and budget of the AI, MCP, granting folders, program paths and installations are done at the computer itself. Requests from the internet are refused; never forward the port on your router, use a VPN.
+- **Other web pages can no longer call the backend.** If you have a page or a reverse proxy of your own, name it in `TILE_COMPILE_ALLOWED_ORIGINS` or `TILE_COMPILE_ALLOWED_HOSTS`. Programs such as `curl`, MCP clients and the Pi Roam plugin need no setting.
+- **Docker:** config, values and granted folders are kept in `tmp/docker-data` (`DATA_DIR`). If you changed the config inside an older container, copy it out before the first start ([how](../reference/docker.md#what-survives-a-new-container)).
+- New settings: `TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`, `TILE_COMPILE_UI_V4_DIR`, `TILE_COMPILE_PREVIEW_CACHE_MB` and, for Docker, `DATA_DIR` (see `docs/env.example`).
+
+The reconstruction itself is the one of v0.6.3: the same lights and config give the same picture.
+
+All changes: [detailed changelog](detailed_changelog.md).
+
 ## v0.6.3 (2026-12-31)
 
 **The Apple Silicon package works again, Metal on Apple Silicon, safer handling of running runs, Live Image Editor keeps steps and picture together:**

@@ -609,6 +609,7 @@ with urlopen(req, timeout=10) as resp:
     assert isinstance(result, dict)
     assert "ok" in result
 PY
+  python3 "${PROJECT_ROOT}/packaging/gui3/check_web_pages.py" "${PORT}"
   kill "${start_pid}" 2>/dev/null || true
   wait "${start_pid}" 2>/dev/null || true
   pkill -f tile_compile_web_backend 2>/dev/null || true

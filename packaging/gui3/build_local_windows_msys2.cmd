@@ -178,6 +178,11 @@ smoke_test() {
       if (-not \$ok) {
         throw 'backend smoke test failed'
       }
+      # As check_web_pages.py, without Python: the start page is web v4, the old interface is at /ui/.
+      \$pages = @('', 'v4/', 'ui/') | ForEach-Object { (Invoke-WebRequest -Uri \"http://127.0.0.1:${PORT}/\$_\" -UseBasicParsing -TimeoutSec 10).Content }
+      if (\$pages[0] -ne \$pages[1] -or \$pages[0] -eq \$pages[2]) {
+        throw 'web page check failed: / does not lead to web v4'
+      }
     } finally {
       if (\$launcher -and -not \$launcher.HasExited) {
         cmd /c \"taskkill /PID \$((\$launcher).Id) /T /F\" | Out-Null

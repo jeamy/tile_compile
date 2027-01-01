@@ -16,7 +16,7 @@ Tile-Compile is a scientific-grade image stacking pipeline designed for astropho
 - **Background Gradient Extraction (BGE)** — Remove light pollution gradients
 - **Photometric Color Calibration (PCC)** — Accurate color using reference stars
 - **HyperMetric Stretch (HMS)** — VeraLux-based post-PCC stretch
-- **Modern GUI3** — Browser-based interface with full workflow support
+- **Web interface** — The whole workflow in the browser, on computer, tablet and phone (web v4); the old interface stays at `/ui/`
 - **Built-in AI and MCP server** — A chat window and a pointing tool answer questions about parameters, runs, logs and scan values; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See [AI & MCP](guides/pi_ai.md).
 - **Live Image Editor** — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and a chat for free-text commands
 
@@ -29,8 +29,8 @@ Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works 
 ```bash
 # Linux GUI3 (Browser Interface)
 curl -L -o tile_compile_gui3.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.3.zip
-unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.6.3
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.7.0.zip
+unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.7.0
 
 # Start GUI3 (browser opens automatically)
 ./start_gui3.sh  # http://127.0.0.1:8080/

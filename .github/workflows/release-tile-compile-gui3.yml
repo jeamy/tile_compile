@@ -261,6 +261,7 @@ jobs:
               assert isinstance(result, dict)
               assert "ok" in result
           PY
+          python3 packaging/gui3/check_web_pages.py 8080
           kill -- -"${START_PID}" 2>/dev/null || kill "${START_PID}" 2>/dev/null || true
           wait "${START_PID}" 2>/dev/null || true
           pkill -f tile_compile_web_backend 2>/dev/null || true
@@ -301,6 +302,7 @@ jobs:
                   pass
               raise SystemExit("appimage smoke test failed")
           PY
+          python3 packaging/gui3/check_web_pages.py 8080
           kill -- -"${START_PID}" 2>/dev/null || kill "${START_PID}" 2>/dev/null || true
           wait "${START_PID}" 2>/dev/null || true
           pkill -f tile_compile_web_backend 2>/dev/null || true
@@ -559,6 +561,8 @@ jobs:
             }
             throw "backend smoke test failed"
           }
+          python packaging/gui3/check_web_pages.py 8080
+          if ($LASTEXITCODE -ne 0) { throw "web page check failed" }
           if ($launcher -and -not $launcher.HasExited) {
             cmd /c "taskkill /PID $($launcher.Id) /T /F" | Out-Null
           }

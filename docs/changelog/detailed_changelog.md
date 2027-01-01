@@ -1,16 +1,46 @@
 ## Changelog
 
-### (unreleased)
+### (2027-01-01)
 
-**Orders of web v4 hold after damage and errors:**
+**v0.7.0 — web v4, a page for computer, tablet and phone:**
 
+- **New, web v4 at `/v4/`:** the table of the [Pi Roam plugin](https://github.com/jeamy/pi-roam-tile-compile) as a web page of its own, served by the backend and without Pi Roam (`web_frontend_v4/`, built there, MIT; the licenses of its packages are in `LICENSES.txt`). It is the start page: `/` leads to `/v4/` where the bundle is installed and to `/ui/` otherwise. The old interface v3 stays at `/ui/` and has a link *New interface*. Scripts, launchers and the addresses the backend prints lead to the start page.
+- **Phone and tablet:** a phone opens on the flow of the work, all steps in one line, with the table one switch away; on a tablet the open step stands beside the table. Light or dark and German or English are kept on the device, and the page can be put on the home screen. It reads anew when the device wakes.
+- **The table arranges itself:** as long as nobody has moved a tile, it opens tidied up, with all tiles in sight and in the columns that fit the window, and follows when the window changes. Arranged by hand, the tiles stay where they are. *Tidy* uses the shape of the window.
+- **Live editor of v4:** *Before / after* beside the picture, also after a crop, a reload and on another device; holding the picture shows it unedited. Steps of the AI are marked and taken back one by one. Of two devices one edits at a time, the other looks on and can take over without losing a step.
+- **BGE and HMS previews of v4:** exclusion areas and sample points are drawn by mouse, finger or keys; histogram per colour channel.
+- **More in v4:** several light folders computed one after the other without filters, queue rows switched off without removing them, a run's files and log, older versions of the config as changes, a draft saved as a preset, a resume with a config text that is checked and shown as what it changes, and the AI beside every view.
+- User guide of v4: [English](../web_v4_user_guide_en.md), [German](../web_v4_user_guide_de.md); the AI reads it too (`tc_doku`, `tc://doku/web_v4`). Plan, list of functions and findings: `docs/web_v4_*_2027-01-01_de.md`.
+
+**Open in the own network, closed to other web pages:**
+
+- **Changed, `start_backend.sh` and `start_backend.bat` listen on all interfaces** (before: `127.0.0.1`) and print one address for each network, Wi-Fi and VPN told apart. There is no login: everyone in these networks can start and delete runs and see the allowed folders. `--host 127.0.0.1` keeps it to the computer. The launchers of the release packages still listen on `127.0.0.1` and take `--host 0.0.0.0` now; Docker publishes on `127.0.0.1` as before.
+- **At the computer itself only** (`403 OWN_MACHINE_ONLY`), by `127.0.0.1` or by its own Wi-Fi or VPN address: keys, provider, models and budget of the AI, `/mcp`, granting folders, opening a folder, program paths (`astap_bin`, `astap_cli`, `astap_data_dir`), installations and catalog downloads. From other devices a `run_dir` has to be a run, and a config file YAML. Through a proxy, or in a container published beyond `127.0.0.1`, nobody counts as the computer itself. `own_machine` in `GET /api/app/constants` tells which it is. The AI's stored keys are read out by no route.
+- **Requests from public addresses are refused** (`403 PUBLIC_ADDRESS`).
+- **Other web pages are shut out** on every route, WebSockets, `GET` and forms included: `403 ORIGIN_NOT_ALLOWED`, and `403 HOST_NOT_ALLOWED` for a host name that isn't the computer's (DNS rebinding). No answer carries `Access-Control-Allow-Origin: *` any more, and a page on another port of the same computer is foreign too. Addresses, `localhost` and the name of the computer work by themselves; `TILE_COMPILE_ALLOWED_HOSTS` and `TILE_COMPILE_ALLOWED_ORIGINS` let others in, and the log names the setting when it refuses. v3 calls the backend that served it on any port; before, it went to 8080.
+- The AI answers other devices at home as well, from the backend's own page only.
+
+**Orders, values and events for web v4** (contract: `docs/api/v4_state_orders_de.md`):
+
+- An `order_id` in the JSON body makes a request an order that is written to the disk before it is carried out, and carried out once: also after a lost answer, a crash or a second press. `expected` and `claims` keep two devices from starting the same plan twice. `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/release`. Requests without `order_id` are handled as before.
+- Shared values with a version: `GET /api/app/state/v4`, `PUT /api/app/state/v4/:name` (`409 STATE_CONFLICT` with the present value). Changes come as events, also over `/api/ws/system?events=1`. `api_features` in `GET /api/app/constants` names what the backend can do.
 - A damaged `orders.jsonl` is kept aside and told. Orders whose number can still be read count as `unclear`; while others may be missing, no unknown number is carried out or called unknown (`ORDER_HISTORY_DAMAGED`). A plan used up stays used up when only the orders got to the disk, whatever the numbers are.
 - A 5xx of a route makes its order `unclear` instead of `refused`; a stop that ended nothing is `refused` and uses no plan up. Every answer to an order names its `order_state`. An order whose route hangs for more than an hour can be released by hand with `force`.
 - A body that names an `order_id` and is no JSON object is refused, the key is found with escapes as well. Folders that can't be read, or belong to a second backend, answer 503 instead of looking empty. Old answers go while the backend runs, short-lived values `hold.*` are swept, and the files are readable by their owner alone.
+- JSON nested without end is refused (`JSON_TOO_DEEP`) instead of ending the backend.
 
-**Versions of the shared config are kept:**
+**Pictures in the size of the screen** (`docs/api/v4_previews_de.md`):
+
+- `edge=480|960|1600|2400` for results, artifacts, the BGE and HMS previews and the live editor: JPEG with an `ETag`, made once, kept in memory (64 MB) and in the runtime folder (512 MB, `TILE_COMPILE_PREVIEW_CACHE_MB`), never in a run. `GET /api/pi/live-image-chat/image` is new; the editing routes take `edge` and `image: false`. Raw artifacts carry an `ETag` too.
+
+**Config, updates and Docker:**
 
 - The list behind `GET /api/config/revisions` was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and `GET /api/config/revisions/:id` answers a version's text. Ids are `cfg_<time>_<n>`.
+- **Docker:** a data folder (`DATA_DIR`, default `tmp/docker-data`) holds the shared config, its versions, values, orders and granted folders over a new container. The config comes from the image at the first start and follows the image's until it is changed. A config changed inside an older container has to be copied out before the first start of the new one ([Docker](../reference/docker.md)).
+- **Release packages:** an update keeps the backend's runtime folder; it lay among the app files and was deleted with them. All packages and the image hold `web_frontend_v4`, and the smoke tests open `/`, `/v4/` and `/ui/`.
+- New variables: `TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`, `TILE_COMPILE_UI_V4_DIR`, `TILE_COMPILE_PREVIEW_CACHE_MB`, and for the Docker scripts `DATA_DIR`.
+
+**Old interface (v3) and command line:**
 
 - **Fixed, Reset on the parameter page:** it took the backend's whole answer (`config`, `ok`, `yaml`) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.
 - **`save-config`, `POST /api/config/save`:** a text no run could read a setting from is refused (`CONFIG_NOT_A_CONFIG`, 400; exit code 3): no YAML, no mapping, a config wrapped in a key `config`, no known section. The old file stays. Unfinished drafts are saved as before.
@@ -18,6 +48,10 @@
 - **Header:** the fixed texts *Run ready* and *Guardrails OK* are replaced by the state of the backend's checks. The calibration check reads the saved config; it was always pending.
 - **Plate solve page:** right ascension, declination and scale of a solution are shown; they were read under wrong names.
 - **AI tool `tc_scan`, part `metriken`:** without computed figures per frame it answers `NO_SCAN_METRICS` and names the way to have them (`POST /api/scan/metrics`) instead of denying the scan; figures of another folder than the last scan say so.
+
+**Documentation:**
+
+- Warnings about the Apple Silicon packages of v0.6.0 to v0.6.2; Metal, flats per filter and the PCC saturation rule named where they were missing; `mono.example.yaml` shows `flat_pattern`; the READMEs point to the Pi Roam plugin.
 
 ### (2026-12-31)
 
