@@ -826,30 +826,6 @@ std::string format_bytes(uint64_t bytes) {
   return oss.str();
 }
 
-/// @brief Estimates total file bytes.
-/// @details Part of shared runner utilities for caching, masking, catalog lookup, canvas geometry, and output diagnostics; this helper keeps the implementation
-/// localized in this translation unit and preserves the surrounding phase,
-/// artifact, and error-handling semantics expected by callers.
-uint64_t estimate_total_file_bytes(const std::vector<fs::path> &paths) {
-  uint64_t total = 0;
-  for (const auto &p : paths) {
-    std::error_code ec;
-    const auto sz = fs::file_size(p, ec);
-    if (ec) {
-      continue;
-    }
-    if (sz > 0 &&
-        total <= std::numeric_limits<uint64_t>::max() -
-                     static_cast<uint64_t>(sz)) {
-      total += static_cast<uint64_t>(sz);
-    } else {
-      total = std::numeric_limits<uint64_t>::max();
-      break;
-    }
-  }
-  return total;
-}
-
 /// @brief Computes adaptive worker count.
 /// @details Part of shared runner utilities for caching, masking, catalog lookup, canvas geometry, and output diagnostics; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,

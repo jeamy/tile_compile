@@ -9,6 +9,7 @@
 #include "tile_compile/config/legacy_config_migration.hpp"
 #include "tile_compile/core/input_class_policy.hpp"
 #include "tile_compile/core/pipeline_contract.hpp"
+#include "tile_compile/core/run_space.hpp"
 #include "tile_compile/core/types.hpp"
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/image/background_extraction.hpp"
@@ -73,7 +74,6 @@ namespace io = tile_compile::io;
 namespace reconstruction = tile_compile::reconstruction;
 namespace runner = tile_compile::runner;
 using tile_compile::runner::TeeBuf;
-using tile_compile::runner::estimate_total_file_bytes;
 using tile_compile::runner::format_bytes;
 using tile_compile::runner::message_indicates_disk_full;
 using tile_compile::runner::estimate_astap_sensor_fov_deg;
@@ -1661,11 +1661,9 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
   };
 
   {
-    const uint64_t scan_dir_bytes = estimate_total_file_bytes(frames);
+    const uint64_t scan_dir_bytes = core::total_file_bytes(frames);
     const uint64_t required_min_bytes =
-        (scan_dir_bytes > std::numeric_limits<uint64_t>::max() / 4)
-            ? std::numeric_limits<uint64_t>::max()
-            : (scan_dir_bytes * 4ULL);
+        core::run_space_required_bytes(scan_dir_bytes);
 
     std::error_code ec_space;
     const auto space_info = fs::space(runs, ec_space);

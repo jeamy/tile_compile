@@ -261,6 +261,7 @@ set(BACKEND_SOURCES
     ../tile_compile_cpp/src/image/autobge.cpp
     ../tile_compile_cpp/src/image/background_extraction.cpp
     ../tile_compile_cpp/src/core/utils.cpp
+    ../tile_compile_cpp/src/core/run_space.cpp
 )
 
 add_executable(tile_compile_web_backend ${BACKEND_SOURCES})
@@ -545,6 +546,7 @@ if(BUILD_TESTS)
     target_include_directories(web_backend_cpp_pi_live_image_files PRIVATE ${CFITSIO_INCLUDE_DIRS} ${OPENCV4_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_pi_live_image_files PRIVATE ${CFITSIO_LINK_LIBRARIES} ${OPENCV4_LINK_LIBRARIES} OpenSSL::Crypto)
     add_backend_cpp_test(web_backend_cpp_runs_queue tests/test_runs_queue.cpp)
+    add_backend_cpp_test(web_backend_cpp_run_space tests/test_run_space.cpp)
     add_backend_cpp_test(web_backend_cpp_run_queue_nested_id tests/test_run_queue_nested_id.cpp)
     add_backend_cpp_test(web_backend_cpp_config_revisions tests/test_config_revisions_persist.cpp)
     add_backend_cpp_test(web_backend_cpp_run_queue_guards tests/test_run_queue_guards.cpp)

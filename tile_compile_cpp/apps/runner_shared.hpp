@@ -82,9 +82,6 @@ bool write_wcs_sidecar(const astrometry::WCS &wcs,
 /// Format a byte count for human-readable logs and diagnostics.
 std::string format_bytes(uint64_t bytes);
 
-/// Sum file sizes for input-frame disk-space planning.
-uint64_t estimate_total_file_bytes(const std::vector<std::filesystem::path> &paths);
-
 /// Workload class used to tune runner worker counts for CPU, IO, or mixed phases.
 enum class WorkerParallelProfile {
   MixedIo,

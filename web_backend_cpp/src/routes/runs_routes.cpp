@@ -8,6 +8,7 @@
 #include "routes/route_utils.hpp"
 #include "services/report_generator.hpp"
 #include "services/run_activity.hpp"
+#include "tile_compile/core/run_space.hpp"
 #include "services/run_inspector.hpp"
 #include "subprocess_manager.hpp"
 #include "services/config_revisions.hpp"
@@ -1052,9 +1053,10 @@ static std::string queue_item_name(const nlohmann::json& item) {
     return filter.empty() ? item.value("run_id", std::string()) : filter;
 }
 
-/// @brief Whether a file right in `dir` is taken for `patterns` (several separated by ; or ,) and is a FITS file.
-static bool folder_has_match(const fs::path& dir, const std::string& patterns) {
+/// @brief The FITS files right in `dir` that `patterns` (several separated by ; or ,) take, by name.
+static std::vector<fs::path> folder_matches(const fs::path& dir, const std::string& patterns) {
     static const std::regex fits(R"(.*\.(fit|fits|fts)(\.fz)?$)", std::regex::icase);
+    std::vector<fs::path> found;
     std::vector<std::string> wanted;
     for (size_t begin = 0; begin <= patterns.size();) {
         const size_t end = std::min(patterns.find_first_of(";,", begin), patterns.size());
@@ -1068,10 +1070,59 @@ static bool folder_has_match(const fs::path& dir, const std::string& patterns) {
     for (const auto& entry : fs::directory_iterator(dir, ec)) {
         const std::string name = entry.path().filename().string();
         if (!entry.is_regular_file(ec) || !std::regex_match(name, fits)) continue;
-        for (const auto& pattern : wanted)
-            if (wildcard_match(pattern, name)) return true;
+        if (std::any_of(wanted.begin(), wanted.end(), [&](const auto& pattern) { return wildcard_match(pattern, name); }))
+            found.push_back(entry.path());
     }
-    return false;
+    std::sort(found.begin(), found.end());
+    return found;
+}
+
+static bool folder_has_match(const fs::path& dir, const std::string& patterns) {
+    return !folder_matches(dir, patterns).empty();
+}
+
+/// @brief Whether the config has the runner write a calibrated copy of every light, before it looks for free space.
+static bool writes_calibrated_frames(const std::string& config_yaml) {
+    try {
+        const YAML::Node calibration = YAML::Load(config_yaml)["calibration"];
+        if (!calibration || !calibration.IsMap()) return false;
+        for (const char* key : {"use_bias", "use_dark", "use_flat"})
+            if (calibration[key] && calibration[key].as<bool>()) return true;
+        const YAML::Node pattern = calibration["sensor_pattern"];
+        return pattern && pattern.IsMap() && pattern["enabled"] && pattern["enabled"].as<bool>();
+    } catch (const YAML::Exception&) {
+        return false;  // validate-config names what is wrong with the text.
+    }
+}
+
+/// @brief Width and height of a raw frame; nothing for a colour cube, which is not calibrated, or an unreadable file.
+static std::optional<std::pair<uint64_t, uint64_t>> raw_frame_size(const fs::path& path) {
+    fitsfile* file = nullptr;
+    int status = 0, closing = 0, axes = 0;
+    long size[3] = {0, 0, 0};
+    if (fits_open_image(&file, path.string().c_str(), READONLY, &status)) return std::nullopt;
+    fits_get_img_dim(file, &axes, &status);
+    fits_get_img_size(file, 3, size, &status);
+    fits_close_file(file, &closing);
+    if (status || axes != 2 || size[0] <= 0 || size[1] <= 0) return std::nullopt;
+    return std::pair{static_cast<uint64_t>(size[0]), static_cast<uint64_t>(size[1])};
+}
+
+/// @brief What one run over the lights `pattern` takes in `dir` wants free where it writes.
+static nlohmann::json run_space_of(const fs::path& dir, const std::string& pattern, bool calibrates, int max_frames) {
+    namespace core = tile_compile::core;
+    auto frames = folder_matches(dir, pattern.empty() ? "*" : pattern);
+    if (max_frames > 0 && frames.size() > static_cast<size_t>(max_frames)) frames.resize(static_cast<size_t>(max_frames));
+    const uint64_t input = core::total_file_bytes(frames);
+    uint64_t calibrated = 0;
+    if (calibrates && !frames.empty())
+        if (const auto size = raw_frame_size(frames.front()))
+            calibrated = core::calibrated_frames_bytes(frames.size(), size->first, size->second);
+    // The calibrated frames are written before the runner looks, and then count in the place of the lights.
+    const uint64_t rest = core::run_space_required_bytes(calibrated > 0 ? calibrated : input);
+    const uint64_t most = std::numeric_limits<uint64_t>::max();
+    return {{"input_dir", dir.string()}, {"pattern", pattern}, {"frames", frames.size()}, {"input_bytes", input},
+            {"calibrated_bytes", calibrated}, {"required_bytes", rest > most - calibrated ? most : rest + calibrated}};
 }
 
 /// @brief Puts each entry's flats into the config of its run, and looks before anything is written whether every entry
@@ -1506,6 +1557,44 @@ void register_runs_routes(CrowApp& app,
         auto runs = discover_runs(state->runtime.runs_dir, 100,
             [&](const std::string& run_id, const fs::path& run_dir) { return live_run_status(*state, run_id, run_dir); });
         return json_resp({{"items", runs}, {"total", runs.size()}});
+    });
+
+    // Reads alone: what a start with this body would want free, by the rule the runner ends by.
+    CROW_ROUTE(app, "/api/runs/space").methods("POST"_method)
+    ([state](const crow::request& req) {
+        const auto body = tile_compile::routes::parse_body(req);
+        if (!body || !body->is_object()) return err_resp("BAD_REQUEST", "the body must be a JSON object", 400, nlohmann::json::object());
+        try {
+            std::string runs_dir = body->value("runs_dir", state->runtime.runs_dir.string());
+            if (runs_dir.empty()) runs_dir = state->runtime.runs_dir.string();
+            if (!fs::path(runs_dir).is_absolute())
+                runs_dir = (state->runtime.project_root / runs_dir).lexically_normal().string();
+            if (!state->runtime.is_path_allowed(fs::path(runs_dir)))
+                return err_resp("PATH_NOT_ALLOWED", "Path not allowed: " + runs_dir, 403, {{"path", runs_dir}});
+            auto wanted = collect_queue_items(*body, "space");
+            if (wanted.empty())
+                for (const auto& dir : collect_input_dirs(*body)) wanted.push_back({{"input_dir", dir}, {"pattern", ""}});
+            if (wanted.empty()) return err_resp("BAD_REQUEST", "input_dir is required", 400, nlohmann::json::object());
+            const bool calibrates = writes_calibrated_frames(
+                effective_config_yaml(state, body->value("config_yaml", ""), body->value("color_mode", "")));
+            const int max_frames = std::max(0, body->value("max_frames", 0));
+            nlohmann::json items = nlohmann::json::array();
+            for (const auto& item : wanted) {
+                fs::path dir(item.value("input_dir", ""));
+                if (auto err = tile_compile::routes::validate_path(state, dir, !dir.is_absolute())) return std::move(*err);
+                items.push_back(run_space_of(dir, item.value("pattern", ""), calibrates, max_frames));
+            }
+            // The runner makes the folder: until then the nearest one above it tells.
+            fs::path at = runs_dir;
+            std::error_code ec;
+            while (!fs::exists(at, ec) && at.has_relative_path()) at = at.parent_path();
+            const auto space = fs::space(at, ec);
+            nlohmann::json available = nullptr;
+            if (!ec) available = static_cast<uint64_t>(space.available);
+            return json_resp({{"runs_dir", runs_dir}, {"measured_at", at.string()}, {"available_bytes", available}, {"items", items}});
+        } catch (const nlohmann::json::exception& e) {
+            return err_resp("BAD_REQUEST", e.what(), 400, nlohmann::json::object());
+        }
     });
 
     CROW_ROUTE(app, "/api/runs/start").methods("POST"_method)
