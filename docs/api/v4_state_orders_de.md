@@ -43,6 +43,11 @@ PUT /api/app/state/v4/plan
   `base_version`. Ein PUT darf nach einem Abbruch deshalb einfach wiederholt werden.
 - Grenzen: 256 KiB je Wert, 4 MiB und 200 Werte zusammen.
 - Keine Schlüssel oder Kennwörter ablegen: Jede Oberfläche liest alles.
+- Namen mit `hold.` am Anfang sind für kurzlebige Werte, etwa um einen einzelnen Vorgang über `claims` zu belegen. Das
+  Backend räumt sie selbst auf, jeweils beim nächsten PUT, das einen anderen Wert ändert: sobald ein Auftrag sie verbraucht hat, sonst
+  nach 24 Stunden ohne Änderung. Was ein offener Auftrag in `claims` hält, bleibt. Aufgeräumt heißt gelöscht, mit der
+  Meldung `version: 0`; ein Auftrag mit der alten Version scheitert dann an `PLAN_CHANGED`. Alle anderen Werte bleiben,
+  bis jemand sie löscht.
 
 | Status | `code` | Wann |
 |---|---|---|
@@ -50,7 +55,8 @@ PUT /api/app/state/v4/plan
 | 400 | `STATE_NAME_INVALID` | Name passt nicht zum Muster |
 | 409 | `STATE_CONFLICT` | `base_version` ist veraltet; `details.current` ist der jetzige Stand |
 | 413 | `STATE_TOO_LARGE` | eine Grenze ist überschritten; `details.limit` |
-| 503 | `STATE_NOT_SAVED` | nicht auf die Platte gebracht; der alte Stand gilt weiter |
+| 503 | `STATE_NOT_SAVED` | `PUT`: nicht auf die Platte gebracht; der alte Stand gilt weiter |
+| 503 | `STATE_UNAVAILABLE` | `GET`: der Ordner ist gerade nicht lesbar, oder ein zweites Backend benutzt ihn. Nicht als leer behandeln, später erneut fragen |
 
 ## 2. Aufträge
 
@@ -65,7 +71,7 @@ POST /api/runs/start
  "expected":{"plan":1798800008000}, "claims":["plan"],
  "input_dir":"/data/m31", "run_name":"m31"}
 
-202 {"job_id":"…","run_id":"m31_…","run_dir":"…","order_id":"k3J9_q0vT1mZx8Rb2LwYfA","replayed":false}
+202 {"job_id":"…","run_id":"m31_…","run_dir":"…","order_id":"k3J9_q0vT1mZx8Rb2LwYfA","order_state":"done","replayed":false}
 ```
 
 | Feld | Bedeutung |
@@ -75,14 +81,18 @@ POST /api/runs/start
 | `expected` | Versionen gemeinsamer Werte, die der Mensch vor sich hatte |
 | `claims` | Namen aus `expected`, die dieser Auftrag verbraucht |
 
-Die vier Felder nimmt das Backend heraus; die Route sieht sie nie. `order_by` und `by` sind eine Selbstauskunft. Mit der
-Kopplung von Geräten setzt das Backend dort deren Namen ein, und `release` verlangt dann das Recht zu bedienen.
+Die vier Felder nimmt das Backend heraus; die Route sieht sie nie. `order_by` und `by` sind eine Selbstauskunft.
 
 **Ablauf.** Das Backend prüft Nummer, `expected` und `claims`, schreibt den Auftrag auf die Platte und führt ihn erst dann
 aus. Gelingt das Schreiben nicht, geschieht nichts. Eine Anfrage, die nicht vollständig ankam, wird nie ausgeführt.
 
+**Antwort.** Hat die Route gearbeitet, trägt ihre JSON-Antwort zusätzlich `order_id`, `replayed` und `order_state`, auch bei
+einem Fehler. `order_state` ist der Zustand des Auftrags nach dieser Anfrage, siehe unten. Nach einem Fehler entscheidet er,
+nicht der Status: `refused` heißt, es geschah nichts, ein neuer Versuch mit neuer Nummer ist sicher; `unclear` heißt, erst
+nachsehen. Antworten, die das Backend vor der Route gibt (Tabelle unten), haben kein `order_state`.
+
 **Wiederholen.** Dieselbe Nummer mit demselben Inhalt liefert das erste Ergebnis, mit demselben Status und
-`"replayed": true`. Das gilt auch für Ablehnungen der Route: Wer es nach `RUN_ACTIVE` erneut versuchen will, nimmt eine
+`"replayed": true`. Das gilt auch für Ablehnungen der Route (`refused`): Wer es nach `RUN_ACTIVE` erneut versuchen will, nimmt eine
 neue Nummer. Der Inhalt wird über Methode, Pfad mit Abfrage und Körper (ohne `order_id` und `order_by`, Reihenfolge der
 Felder egal) mit einer Prüfsumme verglichen.
 
@@ -99,9 +109,14 @@ Config sichert `expected_source_sha256` bei `/api/config/save` (`CONFIG_SOURCE_C
 |---|---|
 | `running` | angenommen, die Route arbeitet noch. Gemeint ist die Anfrage, nicht der Lauf |
 | `done` | die Route hat mit 2xx geantwortet |
-| `refused` | die Route hat mit 4xx oder 5xx geantwortet |
-| `unclear` | das Backend endete mittendrin. Ob etwas geschah, muss ein Mensch nachsehen. Wird nie von selbst wiederholt |
-| `released` | war `unclear`, ein Mensch hat nachgesehen; die `claims` sind frei, die Nummer bleibt verbraucht |
+| `refused` | die Route hat abgelehnt, es geschah nichts: 4xx, oder ein 5xx, bei dem das feststeht |
+| `unclear` | das Backend endete mittendrin, die Route hat mit 5xx geantwortet, oder die Zeile des Auftrags ist beschädigt. Ob etwas geschah, muss ein Mensch nachsehen. Wird nie von selbst wiederholt |
+| `released` | war `unclear` oder hing, ein Mensch hat nachgesehen; die `claims` sind frei, die Nummer bleibt verbraucht |
+
+**Hängende Route.** Ein Auftrag, der seit mindestens einer Stunde `running` ist, trägt beim Abfragen `"hung": true`. Seine
+Route kann noch fertig werden. `release` antwortet darauf mit `ORDER_HUNG`; erst mit `"force": true` wird er freigegeben und
+behält `"hung": true`. Endet die Route danach doch noch, bleibt er `released`; `"late": true` und `result` sagen, wie sie
+endete. Davor wirkt `force` nicht: Ein jüngerer laufender Auftrag ergibt `ORDER_NOT_UNCLEAR`.
 
 `job_id` und `session_id` in einem alten Ergebnis können nach einem Neustart unbekannt sein; `run_id` und `run_dir`
 gelten weiter. Bei einer Warteschlange ist der ganze Start ein Auftrag, seine `claims` gelten für alle Teile.
@@ -115,7 +130,7 @@ schreibt auf die Platte, und dort schützt schon die Revision der Sitzung.
 |---|---|
 | `GET /api/orders` | `{"items":[…],"open":1}`, neueste zuerst. `?state=open` nur `running` und `unclear`; `?limit=` 1 bis 500, sonst 100 |
 | `GET /api/orders/<id>` | der Auftrag, samt `result` |
-| `POST /api/orders/<id>/release` | `unclear` wird `released`; `{"by":"Telefon"}` möglich. Wiederholen schadet nicht |
+| `POST /api/orders/<id>/release` | `unclear` wird `released`; `{"by":"Telefon","force":true}` möglich, `force` nur für eine hängende Route. Wiederholen schadet nicht |
 
 ```json
 {"order_id":"k3J9_q0vT1mZx8Rb2LwYfA","state":"done","method":"POST","path":"/api/runs/start","by":"Telefon",
@@ -130,12 +145,21 @@ schreibt auf die Platte, und dort schützt schon die Revision der Sitzung.
   `session_id`, aber kein Bild; die Wiederholung trägt dann zusätzlich `"omitted": true`.
 - Nach 30 Tagen oder 2000 neueren Aufträgen entfällt das Ergebnis, die Nummer bleibt bekannt (`ORDER_EXPIRED`). Offene Aufträge altern nicht.
 
-**Nach einem Abbruch:** `GET /api/orders/<id>` fragen. 404: nie angekommen, dieselbe Anfrage mit derselben Nummer noch
+**Beschädigte Auftragsdatei.** Ist `orders.jsonl` beschädigt oder weg, hebt das Backend das Vorhandene als
+`orders.jsonl.damaged-<zeit>` auf. Aufträge, deren Nummer noch sicher lesbar ist, kommen als `unclear` mit
+`"damaged": true` zurück. Können andere fehlen, steht für sie ein eigener Eintrag in `GET /api/orders?state=open`:
+`order_id` beginnt mit `damaged-`, `unknown_orders` nennt, wie viele es mindestens sind, `subject.path` die aufgehobene Datei.
+Solange er offen ist, ergibt jede unbekannte Nummer `ORDER_HISTORY_DAMAGED`, beim Senden wie beim Abfragen: Sie könnte schon
+gewirkt haben. Nach dem Nachsehen diesen Eintrag freigeben, danach gehen neue Aufträge wieder. Die Versionen aller
+gemeinsamen Werte sind nach einem Schaden neu, ein alter Plan gilt also als geändert.
+
+**Nach einem Abbruch:** `GET /api/orders/<id>` fragen. 404 `ORDER_NOT_FOUND`: nie angekommen, dieselbe Anfrage mit derselben Nummer noch
 einmal senden. `running`: warten. Sonst steht das Ergebnis da. Einfach noch einmal senden ist ebenso sicher.
 
 | Status | `code` | Wann | Geschehen ist |
 |---|---|---|---|
-| 400 | `ORDER_INVALID` | `order_id`, `order_by`, `expected` oder `claims` haben die falsche Form | nichts |
+| 400 | `ORDER_INVALID` | `order_id`, `order_by`, `expected` oder `claims` haben die falsche Form, oder ein Körper mit `order_id` ist kein JSON-Objekt | nichts |
+| 400 | `JSON_TOO_DEEP` | der Körper ist mehr als 200 Ebenen tief verschachtelt; gilt für jede Anfrage mit Wirkung unter `/api/`, auch ohne `order_id` | nichts |
 | 400 | `ORDER_NOT_SUPPORTED` | die Route nimmt keine Aufträge (`/api/ki/*` u. a., siehe oben) | nichts |
 | 404 | `ORDER_NOT_FOUND` | unbekannte Nummer (`GET`, `release`) | nichts |
 | 409 | `PLAN_CHANGED` | `expected` passt nicht; `details.changed: [{"name","expected","current"}]` | nichts, die Nummer ist nicht verbraucht |
@@ -145,8 +169,10 @@ einmal senden. `running`: warten. Sonst steht das Ergebnis da. Einfach noch einm
 | 409 | `ORDER_UNCLEAR` | Ausgang unbekannt; `details.order` | durch diese Anfrage nichts |
 | 409 | `ORDER_RELEASED` | wurde nachgesehen und freigegeben; für einen neuen Versuch neue Nummer | durch diese Anfrage nichts |
 | 409 | `ORDER_EXPIRED` | Ergebnis nicht mehr vorhanden, Nummer verbraucht | durch diese Anfrage nichts |
-| 409 | `ORDER_NOT_UNCLEAR` | `release` auf einen Auftrag, der nicht `unclear` ist | nichts |
-| 503 | `ORDER_NOT_RECORDED` | konnte nicht auf die Platte geschrieben werden | nichts, die Nummer ist nicht verbraucht |
+| 409 | `ORDER_NOT_UNCLEAR` | `release` auf einen Auftrag, der weder `unclear` ist noch hängt | nichts |
+| 409 | `ORDER_HUNG` | `release` ohne `force` auf eine hängende Route; `details.order` | nichts freigegeben; die Route kann noch wirken |
+| 503 | `ORDER_NOT_RECORDED` | konnte nicht auf die Platte geschrieben werden, oder der Ordner ist nicht lesbar oder von einem zweiten Backend belegt (auch `GET` und `release`) | nichts, die Nummer ist nicht verbraucht |
+| 503 | `ORDER_HISTORY_DAMAGED` | unbekannte Nummer, während verlorene Aufträge nicht nachgesehen sind; `details.order` ist der freizugebende Eintrag | durch diese Anfrage nichts; die Nummer kann schon früher gewirkt haben |
 
 Ist die Platte erst nach der Ausführung voll, kommt das Ergebnis trotzdem an. Das Backend trägt es nach, sobald es geht;
 endet es vorher, ist der Auftrag danach `unclear`.
