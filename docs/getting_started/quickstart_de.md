@@ -14,7 +14,7 @@ unzip tile_compile.zip
 cd tile_compile_gui3-linux-v0.7.0
 
 # GUI3 starten (Browser öffnet sich automatisch)
-./start_gui3.sh  # http://127.0.0.1:8080/
+./start_gui.sh  # http://127.0.0.1:8080/
 ```
 
 ### Option 2: Aus dem Quellcode bauen

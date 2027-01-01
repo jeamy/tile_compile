@@ -79,9 +79,9 @@ bundle_linux_libs() {
 assemble_bundle() {
   rm -rf "${ROOT}"
   mkdir -p "${ARTIFACTS_DIR}" "${PAYLOAD}/tile_compile_cpp/build" "${PAYLOAD}/tile_compile_cpp/lib" "${PAYLOAD}/web_backend_cpp/build"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.sh" "${ROOT}/start_gui3.sh"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.command" "${ROOT}/start_gui3.command"
-  chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.sh" "${ROOT}/start_gui.sh"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.command" "${ROOT}/start_gui.command"
+  chmod +x "${ROOT}/start_gui.sh" "${ROOT}/start_gui.command"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
   if [[ -f "${PROJECT_ROOT}/web_frontend_v4/index.html" ]]; then cp -a "${PROJECT_ROOT}/web_frontend_v4" "${PAYLOAD}/"; fi
   # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
@@ -113,7 +113,7 @@ smoke_test() {
   export TILE_COMPILE_GUI3_PORT="${PORT}"
   rm -rf "${HOME}"
   mkdir -p "${HOME}"
-  bash "${root}/start_gui3.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
+  bash "${root}/start_gui.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
   local start_pid=$!
   trap 'kill "${start_pid}" 2>/dev/null || true; wait "${start_pid}" 2>/dev/null || true' EXIT
   python3 - <<'PY'

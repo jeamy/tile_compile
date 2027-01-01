@@ -24,9 +24,9 @@ The start page is web v4, also made for phones and tablets: the backend prints t
 
 Release bundle start:
 
-- Linux: `start_gui3.sh`
-- macOS: `start_gui3.command`
-- Windows: `start_gui3.bat`
+- Linux: `start_gui.sh`
+- macOS: `start_gui.command`
+- Windows: `start_gui.bat`
 
 ### CLI
 
@@ -41,7 +41,7 @@ Release bundle start:
 ### Docker
 
 ```bash
-./start_gui3_docker.sh
+./start_gui_docker.sh
 ```
 
 Open: http://127.0.0.1:8080/

@@ -19,7 +19,7 @@ ORTE=(
   web_backend_cpp/scripts web_backend_cpp/config web_backend_cpp/CMakeLists.txt
   web_frontend_v3/js web_frontend_v3/css web_frontend_v3/i18n web_frontend_v3/tests web_frontend_v3/index.html
   docker packaging .github .tangled scripts
-  start_backend.sh start_backend.bat start_gui3_docker.sh start_gui3_docker.bat
+  start_backend.sh start_backend.bat start_gui_docker.sh start_gui_docker.bat
   .env.example docs/env.example
 )
 
@@ -38,8 +38,8 @@ ERLAUBT=(
   'web_backend_cpp/tests/test_pi_decision_policy.cpp:.'
   'web_backend_cpp/config/pi_decisions/:.'
   # an installed copy of an older package is cleared of its agent_service folder
-  'packaging/gui3/start_gui3.sh:rm -rf .*agent_service'
-  'packaging/gui3/start_gui3.ps1:\$AppDirs = '
+  'packaging/gui3/start_gui.sh:rm -rf .*agent_service'
+  'packaging/gui3/start_gui.ps1:\$AppDirs = '
   # this script and its counterpart for the documentation
   'scripts/pruefe_alte_ki.sh:.'
   'scripts/pruefe_doku_ki.sh:.'

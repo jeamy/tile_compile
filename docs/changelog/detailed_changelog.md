@@ -37,6 +37,7 @@
 
 - The list behind `GET /api/config/revisions` was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and `GET /api/config/revisions/:id` answers a version's text. Ids are `cfg_<time>_<n>`.
 - **Docker:** a data folder (`DATA_DIR`, default `tmp/docker-data`) holds the shared config, its versions, values, orders and granted folders over a new container. The config comes from the image at the first start and follows the image's until it is changed. A config changed inside an older container has to be copied out before the first start of the new one ([Docker](../reference/docker.md)).
+- **Changed, the start scripts are called `start_gui.sh`, `.command`, `.bat`, `.ps1` and `start_gui_docker.sh`, `.bat`** (before: `start_gui3…`). An update removes the old ones from the `tilecompile` folder.
 - **Release packages:** an update keeps the backend's runtime folder; it lay among the app files and was deleted with them. All packages and the image hold `web_frontend_v4`, and the smoke tests open `/`, `/v4/` and `/ui/`.
 - New variables: `TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`, `TILE_COMPILE_UI_V4_DIR`, `TILE_COMPILE_PREVIEW_CACHE_MB`, and for the Docker scripts `DATA_DIR`.
 

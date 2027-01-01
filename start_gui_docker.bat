@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 rem ============================================================
-rem  start_gui3_docker.bat  -  Windows equivalent of start_gui3_docker.sh
+rem  start_gui_docker.bat  -  Windows equivalent of start_gui_docker.sh
 rem  Starts the tile_compile Docker container with proper mounts.
 rem ============================================================
 

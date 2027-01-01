@@ -22,9 +22,9 @@ GUI3 consists of three main areas:
 
 1. Download the release ZIP from [GitHub Releases](https://github.com/jeamy/tile_compile/releases).
 2. Extract and run the launcher:
-   - **Linux**: `./start_gui3.sh`
-   - **macOS**: Double-click `start_gui3.command` (or run `./start_gui3.command` in Terminal)
-   - **Windows**: Double-click `start_gui3.bat`
+   - **Linux**: `./start_gui.sh`
+   - **macOS**: Double-click `start_gui.command` (or run `./start_gui.command` in Terminal)
+   - **Windows**: Double-click `start_gui.bat`
 3. On first launch, all application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows).
 4. The browser opens automatically at `http://127.0.0.1:8080/`. For the interface of this guide open `http://127.0.0.1:8080/ui/`.
 

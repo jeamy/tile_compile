@@ -6,9 +6,9 @@ Dieses Verzeichnis enthält die Starter-Skripte und Paketierungshilfen für das 
 
 Das generierte Release-Archiv enthält:
 
-- `start_gui3.sh` für Linux
-- `start_gui3.command` für macOS
-- `start_gui3.bat` und `start_gui3.ps1` für Windows
+- `start_gui.sh` für Linux
+- `start_gui.command` für macOS
+- `start_gui.bat` und `start_gui.ps1` für Windows
 - `payload/` mit:
   - `web_backend_cpp/`
   - `web_frontend_v3/`

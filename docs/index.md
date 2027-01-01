@@ -33,7 +33,7 @@ curl -L -o tile_compile_gui3.zip \
 unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.7.0
 
 # Start GUI3 (browser opens automatically)
-./start_gui3.sh  # http://127.0.0.1:8080/
+./start_gui.sh  # http://127.0.0.1:8080/
 ```
 
 Also available: [macOS](getting_started/installation.md), [Windows](getting_started/installation.md), or [build from source](reference/build.md).

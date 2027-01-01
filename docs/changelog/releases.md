@@ -18,6 +18,7 @@
 
 - **`start_backend.sh` and `start_backend.bat` are open to your network now** and print the addresses to open on a phone, for Wi-Fi and VPN. There is no login: everyone in these networks can start and delete runs and see the allowed folders. `--host 127.0.0.1` keeps it to this computer.
 - **The release packages still answer this computer only.** Start them with `--host 0.0.0.0` to use your phone.
+- **The start scripts are called `start_gui` now** (`start_gui.sh`, `.command`, `.bat`; Docker: `start_gui_docker`), without the 3. An update removes the old ones from the `tilecompile` folder; change a shortcut of your own.
 - Keys and budget of the AI, MCP, granting folders, program paths and installations are done at the computer itself. Requests from the internet are refused; never forward the port on your router, use a VPN.
 - **Other web pages can no longer call the backend.** If you have a page or a reverse proxy of your own, name it in `TILE_COMPILE_ALLOWED_ORIGINS` or `TILE_COMPILE_ALLOWED_HOSTS`. Programs such as `curl`, MCP clients and the Pi Roam plugin need no setting.
 - **Docker:** config, values and granted folders are kept in `tmp/docker-data` (`DATA_DIR`). If you changed the config inside an older container, copy it out before the first start ([how](../reference/docker.md#what-survives-a-new-container)).

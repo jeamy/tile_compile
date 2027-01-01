@@ -102,9 +102,9 @@ http://127.0.0.1:8080/ui/
 
 Release-Bundle-Start:
 
-- Linux: `start_gui3.sh`
-- macOS: `start_gui3.command`
-- Windows: `start_gui3.bat`
+- Linux: `start_gui.sh`
+- macOS: `start_gui.command`
+- Windows: `start_gui.bat`
 
 Der Launcher kopiert die gebündelten Dateien in ein benutzerspezifisches Installationsverzeichnis, startet das Crow-Backend im Vordergrund und öffnet den Browser mit der lokalen GUI3-URL.
 
@@ -116,7 +116,7 @@ Der Launcher kopiert die gebündelten Dateien in ein benutzerspezifisches Instal
 
 macOS-Installationshinweis:
 
-- Auf macOS 15.x (inklusive Sequoia 15.1) bietet Gatekeeper möglicherweise nicht mehr den älteren Rechtsklick-Override-Pfad für unbekannte Entwickler. Wenn `start_gui3.command` oder andere Skripte blockiert werden, `Systemeinstellungen → Datenschutz & Sicherheit` öffnen, nach unten scrollen und die blockierte `start_gui3.command` dort explizit erlauben, bevor sie erneut gestartet wird.
+- Auf macOS 15.x (inklusive Sequoia 15.1) bietet Gatekeeper möglicherweise nicht mehr den älteren Rechtsklick-Override-Pfad für unbekannte Entwickler. Wenn `start_gui.command` oder andere Skripte blockiert werden, `Systemeinstellungen → Datenschutz & Sicherheit` öffnen, nach unten scrollen und die blockierte `start_gui.command` dort explizit erlauben, bevor sie erneut gestartet wird.
 
 Mindest-Betriebssystemversionen für die aktuellen GUI3-Release-Bundles:
 

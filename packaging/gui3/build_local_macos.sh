@@ -446,9 +446,9 @@ check_macos_bundle_starts() {
 assemble_bundle() {
   rm -rf "${ROOT}"
   mkdir -p "${ARTIFACTS_DIR}" "${PAYLOAD}/tile_compile_cpp/build" "${PAYLOAD}/tile_compile_cpp/lib" "${PAYLOAD}/web_backend_cpp/build"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.sh" "${ROOT}/start_gui3.sh"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.command" "${ROOT}/start_gui3.command"
-  chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.sh" "${ROOT}/start_gui.sh"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.command" "${ROOT}/start_gui.command"
+  chmod +x "${ROOT}/start_gui.sh" "${ROOT}/start_gui.command"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
   if [[ -f "${PROJECT_ROOT}/web_frontend_v4/index.html" ]]; then cp -a "${PROJECT_ROOT}/web_frontend_v4" "${PAYLOAD}/"; fi
   # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
@@ -530,23 +530,23 @@ smoke_test() {
   export TILE_COMPILE_GUI3_PORT="${PORT}"
   rm -rf "${HOME}"
   mkdir -p "${HOME}"
-  export SMOKE_START_SCRIPT="${root}/start_gui3.sh"
-  bash "${root}/start_gui3.sh" >/tmp/out_gui3_smoke_macos.txt 2>&1 &
+  export SMOKE_START_SCRIPT="${root}/start_gui.sh"
+  bash "${root}/start_gui.sh" >/tmp/out_gui3_smoke_macos.txt 2>&1 &
   local start_pid=$!
   trap 'kill "${start_pid}" 2>/dev/null || true; pkill -f tile_compile_web_backend 2>/dev/null || true' EXIT
 
-  # Early-exit diagnostic: check if start_gui3.sh crashed within 15s
+  # Early-exit diagnostic: check if start_gui.sh crashed within 15s
   sleep 15
   if ! kill -0 "${start_pid}" 2>/dev/null; then
     wait "${start_pid}" 2>/dev/null || true
     local start_exit=$?
-    echo "[gui3-package] start_gui3.sh exited early with code ${start_exit}" >&2
-    echo "=== start_gui3.sh output ===" >&2
+    echo "[gui3-package] start_gui.sh exited early with code ${start_exit}" >&2
+    echo "=== start_gui.sh output ===" >&2
     cat /tmp/out_gui3_smoke_macos.txt >&2 || true
     echo "=== end output ===" >&2
     exit 1
   fi
-  echo "[gui3-package] start_gui3.sh still running after 15s, polling API..."
+  echo "[gui3-package] start_gui.sh still running after 15s, polling API..."
 
   START_PID_ENV="${start_pid}" \
     SMOKE_TIMEOUT_SECONDS="${GUI3_MACOS_SMOKE_TIMEOUT_SECONDS}" \
@@ -573,20 +573,20 @@ while time.time() < deadline:
             break
     except Exception as exc:
         last_error = exc
-        # Every 10s, check if start_gui3.sh is still alive
+        # Every 10s, check if start_gui.sh is still alive
         if time.time() - last_check > 10:
             last_check = time.time()
             if start_pid:
                 try:
                     os.kill(int(start_pid), 0)
                 except ProcessLookupError:
-                    print("ERROR: start_gui3.sh process has exited!", file=sys.stderr)
+                    print("ERROR: start_gui.sh process has exited!", file=sys.stderr)
                     try:
                         with open("/tmp/out_gui3_smoke_macos.txt") as f:
                             print(f.read(), file=sys.stderr)
                     except Exception:
                         pass
-                    raise SystemExit("backend smoke test failed - start_gui3.sh exited")
+                    raise SystemExit("backend smoke test failed - start_gui.sh exited")
                 except PermissionError:
                     pass
         time.sleep(1)

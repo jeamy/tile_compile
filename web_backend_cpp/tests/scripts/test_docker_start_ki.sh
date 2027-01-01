@@ -14,7 +14,7 @@ run_script() {
   env -u TILE_COMPILE_MCP_TOKEN -u TILE_COMPILE_DOCKER_BIND -u HOST_PORT \
     ENV_FILE="${WORK}/keine.env" DATA_DIR="${WORK}/data" MCP_TOKEN_FILE="${WORK}/token" KI_DIR="${WORK}/ki" \
     INPUT_DIR="${WORK}/in" RUNS_DIR="${WORK}/runs" ASTAP_DATA_DIR="${WORK}/astap" SIRIL_CATALOG_DIR="${WORK}/siril" \
-    bash "${REPO_ROOT}/start_gui3_docker.sh" --dry-run --port 18123 "$@"
+    bash "${REPO_ROOT}/start_gui_docker.sh" --dry-run --port 18123 "$@"
 }
 
 # Vorgabe: Loopback, Container-Modus, Token aus der Datei, Wert nicht in der Ausgabe.
@@ -51,7 +51,7 @@ grep -q -- "-v ${WORK}/data:/data/app" <<<"${out}" || fail "the data folder is m
 for part in TILE_COMPILE_RUNTIME_DIR=/data/app/runtime TILE_COMPILE_ALLOWED_ROOTS_FILE=/data/app/runtime/allowed_roots TILE_COMPILE_CONFIG=/data/app/config/tile_compile.yaml; do
   grep -q -- "-e ${part}" <<<"${out}" || fail "the script sets ${part}"
   grep -q -- "${part/=/: }" "${REPO_ROOT}/docker/ubuntu24.04/docker-compose.yml" || fail "compose sets ${part}"
-  grep -q -- "-e ${part/=/=\"}\"" "${REPO_ROOT}/start_gui3_docker.bat" || fail "bat sets ${part}"
+  grep -q -- "-e ${part/=/=\"}\"" "${REPO_ROOT}/start_gui_docker.bat" || fail "bat sets ${part}"
 done
 
 # Die Config kommt beim ersten Start aus dem Image und folgt ihm, bis jemand sie aendert.
@@ -83,7 +83,7 @@ compose="${REPO_ROOT}/docker/ubuntu24.04/docker-compose.yml"
 grep -q -- '"${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}:${HOST_PORT:-8080}:8080"' "${compose}" || fail "compose publishes on 127.0.0.1"
 grep -q -- 'TILE_COMPILE_DOCKER_BIND: "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"' "${compose}" || fail "compose passes the bind address"
 if grep -qE -- '^\s*-\s*"\$\{HOST_PORT' "${compose}"; then fail "compose has an open port mapping"; fi
-bat="${REPO_ROOT}/start_gui3_docker.bat"
+bat="${REPO_ROOT}/start_gui_docker.bat"
 grep -q -- '-p "%TILE_COMPILE_DOCKER_BIND%:%HOST_PORT%:8080"' "${bat}" || fail "bat publishes on the bind address"
 if grep -q -- '-p "%HOST_PORT%:8080"' "${bat}"; then fail "bat has an open port mapping"; fi
 

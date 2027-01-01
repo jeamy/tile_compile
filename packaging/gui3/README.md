@@ -8,9 +8,9 @@ This directory contains the launcher scripts and packaging helpers for the GUI3 
 
 The generated release archive contains:
 
-- `start_gui3.sh` for Linux
-- `start_gui3.command` for macOS
-- `start_gui3.bat` and `start_gui3.ps1` for Windows
+- `start_gui.sh` for Linux
+- `start_gui.command` for macOS
+- `start_gui.bat` and `start_gui.ps1` for Windows
 - `payload/` with:
   - `web_backend_cpp/`
   - `web_frontend_v3/`

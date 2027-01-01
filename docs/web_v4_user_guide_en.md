@@ -12,9 +12,9 @@ Labels are in **bold** here and written as they appear in the interface.
 
 | Installation | Start with | Reachable |
 |---|---|---|
-| Release package | `start_gui3.sh` (Linux), `start_gui3.command` (macOS), `start_gui3.bat` (Windows) | on this computer only |
+| Release package | `start_gui.sh` (Linux), `start_gui.command` (macOS), `start_gui.bat` (Windows) | on this computer only |
 | Source | `./start_backend.sh` | in your own network |
-| Docker | `./start_gui3_docker.sh` | on this computer only |
+| Docker | `./start_gui_docker.sh` | on this computer only |
 
 Then open `http://127.0.0.1:8080/` in the browser. The release package opens the page by itself. How to install tile_compile: see [Installation](getting_started/installation.md).
 
@@ -23,10 +23,10 @@ Then open `http://127.0.0.1:8080/` in the browser. The release package opens the
 1. The backend has to be reachable in the network. From source it is from the start. Start the release package like this:
 
     ```bash
-    ./start_gui3.sh --host 0.0.0.0
+    ./start_gui.sh --host 0.0.0.0
     ```
 
-    On macOS `./start_gui3.command --host 0.0.0.0`, on Windows `start_gui3.bat --host 0.0.0.0`.
+    On macOS `./start_gui.command --host 0.0.0.0`, on Windows `start_gui.bat --host 0.0.0.0`.
 
 2. As it starts, the backend lists below "Open:" all addresses it can be reached at, for example `http://192.168.1.20:8080/`.
 3. Bring the phone or tablet into the same Wi-Fi and open that address in its browser.
@@ -36,7 +36,7 @@ Good to know:
 - **Away from home:** use a VPN into your own network. Then the VPN address from the same list applies.
 - **No login:** whoever is in the network and knows the address can start and delete runs. Open the backend only in a network you trust, and never forward the port on the router to the internet. The backend refuses requests from public addresses.
 - **For this computer only**, start the source version with `./start_backend.sh --host 127.0.0.1`.
-- **Docker:** `./start_gui3_docker.sh --bind 0.0.0.0` opens the port to the network. The AI is switched off then.
+- **Docker:** `./start_gui_docker.sh --bind 0.0.0.0` opens the port to the network. The AI is switched off then.
 - If the page doesn't load, the computer's firewall often blocks port 8080.
 
 ### Icon on the home screen

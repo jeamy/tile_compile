@@ -8,13 +8,13 @@ The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 
 **Linux / macOS:**
 ```bash
-./start_gui3_docker.sh
+./start_gui_docker.sh
 ```
 Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)
 
 **Windows:**
 ```cmd
-start_gui3_docker.bat
+start_gui_docker.bat
 ```
 
 ## Input data and run output
@@ -32,13 +32,13 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 
 ```bash
 # Custom input directory
-./start_gui3_docker.sh --input-dir /path/to/my/fits --runs-dir /path/to/runs
+./start_gui_docker.sh --input-dir /path/to/my/fits --runs-dir /path/to/runs
 ```
 
 ## Options
 
 ```bash
-./start_gui3_docker.sh --help
+./start_gui_docker.sh --help
 ```
 
 | Option | Description | Default |
@@ -51,7 +51,7 @@ In the GUI, enter `/data/input` as the input directory and `/data/runs` as the r
 | `--runs-dir <path>` | Host runs output mount | `./tmp/docker-runs` |
 | `--no-build` | Skip `docker build` | (build by default) |
 | `--extra-root <path>` | Additional allowed root at `/data/extra` | — |
-| `--dry-run` | Print the `docker run` command and start nothing (`start_gui3_docker.sh` only) | — |
+| `--dry-run` | Print the `docker run` command and start nothing (`start_gui_docker.sh` only) | — |
 
 The options `--env-file` and `--no-agent` of earlier versions no longer exist: the scripts read the `.env` in the project root, and there is no separate agent process to switch off.
 
@@ -104,7 +104,7 @@ docker cp tile-compile-web-backend:/opt/tile_compile/tile_compile_cpp/tile_compi
 ```
 
 With a `docker run` of your own nothing changes unless you mount `/data/app` and set `TILE_COMPILE_RUNTIME_DIR`,
-`TILE_COMPILE_ALLOWED_ROOTS_FILE` and `TILE_COMPILE_CONFIG` as `start_gui3_docker.sh --dry-run` shows them.
+`TILE_COMPILE_ALLOWED_ROOTS_FILE` and `TILE_COMPILE_CONFIG` as `start_gui_docker.sh --dry-run` shows them.
 
 ## Docker Compose (alternative)
 
@@ -173,8 +173,8 @@ and `/ws/ki` answer 404:
 `TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config` and `TILE_COMPILE_KI_DATA_DIR=/data/ki/data` point there.
 
 **Keys.** Enter a key on the page **AI & MCP** (it is stored in the volume), or set `ANTHROPIC_API_KEY` or
-`TILE_COMPILE_KI_<NAME>_KEY` in `.env` or in the environment. `start_gui3_docker.sh` and
-`start_gui3_docker.bat` pass every such variable that is set; the compose file passes `ANTHROPIC_API_KEY` (for
+`TILE_COMPILE_KI_<NAME>_KEY` in `.env` or in the environment. `start_gui_docker.sh` and
+`start_gui_docker.bat` pass every such variable that is set; the compose file passes `ANTHROPIC_API_KEY` (for
 further offerings add a line to `docker-compose.yml`).
 
 **Connecting an MCP client on the host.** Over HTTP, with the token in the header:

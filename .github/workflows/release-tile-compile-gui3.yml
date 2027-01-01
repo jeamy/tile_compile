@@ -111,9 +111,9 @@ jobs:
           ROOT="bundle/tile_compile_gui3-linux-${TAG}"
           PAYLOAD="${ROOT}/payload"
           mkdir -p "${PAYLOAD}/tile_compile_cpp/build" "${PAYLOAD}/tile_compile_cpp/lib" "${PAYLOAD}/web_backend_cpp/build"
-          cp packaging/gui3/start_gui3.sh "${ROOT}/start_gui3.sh"
-          cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
-          chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
+          cp packaging/gui3/start_gui.sh "${ROOT}/start_gui.sh"
+          cp packaging/gui3/start_gui.command "${ROOT}/start_gui.command"
+          chmod +x "${ROOT}/start_gui.sh" "${ROOT}/start_gui.command"
           cp -a web_frontend_v3 "${PAYLOAD}/"
           if [[ -f web_frontend_v4/index.html ]]; then cp -a web_frontend_v4 "${PAYLOAD}/"; fi
           # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
@@ -175,7 +175,7 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-          exec "${HERE}/usr/lib/tile_compile_gui3/start_gui3.sh" "$@"
+          exec "${HERE}/usr/lib/tile_compile_gui3/start_gui.sh" "$@"
           EOF
           chmod +x "${APPDIR}/AppRun"
 
@@ -224,7 +224,7 @@ jobs:
           ROOT="${PWD}/bundle/tile_compile_gui3-linux-${TAG}"
           export HOME="${PWD}/smoke-home-linux"
           export TILE_COMPILE_GUI3_NO_BROWSER=1
-          setsid bash "${ROOT}/start_gui3.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
+          setsid bash "${ROOT}/start_gui.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
           START_PID=$!
           python3 - <<'PY'
           import json
@@ -484,8 +484,8 @@ jobs:
           DIST_BIN="${PAYLOAD}/tile_compile_cpp/build"
           BACKEND_BIN_DIR="${PAYLOAD}/web_backend_cpp/build"
           mkdir -p "${DIST_BIN}" "${PAYLOAD}/tile_compile_cpp/lib" "${BACKEND_BIN_DIR}"
-          cp packaging/gui3/start_gui3.bat "${ROOT}/start_gui3.bat"
-          cp packaging/gui3/start_gui3.ps1 "${ROOT}/start_gui3.ps1"
+          cp packaging/gui3/start_gui.bat "${ROOT}/start_gui.bat"
+          cp packaging/gui3/start_gui.ps1 "${ROOT}/start_gui.ps1"
           cp -a web_frontend_v3 "${PAYLOAD}/"
           if [[ -f web_frontend_v4/index.html ]]; then cp -a web_frontend_v4 "${PAYLOAD}/"; fi
           # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
@@ -534,7 +534,7 @@ jobs:
           New-Item -ItemType Directory -Path $homeDir -Force | Out-Null
           $env:USERPROFILE = $homeDir
           $env:TILE_COMPILE_GUI3_NO_BROWSER = "1"
-          $startScript = Join-Path $root "start_gui3.ps1"
+          $startScript = Join-Path $root "start_gui.ps1"
           $logFile = Join-Path $PWD "smoke-home-windows\gui3_smoke.txt"
           $launcher = Start-Process -FilePath "powershell" -ArgumentList @("-ExecutionPolicy","Bypass","-File",$startScript) -PassThru -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path $PWD "smoke-home-windows\gui3_smoke_err.txt")
           $deadline = (Get-Date).AddSeconds(90)

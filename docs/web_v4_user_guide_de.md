@@ -12,9 +12,9 @@ Beschriftungen stehen hier **fett** und so, wie sie in der Oberfläche vorkommen
 
 | Installation | Starten | Erreichbar |
 |---|---|---|
-| Fertiges Paket | `start_gui3.sh` (Linux), `start_gui3.command` (macOS), `start_gui3.bat` (Windows) | nur am eigenen Rechner |
+| Fertiges Paket | `start_gui.sh` (Linux), `start_gui.command` (macOS), `start_gui.bat` (Windows) | nur am eigenen Rechner |
 | Quelltext | `./start_backend.sh` | im eigenen Netz |
-| Docker | `./start_gui3_docker.sh` | nur am eigenen Rechner |
+| Docker | `./start_gui_docker.sh` | nur am eigenen Rechner |
 
 Dann im Browser `http://127.0.0.1:8080/` öffnen. Das fertige Paket öffnet die Seite selbst. Wie tile_compile installiert wird, steht unter [Installation](getting_started/installation_de.md).
 
@@ -23,10 +23,10 @@ Dann im Browser `http://127.0.0.1:8080/` öffnen. Das fertige Paket öffnet die 
 1. Das Backend muss im Netz erreichbar sein. Beim Quelltext ist es das von Anfang an. Beim fertigen Paket so starten:
 
     ```bash
-    ./start_gui3.sh --host 0.0.0.0
+    ./start_gui.sh --host 0.0.0.0
     ```
 
-    Unter macOS `./start_gui3.command --host 0.0.0.0`, unter Windows `start_gui3.bat --host 0.0.0.0`.
+    Unter macOS `./start_gui.command --host 0.0.0.0`, unter Windows `start_gui.bat --host 0.0.0.0`.
 
 2. Beim Start nennt das Backend unter „Open:“ alle Adressen, unter denen es erreichbar ist, zum Beispiel `http://192.168.1.20:8080/`.
 3. Telefon oder Tablet ins selbe WLAN bringen und diese Adresse im Browser öffnen.
@@ -36,7 +36,7 @@ Gut zu wissen:
 - **Unterwegs:** über ein VPN ins eigene Netz. Dann gilt die VPN-Adresse aus derselben Liste.
 - **Keine Anmeldung:** Wer im Netz die Adresse kennt, kann Läufe starten und löschen. Das Backend deshalb nur in einem Netz öffnen, dem du vertraust, und den Port nie am Router ins Internet weiterleiten. Anfragen von öffentlichen Adressen lehnt das Backend ab.
 - **Nur für den eigenen Rechner** startet es der Quelltext mit `./start_backend.sh --host 127.0.0.1`.
-- **Docker:** `./start_gui3_docker.sh --bind 0.0.0.0` öffnet den Port im Netz. Die KI ist dann abgeschaltet.
+- **Docker:** `./start_gui_docker.sh --bind 0.0.0.0` öffnet den Port im Netz. Die KI ist dann abgeschaltet.
 - Lädt die Seite nicht, sperrt oft die Firewall des Rechners den Port 8080.
 
 ### Symbol auf dem Startbildschirm

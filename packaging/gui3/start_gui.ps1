@@ -90,13 +90,15 @@ function Sync-Payload {
 }
 
 function Install-LauncherScripts {
-  $srcPs1 = Join-Path $ScriptDir "start_gui3.ps1"
-  $dstPs1 = Join-Path $InstallRoot "start_gui3.ps1"
+  # Their names up to v0.6.3.
+  Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $InstallRoot "start_gui3.ps1"), (Join-Path $InstallRoot "start_gui3.bat")
+  $srcPs1 = Join-Path $ScriptDir "start_gui.ps1"
+  $dstPs1 = Join-Path $InstallRoot "start_gui.ps1"
   if (Test-Path $srcPs1) {
     Copy-Item -Path $srcPs1 -Destination $dstPs1 -Force
   }
-  $srcBat = Join-Path $ScriptDir "start_gui3.bat"
-  $dstBat = Join-Path $InstallRoot "start_gui3.bat"
+  $srcBat = Join-Path $ScriptDir "start_gui.bat"
+  $dstBat = Join-Path $InstallRoot "start_gui.bat"
   if (Test-Path $srcBat) {
     Copy-Item -Path $srcBat -Destination $dstBat -Force
   }

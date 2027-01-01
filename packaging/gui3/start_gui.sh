@@ -32,11 +32,13 @@ has_installed_layout() {
 }
 
 install_launcher_scripts() {
-  local src_sh="${SCRIPT_DIR}/start_gui3.sh"
-  local src_command="${SCRIPT_DIR}/start_gui3.command"
-  local dst_sh="${INSTALL_ROOT}/start_gui3.sh"
-  local dst_command="${INSTALL_ROOT}/start_gui3.command"
+  local src_sh="${SCRIPT_DIR}/start_gui.sh"
+  local src_command="${SCRIPT_DIR}/start_gui.command"
+  local dst_sh="${INSTALL_ROOT}/start_gui.sh"
+  local dst_command="${INSTALL_ROOT}/start_gui.command"
 
+  # Their names up to v0.6.3.
+  rm -f "${INSTALL_ROOT}/start_gui3.sh" "${INSTALL_ROOT}/start_gui3.command"
   if [[ -f "${src_sh}" ]]; then
     cp -a "${src_sh}" "${dst_sh}"
     chmod +x "${dst_sh}"

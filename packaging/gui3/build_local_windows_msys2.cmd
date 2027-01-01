@@ -121,8 +121,8 @@ copy_deps() {
 assemble_bundle() {
   rm -rf "${ROOT}"
   mkdir -p "${ARTIFACTS_DIR}" "${DIST_BIN}" "${PAYLOAD}/tile_compile_cpp/lib" "${BACKEND_BIN_DIR}"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.bat" "${ROOT}/start_gui3.bat"
-  cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.ps1" "${ROOT}/start_gui3.ps1"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.bat" "${ROOT}/start_gui.bat"
+  cp "${PROJECT_ROOT}/packaging/gui3/start_gui.ps1" "${ROOT}/start_gui.ps1"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
   if [[ -f "${PROJECT_ROOT}/web_frontend_v4/index.html" ]]; then cp -a "${PROJECT_ROOT}/web_frontend_v4" "${PAYLOAD}/"; fi
   # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
@@ -159,7 +159,7 @@ smoke_test() {
     \$env:USERPROFILE = \$homeDir
     \$env:TILE_COMPILE_GUI3_NO_BROWSER = '1'
     \$env:TILE_COMPILE_GUI3_PORT = '${PORT}'
-    \$startScript = Join-Path \$root 'start_gui3.ps1'
+    \$startScript = Join-Path \$root 'start_gui.ps1'
     \$launcher = \$null
     try {
       \$launcher = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',\$startScript) -PassThru

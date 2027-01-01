@@ -25,7 +25,7 @@ unzip tile_compile.zip
 cd tile_compile_gui3-linux-v0.7.0
 
 # Start GUI3 (browser opens automatically)
-./start_gui3.sh  # http://127.0.0.1:8080/
+./start_gui.sh  # http://127.0.0.1:8080/
 ```
 
 ### macOS
@@ -41,7 +41,7 @@ curl -L -o tile_compile.zip \
 
 unzip tile_compile.zip
 cd tile_compile_gui3-macos-*/
-./start_gui3.command  # Browser opens automatically
+./start_gui.command  # Browser opens automatically
 ```
 
 > **macOS note:** If Gatekeeper blocks the launcher: `System Settings → Privacy & Security`, scroll down and allow the blocked entry.
@@ -52,7 +52,7 @@ cd tile_compile_gui3-macos-*/
 2. Extract to desired location
 3. Run:
    ```cmd
-   start_gui3.bat
+   start_gui.bat
    :: Browser opens automatically at http://127.0.0.1:8080/
    ```
 
