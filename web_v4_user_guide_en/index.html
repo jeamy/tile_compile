@@ -4385,17 +4385,16 @@
 <li>
 <p>As it starts, the backend lists below "Open:" all addresses it can be reached at, for example <code>http://192.168.1.20:8080/</code>.</p>
 </li>
-<li>
-<p>Bring the phone or tablet into the same Wi-Fi and open that address in its browser.</p>
-</li>
-<li>
-<p><strong>Away from home:</strong> use a VPN into your own network. Then the VPN address from the same list applies.</p>
-</li>
+<li>Bring the phone or tablet into the same Wi-Fi and open that address in its browser.</li>
+</ol>
+<p>Good to know:</p>
+<ul>
+<li><strong>Away from home:</strong> use a VPN into your own network. Then the VPN address from the same list applies.</li>
 <li><strong>No login:</strong> whoever is in the network and knows the address can start and delete runs. Open the backend only in a network you trust, and never forward the port on the router to the internet. The backend refuses requests from public addresses.</li>
 <li><strong>For this computer only</strong>, start the source version with <code>./start_backend.sh --host 127.0.0.1</code>.</li>
 <li><strong>Docker:</strong> <code>./start_gui3_docker.sh --bind 0.0.0.0</code> opens the port to the network. The AI is switched off then.</li>
 <li>If the page doesn't load, the computer's firewall often blocks port 8080.</li>
-</ol>
+</ul>
 <h3 id="icon-on-the-home-screen">Icon on the home screen<a class="headerlink" href="#icon-on-the-home-screen" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>iPhone, iPad (Safari):</strong> Share, then "Add to Home Screen".</li>
@@ -4404,6 +4403,7 @@
 <p>Without a running backend the page shows nothing; it stores no data for use on the way.</p>
 <h3 id="look-and-language">Look and language<a class="headerlink" href="#look-and-language" title="Permanent link">&para;</a></h3>
 <p>The gear at the top right (<strong>Look and language</strong>) sets <strong>Light</strong> or <strong>Dark</strong> and <strong>Deutsch</strong> or <strong>English</strong>. The choice counts for this device alone. <strong>As on this device</strong> follows the device's own settings.</p>
+<p><img alt="The table in its dark look" src="../assets/web_v4/table_dark_en.webp" /></p>
 <h2 id="2-overview">2. Overview<a class="headerlink" href="#2-overview" title="Permanent link">&para;</a></h2>
 <h3 id="the-ten-steps">The ten steps<a class="headerlink" href="#the-ten-steps" title="Permanent link">&para;</a></h3>
 <table>
@@ -4459,6 +4459,7 @@
 <p>All devices work on the same state: what you choose or change on the computer shows on the phone too.</p>
 <h3 id="on-the-computer-the-table">On the computer: the table<a class="headerlink" href="#on-the-computer-the-table" title="Permanent link">&para;</a></h3>
 <p>The <strong>Table</strong> shows all steps as tiles, connected by wires.</p>
+<p>When first opened it is tidied up and fitted into the window.</p>
 <ul>
 <li><strong>Move the view:</strong> drag the background or use the mouse wheel. With Ctrl (Mac: Cmd) the wheel zooms.</li>
 <li><strong>Move a tile:</strong> drag it by its head. <strong>Tidy up</strong> puts all of them in order again.</li>
@@ -4467,10 +4468,11 @@
 <li><strong>Wires</strong> show what flows between two tiles. A click on one tells what went over it last. A dashed wire has nothing new. Wires never start or save anything.</li>
 </ul>
 <p>A tile shows what matters most. The large view has all settings.</p>
+<p><img alt="The table with all steps as tiles" src="../assets/web_v4/table_en.webp" /></p>
 <h3 id="on-a-phone">On a phone<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h3>
 <p>At the bottom are five groups: <strong>Overview</strong>, <strong>Prepare</strong>, <strong>Run</strong>, <strong>Result</strong> and <strong>AI</strong>.</p>
 <ul>
-<li><strong>Overview</strong> shows the <strong>Flow</strong>: all steps one below the other, each with a coloured dot for how it stands. At the very top, <strong>Next</strong> names the step that makes sense now. A press only leads there, it starts nothing.</li>
+<li><strong>Overview</strong> shows the <strong>Flow</strong>: all steps one below the other, each with a coloured dot for how it stands. At the very top stands what makes sense next, with a button. It only leads there and starts nothing.</li>
 <li>At the top you can switch from <strong>Flow</strong> to <strong>Table</strong>.</li>
 <li>Within a step all ten steps stand in one line that can be pushed sideways.</li>
 <li>The main button of a step stays at the lower edge.</li>
@@ -4505,6 +4507,37 @@
 </tr>
 </tbody>
 </table>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Overview with the flow" src="../assets/web_v4/phone_flow_en.webp" /></td>
+<td><img alt="Run monitor" src="../assets/web_v4/phone_monitor_en.webp" /></td>
+<td><img alt="Statistics" src="../assets/web_v4/phone_result_en.webp" /></td>
+</tr>
+<tr>
+<td>Overview with the flow</td>
+<td>Run monitor</td>
+<td>Statistics</td>
+</tr>
+<tr>
+<td><img alt="Preview with an exclusion area" src="../assets/web_v4/phone_draw_en.webp" /></td>
+<td><img alt="Live editor" src="../assets/web_v4/phone_editor_en.webp" /></td>
+<td><img alt="Dark look" src="../assets/web_v4/phone_dark_en.webp" /></td>
+</tr>
+<tr>
+<td>Preview with an exclusion area</td>
+<td>Live editor</td>
+<td>Dark look</td>
+</tr>
+</tbody>
+</table>
 <h3 id="on-a-tablet">On a tablet<a class="headerlink" href="#on-a-tablet" title="Permanent link">&para;</a></h3>
 <p>The table stays in sight. The open step stands beside it or, held upright, is a sheet at the lower edge that a finger pulls up and closes.</p>
 <h2 id="3-a-whole-pass">3. A whole pass<a class="headerlink" href="#3-a-whole-pass" title="Permanent link">&para;</a></h2>
@@ -4523,6 +4556,7 @@
 </ol>
 <p>The result tells the number of frames, exposure, gain, sensor temperature, image size, Bayer pattern and camera. <strong>Show the files</strong> lists the frames; those out of line are marked, and <strong>Only marked ones</strong> shows just these.</p>
 <p>If it says <strong>Scan result of another folder than the one chosen</strong>, scan the folder again.</p>
+<p><img alt="Lights with the scan result and the list of files" src="../assets/web_v4/lights_en.webp" /></p>
 <h3 id="step-2-calibration">Step 2: calibration<a class="headerlink" href="#step-2-calibration" title="Permanent link">&para;</a></h3>
 <p><strong>Dark</strong>, <strong>Bias</strong> and <strong>Flat</strong> each have a switch and a source:</p>
 <ul>
@@ -4530,7 +4564,8 @@
 <li><strong>Master file</strong>: a finished master.</li>
 </ul>
 <p>After a scan the page compares the dark with the lights by exposure, gain and sensor temperature. Each value is <strong>within tolerance</strong> or <strong>outside tolerance</strong>. What neither the headers nor the file name tell is shown as <strong>not specified</strong> and isn't guessed.</p>
-<p>If the temperature differs, the page suggests <strong>Dark scaling</strong>. It counts only after <strong>Apply</strong>.</p>
+<p>If the temperature differs or is unknown, the page suggests <strong>Dark scaling</strong>. It counts only after <strong>Apply</strong>.</p>
+<p><img alt="Calibration: the dark fits the lights" src="../assets/web_v4/calibration_en.webp" /></p>
 <h3 id="step-3-parameters-and-situations">Step 3: parameters and situations<a class="headerlink" href="#step-3-parameters-and-situations" title="Permanent link">&para;</a></h3>
 <p>For a first run the defaults will do. There are three ways to change something:</p>
 <ul>
@@ -4539,6 +4574,7 @@
 <li><strong>Single parameters</strong>: by the search or the groups <strong>Key parameters</strong>, <strong>Differing from default</strong> and <strong>Open changes</strong>. Each parameter has an explanation, its allowed range and suggested values.</li>
 </ul>
 <p>Everything is collected first as <strong>Open changes</strong> in a draft. Each can be undone alone with <strong>Take back</strong>.</p>
+<p><img alt="Parameters with two open changes from the situation Gradient" src="../assets/web_v4/parameters_en.webp" /></p>
 <p><strong>Check and save</strong> has the backend check the draft and shows each value before and after. Only <strong>Save</strong> writes the shared config for all future runs. For a single run saving isn't needed: it can be started with open changes too.</p>
 <p>All parameters: <a href="../configuration_reference_en/">Configuration Reference</a>.</p>
 <h3 id="step-4-start-a-new-run">Step 4: start a new run<a class="headerlink" href="#step-4-start-a-new-run" title="Permanent link">&para;</a></h3>
@@ -4550,8 +4586,10 @@
 </ol>
 <p>If something is being computed already, the page asks whether the run is to start beside it. Both share processor, memory and disk.</p>
 <p>Free disk space isn't shown, as the backend doesn't tell it. Look yourself before long runs.</p>
+<p><img alt="New run: folder, config and check before the start" src="../assets/web_v4/start_en.webp" /></p>
 <h3 id="step-5-run-monitor-and-log">Step 5: run monitor and log<a class="headerlink" href="#step-5-run-monitor-and-log" title="Permanent link">&para;</a></h3>
 <p>The <strong>Run monitor</strong> shows each phase with its progress and duration, and the progress overall. You can close the page, change the device or put the phone away: the run goes on in the backend.</p>
+<p><img alt="Run monitor during a run" src="../assets/web_v4/monitor_en.webp" /></p>
 <ul>
 <li><strong>Stop run</strong> ends it after a question. Results of the phase in progress are lost.</li>
 <li><strong>Log</strong> shows <strong>Errors</strong>, <strong>Warnings</strong> and the <strong>Course</strong>. Equal messages are grouped, <strong>Raw data</strong> shows an entry as it was written.</li>
@@ -4559,8 +4597,9 @@
 </ul>
 <p>If a run ends without a result, the top says how and why, with the phase, the time and the source of that statement.</p>
 <h3 id="step-6-result-and-statistics">Step 6: result and statistics<a class="headerlink" href="#step-6-result-and-statistics" title="Permanent link">&para;</a></h3>
-<p>Open <strong>Statistics</strong>, then <strong>Open the evaluation</strong>. It has three parts.</p>
+<p>Open <strong>Statistics</strong>, in the tile with <strong>Open the evaluation</strong>. It has three parts.</p>
 <p><strong>Summary:</strong> the result picture, the <strong>Key figures</strong> beside those of a comparison run, the <strong>Checks</strong> and the <strong>Candidates</strong>. A check says <strong>check</strong> when a value is beyond its limit. That is a hint to have a look, no verdict on the picture, and it names no cause.</p>
+<p><img alt="Statistics: key figures, result picture and checks" src="../assets/web_v4/statistics_en.webp" /></p>
 <table>
 <thead>
 <tr>
@@ -4596,6 +4635,7 @@
 </tbody>
 </table>
 <p><strong>Frame metrics:</strong> FWHM, background, stars detected, correlation and weight of every frame as curves. Mouse, finger or arrow keys choose a frame. Frames not used are marked, with the reason.</p>
+<p><img alt="Frame metrics with the frames not used marked" src="../assets/web_v4/frames_en.webp" /></p>
 <p><strong>Pipeline phases:</strong> duration and result of each phase.</p>
 <p>Further down in the summary:</p>
 <ul>
@@ -4615,6 +4655,7 @@
 <li>At <strong>Check: resume possible.</strong> press <strong>Resume from … …</strong> and then <strong>Resume now</strong>.</li>
 </ol>
 <p>Possible entries are <code>GLOBAL_QUALITY</code>, <code>FORWARD_DRIZZLE</code>, <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code> and <code>HYPERMETRIC_STRETCH</code>.</p>
+<p><img alt="Resume from BGE: what is computed again and what is kept" src="../assets/web_v4/resume_en.webp" /></p>
 <p>If you prefer the config as text: <strong>Write the run's config yourself</strong>. There you can also <strong>begin from a version of the run</strong>. <strong>Check this text</strong> shows what it changes.</p>
 <h3 id="preview-of-background-extraction-and-stretch">Preview of background extraction and stretch<a class="headerlink" href="#preview-of-background-extraction-and-stretch" title="Permanent link">&para;</a></h3>
 <p>The entries <code>BGE</code> and <code>HYPERMETRIC_STRETCH</code>, and the parameters that belong to them, have a button <strong>Preview</strong>. It lets you try values without changing the run.</p>
@@ -4633,22 +4674,23 @@
 <li><strong>Move</strong>: moves the picture without drawing.</li>
 </ul>
 <p>Corners and points can be dragged and deleted, <strong>Undo</strong> takes back the last step.</p>
+<p><img alt="Preview with an exclusion area around the nebula and three sample points" src="../assets/web_v4/draw_en.webp" /></p>
 <h2 id="5-live-editor">5. Live editor<a class="headerlink" href="#5-live-editor" title="Permanent link">&para;</a></h2>
 <p>The <strong>Live editor</strong> edits the result picture of the run shown. The run's result files stay as they are; each step is kept in a copy beside them (<code>outputs/live_edit.fits</code>).</p>
 <ol>
 <li>Press <strong>Edit the result of …</strong>.</li>
 <li>Choose one of the <strong>Commands</strong>, for example <strong>Brightness</strong>, <strong>Curves</strong>, <strong>Reduce noise</strong> or <strong>Crop</strong>.</li>
 <li>Set the sliders. The <strong>Preview</strong> shows the effect. <strong>Values from the picture</strong> suggests fitting values for black point and levels.</li>
-<li>
-<p>Only <strong>Apply</strong> makes a step of it.</p>
-</li>
-<li>
-<p><strong>Before / after</strong> parts the picture by a line you can drag. Hold the picture to see it unedited.</p>
-</li>
+<li>Only <strong>Apply</strong> makes a step of it.</li>
+</ol>
+<p><img alt="Live editor with the command Contrast in the preview" src="../assets/web_v4/editor_en.webp" /></p>
+<ul>
+<li><strong>Before / after</strong> parts the picture by a line you can drag. Hold the picture to see it unedited.</li>
 <li><strong>Undo</strong> and <strong>Redo</strong> go step by step. <strong>Back to the result</strong> takes all steps back; they are remembered.</li>
 <li><strong>Presets</strong> keep a series of steps for other pictures.</li>
 <li><strong>End editing</strong> frees the memory. The steps are remembered, <strong>Go on editing</strong> brings them back.</li>
-</ol>
+</ul>
+<p><img alt="Before / after with a dividing line" src="../assets/web_v4/editor_split_en.webp" /></p>
 <p>All commands in detail: <a href="../guides/live_image_editor_en/">Live Image Editor</a> (describes how v3 is operated; the operations are the same).</p>
 <h3 id="exporting">Exporting<a class="headerlink" href="#exporting" title="Permanent link">&para;</a></h3>
 <p>Below <strong>Export</strong> press <strong>PNG</strong> (8 bits a channel) or <strong>FITS</strong> (floating-point values). The page names the file first, <strong>Write the file</strong> writes it. The file is in the run's <code>outputs</code> folder; to get it onto a phone use <strong>Statistics</strong>, <strong>Files of the run</strong>, <strong>Save</strong>.</p>
@@ -4665,6 +4707,7 @@
 <h2 id="6-comparing-and-deleting-runs">6. Comparing and deleting runs<a class="headerlink" href="#6-comparing-and-deleting-runs" title="Permanent link">&para;</a></h2>
 <p><strong>Look at one:</strong> press a run in <strong>Runs</strong>. All steps show that one then. <strong>Always show the newest</strong> ends the choice.</p>
 <p><strong>Compare:</strong> tick two runs, then <strong>Compare the chosen ones</strong>. You see key figures, state, the <strong>Differences in the config</strong> and, with <strong>Compare the pictures</strong>, both result pictures with a dividing line. The pictures aren't aligned with each other.</p>
+<p><img alt="Two runs compared, with the differences in the config" src="../assets/web_v4/compare_en.webp" /></p>
 <p><strong>Delete:</strong> press <strong>Delete run …</strong> in the <strong>Run monitor</strong> (large view). The page shows the folder, its size and files no run creates itself. Type the run's name to confirm, then <strong>Delete for good</strong>. There is no backup. If lights or calibration files are in the run's folder, it isn't deleted.</p>
 <p>A run marked <strong>AI</strong> or <strong>MCP</strong> was started or changed by the AI or an MCP client, always after a confirmation.</p>
 <h2 id="7-several-folders-and-filters">7. Several folders and filters<a class="headerlink" href="#7-several-folders-and-filters" title="Permanent link">&para;</a></h2>
@@ -4676,6 +4719,7 @@
 <li>With flats switched on, each filter needs its own: <strong>Folder of its own</strong>, <strong>Master file</strong> or a <strong>Pattern of the flats</strong>.</li>
 </ol>
 <p>There is one run and one picture per filter. tile_compile doesn't combine them into a colour picture.</p>
+<p><img alt="Lights in colour mode MONO with one row per filter" src="../assets/web_v4/filters_en.webp" /></p>
 <h3 id="several-folders-osc">Several folders (OSC)<a class="headerlink" href="#several-folders-osc" title="Permanent link">&para;</a></h3>
 <p>Tick <strong>Several folders, one run each</strong> and enter them with <strong>Add a folder</strong>, for example several nights or objects. With flats each folder needs its own here too.</p>
 <h3 id="starting-and-stopping-the-queue">Starting and stopping the queue<a class="headerlink" href="#starting-and-stopping-the-queue" title="Permanent link">&para;</a></h3>

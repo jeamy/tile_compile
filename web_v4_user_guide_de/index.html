@@ -4385,17 +4385,16 @@
 <li>
 <p>Beim Start nennt das Backend unter „Open:“ alle Adressen, unter denen es erreichbar ist, zum Beispiel <code>http://192.168.1.20:8080/</code>.</p>
 </li>
-<li>
-<p>Telefon oder Tablet ins selbe WLAN bringen und diese Adresse im Browser öffnen.</p>
-</li>
-<li>
-<p><strong>Unterwegs:</strong> über ein VPN ins eigene Netz. Dann gilt die VPN-Adresse aus derselben Liste.</p>
-</li>
+<li>Telefon oder Tablet ins selbe WLAN bringen und diese Adresse im Browser öffnen.</li>
+</ol>
+<p>Gut zu wissen:</p>
+<ul>
+<li><strong>Unterwegs:</strong> über ein VPN ins eigene Netz. Dann gilt die VPN-Adresse aus derselben Liste.</li>
 <li><strong>Keine Anmeldung:</strong> Wer im Netz die Adresse kennt, kann Läufe starten und löschen. Das Backend deshalb nur in einem Netz öffnen, dem du vertraust, und den Port nie am Router ins Internet weiterleiten. Anfragen von öffentlichen Adressen lehnt das Backend ab.</li>
 <li><strong>Nur für den eigenen Rechner</strong> startet es der Quelltext mit <code>./start_backend.sh --host 127.0.0.1</code>.</li>
 <li><strong>Docker:</strong> <code>./start_gui3_docker.sh --bind 0.0.0.0</code> öffnet den Port im Netz. Die KI ist dann abgeschaltet.</li>
 <li>Lädt die Seite nicht, sperrt oft die Firewall des Rechners den Port 8080.</li>
-</ol>
+</ul>
 <h3 id="symbol-auf-dem-startbildschirm">Symbol auf dem Startbildschirm<a class="headerlink" href="#symbol-auf-dem-startbildschirm" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>iPhone, iPad (Safari):</strong> Teilen, dann „Zum Home-Bildschirm“.</li>
@@ -4404,6 +4403,7 @@
 <p>Ohne laufendes Backend zeigt die Seite nichts an; sie speichert keine Daten für unterwegs.</p>
 <h3 id="darstellung-und-sprache">Darstellung und Sprache<a class="headerlink" href="#darstellung-und-sprache" title="Permanent link">&para;</a></h3>
 <p>Das Zahnrad oben rechts (<strong>Darstellung und Sprache</strong>) stellt <strong>Hell</strong> oder <strong>Dunkel</strong> und <strong>Deutsch</strong> oder <strong>English</strong> ein. Die Wahl gilt nur auf diesem Gerät. <strong>Wie das Gerät</strong> folgt den Einstellungen des Geräts.</p>
+<p><img alt="Der Tisch in dunkler Darstellung" src="../assets/web_v4/table_dark_de.webp" /></p>
 <h2 id="2-uberblick">2. Überblick<a class="headerlink" href="#2-uberblick" title="Permanent link">&para;</a></h2>
 <h3 id="die-zehn-schritte">Die zehn Schritte<a class="headerlink" href="#die-zehn-schritte" title="Permanent link">&para;</a></h3>
 <table>
@@ -4459,6 +4459,7 @@
 <p>Alle Geräte arbeiten am selben Stand: Was du am Rechner auswählst oder änderst, ist auch am Telefon zu sehen.</p>
 <h3 id="am-rechner-der-tisch">Am Rechner: der Tisch<a class="headerlink" href="#am-rechner-der-tisch" title="Permanent link">&para;</a></h3>
 <p>Der <strong>Tisch</strong> zeigt alle Schritte als Kacheln, verbunden durch Leitungen.</p>
+<p>Beim ersten Öffnen ist er aufgeräumt und ins Fenster eingepasst.</p>
 <ul>
 <li><strong>Verschieben:</strong> Hintergrund ziehen oder Mausrad. Mit Strg (Mac: Cmd) und Mausrad zoomen.</li>
 <li><strong>Kachel verschieben:</strong> am Kopf ziehen. <strong>Aufräumen</strong> ordnet alle wieder.</li>
@@ -4467,10 +4468,11 @@
 <li><strong>Leitungen</strong> zeigen, was zwischen zwei Kacheln fließt. Ein Klick darauf nennt das Letzte. Eine gestrichelte Leitung hat nichts Neues. Leitungen starten und speichern nie etwas.</li>
 </ul>
 <p>In der Kachel steht das Wichtigste. Alle Einstellungen stehen in der Großansicht.</p>
+<p><img alt="Der Tisch mit allen Schritten als Kacheln" src="../assets/web_v4/table_de.webp" /></p>
 <h3 id="am-telefon">Am Telefon<a class="headerlink" href="#am-telefon" title="Permanent link">&para;</a></h3>
 <p>Unten stehen fünf Gruppen: <strong>Übersicht</strong>, <strong>Vorbereiten</strong>, <strong>Lauf</strong>, <strong>Ergebnis</strong> und <strong>KI</strong>.</p>
 <ul>
-<li><strong>Übersicht</strong> zeigt den <strong>Ablauf</strong>: alle Schritte untereinander, jeder mit einem farbigen Punkt für seinen Stand. Ganz oben steht <strong>Als Nächstes</strong> mit dem Schritt, der jetzt sinnvoll ist. Ein Druck führt nur dorthin, er startet nichts.</li>
+<li><strong>Übersicht</strong> zeigt den <strong>Ablauf</strong>: alle Schritte untereinander, jeder mit einem farbigen Punkt für seinen Stand. Ganz oben steht, was als Nächstes sinnvoll ist, mit einem Knopf. Er führt nur dorthin und startet nichts.</li>
 <li>Oben lässt sich von <strong>Ablauf</strong> auf <strong>Tisch</strong> umschalten.</li>
 <li>In einem Schritt stehen alle zehn Schritte in einer Zeile, die sich seitlich schieben lässt.</li>
 <li>Der wichtigste Knopf eines Schritts bleibt am unteren Rand.</li>
@@ -4505,6 +4507,37 @@
 </tr>
 </tbody>
 </table>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Übersicht mit dem Ablauf" src="../assets/web_v4/phone_flow_de.webp" /></td>
+<td><img alt="Run-Monitor" src="../assets/web_v4/phone_monitor_de.webp" /></td>
+<td><img alt="Statistik" src="../assets/web_v4/phone_result_de.webp" /></td>
+</tr>
+<tr>
+<td>Übersicht mit dem Ablauf</td>
+<td>Run-Monitor</td>
+<td>Statistik</td>
+</tr>
+<tr>
+<td><img alt="Vorschau mit Ausschlussfläche" src="../assets/web_v4/phone_draw_de.webp" /></td>
+<td><img alt="Live-Editor" src="../assets/web_v4/phone_editor_de.webp" /></td>
+<td><img alt="Dunkle Darstellung" src="../assets/web_v4/phone_dark_de.webp" /></td>
+</tr>
+<tr>
+<td>Vorschau mit Ausschlussfläche</td>
+<td>Live-Editor</td>
+<td>Dunkle Darstellung</td>
+</tr>
+</tbody>
+</table>
 <h3 id="auf-dem-tablet">Auf dem Tablet<a class="headerlink" href="#auf-dem-tablet" title="Permanent link">&para;</a></h3>
 <p>Der Tisch bleibt sichtbar. Der geöffnete Schritt steht daneben oder, hochkant, als Blatt am unteren Rand, das sich mit dem Finger hochziehen und schließen lässt.</p>
 <h2 id="3-ein-ganzer-durchgang">3. Ein ganzer Durchgang<a class="headerlink" href="#3-ein-ganzer-durchgang" title="Permanent link">&para;</a></h2>
@@ -4523,6 +4556,7 @@
 </ol>
 <p>Das Ergebnis nennt Anzahl, Belichtungszeit, Gain, Sensortemperatur, Bildgröße, Bayer-Muster und Kamera. <strong>Dateien zeigen</strong> listet die Aufnahmen; was aus der Reihe fällt, ist markiert, und <strong>Nur markierte</strong> zeigt nur diese.</p>
 <p>Steht dort <strong>Scan-Ergebnis eines anderen als des gewählten Ordners</strong>, den Ordner neu scannen.</p>
+<p><img alt="Lights mit Scan-Ergebnis und der Liste der Dateien" src="../assets/web_v4/lights_de.webp" /></p>
 <h3 id="schritt-2-kalibrierung">Schritt 2: Kalibrierung<a class="headerlink" href="#schritt-2-kalibrierung" title="Permanent link">&para;</a></h3>
 <p>Für <strong>Dark</strong>, <strong>Bias</strong> und <strong>Flat</strong> je einen Schalter und eine Quelle:</p>
 <ul>
@@ -4530,7 +4564,8 @@
 <li><strong>Master-Datei</strong>: ein fertiger Master.</li>
 </ul>
 <p>Nach einem Scan vergleicht die Seite das Dark mit den Lights, nach Belichtungszeit, Gain und Sensortemperatur. Jeder Wert steht als <strong>innerhalb der Toleranz</strong> oder <strong>außerhalb der Toleranz</strong> da. Was weder Kopfdaten noch Dateiname nennen, steht als <strong>ohne Angabe</strong> da und wird nicht geraten.</p>
-<p>Weicht die Temperatur ab, schlägt die Seite die <strong>Dark-Skalierung</strong> vor. Sie gilt erst nach <strong>Übernehmen</strong>.</p>
+<p>Weicht die Temperatur ab oder ist sie unbekannt, schlägt die Seite die <strong>Dark-Skalierung</strong> vor. Sie gilt erst nach <strong>Übernehmen</strong>.</p>
+<p><img alt="Kalibrierung: Das Dark passt zu den Lights" src="../assets/web_v4/calibration_de.webp" /></p>
 <h3 id="schritt-3-parameter-und-situationen">Schritt 3: Parameter und Situationen<a class="headerlink" href="#schritt-3-parameter-und-situationen" title="Permanent link">&para;</a></h3>
 <p>Für den ersten Lauf reichen die Vorgaben. Wer etwas ändern will, hat drei Wege:</p>
 <ul>
@@ -4539,6 +4574,7 @@
 <li><strong>Einzelne Parameter</strong>: über die Suche oder die Gruppen <strong>Hauptparameter</strong>, <strong>Abweichend vom Standard</strong> und <strong>Offene Änderungen</strong>. Zu jedem Parameter gibt es eine Erklärung, den erlaubten Bereich und vorgeschlagene Werte.</li>
 </ul>
 <p>Alles sammelt sich zuerst als <strong>Offene Änderungen</strong> in einem Entwurf. Jede lässt sich mit <strong>Zurücknehmen</strong> einzeln aufheben.</p>
+<p><img alt="Parameter mit zwei offenen Änderungen aus der Situation Gradient" src="../assets/web_v4/parameters_de.webp" /></p>
 <p><strong>Prüfen und speichern</strong> lässt das Backend den Entwurf prüfen und zeigt jeden Wert vorher und nachher. Erst <strong>Speichern</strong> schreibt die gemeinsame Config für alle künftigen Läufe. Für einen einzelnen Lauf ist das Speichern nicht nötig: Er lässt sich auch mit offenen Änderungen starten.</p>
 <p>Eine Übersicht aller Parameter: <a href="../configuration_reference/">Konfigurationsreferenz</a>.</p>
 <h3 id="schritt-4-neuen-lauf-starten">Schritt 4: Neuen Lauf starten<a class="headerlink" href="#schritt-4-neuen-lauf-starten" title="Permanent link">&para;</a></h3>
@@ -4550,8 +4586,10 @@
 </ol>
 <p>Rechnet schon etwas, fragt die Seite, ob der Lauf daneben starten soll. Beide teilen sich Prozessor, Speicher und Platte.</p>
 <p>Der freie Speicherplatz wird nicht angezeigt, weil das Backend ihn nicht nennt. Vor langen Läufen selbst nachsehen.</p>
+<p><img alt="Neuer Lauf: Ordner, Config und Prüfung vor dem Start" src="../assets/web_v4/start_de.webp" /></p>
 <h3 id="schritt-5-run-monitor-und-protokoll">Schritt 5: Run-Monitor und Protokoll<a class="headerlink" href="#schritt-5-run-monitor-und-protokoll" title="Permanent link">&para;</a></h3>
 <p>Der <strong>Run-Monitor</strong> zeigt jede Phase mit Fortschritt und Dauer, dazu den Gesamtstand. Du kannst die Seite schließen, das Gerät wechseln oder das Telefon weglegen: Der Lauf rechnet im Backend weiter.</p>
+<p><img alt="Run-Monitor während eines Laufs" src="../assets/web_v4/monitor_de.webp" /></p>
 <ul>
 <li><strong>Lauf stoppen</strong> beendet ihn nach einer Rückfrage. Die Ergebnisse der laufenden Phase gehen verloren.</li>
 <li><strong>Protokoll</strong> zeigt <strong>Fehler</strong>, <strong>Warnungen</strong> und den <strong>Verlauf</strong>. Gleiche Meldungen sind zusammengefasst, <strong>Rohdaten</strong> zeigt den Eintrag im Original.</li>
@@ -4559,8 +4597,9 @@
 </ul>
 <p>Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt und Quelle dieser Angabe.</p>
 <h3 id="schritt-6-ergebnis-und-statistik">Schritt 6: Ergebnis und Statistik<a class="headerlink" href="#schritt-6-ergebnis-und-statistik" title="Permanent link">&para;</a></h3>
-<p><strong>Statistik</strong> öffnen, dann <strong>Auswertung öffnen</strong>. Sie hat drei Teile.</p>
+<p><strong>Statistik</strong> öffnen, in der Kachel mit <strong>Auswertung öffnen</strong>. Sie hat drei Teile.</p>
 <p><strong>Zusammenfassung:</strong> Ergebnisbild, <strong>Kennzahlen</strong> neben einem Vergleichslauf, die <strong>Prüfpunkte</strong> und die <strong>Kandidaten</strong>. Ein Prüfpunkt steht auf <strong>prüfen</strong>, wenn ein Wert seinen Grenzwert verletzt. Das ist ein Hinweis zum Nachsehen, kein Urteil über das Bild, und er nennt keine Ursache.</p>
+<p><img alt="Statistik: Kennzahlen, Ergebnisbild und Prüfpunkte" src="../assets/web_v4/statistics_de.webp" /></p>
 <table>
 <thead>
 <tr>
@@ -4596,6 +4635,7 @@
 </tbody>
 </table>
 <p><strong>Frame-Metriken:</strong> FWHM, Hintergrund, erkannte Sterne, Korrelation und Gewicht jeder Aufnahme als Kurven. Maus, Finger oder Pfeiltasten wählen eine Aufnahme. Nicht verwendete sind markiert, mit Grund.</p>
+<p><img alt="Frame-Metriken mit markierten, nicht verwendeten Aufnahmen" src="../assets/web_v4/frames_de.webp" /></p>
 <p><strong>Pipeline-Phasen:</strong> Dauer und Ergebnis jeder Phase.</p>
 <p>Weiter unten in der Zusammenfassung:</p>
 <ul>
@@ -4615,6 +4655,7 @@
 <li>Bei <strong>Prüfung: Fortsetzen möglich</strong> auf <strong>Ab … fortsetzen …</strong> und dann auf <strong>Jetzt fortsetzen</strong> drücken.</li>
 </ol>
 <p>Möglich ist das ab <code>GLOBAL_QUALITY</code>, <code>FORWARD_DRIZZLE</code>, <code>ASTROMETRY</code>, <code>BGE</code>, <code>PCC</code> und <code>HYPERMETRIC_STRETCH</code>.</p>
+<p><img alt="Fortsetzen ab BGE: was neu rechnet und was erhalten bleibt" src="../assets/web_v4/resume_de.webp" /></p>
 <p>Wer die Config lieber als Text bearbeitet: <strong>Config des Laufs selbst schreiben</strong>. Dort lässt sich auch <strong>von einer Version des Laufs ausgehen</strong>. <strong>Diesen Text prüfen</strong> zeigt, was er ändert.</p>
 <h3 id="vorschau-fur-hintergrundabzug-und-stretch">Vorschau für Hintergrundabzug und Stretch<a class="headerlink" href="#vorschau-fur-hintergrundabzug-und-stretch" title="Permanent link">&para;</a></h3>
 <p>Beim Einstieg <code>BGE</code> und <code>HYPERMETRIC_STRETCH</code>, und bei den zugehörigen Parametern, steht ein Knopf <strong>Vorschau</strong>. Damit lassen sich Werte ausprobieren, ohne den Lauf zu ändern.</p>
@@ -4633,22 +4674,23 @@
 <li><strong>Bewegen</strong>: verschiebt das Bild, ohne zu zeichnen.</li>
 </ul>
 <p>Ecken und Punkte lassen sich ziehen und löschen, <strong>Rückgängig</strong> nimmt den letzten Schritt zurück.</p>
+<p><img alt="Vorschau mit einer Ausschlussfläche um den Nebel und drei Messpunkten" src="../assets/web_v4/draw_de.webp" /></p>
 <h2 id="5-live-editor">5. Live-Editor<a class="headerlink" href="#5-live-editor" title="Permanent link">&para;</a></h2>
 <p>Der <strong>Live-Editor</strong> bearbeitet das Ergebnisbild des gezeigten Laufs. Die Ergebnisdateien des Laufs bleiben unverändert; jeder Schritt steht in einer Kopie daneben (<code>outputs/live_edit.fits</code>).</p>
 <ol>
 <li><strong>Ergebnis von … bearbeiten</strong> drücken.</li>
 <li>Unter <strong>Befehle</strong> einen wählen, zum Beispiel <strong>Helligkeit</strong>, <strong>Kurven</strong>, <strong>Entrauschen</strong> oder <strong>Zuschneiden</strong>.</li>
 <li>Regler einstellen. Die <strong>Vorschau</strong> zeigt die Wirkung. <strong>Werte aus dem Bild</strong> schlägt bei Schwarzpunkt und Tonwerten passende Werte vor.</li>
-<li>
-<p>Erst <strong>Anwenden</strong> macht daraus einen Schritt.</p>
-</li>
-<li>
-<p><strong>Vorher / Nachher</strong> teilt das Bild mit einer Linie, die sich ziehen lässt. Bild gedrückt halten zeigt es unbearbeitet.</p>
-</li>
+<li>Erst <strong>Anwenden</strong> macht daraus einen Schritt.</li>
+</ol>
+<p><img alt="Live-Editor mit dem Befehl Kontrast in der Vorschau" src="../assets/web_v4/editor_de.webp" /></p>
+<ul>
+<li><strong>Vorher / Nachher</strong> teilt das Bild mit einer Linie, die sich ziehen lässt. Bild gedrückt halten zeigt es unbearbeitet.</li>
 <li><strong>Rückgängig</strong> und <strong>Wiederholen</strong> gehen schrittweise. <strong>Zurück zum Laufergebnis</strong> nimmt alle Schritte zurück; sie bleiben gemerkt.</li>
 <li><strong>Presets</strong> speichern eine Schrittfolge für andere Bilder.</li>
 <li><strong>Bearbeitung beenden</strong> gibt den Arbeitsspeicher frei. Die Schritte bleiben gemerkt, <strong>Weiter bearbeiten</strong> holt sie zurück.</li>
-</ol>
+</ul>
+<p><img alt="Vorher / Nachher mit Trennlinie" src="../assets/web_v4/editor_split_de.webp" /></p>
 <p>Alle Befehle im Einzelnen: <a href="../guides/live_image_editor_de/">Live Image Editor</a> (beschreibt die Bedienung in v3, die Operationen sind dieselben).</p>
 <h3 id="exportieren">Exportieren<a class="headerlink" href="#exportieren" title="Permanent link">&para;</a></h3>
 <p>Unter <strong>Export</strong> auf <strong>PNG</strong> (8 Bit je Kanal) oder <strong>FITS</strong> (Gleitkommawerte) drücken. Die Seite nennt zuerst den Dateinamen, geschrieben wird mit <strong>Datei schreiben</strong>. Die Datei liegt im Ordner <code>outputs</code> des Laufs; aufs Telefon kommt sie über <strong>Statistik</strong>, <strong>Dateien des Laufs</strong>, <strong>Sichern</strong>.</p>
@@ -4665,6 +4707,7 @@
 <h2 id="6-laufe-vergleichen-und-loschen">6. Läufe vergleichen und löschen<a class="headerlink" href="#6-laufe-vergleichen-und-loschen" title="Permanent link">&para;</a></h2>
 <p><strong>Ansehen:</strong> In <strong>Läufe</strong> auf einen Lauf drücken. Alle Schritte zeigen dann diesen. <strong>Immer den neuesten zeigen</strong> hebt die Wahl auf.</p>
 <p><strong>Vergleichen:</strong> Zwei Läufe ankreuzen, dann <strong>Auswahl vergleichen</strong>. Zu sehen sind Kennzahlen, Stand, die <strong>Unterschiede in der Config</strong> und mit <strong>Bilder vergleichen</strong> beide Ergebnisbilder mit Trennlinie. Die Bilder werden nicht aufeinander ausgerichtet.</p>
+<p><img alt="Zwei Läufe im Vergleich, mit den Unterschieden in der Config" src="../assets/web_v4/compare_de.webp" /></p>
 <p><strong>Löschen:</strong> Im <strong>Run-Monitor</strong> (Großansicht) auf <strong>Lauf löschen …</strong> drücken. Die Seite zeigt Ordner, Größe und Dateien, die kein Lauf selbst anlegt. Zur Bestätigung den Laufnamen eintippen, dann <strong>Endgültig löschen</strong>. Es gibt keine Sicherung. Liegen Lights oder Kalibrierdateien im Ordner des Laufs, wird nicht gelöscht.</p>
 <p>Ein Lauf mit der Markierung <strong>KI</strong> oder <strong>MCP</strong> wurde von der KI oder einem MCP-Client angestoßen oder verändert, immer nach einer Bestätigung.</p>
 <h2 id="7-mehrere-ordner-und-filter">7. Mehrere Ordner und Filter<a class="headerlink" href="#7-mehrere-ordner-und-filter" title="Permanent link">&para;</a></h2>
@@ -4676,6 +4719,7 @@
 <li>Sind Flats eingeschaltet, braucht jeder Filter eigene: <strong>Eigener Ordner</strong>, <strong>Master-Datei</strong> oder ein <strong>Muster der Flats</strong>.</li>
 </ol>
 <p>Es entsteht ein Lauf und ein Bild je Filter. Zu einem Farbbild fügt tile_compile sie nicht zusammen.</p>
+<p><img alt="Lights im Farbmodus MONO mit je einer Zeile pro Filter" src="../assets/web_v4/filters_de.webp" /></p>
 <h3 id="mehrere-ordner-osc">Mehrere Ordner (OSC)<a class="headerlink" href="#mehrere-ordner-osc" title="Permanent link">&para;</a></h3>
 <p><strong>Mehrere Ordner, je ein Lauf</strong> ankreuzen und mit <strong>Ordner hinzufügen</strong> eintragen, zum Beispiel mehrere Nächte oder Objekte. Mit Flats braucht auch hier jeder Ordner eigene.</p>
 <h3 id="queue-starten-und-stoppen">Queue starten und stoppen<a class="headerlink" href="#queue-starten-und-stoppen" title="Permanent link">&para;</a></h3>
