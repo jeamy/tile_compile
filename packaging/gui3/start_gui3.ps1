@@ -7,7 +7,12 @@ $LogDir = Join-Path $InstallRoot "logs"
 $RunsDir = Join-Path $InstallRoot "runs"
 $Port = if ($env:TILE_COMPILE_GUI3_PORT) { [int]$env:TILE_COMPILE_GUI3_PORT } else { 8080 }
 $HostName = "127.0.0.1"
-$Url = "http://${HostName}:${Port}/ui/"
+# --host 0.0.0.0 opens it to the own network, without a login.
+for ($i = 0; $i -lt $args.Count - 1; $i++) {
+  if ($args[$i] -eq "--host" -or $args[$i] -eq "-host") { $HostName = [string]$args[$i + 1] }
+}
+$OpenHost = if ($HostName -eq "0.0.0.0") { "127.0.0.1" } else { $HostName }
+$Url = "http://${OpenHost}:${Port}/ui/"
 $BackendBin = Join-Path $InstallRoot "web_backend_cpp\build\tile_compile_web_backend.exe"
 
 function Write-Info($Message) {

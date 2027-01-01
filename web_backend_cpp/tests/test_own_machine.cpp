@@ -41,6 +41,13 @@ void check_rules() {
     for (const char* peer : {"192.168.1.7", "::ffff:192.168.1.7", "172.17.0.1"}) expect_true(!is_own({peer, "localhost:8080"}, all), std::string("another peer: ") + peer);
     expect_true(!is_own({"127.0.0.1", "localhost", true}, all) && !is_own({"127.0.0.1", "localhost", false, true}, all), "through a proxy");
     expect_true(is_own({"192.168.1.5", "192.168.1.5:8080"}, one) && !is_own({"192.168.1.6", "192.168.1.5:8080"}, one), "bound to one address");
+    const auto has = [](const std::string& address) { return address == "192.168.1.5" || address == "100.92.1.2"; };
+    const Settings wifi{"0.0.0.0", false, "", has}, box{"0.0.0.0", true, "127.0.0.1", has};
+    expect_true(is_own({"192.168.1.5", "192.168.1.5:8080"}, wifi) && is_own({"::ffff:100.92.1.2", "100.92.1.2"}, wifi), "the computer by its own address, Wi-Fi and VPN");
+    expect_true(!is_own({"192.168.1.7", "192.168.1.5:8080"}, wifi) && !is_own({"192.168.1.7", "192.168.1.7"}, wifi), "a phone isn't");
+    expect_true(!is_own({"192.168.1.5", "192.168.1.5", true}, wifi) && !is_own({"192.168.1.5", "tile.example.org"}, wifi), "nor what a proxy there passes on");
+    expect_true(!is_own({"192.168.1.5", "192.168.1.5"}, box), "nor anybody in a container");
+    for (const auto& address : network_addresses()) expect_true(is_own({address.address, address.address + ":8080"}, all), "really: " + address.address);
     expect_true(is_own({"172.17.0.1", "localhost:18123"}, docker) && !is_own({"172.17.0.1", "localhost:18123"}, open_docker) && !is_own({"172.17.0.1", "localhost"}, unknown), "in Docker");
 
     expect_equal(interface_kind("tailscale0", "100.101.1.2"), "vpn", "Tailscale");

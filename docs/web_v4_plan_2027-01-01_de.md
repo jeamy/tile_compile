@@ -144,7 +144,7 @@ Entschieden von Lux: Die Seite ist auf dem Rechner, im eigenen WLAN und im VPN e
 
 - `start_backend.sh` lauscht auf allen Schnittstellen und nennt beim Start je Adresse eine Zeile zum Öffnen. `--host 127.0.0.1` beschränkt auf diesen Rechner. Docker veröffentlicht weiter nur auf `127.0.0.1`, solange nichts anderes eingestellt ist.
 - **Folge, bewusst in Kauf genommen:** Wer im selben Netz ist, kann Läufe starten und löschen und die freigegebenen Ordner sehen. Im WLAN ist http nicht verschlüsselt, im VPN schon.
-- Nur am eigenen Rechner: Schlüssel, Anbieter und Budget der KI, MCP, Ordnerfreigabe, Programmpfade, Installationen. Alles andere geht vom Telefon, auch Löschen (mit Eingabe des Namens) und Fragen an die KI. `own_machine` in `/api/app/constants` sagt der Oberfläche, welche Knöpfe sie sperrt.
+- Nur am eigenen Rechner (auch wenn er dort über seine WLAN- oder VPN-Adresse geöffnet ist): Schlüssel, Anbieter und Budget der KI, MCP, Ordnerfreigabe, Programmpfade, Installationen. Alles andere geht vom Telefon, auch Löschen (mit Eingabe des Namens) und Fragen an die KI. `own_machine` in `/api/app/constants` sagt der Oberfläche, welche Knöpfe sie sperrt.
 - Abgewiesen werden Anfragen fremder Webseiten und von öffentlichen Adressen. Keine Portfreigabe am Router.
 
 ## 7. Phasen

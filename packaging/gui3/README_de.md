@@ -21,6 +21,8 @@ Das generierte Release-Archiv enthält:
   - `tile_compile_cpp/tile_compile.schema.yaml`
   - `tile_compile_cpp/tile_compile.schema.json`
 
+Die Starter antworten nur diesem Rechner. `--host 0.0.0.0` öffnet die GUI für Heimnetz und VPN, für Telefon und Tablet; eine Anmeldung gibt es nicht, jeder in diesen Netzen kann sie also benutzen.
+
 ## Erster Start
 
 Der Starter läuft nicht dauerhaft direkt aus dem entpackten Archiv. Beim Start kopiert er die gebündelte Payload in ein benutzerspezifisches Installationsverzeichnis:

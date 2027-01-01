@@ -130,7 +130,7 @@ published on `127.0.0.1` unless you use `--bind 0.0.0.0`.
 
 - Requests from public addresses are refused (`403 PUBLIC_ADDRESS`). That is a safety net and may not see through Docker or a
   proxy: never forward the port on your router.
-- Done at the computer itself only, under `http://127.0.0.1` or `http://localhost`: keys, provider and budget of the KI, MCP,
+- Done at the computer itself only, whether you open `http://127.0.0.1` there or one of its own addresses: keys, provider and budget of the KI, MCP,
   granting folders, program paths and installations (`403 OWN_MACHINE_ONLY`). Through a proxy, or in a container published
   beyond `127.0.0.1`, nobody counts as the computer itself. A proxy on the same computer that adds no `X-Forwarded-For` or
   similar header can't be told from it.

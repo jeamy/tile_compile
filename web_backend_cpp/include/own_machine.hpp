@@ -3,6 +3,7 @@
 //
 // Every device at home or in the VPN may use the backend, without a login. A few things decide what this computer runs,
 // shows to others or pays for: those are done at the computer itself. In doubt a request doesn't come from it.
+#include "network_addresses.hpp"
 #include "services/ki/ki_grenze.hpp"
 
 #include <nlohmann/json.hpp>
@@ -24,6 +25,7 @@ struct Settings {
     std::string bind_host;
     bool container{false};
     std::string docker_bind;  ///< where Docker publishes the port; empty if that isn't told
+    bool (*has_address)(const std::string&){is_own_address};  ///< asked anew each time: networks come and go
 };
 
 inline Settings settings_from_env(const std::string& bind_host) {
@@ -44,10 +46,10 @@ inline bool is_own(const Request& request, const Settings& settings) {
         // A container sees the computer at an address of Docker's network, as it sees everybody where the port is open to all.
         return settings.container && ki::lauscht_auf_loopback(settings.docker_bind) && ki::ist_private_adresse(request.peer);
     }
-    // Bound to one address, the computer comes from that very address.
-    int peer[4], bound[4], asked[4];
-    return !settings.container && settings.bind_host != "0.0.0.0" && ki::grenze_ipv4(request.peer, peer) && ki::grenze_ipv4(settings.bind_host, bound) &&
-           ki::grenze_ipv4(host, asked) && std::equal(peer, peer + 4, bound) && std::equal(peer, peer + 4, asked);
+    // Opened by one of its own addresses, in the Wi-Fi or the VPN, the computer also comes from that very address.
+    int peer[4], asked[4];
+    if (settings.container || !ki::grenze_ipv4(request.peer, peer) || !ki::grenze_ipv4(host, asked) || !std::equal(peer, peer + 4, asked)) return false;
+    return host == settings.bind_host || settings.has_address(host);
 }
 
 /// The routes only the computer itself may use: what others get to see, which programs are installed, who pays.

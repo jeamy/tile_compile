@@ -23,6 +23,8 @@ The generated release archive contains:
   - `tile_compile_cpp/tile_compile.schema.yaml`
   - `tile_compile_cpp/tile_compile.schema.json`
 
+The launchers answer this computer only. `--host 0.0.0.0` opens the GUI to your home network and VPN, for phones and tablets; there is no login, so everyone in these networks can use it.
+
 ## First Start
 
 The launcher does not run directly from the extracted archive forever. On start it copies the bundled payload into a per-user install directory:

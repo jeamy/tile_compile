@@ -9,7 +9,14 @@ RUNS_DIR="${INSTALL_ROOT}/runs"
 PID_FILE="${LOG_DIR}/gui3-backend.pid"
 PORT="${TILE_COMPILE_GUI3_PORT:-8080}"
 HOST="127.0.0.1"
-URL="http://${HOST}:${PORT}/ui/"
+# --host 0.0.0.0 opens it to the own network, without a login.
+ARGS=("$@")
+for ((i = 0; i < ${#ARGS[@]}; i++)); do
+  if [[ "${ARGS[i]}" == "--host" && -n "${ARGS[i+1]:-}" ]]; then HOST="${ARGS[i+1]}"; fi
+done
+OPEN_HOST="${HOST}"
+if [[ "${HOST}" == "0.0.0.0" ]]; then OPEN_HOST="127.0.0.1"; fi
+URL="http://${OPEN_HOST}:${PORT}/ui/"
 BACKEND_BIN="${INSTALL_ROOT}/web_backend_cpp/build/tile_compile_web_backend"
 
 log() {
