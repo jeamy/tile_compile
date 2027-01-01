@@ -2,7 +2,7 @@
 
 Dieses Handbuch beschreibt den praktischen Workflow mit der GUI3-Weboberfläche: von der Installation über den Scan der Eingabedaten, die Parametereinstellung bis zum Start und Monitoring eines Runs.
 
-> **Hinweis:** Dieses Handbuch beschreibt die alte Oberfläche (v3). Sie liegt unter `http://127.0.0.1:8080/ui/`. Die Startseite `http://127.0.0.1:8080/` ist Web v4, wenn es installiert ist; oben rechts führt „Neue Oberfläche“ dorthin.
+> **Hinweis:** Dieses Handbuch beschreibt die alte Oberfläche (v3). Sie liegt unter `http://127.0.0.1:8080/ui/`. Die Startseite `http://127.0.0.1:8080/` ist Web v4, wenn es installiert ist; oben rechts führt „Neue Oberfläche“ dorthin. Ihr Handbuch: [Web v4 Benutzerhandbuch](web_v4_user_guide_de.md).
 
 ## Übersicht
 

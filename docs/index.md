@@ -49,7 +49,7 @@ Also available: [macOS](getting_started/installation.md), [Windows](getting_star
 
 ### New users
 
-Start with the [Quick Start](getting_started/quickstart.md) (English) or [Schnellstart](getting_started/quickstart_de.md) (German). The [GUI3 User Guide](gui3_user_guide_en.md) walks through scanning, parameters, running a stack, and viewing results step by step. If you prefer German, use the [GUI3 Benutzerhandbuch](gui3_user_guide_de.md).
+Start with the [Quick Start](getting_started/quickstart.md) (English) or [Schnellstart](getting_started/quickstart_de.md) (German). The [Web v4 User Guide](web_v4_user_guide_en.md) walks through scanning, parameters, running a stack, and viewing and editing results step by step, on computer and phone. If you prefer German, use the [Web v4 Benutzerhandbuch](web_v4_user_guide_de.md).
 
 Recommended path:
 
@@ -81,8 +81,9 @@ The online help is intentionally split into four levels:
 
 ### User Guides
 
-- [GUI3 User Guide (EN)](gui3_user_guide_en.md)
-- [GUI3 Benutzerhandbuch (DE)](gui3_user_guide_de.md)
+- [Web v4 User Guide (EN)](web_v4_user_guide_en.md)
+- [Web v4 Benutzerhandbuch (DE)](web_v4_user_guide_de.md)
+- Old interface: [GUI3 User Guide (EN)](gui3_user_guide_en.md) / [GUI3 Benutzerhandbuch (DE)](gui3_user_guide_de.md)
 - [Workflow & Pipeline Phases](guides/workflow.md)
 - [CFA Forward Drizzle + Multiband](guides/cfa_forward_drizzle_pipeline_en.md)
 - [Raw Stack GUI](raw_stack_gui_en.md) — not optimized, retained for legacy reasons

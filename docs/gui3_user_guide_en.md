@@ -2,7 +2,7 @@
 
 This guide describes the practical workflow with the GUI3 web interface: from installation through scanning input data, adjusting parameters, to starting and monitoring a run.
 
-> **Note:** This guide describes the old interface (v3). It is at `http://127.0.0.1:8080/ui/`. The start page `http://127.0.0.1:8080/` is web v4 where it is installed; “New interface” at the top right leads there.
+> **Note:** This guide describes the old interface (v3). It is at `http://127.0.0.1:8080/ui/`. The start page `http://127.0.0.1:8080/` is web v4 where it is installed; “New interface” at the top right leads there. Its guide: [Web v4 User Guide](web_v4_user_guide_en.md).
 
 ## Overview
 

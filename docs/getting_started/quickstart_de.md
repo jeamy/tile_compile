@@ -37,14 +37,14 @@ cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j$(nproc)
 ```
 
-## GUI3-Workflow
+## Ablauf im Browser
 
-1. **Input scannen** — Tab *Processing → Input & Scan*: FITS-Lights-Ordner auswählen, optional Kalibrierungsframes, auf *Start Scan* klicken
-2. **Parameter anpassen** — Tab *Processing → Parameter*: Beispiel-Konfiguration laden oder anpassen, validieren und speichern
-3. **Start & Überwachung** — Tab *Processing → Run Monitor*: Run starten, Phasenfortschritt in Echtzeit verfolgen
-4. **Ergebnisse ansehen** — Ergebnisse in `runs/<run_id>/outputs/`, Diagnosebericht über *Generate Stats* erzeugen
+1. **Lights** — Ordner mit FITS-Lights wählen und **Scannen** drücken
+2. **Kalibrierung** und **Parameter** — freiwillig: Dark, Bias und Flat angeben, eine Situation wählen oder ein Preset laden
+3. **Run-Monitor** — **Neuer Lauf** drücken, Prüfung lesen, **Jetzt starten**, Phasen verfolgen
+4. **Statistik** und **Live-Editor** — Ergebnis und Prüfpunkte ansehen, Bild bearbeiten und exportieren; alle Dateien liegen in `runs/<run_id>/outputs/`
 
-Vollständige Anleitung: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md)
+Vollständige Anleitung, auch für Telefon und Tablet: [Web v4 Benutzerhandbuch](../web_v4_user_guide_de.md). Die alte Oberfläche: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md)
 
 Wenn `runtime_limits.acceleration_backend: auto` verwendet wird, zeigen die
 Live-Fortschrittsmeldungen die effektiv genutzten Ausführungsressourcen, z.B.:

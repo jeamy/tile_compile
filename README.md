@@ -77,8 +77,9 @@ Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy
 
 ### User Guides
 
-- [GUI3 User Guide (EN)](docs/gui3_user_guide_en.md) — Complete step-by-step guide
-- [GUI3 Benutzerhandbuch (DE)](docs/gui3_user_guide_de.md) — Deutsche Schritt-für-Schritt-Anleitung
+- [Web v4 User Guide (EN)](docs/web_v4_user_guide_en.md) — The whole work step by step, on computer, tablet and phone
+- [Web v4 Benutzerhandbuch (DE)](docs/web_v4_user_guide_de.md) — Deutsche Schritt-für-Schritt-Anleitung
+- Old interface: [GUI3 User Guide (EN)](docs/gui3_user_guide_en.md), [GUI3 Benutzerhandbuch (DE)](docs/gui3_user_guide_de.md)
 - [Workflow & Pipeline Phases](docs/guides/workflow.md) — Typical GUI3 workflow, phase table, registration cascade
 - [Raw Stack GUI](docs/raw_stack_gui_en.md) — Standalone preprocessing pipeline (not optimized, retained for legacy reasons)
 - [AI & MCP](docs/guides/pi_ai.md) — Built-in AI layer (chat window, pointing tool, confirmed write actions) and MCP server

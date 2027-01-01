@@ -58,7 +58,7 @@ cd tile_compile_gui3-macos-*/
 
 > **First launch:** All application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows). The downloaded archive can be deleted afterwards. On updates, only application files are replaced — user data (runs, catalogs) is preserved.
 
-> Full GUI3 workflow guide: [GUI3 User Guide](../gui3_user_guide_en.md)
+> Step-by-step guide: [Web v4 User Guide](../web_v4_user_guide_en.md). Old interface: [GUI3 User Guide](../gui3_user_guide_en.md)
 
 ---
 
@@ -286,4 +286,4 @@ mkdocs build    # output: site/
 ./tile_compile_cli scan /path/to/lights --frames-min 30
 ```
 
-For the full GUI3 workflow (scan, parameters, run, results), see the [GUI3 User Guide](../gui3_user_guide_en.md).
+For the full workflow (scan, parameters, run, results), see the [Web v4 User Guide](../web_v4_user_guide_en.md).

@@ -86,8 +86,10 @@ nav:
     - Schnellstart (DE): getting_started/quickstart_de.md
     - Installation (EN): getting_started/installation.md
     - Installation (DE): getting_started/installation_de.md
-    - GUI3 User Guide (EN): gui3_user_guide_en.md
-    - GUI3 Benutzerhandbuch (DE): gui3_user_guide_de.md
+    - Web v4 User Guide (EN): web_v4_user_guide_en.md
+    - Web v4 Benutzerhandbuch (DE): web_v4_user_guide_de.md
+    - Old interface, GUI3 (EN): gui3_user_guide_en.md
+    - Alte Oberfläche, GUI3 (DE): gui3_user_guide_de.md
   - Workflows & Tools:
     - Reconstruction Method (EN): guides/cfa_forward_drizzle_pipeline_en.md
     - Rekonstruktionsmethode (DE): guides/cfa_forward_drizzle_pipeline_de.md

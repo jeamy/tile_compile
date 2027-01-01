@@ -58,7 +58,7 @@ cd tile_compile_gui3-macos-*/
 
 > **Erster Start:** Alle Anwendungsdateien werden nach `~/tilecompile/` (oder `%USERPROFILE%\tilecompile\` auf Windows) kopiert. Das heruntergeladene Archiv kann danach gelöscht werden. Bei Updates werden nur Anwendungsdateien ersetzt — Benutzerdaten (Runs, Kataloge) bleiben erhalten.
 
-> Vollständige GUI3-Workflow-Anleitung: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md)
+> Schritt-für-Schritt-Anleitung: [Web v4 Benutzerhandbuch](../web_v4_user_guide_de.md). Alte Oberfläche: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md)
 
 ---
 
@@ -288,4 +288,4 @@ mkdocs build    # Ausgabe: site/
 ./tile_compile_cli scan /pfad/zu/lights --frames-min 30
 ```
 
-Für den vollständigen GUI3-Workflow (Scan, Parameter, Run, Ergebnisse) siehe das [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md).
+Für den vollständigen Ablauf (Scan, Parameter, Lauf, Ergebnisse) siehe das [Web v4 Benutzerhandbuch](../web_v4_user_guide_de.md).
