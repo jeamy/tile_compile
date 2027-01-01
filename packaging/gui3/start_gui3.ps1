@@ -12,7 +12,7 @@ for ($i = 0; $i -lt $args.Count - 1; $i++) {
   if ($args[$i] -eq "--host" -or $args[$i] -eq "-host") { $HostName = [string]$args[$i + 1] }
 }
 $OpenHost = if ($HostName -eq "0.0.0.0") { "127.0.0.1" } else { $HostName }
-$Url = "http://${OpenHost}:${Port}/ui/"
+$Url = "http://${OpenHost}:${Port}/"
 $BackendBin = Join-Path $InstallRoot "web_backend_cpp\build\tile_compile_web_backend.exe"
 
 function Write-Info($Message) {
@@ -176,6 +176,7 @@ if (Test-ServerReady) {
 }
 
 Write-Info "Starte Crow-Backend im Vordergrund auf $Url (Ctrl+C zum Beenden)."
+Write-Info "Alte Oberflaeche: ${Url}ui/"
 Write-Info ""
 Write-Info "Installationsverzeichnis: $InstallRoot"
 Write-Info "  - Runs / Ergebnisse:     $RunsDir"

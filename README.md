@@ -18,7 +18,9 @@ Download a pre-built bundle from [GitHub Releases](https://github.com/jeamy/tile
 ./start_backend.sh
 ```
 
-Then open: http://127.0.0.1:8080/ui/
+Then open: http://127.0.0.1:8080/
+
+The start page is web v4, also made for phones and tablets: the backend prints the addresses for them. The old interface (v3) stays at http://127.0.0.1:8080/ui/.
 
 Release bundle start:
 
@@ -42,7 +44,7 @@ Release bundle start:
 ./start_gui3_docker.sh
 ```
 
-Open: http://127.0.0.1:8080/ui/
+Open: http://127.0.0.1:8080/
 
 ## Pi Roam Plugin
 

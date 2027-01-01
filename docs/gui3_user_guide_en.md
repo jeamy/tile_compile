@@ -2,6 +2,8 @@
 
 This guide describes the practical workflow with the GUI3 web interface: from installation through scanning input data, adjusting parameters, to starting and monitoring a run.
 
+> **Note:** This guide describes the old interface (v3). It is at `http://127.0.0.1:8080/ui/`. The start page `http://127.0.0.1:8080/` is web v4 where it is installed; “New interface” at the top right leads there.
+
 ## Overview
 
 GUI3 consists of three main areas:
@@ -24,7 +26,7 @@ GUI3 consists of three main areas:
    - **macOS**: Double-click `start_gui3.command` (or run `./start_gui3.command` in Terminal)
    - **Windows**: Double-click `start_gui3.bat`
 3. On first launch, all application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows).
-4. The browser opens automatically at `http://127.0.0.1:8080/ui/`.
+4. The browser opens automatically at `http://127.0.0.1:8080/`. For the interface of this guide open `http://127.0.0.1:8080/ui/`.
 
 > **macOS note:** If Gatekeeper blocks the launcher: open `System Settings → Privacy & Security`, scroll down, and explicitly allow the blocked entry.
 

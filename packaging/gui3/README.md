@@ -37,7 +37,7 @@ After that it:
 1. copies the bundled payload into the user install directory
 2. reuses the bundled native libraries
 3. starts the Crow backend in the foreground
-4. opens the browser on `/ui/`
+4. opens the browser on the start page, web v4; the old interface v3 is at `/ui/`
 
 No Python runtime, virtual environment, or pip installation is required in the productive release path.
 

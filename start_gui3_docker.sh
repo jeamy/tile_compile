@@ -134,7 +134,7 @@ fi
 RUN=(docker run -d)
 if [[ "${DRY_RUN}" == "1" ]]; then RUN=(echo docker run -d); fi
 
-echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/ui/"
+echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/"
 "${RUN[@]}" \
   --name "${CONTAINER_NAME}" \
   -p "${DOCKER_BIND}:${HOST_PORT}:8080" \
@@ -172,4 +172,5 @@ if [[ "${DRY_RUN}" == "1" ]]; then exit 0; fi
 
 echo "[docker] Container logs:"
 docker logs --tail 30 "${CONTAINER_NAME}" || true
-echo "[docker] Open: http://127.0.0.1:${HOST_PORT}/ui/"
+echo "[docker] Open: http://127.0.0.1:${HOST_PORT}/"
+echo "[docker] The old interface: http://127.0.0.1:${HOST_PORT}/ui/"

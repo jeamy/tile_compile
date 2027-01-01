@@ -18,7 +18,9 @@ Pre-built Bundle von [GitHub Releases](https://github.com/jeamy/tile_compile/rel
 ./start_backend.sh
 ```
 
-Dann öffnen: http://127.0.0.1:8080/ui/
+Dann öffnen: http://127.0.0.1:8080/
+
+Die Startseite ist Web v4, auch für Telefon und Tablet gemacht: Die Adressen dafür nennt das Backend beim Start. Die alte Oberfläche (v3) bleibt unter http://127.0.0.1:8080/ui/.
 
 Release-Bundle starten:
 
@@ -42,7 +44,7 @@ Release-Bundle starten:
 ./start_gui3_docker.sh
 ```
 
-Öffnen: http://127.0.0.1:8080/ui/
+Öffnen: http://127.0.0.1:8080/
 
 ## Pi-Roam-Plugin
 

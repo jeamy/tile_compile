@@ -1,6 +1,6 @@
 # Docker
 
-The Docker image bundles the C++ backend, runner, CLI and the web frontend (v3). The KI layer and the
+The Docker image bundles the C++ backend, runner, CLI and the web interfaces: v4, the start page, and the old v3. The KI layer and the
 MCP server are part of the backend; the image contains no Node.js.
 The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 
@@ -10,7 +10,7 @@ The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 ```bash
 ./start_gui3_docker.sh
 ```
-Open: http://127.0.0.1:8080/ui/
+Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)
 
 **Windows:**
 ```cmd

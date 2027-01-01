@@ -802,6 +802,8 @@ void check_files(char** argv) {
     BackendHarness backend(argv[1], argv[2], argv[3], argv[4]);
     backend.start();
     expect_reply(ask(backend, "GET", "/v4/"), 404, "UI_V4_NOT_INSTALLED", "no folder");
+    const std::string old_page = backend.get("/ui/").body;
+    expect_true(old_page.size() > 100 && backend.get("/").body == old_page, "then the old interface is the start page");
     backend.make_file("web_frontend_v4/index.html", "V4_INDEX");
     backend.make_file("web_frontend_v4_secret.txt", "SECRET");
     const auto expect_file = [&](const std::string& path, const std::string& type, const std::string& cache) {
@@ -821,6 +823,8 @@ void check_files(char** argv) {
         backend.make_file("web_frontend_v4/" + name, name);
         expect_equal(expect_file("/v4/" + name, type, cache), name, name);
     }
+    expect_equal(backend.get("/").body, "V4_INDEX", "web v4 is the start page once it is there");
+    expect_true(backend.get("/ui/").body == old_page, "the old interface stays");
     expect_reply(ask(backend, "GET", "/v4/app-GONE2345.js"), 404, "NOT_FOUND", "a missing file is not the page");
     for (const char* path : {"/v4/../web_frontend_v4_secret.txt", "/v4//etc/passwd.txt", "/v4/%2e%2e/web_frontend_v4_secret.txt"})
         expect_equal(backend.get(path).status_code, 404L, path);

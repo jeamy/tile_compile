@@ -96,7 +96,7 @@ if "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" (
   echo [docker] Port published on %TILE_COMPILE_DOCKER_BIND%: built-in KI and /mcp are off
 )
 
-echo [docker] Starting %CONTAINER_NAME% on http://127.0.0.1:%HOST_PORT%/ui/
+echo [docker] Starting %CONTAINER_NAME% on http://127.0.0.1:%HOST_PORT%/
 docker run -d ^
   --name "%CONTAINER_NAME%" ^
   -p "%TILE_COMPILE_DOCKER_BIND%:%HOST_PORT%:8080" ^
@@ -136,7 +136,8 @@ if errorlevel 1 (
 
 echo [docker] Container logs:
 docker logs --tail 30 "%CONTAINER_NAME%" 2>&1
-echo [docker] Open: http://127.0.0.1:%HOST_PORT%/ui/
+echo [docker] Open: http://127.0.0.1:%HOST_PORT%/
+echo [docker] The old interface: http://127.0.0.1:%HOST_PORT%/ui/
 exit /b 0
 
 :usage

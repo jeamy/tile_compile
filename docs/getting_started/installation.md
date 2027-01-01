@@ -25,7 +25,7 @@ unzip tile_compile.zip
 cd tile_compile_gui3-linux-v0.6.3
 
 # Start GUI3 (browser opens automatically)
-./start_gui3.sh  # http://127.0.0.1:8080/ui/
+./start_gui3.sh  # http://127.0.0.1:8080/
 ```
 
 ### macOS
@@ -53,7 +53,7 @@ cd tile_compile_gui3-macos-*/
 3. Run:
    ```cmd
    start_gui3.bat
-   :: Browser opens automatically at http://127.0.0.1:8080/ui/
+   :: Browser opens automatically at http://127.0.0.1:8080/
    ```
 
 > **First launch:** All application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows). The downloaded archive can be deleted afterwards. On updates, only application files are replaced — user data (runs, catalogs) is preserved.
@@ -233,7 +233,7 @@ cmake --build . -j$(nproc)
 ../../start_backend.sh
 ```
 
-Open http://127.0.0.1:8080/ui/
+Open http://127.0.0.1:8080/
 
 ---
 

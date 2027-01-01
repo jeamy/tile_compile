@@ -1,6 +1,7 @@
 // js/components/header.js – Top-Bar mit Logo, Tabs, Status, Locale, Theme-Toggle
 
 import { el } from "../utils/dom.js";
+import { api } from "../api/client.js";
 import { getUiState, setUiState } from "../state/ui-state.js";
 import { t } from "../i18n/i18n.js";
 import { createGuardrailSummary } from "./guardrail-badges.js";
@@ -18,6 +19,7 @@ export function createHeader(onTabChange) {
       createTab("history", t("ui.tab.history", "History"), ui.activeTab === "history", onTabChange),
     ),
     el("div", { class: "tc-header-right" },
+      createNewUiLink(),
       el("div", { class: "tc-header-status" },
         createGuardrailSummary(),
       ),
@@ -65,6 +67,14 @@ export function createHeader(onTabChange) {
   );
 
   return header;
+}
+
+/** The way to web v4, shown once it is known to be installed. */
+function createNewUiLink() {
+  const href = api.httpUrl("/v4/");
+  const link = el("a", { class: "tc-header-new-ui", href, hidden: true }, t("ui.header.new_ui", "Neue Oberfläche"));
+  fetch(href, { method: "HEAD" }).then((response) => { link.hidden = !response.ok; }, () => {});
+  return link;
 }
 
 export function updateActiveTab(tabId) {

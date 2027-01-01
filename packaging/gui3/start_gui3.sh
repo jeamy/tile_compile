@@ -16,7 +16,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
 done
 OPEN_HOST="${HOST}"
 if [[ "${HOST}" == "0.0.0.0" ]]; then OPEN_HOST="127.0.0.1"; fi
-URL="http://${OPEN_HOST}:${PORT}/ui/"
+URL="http://${OPEN_HOST}:${PORT}/"
 BACKEND_BIN="${INSTALL_ROOT}/web_backend_cpp/build/tile_compile_web_backend"
 
 log() {
@@ -226,6 +226,7 @@ run_backend_foreground() {
   log ""
   log "==================================================================="
   log "  Oeffne im Browser: ${URL}"
+  log "  Alte Oberflaeche:  ${URL}ui/"
   log "==================================================================="
   log ""
   log "Installationsverzeichnis: ${INSTALL_ROOT}"

@@ -2,6 +2,8 @@
 
 Dieses Handbuch beschreibt den praktischen Workflow mit der GUI3-Weboberfläche: von der Installation über den Scan der Eingabedaten, die Parametereinstellung bis zum Start und Monitoring eines Runs.
 
+> **Hinweis:** Dieses Handbuch beschreibt die alte Oberfläche (v3). Sie liegt unter `http://127.0.0.1:8080/ui/`. Die Startseite `http://127.0.0.1:8080/` ist Web v4, wenn es installiert ist; oben rechts führt „Neue Oberfläche“ dorthin.
+
 ## Übersicht
 
 GUI3 besteht aus drei Hauptbereichen:
@@ -24,7 +26,7 @@ GUI3 besteht aus drei Hauptbereichen:
    - **macOS**: Doppelklick auf `start_gui3.command` (oder `./start_gui3.command` im Terminal)
    - **Windows**: Doppelklick auf `start_gui3.bat`
 3. Beim ersten Start werden alle Anwendungsdateien nach `~/tilecompile/` (bzw. `%USERPROFILE%\tilecompile\`) kopiert.
-4. Der Browser öffnet sich automatisch auf `http://127.0.0.1:8080/ui/`.
+4. Der Browser öffnet sich automatisch auf `http://127.0.0.1:8080/`. Für die Oberfläche dieses Handbuchs `http://127.0.0.1:8080/ui/` öffnen.
 
 > **macOS-Hinweis:** Falls Gatekeeper den Starter blockiert: `Systemeinstellungen → Datenschutz & Sicherheit` öffnen und den blockierten Eintrag explizit erlauben.
 

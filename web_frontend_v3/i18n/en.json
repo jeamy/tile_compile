@@ -1684,6 +1684,7 @@
   "ui.state.empty": "Empty",
   "ui.state.install_hint": "Please install ASTAP",
   "ui.state.no_files": "No files found",
+  "ui.header.new_ui": "New interface",
   "ui.theme.toggle": "Toggle theme",
   "ui.toast.astap_not_found": "ASTAP not found",
   "ui.toast.open_failed": "Opening failed",

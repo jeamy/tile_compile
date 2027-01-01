@@ -1517,6 +1517,8 @@ body.tc-ki-chat-offen .tc-ki-griff { left: var(--ki-chat-breite); }
 .tc-ki-liste-eintrag { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .tc-ki-liste-titel { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); background: var(--surface); color: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .tc-ki-liste-titel:hover { background: var(--surface-2); }
+.tc-header-new-ui { color: var(--accent); font-size: 0.8125rem; white-space: nowrap; }
+.tc-header-new-ui[hidden] { display: none; }
 .tc-header-ki { display: flex; gap: var(--space-1); }
 .tc-header-ki .tc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 /* App dialogs (js/utils/dialog.js) lie above everything, the editor included. */

@@ -343,20 +343,20 @@ int main(int argc, char* argv[]) {
             return res;
         });
 
-        // Redirect root to /ui
+        // Web v4 is the start page where it is installed; the old interface stays at /ui/.
         CROW_ROUTE(app, "/")
-        ([](const crow::request& req) {
+        ([&state](const crow::request& req) {
             crow::response res;
-            redirect_here(req, res, "/ui/");
+            redirect_here(req, res, is_v4_installed(*state) ? "/v4/" : "/ui/");
             return res;
         });
 
         int port = state->runtime.port;
         std::cout << "[tile_compile_web_backend] Starting on http://"
-                  << state->runtime.host << ":" << port << "/ui" << std::endl;
+                  << state->runtime.host << ":" << port << "/" << std::endl;
         // One line for each address, to be opened on a phone.
         const std::string& bound = state->runtime.host;
-        const bool v4_there = fs::is_regular_file(state->runtime.ui_v4_dir / "index.html");
+        const bool v4_there = is_v4_installed(*state);
         const auto tell = [&](const std::string& address, const std::string& where) {
             std::cout << "  http://" << address << ":" << port << (v4_there ? "/v4/" : "/ui/") << "  (" << where << ")" << std::endl;
         };
@@ -366,6 +366,7 @@ int main(int argc, char* argv[]) {
             for (const auto& one : network_addresses())
                 if (bound == "0.0.0.0" || bound == "::" || bound == one.address)
                     tell(one.address, one.kind == "vpn" ? "VPN, at home and away" : one.kind == "wifi" ? "Wi-Fi" : one.kind == "lan" ? "home network" : one.interface);
+            if (v4_there) std::cout << "[tile_compile_web_backend] The old interface: the same addresses with /ui/ instead of /v4/" << std::endl;
             std::cout << "[tile_compile_web_backend] Everyone in these networks can use it, without a login. Only this computer: --host 127.0.0.1" << std::endl;
         }
 

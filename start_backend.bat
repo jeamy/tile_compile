@@ -161,12 +161,13 @@ set "TILE_COMPILE_PORT=%PORT%"
 
 echo [backend] Starting: %BACKEND_BIN%
 if "%HOST%"=="0.0.0.0" (
-  echo [backend] Open: http://127.0.0.1:%PORT%/ui/ ^(this computer^)
-  powershell -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object { $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)' -and $_.InterfaceAlias -notmatch 'WSL|Docker|VirtualBox|VMware|vEthernet' } | ForEach-Object { '[backend] Open: http://' + $_.IPAddress + ':%PORT%/ui/ (' + $_.InterfaceAlias + ')' }"
+  echo [backend] Open: http://127.0.0.1:%PORT%/ ^(this computer^)
+  powershell -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object { $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)' -and $_.InterfaceAlias -notmatch 'WSL|Docker|VirtualBox|VMware|vEthernet' } | ForEach-Object { '[backend] Open: http://' + $_.IPAddress + ':%PORT%/ (' + $_.InterfaceAlias + ')' }"
   echo [backend] Everyone in these networks can use it, without a login. Only this computer: --host 127.0.0.1
 ) else (
-  echo [backend] UI: http://%HOST%:%PORT%/ui/
+  echo [backend] Open: http://%HOST%:%PORT%/
 )
+echo [backend] The old interface: the same address with /ui/
 echo [backend] Runner: %TILE_COMPILE_RUNNER%
 echo [backend] CLI:    %TILE_COMPILE_CLI%
 echo [backend] Config: %TILE_COMPILE_CONFIG%

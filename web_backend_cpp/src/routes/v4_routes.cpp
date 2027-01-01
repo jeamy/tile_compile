@@ -86,6 +86,11 @@ crow::response serve_v4(const fs::path& root, std::string path) {
 
 }  // namespace
 
+bool is_v4_installed(const AppState& state) {
+    std::error_code ec;
+    return fs::is_regular_file(state.runtime.ui_v4_dir / "index.html", ec);
+}
+
 crow::response serve_v4_page(const AppState& state) { return serve_v4(state.runtime.ui_v4_dir, ""); }
 
 void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {

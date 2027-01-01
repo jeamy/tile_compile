@@ -200,5 +200,8 @@ fi
 
 echo "[backend] Starting: ${BACKEND_CMD[*]}"
 # The backend itself tells the addresses to open.
-if [[ "${HOST}" == "127.0.0.1" ]]; then echo "[backend] UI: http://${HOST}:${PORT}/ui/"; fi
+if [[ "${HOST}" == "127.0.0.1" ]]; then
+  echo "[backend] Open: http://${HOST}:${PORT}/"
+  echo "[backend] The old interface: http://${HOST}:${PORT}/ui/"
+fi
 "${BACKEND_CMD[@]}"

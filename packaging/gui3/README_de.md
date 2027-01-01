@@ -35,7 +35,7 @@ Anschließend:
 1. kopiert er die gebündelte Payload in das Benutzerverzeichnis
 2. verwendet die gebündelten nativen Bibliotheken weiter
 3. startet das Crow-Backend im Vordergrund
-4. öffnet den Browser auf `/ui/`
+4. öffnet den Browser auf der Startseite, Web v4; die alte Oberfläche v3 liegt unter `/ui/`
 
 Es wird keine Python-Runtime, keine virtuelle Umgebung und keine pip-Installation im produktiven Release-Pfad benötigt.
 

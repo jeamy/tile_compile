@@ -1700,6 +1700,7 @@
   "ui.state.empty": "Leer",
   "ui.state.install_hint": "Bitte ASTAP installieren",
   "ui.state.no_files": "Keine Dateien gefunden",
+  "ui.header.new_ui": "Neue Oberfläche",
   "ui.theme.toggle": "Theme wechseln",
   "ui.toast.astap_not_found": "ASTAP nicht gefunden",
   "ui.toast.open_failed": "Öffnen fehlgeschlagen",
