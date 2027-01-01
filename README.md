@@ -44,6 +44,14 @@ Release bundle start:
 
 Open: http://127.0.0.1:8080/ui/
 
+## Pi Roam Plugin
+
+[**Tile Compile for Pi Roam**](https://github.com/jeamy/pi-roam-tile-compile) is a plugin that puts tile_compile on a canvas of connected tiles: choose and scan lights, edit the config, start and follow runs, evaluate and compare them, and edit results. It works over a running tile_compile backend, which you start yourself, beside the web page of GUI3.
+
+```bash
+pi-roam plugin install git:github.com/jeamy/pi-roam-tile-compile
+```
+
 ## GPU Acceleration
 
 All GPUs are optional; every phase has a CPU path.
