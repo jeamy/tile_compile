@@ -1,5 +1,9 @@
 ## Changelog
 
+### (unreleased)
+
+- **Changed, names of the release packages:** the files and the folder in them are called `tile_compile_gui-<platform>-v<version>` instead of `tile_compile_gui3-…`, as `tile_compile_gui-linux-v<version>.zip`, `tile_compile_gui-linux-x86_64-v<version>.AppImage`, `tile_compile_gui-macos-apple-v<version>.zip`, `tile_compile_gui-macos-intel-v<version>.zip` and `tile_compile_gui-windows-v<version>.zip`. Scripts that download a package under its fixed name, also by `releases/latest/download/`, have to be changed. The packages up to v0.7.0 keep their names; the install folder `~/tilecompile` and the variables `TILE_COMPILE_GUI3_*` are unchanged.
+
 ### (2027-01-01)
 
 **v0.7.0 — web v4, a page for computer, tablet and phone:**

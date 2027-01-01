@@ -46,7 +46,7 @@ RUNNER_BUILD_DIR="${PROJECT_ROOT}/tile_compile_cpp/${BUILD_SUFFIX}"
 BACKEND_BUILD_DIR="${PROJECT_ROOT}/web_backend_cpp/${BUILD_SUFFIX}"
 ARTIFACTS_DIR="${PROJECT_ROOT}/artifacts"
 BUNDLE_DIR="${PROJECT_ROOT}/bundle"
-ROOT="${BUNDLE_DIR}/tile_compile_gui3-linux-${TAG}"
+ROOT="${BUNDLE_DIR}/tile_compile_gui-linux-${TAG}"
 PAYLOAD="${ROOT}/payload"
 
 build_all() {
@@ -102,7 +102,7 @@ assemble_bundle() {
   printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
   (
     cd "${BUNDLE_DIR}"
-    zip -r "${ARTIFACTS_DIR}/tile_compile_gui3-linux-${TAG}.zip" "tile_compile_gui3-linux-${TAG}"
+    zip -r "${ARTIFACTS_DIR}/tile_compile_gui-linux-${TAG}.zip" "tile_compile_gui-linux-${TAG}"
   )
 }
 
@@ -152,7 +152,7 @@ main() {
   [[ "${SKIP_BUILD}" == "1" ]] || build_all
   assemble_bundle
   [[ "${SKIP_SMOKE}" == "1" ]] || smoke_test
-  echo "[gui3-package] Created ${ARTIFACTS_DIR}/tile_compile_gui3-linux-${TAG}.zip"
+  echo "[gui3-package] Created ${ARTIFACTS_DIR}/tile_compile_gui-linux-${TAG}.zip"
 }
 
 main

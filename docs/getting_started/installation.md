@@ -8,10 +8,12 @@ Download ready-to-use binaries from [GitHub Releases](https://github.com/jeamy/t
 
 | Platform | Download |
 |----------|----------|
-| Linux x86_64 (zip) | `tile_compile_gui3-linux-v{version}.zip` |
-| macOS Apple Silicon | `tile_compile_gui3-macos-apple-v{version}.zip` |
-| macOS Intel | `tile_compile_gui3-macos-intel-v{version}.zip` |
-| Windows x64 | `tile_compile_gui3-windows-v{version}.zip` |
+| Linux x86_64 (zip) | `tile_compile_gui-linux-v{version}.zip` |
+| macOS Apple Silicon | `tile_compile_gui-macos-apple-v{version}.zip` |
+| macOS Intel | `tile_compile_gui-macos-intel-v{version}.zip` |
+| Windows x64 | `tile_compile_gui-windows-v{version}.zip` |
+
+Up to v0.7.0 the names begin with `tile_compile_gui3-`.
 
 ### Linux
 

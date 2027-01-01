@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 TAG="${TAG:-local}"
-ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-tile_compile_gui3-macos}"
+ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-tile_compile_gui-macos}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 BUILD_SUFFIX="${BUILD_SUFFIX:-build-gui3-release}"
 PORT="${PORT:-8080}"

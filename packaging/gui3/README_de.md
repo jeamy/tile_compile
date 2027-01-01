@@ -78,7 +78,7 @@ Der GitHub-Actions-Workflow ist:
 
 - `.github/workflows/release-tile-compile-gui3.yml`
 
-Er baut die Runner-Binaries und das Crow-Backend, bündelt die GUI3-Dateien, kopiert native Runtime-Bibliotheken, führt einen Smoke-Test durch und lädt die Release-ZIP-Artefakte hoch.
+Er baut die Runner-Binaries und das Crow-Backend, bündelt die GUI3-Dateien, kopiert native Runtime-Bibliotheken, führt einen Smoke-Test durch und lädt die Release-ZIP-Artefakte hoch, benannt `tile_compile_gui-<plattform>-<tag>`. Was bei einem Release von Hand umzustellen ist: [Build-Referenz](../../docs/reference/build.md#release-build--packaging).
 
 ## Lokale Paketierung
 

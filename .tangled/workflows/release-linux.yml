@@ -65,7 +65,7 @@ steps:
       TAG="${TANGLED_REF_NAME:-dev}"
       TAG="${TAG#refs/tags/}"
       mkdir -p artifacts
-      ROOT="bundle/tile_compile_gui3-linux-${TAG}"
+      ROOT="bundle/tile_compile_gui-linux-${TAG}"
       PAYLOAD="${ROOT}/payload"
       mkdir -p "${PAYLOAD}/tile_compile_cpp/build" "${PAYLOAD}/tile_compile_cpp/lib" "${PAYLOAD}/web_backend_cpp/build"
       cp packaging/gui3/start_gui.sh "${ROOT}/start_gui.sh"
@@ -106,7 +106,7 @@ steps:
       printf '%s\n' "${TAG}" > "${PAYLOAD}/.gui3-release-tag"
       (
         cd bundle
-        zip -r "../artifacts/tile_compile_gui3-linux-${TAG}.zip" "tile_compile_gui3-linux-${TAG}"
+        zip -r "../artifacts/tile_compile_gui-linux-${TAG}.zip" "tile_compile_gui-linux-${TAG}"
       )
 
   - name: "Build Linux AppImage"
@@ -114,39 +114,39 @@ steps:
       set -euo pipefail
       TAG="${TANGLED_REF_NAME:-dev}"
       TAG="${TAG#refs/tags/}"
-      ROOT="${PWD}/bundle/tile_compile_gui3-linux-${TAG}"
+      ROOT="${PWD}/bundle/tile_compile_gui-linux-${TAG}"
       APPDIR="${PWD}/bundle/AppDir"
       APPIMAGE_TOOL="${PWD}/appimagetool-x86_64.AppImage"
-      APPIMAGE_OUT="${PWD}/artifacts/tile_compile_gui3-linux-x86_64-${TAG}.AppImage"
+      APPIMAGE_OUT="${PWD}/artifacts/tile_compile_gui-linux-x86_64-${TAG}.AppImage"
 
       rm -rf "${APPDIR}"
       mkdir -p \
-        "${APPDIR}/usr/lib/tile_compile_gui3" \
+        "${APPDIR}/usr/lib/tile_compile_gui" \
         "${APPDIR}/usr/share/applications" \
         "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
 
-      cp -a "${ROOT}/." "${APPDIR}/usr/lib/tile_compile_gui3/"
+      cp -a "${ROOT}/." "${APPDIR}/usr/lib/tile_compile_gui/"
 
       cat > "${APPDIR}/AppRun" <<'APPRUN'
       #!/usr/bin/env bash
       set -euo pipefail
       HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-      exec "${HERE}/usr/lib/tile_compile_gui3/start_gui.sh" "$@"
+      exec "${HERE}/usr/lib/tile_compile_gui/start_gui.sh" "$@"
       APPRUN
       chmod +x "${APPDIR}/AppRun"
 
-      cat > "${APPDIR}/usr/share/applications/tile_compile_gui3.desktop" <<'DESKTOP'
+      cat > "${APPDIR}/usr/share/applications/tile_compile_gui.desktop" <<'DESKTOP'
       [Desktop Entry]
       Type=Application
-      Name=Tile-Compile GUI3
+      Name=Tile-Compile GUI
       Comment=Tile-based quality reconstruction for astronomical image stacks
       Exec=AppRun
-      Icon=tile_compile_gui3
+      Icon=tile_compile_gui
       Categories=Science;Graphics;
       Terminal=true
       DESKTOP
 
-      cat > "${APPDIR}/usr/share/icons/hicolor/scalable/apps/tile_compile_gui3.svg" <<'SVG'
+      cat > "${APPDIR}/usr/share/icons/hicolor/scalable/apps/tile_compile_gui.svg" <<'SVG'
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
         <rect width="256" height="256" rx="32" fill="#10151d"/>
         <rect x="32" y="32" width="192" height="192" rx="18" fill="#182434" stroke="#6ec1ff" stroke-width="8"/>
@@ -159,9 +159,9 @@ steps:
       </svg>
       SVG
 
-      cp "${APPDIR}/usr/share/applications/tile_compile_gui3.desktop" "${APPDIR}/tile_compile_gui3.desktop"
-      cp "${APPDIR}/usr/share/icons/hicolor/scalable/apps/tile_compile_gui3.svg" "${APPDIR}/tile_compile_gui3.svg"
-      desktop-file-validate "${APPDIR}/tile_compile_gui3.desktop"
+      cp "${APPDIR}/usr/share/applications/tile_compile_gui.desktop" "${APPDIR}/tile_compile_gui.desktop"
+      cp "${APPDIR}/usr/share/icons/hicolor/scalable/apps/tile_compile_gui.svg" "${APPDIR}/tile_compile_gui.svg"
+      desktop-file-validate "${APPDIR}/tile_compile_gui.desktop"
 
       curl -fsSL -o "${APPIMAGE_TOOL}" \
         "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -177,7 +177,7 @@ steps:
       set -euo pipefail
       TAG="${TANGLED_REF_NAME:-dev}"
       TAG="${TAG#refs/tags/}"
-      ROOT="${PWD}/bundle/tile_compile_gui3-linux-${TAG}"
+      ROOT="${PWD}/bundle/tile_compile_gui-linux-${TAG}"
       export HOME="${PWD}/smoke-home-linux"
       export TILE_COMPILE_GUI3_NO_BROWSER=1
       setsid bash "${ROOT}/start_gui.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
@@ -225,7 +225,7 @@ steps:
       set -euo pipefail
       TAG="${TANGLED_REF_NAME:-dev}"
       TAG="${TAG#refs/tags/}"
-      APPIMAGE="${PWD}/artifacts/tile_compile_gui3-linux-x86_64-${TAG}.AppImage"
+      APPIMAGE="${PWD}/artifacts/tile_compile_gui-linux-x86_64-${TAG}.AppImage"
       export HOME="${PWD}/smoke-home-linux-appimage"
       export APPIMAGE_EXTRACT_AND_RUN=1
       export TILE_COMPILE_GUI3_NO_BROWSER=1
@@ -265,8 +265,8 @@ steps:
       TAG="${TANGLED_REF_NAME:-dev}"
       TAG="${TAG#refs/tags/}"
       cd artifacts
-      sha256sum tile_compile_gui3-linux-${TAG}.zip \
-                tile_compile_gui3-linux-x86_64-${TAG}.AppImage \
+      sha256sum tile_compile_gui-linux-${TAG}.zip \
+                tile_compile_gui-linux-x86_64-${TAG}.AppImage \
         > SHA256SUMS.txt
       cat SHA256SUMS.txt
 
@@ -284,8 +284,8 @@ steps:
         exit 0
       fi
       gh release create "${TAG}" \
-        artifacts/tile_compile_gui3-linux-${TAG}.zip \
-        artifacts/tile_compile_gui3-linux-x86_64-${TAG}.AppImage \
+        artifacts/tile_compile_gui-linux-${TAG}.zip \
+        artifacts/tile_compile_gui-linux-x86_64-${TAG}.AppImage \
         artifacts/SHA256SUMS.txt \
         --title "${TAG}" \
         --generate-notes \

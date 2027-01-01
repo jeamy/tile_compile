@@ -83,7 +83,7 @@ RUNNER_BUILD_DIR="${PROJECT_ROOT}/tile_compile_cpp/${BUILD_SUFFIX}"
 BACKEND_BUILD_DIR="${PROJECT_ROOT}/web_backend_cpp/${BUILD_SUFFIX}"
 ARTIFACTS_DIR="${PROJECT_ROOT}/artifacts"
 BUNDLE_DIR="${PROJECT_ROOT}/bundle"
-ROOT="${BUNDLE_DIR}/tile_compile_gui3-windows-${TAG}"
+ROOT="${BUNDLE_DIR}/tile_compile_gui-windows-${TAG}"
 PAYLOAD="${ROOT}/payload"
 DIST_BIN="${PAYLOAD}/tile_compile_cpp/build"
 BACKEND_BIN_DIR="${PAYLOAD}/web_backend_cpp/build"
@@ -195,7 +195,7 @@ create_zip() {
   local src_win
   local dst_win
   src_win="$(cygpath -w "${ROOT}")"
-  dst_win="$(cygpath -w "${ARTIFACTS_DIR}/tile_compile_gui3-windows-${TAG}.zip")"
+  dst_win="$(cygpath -w "${ARTIFACTS_DIR}/tile_compile_gui-windows-${TAG}.zip")"
   powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "
     \$ErrorActionPreference = 'Stop'
     \$src = '${src_win}'
@@ -211,7 +211,7 @@ main() {
   assemble_bundle
   [[ "${SKIP_SMOKE}" == "1" ]] || smoke_test
   create_zip
-  echo "[gui3-package] Created ${ARTIFACTS_DIR}/tile_compile_gui3-windows-${TAG}.zip"
+  echo "[gui3-package] Created ${ARTIFACTS_DIR}/tile_compile_gui-windows-${TAG}.zip"
 }
 
 main

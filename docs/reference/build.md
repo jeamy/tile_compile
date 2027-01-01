@@ -138,6 +138,10 @@ GUI3 release bundles are built by:
 
 The workflow builds the Qt-free C++ binaries, bundles `web_backend_cpp/` and `web_frontend_v3/`, adds the GUI3 launchers, and creates ZIP artifacts for Linux, Windows, macOS Apple Silicon, and macOS Intel.
 
+**With each release, change by hand** the package links and folder names with a fixed version in `docs/index.md`, `docs/getting_started/installation*.md`, `docs/getting_started/quickstart*.md` and on the website (`website/www/index.html`).
+
+**With the first release after v0.7.0** they also change their name there: `tile_compile_gui3-…` becomes `tile_compile_gui-…`. Until then these links lead to v0.7.0, whose files carry the old name. Name the change in `docs/changelog/releases.md` too, for everyone who downloads by a fixed name, and take this paragraph out afterwards.
+
 Not included by design:
 
 - external Siril catalog data

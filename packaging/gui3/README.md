@@ -80,7 +80,7 @@ The GitHub Actions workflow is:
 
 - `.github/workflows/release-tile-compile-gui3.yml`
 
-It builds the runner binaries and the Crow backend, bundles GUI3 files, copies native runtime libraries, runs a smoke test, and uploads release ZIP artifacts.
+It builds the runner binaries and the Crow backend, bundles GUI3 files, copies native runtime libraries, runs a smoke test, and uploads release ZIP artifacts, named `tile_compile_gui-<platform>-<tag>`. What has to be changed by hand with a release: [build reference](../../docs/reference/build.md#release-build--packaging).
 
 ## Local Packaging
 
