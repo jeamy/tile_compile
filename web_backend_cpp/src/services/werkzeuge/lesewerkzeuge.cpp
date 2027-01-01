@@ -470,6 +470,8 @@ struct DokuDatei {
 };
 
 const DokuDatei kDoku[] = {
+    // web_v4 ist die Startseite, benutzer das Handbuch der alten Oberflaeche unter /ui/.
+    {"web_v4", "web_v4_user_guide_de.md", "de"},          {"web_v4", "web_v4_user_guide_en.md", "en"},
     {"benutzer", "gui3_user_guide_de.md", "de"},          {"benutzer", "gui3_user_guide_en.md", "en"},
     {"parameter", "configuration_reference.md", "de"},     {"parameter", "configuration_reference_en.md", "en"},
     {"beispiele", "configuration_examples_practical_de.md", "de"},
@@ -616,7 +618,7 @@ std::vector<Werkzeug> lesewerkzeuge() {
                             json::array({"art", "lauf"})), tc_vorschau_plan),
         lesen("tc_lernhistorie", "Lern-Archiv frueherer Laeufe und gespeicherte Erfahrungen (memories).",
               objekt_schema({{"lauf", lauf}, {"ab", ab}, {"anzahl", zahl_feld("Eintraege je Liste", 1, 50)}}), tc_lernhistorie),
-        lesen("tc_doku", "Benutzer- und Parameterdoku: Abschnitte suchen (thema) oder einen Abschnitt lesen (abschnitt).",
+        lesen("tc_doku", "Benutzer- und Parameterdoku: Abschnitte suchen (thema) oder einen Abschnitt lesen (abschnitt). web_v4 ist die Startseite, benutzer die alte Oberflaeche.",
               objekt_schema({{"thema", text_feld("Suchtext", 200)}, {"abschnitt", text_feld("Kennung aus einer Suche", 80)},
                              {"sprache", wahl_feld("Sprache", {"de", "en"})}, {"ab", ab}}), tc_doku),
     };
