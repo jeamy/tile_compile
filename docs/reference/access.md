@@ -26,8 +26,10 @@ the AI, MCP, installations and the devices themselves stay with the computer.
 
 ## Which address, and how safe it is
 
-- **Your VPN's address is the best choice** (Tailscale, Netbird, WireGuard). It is encrypted and works at home and away.
-- **The address in your Wi-Fi is not encrypted.** Whoever can listen in the same network sees what you see, and can take
+Both kinds of address work; the page says where each one does.
+
+- **Your VPN's address** (Tailscale, Netbird, WireGuard) works at home and away, and is encrypted.
+- **The address in your Wi-Fi** works at home, without a VPN on the phone. It is not encrypted: whoever can listen in the same network sees what you see, and can take
   the device's cookie and act as it until you revoke it. Fine in your own network with people you trust; not in guest,
   company or hotel networks.
 - A device is paired for one address. To use two, pair it twice.

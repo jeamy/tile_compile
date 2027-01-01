@@ -95,14 +95,15 @@ Das Gerät bekommt ein zufälliges Geheimnis (256 Bit). Im Backend liegt nur des
 | `POST /api/access/pair` | jeder | `{"code":"K7QF-3MXA","name":"Telefon"}` → wie `me`, und das Cookie |
 | `POST /api/access/owner` | jeder | `{"key":"…"}` → das Cookie des Besitzers (Abschnitt 2) |
 | `POST /api/access/leave` | `view` | dieses Gerät abmelden |
-| `GET /api/access/addresses` | `local` | `{"items":[{"address":"192.168.1.5","interface":"wlan0","kind":"wifi","url":"http://192.168.1.5:8080"}]}`, die empfohlene zuerst |
-| `POST /api/access/codes` | `local` | `{"level":"operate","ki":true,"address":"192.168.1.5"}` → `{"code","level","ki","address","url","expires_at"}`; `ki` ist ohne Angabe `true`, `address` die empfohlene |
+| `GET /api/access/addresses` | `local` | `{"items":[{"address":"192.168.1.5","interface":"wlan0","kind":"wifi","url":"http://192.168.1.5:8080"}]}` |
+| `POST /api/access/codes` | `local` | `{"level":"operate","ki":true,"address":"192.168.1.5"}` → `{"code","level","ki","address","url","expires_at"}`; `ki` ist ohne Angabe `true`, `address` die erste der Liste |
 | `DELETE /api/access/codes` | `local` | den offenen Code verwerfen |
 | `GET /api/access/devices` | `local` | `{"items":[{"id","name","level","ki","kind","created_at","last_seen_at","last_address"}]}` |
 | `PATCH /api/access/devices/<id>` | `local` | `name`, `level`, `ki` ändern. Wird aus `view` `operate`, ist `ki` an, wenn nichts anderes dabeisteht |
 | `DELETE /api/access/devices/<id>` | `local` | widerrufen |
 
-- `kind` einer Adresse: `tls`, `vpn`, `wifi`, `lan`, `other`, in dieser Reihenfolge empfohlen. Netze von Docker und
+- `kind` einer Adresse: `tls`, `vpn`, `wifi`, `lan`, `other`, in dieser Reihenfolge. Die Oberfläche
+  bietet WLAN („zu Hause“) und VPN („zu Hause und unterwegs“) gleichwertig an. Netze von Docker und
   virtuellen Maschinen fehlen. Im Container und hinter TLS kennt das Backend die Adressen nicht:
   `TILE_COMPILE_PUBLIC_ADDRESSES=192.168.1.5,https://tile.example.org`. `address` nimmt nur, was in der Liste steht.
 - `last_seen_at` steht spätestens nach einer Stunde auf der Platte.

@@ -132,8 +132,9 @@ async function showComputer(me) {
   const heading = el("h1", {}, t("Telefon oder Tablet koppeln", "Pair a phone or tablet"));
   if (!me.network) return main.replaceChildren(heading, el("p", {}, words.NETWORK_OFF));
   const { items } = await ask("GET", "/api/access/addresses");
-  const kinds = { vpn: "VPN", wifi: t("WLAN", "Wi-Fi"), lan: t("Kabel", "cable"), tls: "https", other: "" };
-  const address = el("select", { id: "address" }, ...items.map((one) => el("option", { value: one.address }, [one.address, kinds[one.kind], one.interface].filter(Boolean).join(" · "))));
+  const home = t("zu Hause", "at home");
+  const kinds = { vpn: t("VPN: zu Hause und unterwegs", "VPN: at home and away"), wifi: t("WLAN: ", "Wi-Fi: ") + home, lan: t("Heimnetz: ", "home network: ") + home, tls: "https", other: "" };
+  const address = el("select", { id: "address" }, ...items.map((one) => el("option", { value: one.address }, [kinds[one.kind], one.address, one.interface].filter(Boolean).join(" · "))));
   const level = el("select", { id: "level" }, el("option", { value: "view" }, levels.view), el("option", { value: "operate" }, levels.operate));
   const ki = el("input", { type: "checkbox", checked: true });
   const kiLabel = el("label", { className: "check", hidden: true }, ki, t("darf die KI fragen (kostet dein Guthaben)", "may ask the AI (spends your credit)"));
