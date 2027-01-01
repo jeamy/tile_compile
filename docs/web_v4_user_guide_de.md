@@ -31,6 +31,8 @@ Dann im Browser `http://127.0.0.1:8080/` öffnen. Das fertige Paket öffnet die 
 2. Beim Start nennt das Backend unter „Open:“ alle Adressen, unter denen es erreichbar ist, zum Beispiel `http://192.168.1.20:8080/`.
 3. Telefon oder Tablet ins selbe WLAN bringen und diese Adresse im Browser öffnen.
 
+Gut zu wissen:
+
 - **Unterwegs:** über ein VPN ins eigene Netz. Dann gilt die VPN-Adresse aus derselben Liste.
 - **Keine Anmeldung:** Wer im Netz die Adresse kennt, kann Läufe starten und löschen. Das Backend deshalb nur in einem Netz öffnen, dem du vertraust, und den Port nie am Router ins Internet weiterleiten. Anfragen von öffentlichen Adressen lehnt das Backend ab.
 - **Nur für den eigenen Rechner** startet es der Quelltext mit `./start_backend.sh --host 127.0.0.1`.
@@ -47,6 +49,8 @@ Ohne laufendes Backend zeigt die Seite nichts an; sie speichert keine Daten für
 ### Darstellung und Sprache
 
 Das Zahnrad oben rechts (**Darstellung und Sprache**) stellt **Hell** oder **Dunkel** und **Deutsch** oder **English** ein. Die Wahl gilt nur auf diesem Gerät. **Wie das Gerät** folgt den Einstellungen des Geräts.
+
+![Der Tisch in dunkler Darstellung](assets/web_v4/table_dark_de.webp)
 
 ## 2. Überblick
 
@@ -71,6 +75,8 @@ Alle Geräte arbeiten am selben Stand: Was du am Rechner auswählst oder änders
 
 Der **Tisch** zeigt alle Schritte als Kacheln, verbunden durch Leitungen.
 
+Beim ersten Öffnen ist er aufgeräumt und ins Fenster eingepasst.
+
 - **Verschieben:** Hintergrund ziehen oder Mausrad. Mit Strg (Mac: Cmd) und Mausrad zoomen.
 - **Kachel verschieben:** am Kopf ziehen. **Aufräumen** ordnet alle wieder.
 - **Groß öffnen:** Knopf in der Ecke, Doppelklick auf den Kopf oder die Leiste oben. **Zurück zum Tisch** schließt die Großansicht.
@@ -79,11 +85,13 @@ Der **Tisch** zeigt alle Schritte als Kacheln, verbunden durch Leitungen.
 
 In der Kachel steht das Wichtigste. Alle Einstellungen stehen in der Großansicht.
 
+![Der Tisch mit allen Schritten als Kacheln](assets/web_v4/table_de.webp)
+
 ### Am Telefon
 
 Unten stehen fünf Gruppen: **Übersicht**, **Vorbereiten**, **Lauf**, **Ergebnis** und **KI**.
 
-- **Übersicht** zeigt den **Ablauf**: alle Schritte untereinander, jeder mit einem farbigen Punkt für seinen Stand. Ganz oben steht **Als Nächstes** mit dem Schritt, der jetzt sinnvoll ist. Ein Druck führt nur dorthin, er startet nichts.
+- **Übersicht** zeigt den **Ablauf**: alle Schritte untereinander, jeder mit einem farbigen Punkt für seinen Stand. Ganz oben steht, was als Nächstes sinnvoll ist, mit einem Knopf. Er führt nur dorthin und startet nichts.
 - Oben lässt sich von **Ablauf** auf **Tisch** umschalten.
 - In einem Schritt stehen alle zehn Schritte in einer Zeile, die sich seitlich schieben lässt.
 - Der wichtigste Knopf eines Schritts bleibt am unteren Rand.
@@ -95,6 +103,13 @@ Unten stehen fünf Gruppen: **Übersicht**, **Vorbereiten**, **Lauf**, **Ergebni
 | Kachel antippen | Schritt öffnen |
 | zweimal neben die Kacheln tippen | alles zeigen |
 | Ergebnisbild antippen | Bild über die ganze Seite |
+
+| | | |
+|---|---|---|
+| ![Übersicht mit dem Ablauf](assets/web_v4/phone_flow_de.webp) | ![Run-Monitor](assets/web_v4/phone_monitor_de.webp) | ![Statistik](assets/web_v4/phone_result_de.webp) |
+| Übersicht mit dem Ablauf | Run-Monitor | Statistik |
+| ![Vorschau mit Ausschlussfläche](assets/web_v4/phone_draw_de.webp) | ![Live-Editor](assets/web_v4/phone_editor_de.webp) | ![Dunkle Darstellung](assets/web_v4/phone_dark_de.webp) |
+| Vorschau mit Ausschlussfläche | Live-Editor | Dunkle Darstellung |
 
 ### Auf dem Tablet
 
@@ -117,6 +132,8 @@ Das Ergebnis nennt Anzahl, Belichtungszeit, Gain, Sensortemperatur, Bildgröße,
 
 Steht dort **Scan-Ergebnis eines anderen als des gewählten Ordners**, den Ordner neu scannen.
 
+![Lights mit Scan-Ergebnis und der Liste der Dateien](assets/web_v4/lights_de.webp)
+
 ### Schritt 2: Kalibrierung
 
 Für **Dark**, **Bias** und **Flat** je einen Schalter und eine Quelle:
@@ -126,7 +143,9 @@ Für **Dark**, **Bias** und **Flat** je einen Schalter und eine Quelle:
 
 Nach einem Scan vergleicht die Seite das Dark mit den Lights, nach Belichtungszeit, Gain und Sensortemperatur. Jeder Wert steht als **innerhalb der Toleranz** oder **außerhalb der Toleranz** da. Was weder Kopfdaten noch Dateiname nennen, steht als **ohne Angabe** da und wird nicht geraten.
 
-Weicht die Temperatur ab, schlägt die Seite die **Dark-Skalierung** vor. Sie gilt erst nach **Übernehmen**.
+Weicht die Temperatur ab oder ist sie unbekannt, schlägt die Seite die **Dark-Skalierung** vor. Sie gilt erst nach **Übernehmen**.
+
+![Kalibrierung: Das Dark passt zu den Lights](assets/web_v4/calibration_de.webp)
 
 ### Schritt 3: Parameter und Situationen
 
@@ -137,6 +156,8 @@ Für den ersten Lauf reichen die Vorgaben. Wer etwas ändern will, hat drei Wege
 - **Einzelne Parameter**: über die Suche oder die Gruppen **Hauptparameter**, **Abweichend vom Standard** und **Offene Änderungen**. Zu jedem Parameter gibt es eine Erklärung, den erlaubten Bereich und vorgeschlagene Werte.
 
 Alles sammelt sich zuerst als **Offene Änderungen** in einem Entwurf. Jede lässt sich mit **Zurücknehmen** einzeln aufheben.
+
+![Parameter mit zwei offenen Änderungen aus der Situation Gradient](assets/web_v4/parameters_de.webp)
 
 **Prüfen und speichern** lässt das Backend den Entwurf prüfen und zeigt jeden Wert vorher und nachher. Erst **Speichern** schreibt die gemeinsame Config für alle künftigen Läufe. Für einen einzelnen Lauf ist das Speichern nicht nötig: Er lässt sich auch mit offenen Änderungen starten.
 
@@ -153,9 +174,13 @@ Rechnet schon etwas, fragt die Seite, ob der Lauf daneben starten soll. Beide te
 
 Der freie Speicherplatz wird nicht angezeigt, weil das Backend ihn nicht nennt. Vor langen Läufen selbst nachsehen.
 
+![Neuer Lauf: Ordner, Config und Prüfung vor dem Start](assets/web_v4/start_de.webp)
+
 ### Schritt 5: Run-Monitor und Protokoll
 
 Der **Run-Monitor** zeigt jede Phase mit Fortschritt und Dauer, dazu den Gesamtstand. Du kannst die Seite schließen, das Gerät wechseln oder das Telefon weglegen: Der Lauf rechnet im Backend weiter.
+
+![Run-Monitor während eines Laufs](assets/web_v4/monitor_de.webp)
 
 - **Lauf stoppen** beendet ihn nach einer Rückfrage. Die Ergebnisse der laufenden Phase gehen verloren.
 - **Protokoll** zeigt **Fehler**, **Warnungen** und den **Verlauf**. Gleiche Meldungen sind zusammengefasst, **Rohdaten** zeigt den Eintrag im Original.
@@ -165,9 +190,11 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 
 ### Schritt 6: Ergebnis und Statistik
 
-**Statistik** öffnen, dann **Auswertung öffnen**. Sie hat drei Teile.
+**Statistik** öffnen, in der Kachel mit **Auswertung öffnen**. Sie hat drei Teile.
 
 **Zusammenfassung:** Ergebnisbild, **Kennzahlen** neben einem Vergleichslauf, die **Prüfpunkte** und die **Kandidaten**. Ein Prüfpunkt steht auf **prüfen**, wenn ein Wert seinen Grenzwert verletzt. Das ist ein Hinweis zum Nachsehen, kein Urteil über das Bild, und er nennt keine Ursache.
+
+![Statistik: Kennzahlen, Ergebnisbild und Prüfpunkte](assets/web_v4/statistics_de.webp)
 
 | Prüfpunkt | Steht auf „prüfen“, wenn |
 |---|---|
@@ -179,6 +206,8 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 | **FWHM-Messung** | der Median an der Messgrenze liegt (erscheint nur dann) |
 
 **Frame-Metriken:** FWHM, Hintergrund, erkannte Sterne, Korrelation und Gewicht jeder Aufnahme als Kurven. Maus, Finger oder Pfeiltasten wählen eine Aufnahme. Nicht verwendete sind markiert, mit Grund.
+
+![Frame-Metriken mit markierten, nicht verwendeten Aufnahmen](assets/web_v4/frames_de.webp)
 
 **Pipeline-Phasen:** Dauer und Ergebnis jeder Phase.
 
@@ -201,6 +230,8 @@ Ein fertiger oder gestoppter Lauf lässt sich mit anderen Werten ab einer späte
 4. Bei **Prüfung: Fortsetzen möglich** auf **Ab … fortsetzen …** und dann auf **Jetzt fortsetzen** drücken.
 
 Möglich ist das ab `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`.
+
+![Fortsetzen ab BGE: was neu rechnet und was erhalten bleibt](assets/web_v4/resume_de.webp)
 
 Wer die Config lieber als Text bearbeitet: **Config des Laufs selbst schreiben**. Dort lässt sich auch **von einer Version des Laufs ausgehen**. **Diesen Text prüfen** zeigt, was er ändert.
 
@@ -225,6 +256,8 @@ Bei der Vorschau zum Hintergrund lässt sich auf dem Bild zeichnen:
 
 Ecken und Punkte lassen sich ziehen und löschen, **Rückgängig** nimmt den letzten Schritt zurück.
 
+![Vorschau mit einer Ausschlussfläche um den Nebel und drei Messpunkten](assets/web_v4/draw_de.webp)
+
 ## 5. Live-Editor
 
 Der **Live-Editor** bearbeitet das Ergebnisbild des gezeigten Laufs. Die Ergebnisdateien des Laufs bleiben unverändert; jeder Schritt steht in einer Kopie daneben (`outputs/live_edit.fits`).
@@ -234,10 +267,14 @@ Der **Live-Editor** bearbeitet das Ergebnisbild des gezeigten Laufs. Die Ergebni
 3. Regler einstellen. Die **Vorschau** zeigt die Wirkung. **Werte aus dem Bild** schlägt bei Schwarzpunkt und Tonwerten passende Werte vor.
 4. Erst **Anwenden** macht daraus einen Schritt.
 
+![Live-Editor mit dem Befehl Kontrast in der Vorschau](assets/web_v4/editor_de.webp)
+
 - **Vorher / Nachher** teilt das Bild mit einer Linie, die sich ziehen lässt. Bild gedrückt halten zeigt es unbearbeitet.
 - **Rückgängig** und **Wiederholen** gehen schrittweise. **Zurück zum Laufergebnis** nimmt alle Schritte zurück; sie bleiben gemerkt.
 - **Presets** speichern eine Schrittfolge für andere Bilder.
 - **Bearbeitung beenden** gibt den Arbeitsspeicher frei. Die Schritte bleiben gemerkt, **Weiter bearbeiten** holt sie zurück.
+
+![Vorher / Nachher mit Trennlinie](assets/web_v4/editor_split_de.webp)
 
 Alle Befehle im Einzelnen: [Live Image Editor](guides/live_image_editor_de.md) (beschreibt die Bedienung in v3, die Operationen sind dieselben).
 
@@ -265,6 +302,8 @@ Aufbewahrte frühere Bilder zeigt der Editor mit Anzahl und Größe; sie lassen 
 
 **Vergleichen:** Zwei Läufe ankreuzen, dann **Auswahl vergleichen**. Zu sehen sind Kennzahlen, Stand, die **Unterschiede in der Config** und mit **Bilder vergleichen** beide Ergebnisbilder mit Trennlinie. Die Bilder werden nicht aufeinander ausgerichtet.
 
+![Zwei Läufe im Vergleich, mit den Unterschieden in der Config](assets/web_v4/compare_de.webp)
+
 **Löschen:** Im **Run-Monitor** (Großansicht) auf **Lauf löschen …** drücken. Die Seite zeigt Ordner, Größe und Dateien, die kein Lauf selbst anlegt. Zur Bestätigung den Laufnamen eintippen, dann **Endgültig löschen**. Es gibt keine Sicherung. Liegen Lights oder Kalibrierdateien im Ordner des Laufs, wird nicht gelöscht.
 
 Ein Lauf mit der Markierung **KI** oder **MCP** wurde von der KI oder einem MCP-Client angestoßen oder verändert, immer nach einer Bestätigung.
@@ -280,6 +319,8 @@ Mehrere Läufe lassen sich als **Queue** nacheinander rechnen. Einzutragen ist d
 3. Sind Flats eingeschaltet, braucht jeder Filter eigene: **Eigener Ordner**, **Master-Datei** oder ein **Muster der Flats**.
 
 Es entsteht ein Lauf und ein Bild je Filter. Zu einem Farbbild fügt tile_compile sie nicht zusammen.
+
+![Lights im Farbmodus MONO mit je einer Zeile pro Filter](assets/web_v4/filters_de.webp)
 
 ### Mehrere Ordner (OSC)
 

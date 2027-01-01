@@ -31,6 +31,8 @@ Then open `http://127.0.0.1:8080/` in the browser. The release package opens the
 2. As it starts, the backend lists below "Open:" all addresses it can be reached at, for example `http://192.168.1.20:8080/`.
 3. Bring the phone or tablet into the same Wi-Fi and open that address in its browser.
 
+Good to know:
+
 - **Away from home:** use a VPN into your own network. Then the VPN address from the same list applies.
 - **No login:** whoever is in the network and knows the address can start and delete runs. Open the backend only in a network you trust, and never forward the port on the router to the internet. The backend refuses requests from public addresses.
 - **For this computer only**, start the source version with `./start_backend.sh --host 127.0.0.1`.
@@ -47,6 +49,8 @@ Without a running backend the page shows nothing; it stores no data for use on t
 ### Look and language
 
 The gear at the top right (**Look and language**) sets **Light** or **Dark** and **Deutsch** or **English**. The choice counts for this device alone. **As on this device** follows the device's own settings.
+
+![The table in its dark look](assets/web_v4/table_dark_en.webp)
 
 ## 2. Overview
 
@@ -71,6 +75,8 @@ All devices work on the same state: what you choose or change on the computer sh
 
 The **Table** shows all steps as tiles, connected by wires.
 
+When first opened it is tidied up and fitted into the window.
+
 - **Move the view:** drag the background or use the mouse wheel. With Ctrl (Mac: Cmd) the wheel zooms.
 - **Move a tile:** drag it by its head. **Tidy up** puts all of them in order again.
 - **Open large:** the button in the corner, a double click on the head, or the bar at the top. **Back to the table** closes the large view.
@@ -79,11 +85,13 @@ The **Table** shows all steps as tiles, connected by wires.
 
 A tile shows what matters most. The large view has all settings.
 
+![The table with all steps as tiles](assets/web_v4/table_en.webp)
+
 ### On a phone
 
 At the bottom are five groups: **Overview**, **Prepare**, **Run**, **Result** and **AI**.
 
-- **Overview** shows the **Flow**: all steps one below the other, each with a coloured dot for how it stands. At the very top, **Next** names the step that makes sense now. A press only leads there, it starts nothing.
+- **Overview** shows the **Flow**: all steps one below the other, each with a coloured dot for how it stands. At the very top stands what makes sense next, with a button. It only leads there and starts nothing.
 - At the top you can switch from **Flow** to **Table**.
 - Within a step all ten steps stand in one line that can be pushed sideways.
 - The main button of a step stays at the lower edge.
@@ -95,6 +103,13 @@ At the bottom are five groups: **Overview**, **Prepare**, **Run**, **Result** an
 | tap a tile | open the step |
 | tap twice beside the tiles | show all |
 | tap the result picture | picture over the whole page |
+
+| | | |
+|---|---|---|
+| ![Overview with the flow](assets/web_v4/phone_flow_en.webp) | ![Run monitor](assets/web_v4/phone_monitor_en.webp) | ![Statistics](assets/web_v4/phone_result_en.webp) |
+| Overview with the flow | Run monitor | Statistics |
+| ![Preview with an exclusion area](assets/web_v4/phone_draw_en.webp) | ![Live editor](assets/web_v4/phone_editor_en.webp) | ![Dark look](assets/web_v4/phone_dark_en.webp) |
+| Preview with an exclusion area | Live editor | Dark look |
 
 ### On a tablet
 
@@ -117,6 +132,8 @@ The result tells the number of frames, exposure, gain, sensor temperature, image
 
 If it says **Scan result of another folder than the one chosen**, scan the folder again.
 
+![Lights with the scan result and the list of files](assets/web_v4/lights_en.webp)
+
 ### Step 2: calibration
 
 **Dark**, **Bias** and **Flat** each have a switch and a source:
@@ -126,7 +143,9 @@ If it says **Scan result of another folder than the one chosen**, scan the folde
 
 After a scan the page compares the dark with the lights by exposure, gain and sensor temperature. Each value is **within tolerance** or **outside tolerance**. What neither the headers nor the file name tell is shown as **not specified** and isn't guessed.
 
-If the temperature differs, the page suggests **Dark scaling**. It counts only after **Apply**.
+If the temperature differs or is unknown, the page suggests **Dark scaling**. It counts only after **Apply**.
+
+![Calibration: the dark fits the lights](assets/web_v4/calibration_en.webp)
 
 ### Step 3: parameters and situations
 
@@ -137,6 +156,8 @@ For a first run the defaults will do. There are three ways to change something:
 - **Single parameters**: by the search or the groups **Key parameters**, **Differing from default** and **Open changes**. Each parameter has an explanation, its allowed range and suggested values.
 
 Everything is collected first as **Open changes** in a draft. Each can be undone alone with **Take back**.
+
+![Parameters with two open changes from the situation Gradient](assets/web_v4/parameters_en.webp)
 
 **Check and save** has the backend check the draft and shows each value before and after. Only **Save** writes the shared config for all future runs. For a single run saving isn't needed: it can be started with open changes too.
 
@@ -153,9 +174,13 @@ If something is being computed already, the page asks whether the run is to star
 
 Free disk space isn't shown, as the backend doesn't tell it. Look yourself before long runs.
 
+![New run: folder, config and check before the start](assets/web_v4/start_en.webp)
+
 ### Step 5: run monitor and log
 
 The **Run monitor** shows each phase with its progress and duration, and the progress overall. You can close the page, change the device or put the phone away: the run goes on in the backend.
+
+![Run monitor during a run](assets/web_v4/monitor_en.webp)
 
 - **Stop run** ends it after a question. Results of the phase in progress are lost.
 - **Log** shows **Errors**, **Warnings** and the **Course**. Equal messages are grouped, **Raw data** shows an entry as it was written.
@@ -165,9 +190,11 @@ If a run ends without a result, the top says how and why, with the phase, the ti
 
 ### Step 6: result and statistics
 
-Open **Statistics**, then **Open the evaluation**. It has three parts.
+Open **Statistics**, in the tile with **Open the evaluation**. It has three parts.
 
 **Summary:** the result picture, the **Key figures** beside those of a comparison run, the **Checks** and the **Candidates**. A check says **check** when a value is beyond its limit. That is a hint to have a look, no verdict on the picture, and it names no cause.
+
+![Statistics: key figures, result picture and checks](assets/web_v4/statistics_en.webp)
 
 | Check | Says "check" when |
 |---|---|
@@ -179,6 +206,8 @@ Open **Statistics**, then **Open the evaluation**. It has three parts.
 | **FWHM measurement** | the median is at the ceiling of the measurement (shown only then) |
 
 **Frame metrics:** FWHM, background, stars detected, correlation and weight of every frame as curves. Mouse, finger or arrow keys choose a frame. Frames not used are marked, with the reason.
+
+![Frame metrics with the frames not used marked](assets/web_v4/frames_en.webp)
 
 **Pipeline phases:** duration and result of each phase.
 
@@ -201,6 +230,8 @@ A finished or stopped run can be computed again from a later phase with other va
 4. At **Check: resume possible.** press **Resume from … …** and then **Resume now**.
 
 Possible entries are `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`.
+
+![Resume from BGE: what is computed again and what is kept](assets/web_v4/resume_en.webp)
 
 If you prefer the config as text: **Write the run's config yourself**. There you can also **begin from a version of the run**. **Check this text** shows what it changes.
 
@@ -225,6 +256,8 @@ On the preview of the background you can draw on the picture:
 
 Corners and points can be dragged and deleted, **Undo** takes back the last step.
 
+![Preview with an exclusion area around the nebula and three sample points](assets/web_v4/draw_en.webp)
+
 ## 5. Live editor
 
 The **Live editor** edits the result picture of the run shown. The run's result files stay as they are; each step is kept in a copy beside them (`outputs/live_edit.fits`).
@@ -234,10 +267,14 @@ The **Live editor** edits the result picture of the run shown. The run's result 
 3. Set the sliders. The **Preview** shows the effect. **Values from the picture** suggests fitting values for black point and levels.
 4. Only **Apply** makes a step of it.
 
+![Live editor with the command Contrast in the preview](assets/web_v4/editor_en.webp)
+
 - **Before / after** parts the picture by a line you can drag. Hold the picture to see it unedited.
 - **Undo** and **Redo** go step by step. **Back to the result** takes all steps back; they are remembered.
 - **Presets** keep a series of steps for other pictures.
 - **End editing** frees the memory. The steps are remembered, **Go on editing** brings them back.
+
+![Before / after with a dividing line](assets/web_v4/editor_split_en.webp)
 
 All commands in detail: [Live Image Editor](guides/live_image_editor_en.md) (describes how v3 is operated; the operations are the same).
 
@@ -265,6 +302,8 @@ Earlier pictures that were kept are listed in the editor with their number and s
 
 **Compare:** tick two runs, then **Compare the chosen ones**. You see key figures, state, the **Differences in the config** and, with **Compare the pictures**, both result pictures with a dividing line. The pictures aren't aligned with each other.
 
+![Two runs compared, with the differences in the config](assets/web_v4/compare_en.webp)
+
 **Delete:** press **Delete run …** in the **Run monitor** (large view). The page shows the folder, its size and files no run creates itself. Type the run's name to confirm, then **Delete for good**. There is no backup. If lights or calibration files are in the run's folder, it isn't deleted.
 
 A run marked **AI** or **MCP** was started or changed by the AI or an MCP client, always after a confirmation.
@@ -280,6 +319,8 @@ Several runs can be computed one after the other as a **Queue**. They are entere
 3. With flats switched on, each filter needs its own: **Folder of its own**, **Master file** or a **Pattern of the flats**.
 
 There is one run and one picture per filter. tile_compile doesn't combine them into a colour picture.
+
+![Lights in colour mode MONO with one row per filter](assets/web_v4/filters_en.webp)
 
 ### Several folders (OSC)
 
