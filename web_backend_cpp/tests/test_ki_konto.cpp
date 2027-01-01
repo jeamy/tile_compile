@@ -80,7 +80,10 @@ void openrouter(char** argv) {
     fa.plane(json_antwort({{"error", {{"message", "Invalid code"}}}}, 403));
     const auto [s3, nein] = post(h, "/api/ki/konto/openrouter/code", {{"code", "falsch"}});
     expect_true(s3 == 502 && nein["error"]["code"] == "ANBIETER", nein.dump());
-    post(h, "/api/ki/konto/openrouter/anmelden", {{"ohne_ruecksprung", true}});
+    expect_equal(h.get_json("/api/ki/konto")["openrouter"]["vorgang"]["stand"].get<std::string>(), "wartet", "a mistyped code may be typed again");
+    const auto nichts = h.get("/auth/openrouter");
+    expect_true(nichts.status_code == 400 && nichts.body.find("Abbrechen") != std::string::npos,
+                "a return without anything says what to do: " + nichts.body);
     fa.plane(json_antwort({{"key", std::string(kKey) + "2"}}));
     const auto [s4, ja] = post(h, "/api/ki/konto/openrouter/code", {{"code", "richtig"}});
     expect_true(s4 == 200 && ja["zustand"] == "gespeichert", ja.dump());
@@ -275,15 +278,55 @@ void chatgpt(char** argv) {
     expect_equal(h.get_json("/api/ki/konto")["chatgpt"]["vorgang"]["stand"].get<std::string>(), "fehler", "told");
     expect_equal(post(h, "/api/ki/konto/chatgpt/anmelden", json::object(), {"X-Forwarded-For: 192.168.1.9"}).first, 403L, "only at the computer");
 
-    schritt("ChatGPT: ein Refresh-Token, der nicht mehr gilt");
+    schritt("ChatGPT: Stoerung beim Erneuern, und ein Refresh-Token, der nicht mehr gilt");
     const std::string url4 = beginnen();
-    fa.plane(tokens(echt, feld(url4, "nonce"), 30, "zugang-3-geheim", "refresh-3-geheim"));
+    fa.plane(tokens(echt, feld(url4, "nonce"), -10, "zugang-3-geheim", "refresh-3-geheim"));
     fa.plane(json_antwort(echt.jwks()));
     fa.plane(json_antwort(modelle));
     expect_equal(zurueck(url4, "code=c4").status_code, 200L, "signed in again");
+    fa.plane(json_antwort({{"error", "unavailable"}}, 503));
+    expect_equal(vom_typ(frage(h, "Da?"), "fehler").front().value("code", std::string()), "ANBIETER_UEBERLASTET", "a failed renewal says why");
+    expect_true(h.get_json("/api/ki/konto")["chatgpt"]["angemeldet"].get<bool>(), "and stays signed in");
     fa.plane(json_antwort({{"error", "invalid_grant"}}, 400));
     const auto tot = frage(h, "Hallo?");
     expect_true(!h.get_json("/api/ki/konto")["chatgpt"]["angemeldet"].get<bool>(), "signed out: " + json(tot).dump().substr(0, 400));
+
+    schritt("ChatGPT: ohne Abo-Erlaubnis wird neu gefragt; ein anderes Konto beendet die alte Sitzung");
+    auto anmelde_als = [&](const std::string& url_, const std::string& client, const std::string& sub, const std::string& refresh, const std::string& scope) {
+        const json ich = {{"iss", fa.adresse()}, {"aud", client}, {"exp", std::time(nullptr) + 600}, {"nonce", feld(url_, "nonce")}, {"sub", sub}};
+        return json_antwort({{"access_token", "zugang-" + refresh}, {"refresh_token", refresh}, {"id_token", echt.token(ich)}, {"expires_in", 3600},
+                             {"scope", scope}});
+    };
+    const std::string url5 = beginnen();
+    fa.plane(anmelde_als(url5, "oaiapp_1", "user-1", "refresh-5-geheim", "openid email offline_access"));
+    fa.plane(json_antwort(echt.jwks()));
+    expect_equal(zurueck(url5, "code=c5").status_code, 200L, "signed in without plan usage");
+    const std::string url6 = beginnen();
+    expect_equal(feld(url6, "prompt"), "consent", "asks again: " + url6);
+    const std::string url7 = beginnen({{"neu", true}});
+    fa.plane(anmelde_als(url7, "oaiapp_2", "user-2", "refresh-7-geheim", "openid offline_access chatgpt.tokens.use.direct"));
+    fa.plane(json_antwort(echt.jwks()));
+    fa.plane(json_antwort(json::object()));
+    fa.plane(json_antwort(modelle));
+    const std::size_t davor = fa.zahl();
+    expect_equal(zurueck(url7, "code=c7&client_id=oaiapp_2").status_code, 200L, "another account");
+    const auto nach = fa.anfragen();
+    expect_true(nach[davor + 2].pfad == "/api/accounts/oauth/revoke" && nach[davor + 2].rumpf.find("refresh-5-geheim") != std::string::npos,
+                "the old session is ended: " + nach[davor + 2].pfad);
+
+    schritt("ein eigenes Angebot namens chatgpt bleibt, wie es ist");
+    json ohne = json::array();
+    for (const auto& a : h.get_json("/api/ki/einstellungen")["angebote"])
+        if (a["kennung"] != "chatgpt") ohne.push_back(a);
+    ki_put(h, "/api/ki/einstellungen", {{"angebote", ohne}});
+    ohne.push_back({{"kennung", "chatgpt"}, {"umsetzung", "openai_kompatibel"}, {"name", "Mein eigenes"}, {"adresse", "http://127.0.0.1:1/v1"}});
+    const auto eigen = ki_put(h, "/api/ki/einstellungen", {{"angebote", ohne}});
+    bool bleibt = false;
+    for (const auto& a : eigen["angebote"])
+        if (a["kennung"] == "chatgpt") bleibt = a["umsetzung"] == "openai_kompatibel" && a["adresse"] == "http://127.0.0.1:1/v1";
+    expect_true(bleibt, "kept: " + eigen.dump());
+    const auto [belegt, warum] = post(h, "/api/ki/konto/chatgpt/anmelden", json::object());
+    expect_true(belegt == 409 && warum["error"]["code"] == "ANGEBOT_BELEGT", warum.dump());
     h.stop();
 }
 

@@ -15,6 +15,10 @@ Programmen ausdruecklich erlauben:
   Danach gilt die Anmeldung fuer alle Geraete wie ein Key.
 - Tokens liegen wie die Keys in `ki_keys.json` (0600). Keine Route gibt sie
   zurueck, kein Protokoll nennt sie, sie gehen nur an den Anbieter.
+- Eine Ausnahme: Beim erneuten Anmelden steht in der `url` von
+  `chatgpt/anmelden` das gemerkte ID-Token als `id_token_hint` (und die
+  E-Mail-Adresse als `login_hint`), so wie OpenAI es vorsieht. Diese `url` wird
+  nur geoeffnet, nie protokolliert oder gespeichert.
 
 ## 2. Zustand
 
@@ -45,6 +49,10 @@ Programmen ausdruecklich erlauben:
 
 - Nur am eigenen Rechner: Der Ruecksprung geht an `127.0.0.1` des Browsers.
 - Gemerkt wird ein ChatGPT-Konto; `neu` ersetzt es.
+- Hat eine Person selbst ein Angebot mit der Kennung `chatgpt`, bleibt es, wie
+  es ist; `anmelden` antwortet dann 409 `ANGEBOT_BELEGT`.
+- Scheitert das Erneuern des Zugangs am Netz oder beim Anbieter, bleibt die
+  Anmeldung, und `/ws/ki` meldet `NETZ` bzw. `ANBIETER_UEBERLASTET`.
 - Nach der Anmeldung gibt es das Angebot `chatgpt` (`umsetzung: "chatgpt"`,
   Adresse fest). Seine Modelle kommen aus `POST /api/ki/modelle` wie bisher und
   werden beim Anmelden eingetragen. Ob es gewaehlt ist, entscheidet die Person.
@@ -65,6 +73,10 @@ Programmen ausdruecklich erlauben:
 | `POST /api/ki/konto/openrouter/anmelden` `{ohne_ruecksprung?: bool}` | -> `{url, ohne_ruecksprung, laeuft_ab}` |
 | `GET /auth/openrouter` | Ruecksprung mit `code` und `state`; zeigt eine kurze Seite. |
 | `POST /api/ki/konto/openrouter/code` `{code}` | Weg ohne Ruecksprung (Docker, anderer Rechner): die Person fuegt den angezeigten Code ein. -> `{zustand}` |
+
+Antwortet OpenRouter nicht (oder wird beim Einfuegen ein falscher Code mit 403
+abgelehnt), bleibt `vorgang.stand` auf `wartet` mit `meldung`, und es laesst
+sich noch einmal versuchen.
 
 Das Ergebnis ist ein API-Key der Person. Er wird wie ein eingetippter Key
 gespeichert, am Angebot mit der Adresse `openrouter.ai` (gibt es keines, entsteht

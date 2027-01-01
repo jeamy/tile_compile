@@ -106,11 +106,14 @@ std::optional<KiAngebot> openrouter_angebot() {
     return std::nullopt;
 }
 
-KontoAntwort openrouter_einloesen(const std::string& code, const std::string& verifier) {
+/// `nochmal`: der Vorgang bleibt offen, dieselbe Anmeldung laesst sich noch einmal einloesen.
+KontoAntwort openrouter_einloesen(const std::string& code, const std::string& verifier, bool ohne_ruecksprung, bool& nochmal) {
     const auto antwort = http_anfrage("POST", openrouter_url() + "/api/v1/auth/keys", {"content-type: application/json"},
                                       json({{"code", code}, {"code_verifier", verifier}, {"code_challenge_method", "S256"}}).dump());
     const json body = json::parse(antwort.rumpf, nullptr, false);
     const std::string key = body.is_object() && body.contains("key") && body["key"].is_string() ? body["key"].get<std::string>() : std::string();
+    // Keine Antwort, oder ein vertippter Code: noch einmal versuchen.
+    nochmal = antwort.status == 0 || (ohne_ruecksprung && antwort.status == 403);
     if (antwort.status != 200 || key.empty())
         return fehler(502, "ANBIETER", antwort.status == 0 ? "OpenRouter ist nicht erreichbar."
                                                            : "OpenRouter hat den Code abgelehnt (" + std::to_string(antwort.status) + ").");
@@ -130,17 +133,20 @@ KontoAntwort openrouter_einloesen(const std::string& code, const std::string& ve
 /// Loest den offenen Vorgang ein und haelt sein Ende fest.
 KontoAntwort openrouter_beenden(const std::string& code) {
     std::string verifier;
+    bool ohne_ruecksprung = false;
     {
         std::lock_guard<std::mutex> lock(schloss());
         Vorgang& v = openrouter_vorgang();
         if (!offen(v)) return fehler(409, "KEIN_VORGANG", "Es ist keine Anmeldung offen, oder sie ist abgelaufen.");
         verifier = v.verifier;
+        ohne_ruecksprung = v.ohne_ruecksprung;
     }
-    const KontoAntwort out = openrouter_einloesen(code, verifier);
+    bool nochmal = false;
+    const KontoAntwort out = openrouter_einloesen(code, verifier, ohne_ruecksprung, nochmal);
     std::lock_guard<std::mutex> lock(schloss());
     Vorgang& v = openrouter_vorgang();
     if (v.verifier == verifier) {
-        v.stand = out.code.empty() ? "fertig" : "fehler";
+        v.stand = out.code.empty() ? "fertig" : nochmal ? "wartet" : "fehler";
         v.meldung = out.meldung;
     }
     return out;
@@ -177,10 +183,14 @@ KontoAntwort openrouter_code(const std::string& code) {
 }
 
 KontoAntwort openrouter_rueckkehr(const std::string& code, const std::string& state) {
+    if (code.empty() && state.empty())
+        return fehler(400, "KEIN_VORGANG", "Von OpenRouter kam keine Bestätigung. Zum Abbrechen dieses Fenster schließen; "
+                                           "ein neuer Versuch beginnt in den KI-Einstellungen.");
     {
         std::lock_guard<std::mutex> lock(schloss());
-        const Vorgang& v = openrouter_vorgang();
+        Vorgang& v = openrouter_vorgang();
         if (v.state.empty() || v.ohne_ruecksprung || state != v.state) return fehler(409, "KEIN_VORGANG", "Diese Antwort gehört zu keiner offenen Anmeldung.");
+        v.state.clear();   // der erste Ruecksprung zaehlt
     }
     if (!code_gueltig(code)) {
         std::lock_guard<std::mutex> lock(schloss());

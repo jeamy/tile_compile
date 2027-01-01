@@ -3,6 +3,7 @@
 #include "services/ki/ki_bezug.hpp"
 #include "services/ki/ki_bezug_klick.hpp"
 #include "services/ki/ki_ereignis_speicher.hpp"
+#include "services/ki/ki_konto.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_storage_paths.hpp"
@@ -306,6 +307,16 @@ std::string loesche_gespraech(const std::shared_ptr<AppState>& state, const std:
     return "";
 }
 
+namespace {
+
+std::string zugang_meldung(const std::string& grund) {
+    return grund == "KONTO_ABGEMELDET" ? "Die Anmeldung bei ChatGPT gilt nicht mehr. Bitte neu anmelden."
+         : grund == "NETZ" ? "ChatGPT ist gerade nicht erreichbar. Die Anmeldung bleibt; bitte noch einmal fragen."
+                           : "ChatGPT konnte den Zugang gerade nicht erneuern. Die Anmeldung bleibt; bitte später noch einmal fragen.";
+}
+
+}  // namespace
+
 json bereit_nachricht() {
     const json einstellungen = lade_einstellungen();
     const std::string kennung = einstellungen["wahl"].value("angebot", std::string());
@@ -362,11 +373,13 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
     const std::string angebot_kennung = einstellungen["wahl"].value("angebot", std::string());
     const std::string modell = einstellungen["wahl"].value("modell", std::string());
     const auto angebot = angebot_aus(einstellungen, angebot_kennung);
-    const std::string key = angebot ? key_fuer(*angebot) : std::string();
-    const bool nutzbar = angebot && !modell.empty() && (!angebot->key_noetig || !key.empty());
     // Ueber ein Abo: keine Preise, kein Budget.
     const bool abo = angebot && angebot->umsetzung == "chatgpt";
-
+    std::string zugang_grund;
+    std::string key = !angebot ? std::string() : abo ? chatgpt_zugang(&zugang_grund) : key_fuer(*angebot);
+    // Nur eine ungueltige Anmeldung heisst abgemeldet; eine Stoerung wird als solche gemeldet.
+    if (abo && key.empty() && zugang_grund != "KONTO_ABGEMELDET") return fehler(zugang_grund, zugang_meldung(zugang_grund));
+    const bool nutzbar = angebot && !modell.empty() && (!angebot->key_noetig || !key.empty());
     // Der Stil gilt fuer das ganze Gespraech: Die Systemregeln aendern sich danach nicht mehr.
     if (frage.stil == "klick") gespraech["stil"] = "klick";
     const bool klick = gespraech.value("stil", std::string()) == "klick";
@@ -462,7 +475,6 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
     const fs::path bild_ordner = gespraeche_dir(state) / gespraech_id;
     KiVerbrauch verbrauch(ki_daten_dir(tile_compile::pi::pi_storage_dir(state)));
     const bool budget_aktiv = einstellungen["budget"].contains("monat_usd") && einstellungen["budget"]["monat_usd"].is_number();
-    auto anbieter = erzeuge_anbieter(*angebot, key);
 
     std::int64_t vorige_tokens = -1;     // gemessene Eingabe plus Ausgabe der vorigen Runde
     std::size_t neu_bytes = 0;           // seither angehaengt
@@ -475,6 +487,11 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         // Der Modus wird je Runde neu gelesen; die Werkzeugliste folgt ihm.
         const KiModus modus_jetzt = aktueller_modus();
         if (modus_jetzt == KiModus::aus) return fehler("KI_AUS", "Die KI ist ausgeschaltet.");
+
+        // Der Zugang wird vor jeder Runde geholt: Ein Token laeuft auch mitten in einem Gespraech ab.
+        key = abo ? chatgpt_zugang(&zugang_grund) : key_fuer(*angebot);
+        if (abo && key.empty()) return fehler(zugang_grund, zugang_meldung(zugang_grund));
+        auto anbieter = erzeuge_anbieter(*angebot, key);
 
         KiAnfrage anfrage;
         anfrage.modell = modell;
@@ -678,7 +695,10 @@ json pruefe_verbindung(const std::shared_ptr<AppState>& state, const std::string
     json verbrauch_e, fertig, fehler;
     const auto start = std::chrono::steady_clock::now();
     // Derselbe Weg wie ein Gespraech: dieselbe Key-Aufloesung, derselbe Transport.
-    erzeuge_anbieter(*angebot, key_fuer(*angebot))->fuehre(anfrage, abbruch, [&](const json& e) {
+    std::string grund;
+    const std::string token = angebot->umsetzung == "chatgpt" ? chatgpt_zugang(&grund) : key_fuer(*angebot);
+    if (angebot->umsetzung == "chatgpt" && token.empty()) return {{"ok", false}, {"code", grund}, {"meldung", zugang_meldung(grund)}, {"dauer_ms", 0}};
+    erzeuge_anbieter(*angebot, token)->fuehre(anfrage, abbruch, [&](const json& e) {
         const std::string typ = e.value("typ", std::string());
         if (typ == "verbrauch") verbrauch_e = e;
         else if (typ == "fertig") fertig = e;

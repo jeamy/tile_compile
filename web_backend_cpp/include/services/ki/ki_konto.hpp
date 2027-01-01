@@ -32,8 +32,10 @@ std::string chatgpt_api_url();
 KontoAntwort chatgpt_anmelden(int port, bool neu);
 KontoAntwort chatgpt_rueckkehr(const std::string& code, const std::string& state, const std::string& client_id, const std::string& error);
 KontoAntwort chatgpt_abmelden();
-/// Der gueltige Zugangs-Token, bei Bedarf erneuert; "" ohne Anmeldung oder ohne Abo-Erlaubnis.
-std::string chatgpt_zugang();
+/// Der gueltige Zugangs-Token, bei Bedarf erneuert. Ohne Token steht in `grund`, warum:
+/// KONTO_ABGEMELDET (keine Anmeldung, keine Abo-Erlaubnis oder der Refresh-Token gilt nicht mehr), NETZ,
+/// ANBIETER_UEBERLASTET, ANFRAGE_UNGUELTIG oder ANTWORT_UNLESBAR (Erneuern gescheitert, Anmeldung bleibt).
+std::string chatgpt_zugang(std::string* grund = nullptr);
 /// Wie `chatgpt_zugang`, aber ohne Netz: gibt es eine Anmeldung mit Abo-Erlaubnis?
 bool chatgpt_nutzbar();
 

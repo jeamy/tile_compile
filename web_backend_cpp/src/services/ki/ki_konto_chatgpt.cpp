@@ -14,6 +14,7 @@
 #include <openssl/rsa.h>
 
 #include <cstdio>
+#include <iostream>
 #include <memory>
 #include <sstream>
 #include <thread>
@@ -151,6 +152,54 @@ bool hat_nutzung(const json& konto) {
     return std::find(scopes.begin(), scopes.end(), json(kNutzung)) != scopes.end();
 }
 
+/// Was sich nicht schreiben liess (der Refresh-Token ist da schon gewechselt): bleibt im Speicher, bis es gelingt.
+std::mutex& ablage() {
+    static std::mutex m;
+    return m;
+}
+std::optional<json>& ungeschrieben() {
+    static std::optional<json> konto;
+    return konto;
+}
+
+json konto_lesen() {
+    std::lock_guard<std::mutex> lock(ablage());
+    if (ungeschrieben()) {
+        if (!schreibe_konto(kKonto, *ungeschrieben())) return *ungeschrieben();
+        ungeschrieben().reset();
+    }
+    return lies_konto(kKonto);
+}
+
+bool konto_schreiben(const json& konto) {
+    std::lock_guard<std::mutex> lock(ablage());
+    if (schreibe_konto(kKonto, konto)) {
+        ungeschrieben().reset();
+        return true;
+    }
+    ungeschrieben() = konto;
+    std::cerr << "[ki] Die Anmeldung bei ChatGPT laesst sich nicht speichern; sie bleibt im Speicher, bis es gelingt." << std::endl;
+    return false;
+}
+
+/// Beendet die erneuerbare Sitzung beim Anbieter; bei Stoerungen wird es wiederholt.
+bool widerrufe(const std::string& refresh_token, const std::string& client_id) {
+    for (int versuch = 0; versuch < 3; ++versuch) {
+        if (versuch) std::this_thread::sleep_for(std::chrono::milliseconds(500 * versuch));
+        const auto antwort = formular("/api/accounts/oauth/revoke",
+                                      {{"token", refresh_token}, {"token_type_hint", "refresh_token"}, {"client_id", client_id}});
+        if (antwort.status == 200) return true;
+        if (antwort.status >= 300 && antwort.status < 500) break;
+    }
+    return false;
+}
+
+/// Ein eigenes Angebot einer Person, das zufaellig `chatgpt` heisst.
+bool kennung_belegt() {
+    const auto angebot = angebot_aus(lade_einstellungen(), kKonto);
+    return angebot && angebot->umsetzung != "chatgpt";
+}
+
 void vergiss_tokens(json& konto) {
     for (const char* name : {"access_token", "refresh_token", "id_token", "laeuft_ab", "scopes"}) konto.erase(name);
 }
@@ -187,10 +236,16 @@ KontoAntwort beende(const std::string& stand, const std::string& meldung, int st
 std::string chatgpt_api_url() { return umgebung("TILE_COMPILE_KI_CHATGPT_API_URL", "https://api.openai.com/v1"); }
 
 KontoAntwort chatgpt_anmelden(int port, bool neu) {
-    json konto = lies_konto(kKonto);
-    if (text(konto, "host_id").empty()) {
-        konto["host_id"] = "urn:uuid:" + uuid4();
-        schreibe_konto(kKonto, konto);
+    if (kennung_belegt())
+        return fehler(409, "ANGEBOT_BELEGT", "Ein eigenes Angebot trägt die Kennung „chatgpt“. Benenne oder entferne es, dann geht die Anmeldung.");
+    json konto;
+    {
+        std::lock_guard<std::mutex> lock(erneuerung());
+        konto = konto_lesen();
+        if (text(konto, "host_id").empty()) {
+            konto["host_id"] = "urn:uuid:" + uuid4();
+            if (!konto_schreiben(konto)) return fehler(500, "INTERNAL", "Die Anmeldung lässt sich nicht speichern.");
+        }
     }
     Vorgang v;
     v.verifier = zufall(48);
@@ -208,7 +263,7 @@ KontoAntwort chatgpt_anmelden(int port, bool neu) {
         if (!text(konto, "id_token").empty()) werte.emplace_back("id_token_hint", text(konto, "id_token"));
         if (!text(konto, "email").empty()) werte.emplace_back("login_hint", text(konto, "email"));
         // Frueher ohne Abo-Nutzung angemeldet: Die Zustimmung wird noch einmal erfragt.
-        if (!text(konto, "refresh_token").empty() && !hat_nutzung(konto)) werte.emplace_back("prompt", "consent");
+        if (konto.contains("scopes") && !hat_nutzung(konto)) werte.emplace_back("prompt", "consent");
     }
     werte.insert(werte.end(), {{"response_type", "code"}, {"redirect_uri", v.redirect_uri}, {"scope", kScopes}, {"resource", chatgpt_api_url()},
                                {"state", v.state}, {"nonce", v.nonce}, {"code_challenge_method", "S256"},
@@ -240,38 +295,53 @@ KontoAntwort chatgpt_rueckkehr(const std::string& code, const std::string& state
         return beende("fehler", antwort.status == 0 ? "ChatGPT ist nicht erreichbar." : "ChatGPT hat den Code abgelehnt (" + std::to_string(antwort.status) + ").");
     const json wer = geprueftes_id_token(text(tokens, "id_token"), id, v.nonce);
     if (wer.is_null()) return beende("fehler", "Das ID-Token ließ sich nicht prüfen. Nichts wurde gespeichert.");
-    json konto = lies_konto(kKonto);
-    if (!v.client_id.empty() && !text(konto, "subject").empty() && text(konto, "subject") != text(wer, "sub"))
-        return beende("fehler", "Angemeldet wurde ein anderes Konto als das gemerkte. Wähle „anderes Konto“.");
-    vergiss_tokens(konto);
-    konto["client_id"] = id;
-    konto["subject"] = text(wer, "sub");
-    konto["email"] = text(wer, "email");
-    konto["seit"] = in_minuten(0);
-    uebernimm_tokens(konto, tokens);
-    if (!schreibe_konto(kKonto, konto)) return beende("fehler", "Die Anmeldung lässt sich nicht speichern.", 500, "INTERNAL");
+    json konto;
+    std::string alter_refresh, alte_id;
+    {
+        std::lock_guard<std::mutex> lock(erneuerung());
+        konto = konto_lesen();
+        if (!v.client_id.empty() && !text(konto, "subject").empty() && text(konto, "subject") != text(wer, "sub"))
+            return beende("fehler", "Angemeldet wurde ein anderes Konto als das gemerkte. Wähle „anderes Konto“.");
+        // Ein anderes Konto ersetzt das gemerkte: Dessen Sitzung wird danach beendet.
+        if (text(konto, "client_id") != id || text(konto, "subject") != text(wer, "sub")) {
+            alter_refresh = text(konto, "refresh_token");
+            alte_id = text(konto, "client_id");
+        }
+        vergiss_tokens(konto);
+        konto["client_id"] = id;
+        konto["subject"] = text(wer, "sub");
+        konto["email"] = text(wer, "email");
+        konto["seit"] = in_minuten(0);
+        uebernimm_tokens(konto, tokens);
+        if (!konto_schreiben(konto)) return beende("fehler", "Die Anmeldung lässt sich nicht speichern.", 500, "INTERNAL");
+    }
+    if (!alter_refresh.empty()) widerrufe(alter_refresh, alte_id);
     if (hat_nutzung(konto)) angebot_eintragen(konto["access_token"].get<std::string>());
     return beende("fertig", hat_nutzung(konto) ? "" : "Angemeldet, aber ohne Erlaubnis, das Abo zu nutzen.");
 }
 
-std::string chatgpt_zugang() {
+std::string chatgpt_zugang(std::string* grund) {
+    auto ohne = [&](const char* warum) {
+        if (grund) *grund = warum;
+        return std::string();
+    };
     auto gueltig = [](const json& konto, int reserve) {
         return !text(konto, "access_token").empty() && hat_nutzung(konto) &&
                konto.value("laeuft_ab", static_cast<std::int64_t>(0)) > static_cast<std::int64_t>(std::time(nullptr)) + reserve;
     };
-    json konto = lies_konto(kKonto);
+    json konto = konto_lesen();
     if (gueltig(konto, 120)) return text(konto, "access_token");
     std::lock_guard<std::mutex> lock(erneuerung());
-    konto = lies_konto(kKonto);
+    konto = konto_lesen();
     if (gueltig(konto, 120)) return text(konto, "access_token");
-    if (text(konto, "refresh_token").empty() || !hat_nutzung(konto)) return "";
+    if (text(konto, "refresh_token").empty() || !hat_nutzung(konto)) return ohne("KONTO_ABGEMELDET");
     const auto antwort = formular("/api/accounts/oauth/token", {{"grant_type", "refresh_token"}, {"client_id", text(konto, "client_id")},
                                                                {"refresh_token", text(konto, "refresh_token")}, {"resource", chatgpt_api_url()}});
     const json tokens = json::parse(antwort.rumpf, nullptr, false);
     if (antwort.status == 200 && !text(tokens, "access_token").empty()) {
         uebernimm_tokens(konto, tokens);
-        schreibe_konto(kKonto, konto);
-        return hat_nutzung(konto) ? text(konto, "access_token") : "";
+        konto_schreiben(konto);
+        return hat_nutzung(konto) ? text(konto, "access_token") : ohne("KONTO_ABGEMELDET");
     }
     // Nur ein Refresh-Token, der nicht mehr taugt, wird vergessen; eine Stoerung aendert nichts.
     const std::string code = tokens.is_object() && tokens.contains("error")
@@ -281,28 +351,22 @@ std::string chatgpt_zugang() {
                             "refresh_token_reused"})
         if (code == tot) {
             vergiss_tokens(konto);
-            schreibe_konto(kKonto, konto);
-            return "";
+            konto_schreiben(konto);
+            return ohne("KONTO_ABGEMELDET");
         }
-    return gueltig(konto, 0) ? text(konto, "access_token") : "";
+    if (gueltig(konto, 0)) return text(konto, "access_token");
+    return ohne(antwort.status == 0 ? "NETZ"
+                : antwort.status >= 500 || antwort.status == 429 ? "ANBIETER_UEBERLASTET"
+                : antwort.status >= 300 ? "ANFRAGE_UNGUELTIG"
+                                        : "ANTWORT_UNLESBAR");
 }
 
 KontoAntwort chatgpt_abmelden() {
     std::lock_guard<std::mutex> lock(erneuerung());
-    json konto = lies_konto(kKonto);
-    bool bestaetigt = true;
-    if (!text(konto, "refresh_token").empty()) {
-        bestaetigt = false;
-        for (int versuch = 0; versuch < 3 && !bestaetigt; ++versuch) {
-            if (versuch) std::this_thread::sleep_for(std::chrono::milliseconds(500 * versuch));
-            const auto antwort = formular("/api/accounts/oauth/revoke", {{"token", text(konto, "refresh_token")}, {"token_type_hint", "refresh_token"},
-                                                                        {"client_id", text(konto, "client_id")}});
-            bestaetigt = antwort.status == 200;
-            if (antwort.status >= 300 && antwort.status < 500) break;
-        }
-    }
+    json konto = konto_lesen();
+    const bool bestaetigt = text(konto, "refresh_token").empty() || widerrufe(text(konto, "refresh_token"), text(konto, "client_id"));
     vergiss_tokens(konto);
-    if (!schreibe_konto(kKonto, konto)) return fehler(500, "INTERNAL", "Die Anmeldung lässt sich nicht löschen.");
+    if (!konto_schreiben(konto)) return fehler(500, "INTERNAL", "Die Anmeldung lässt sich nicht löschen.");
     {
         std::lock_guard<std::mutex> l(schloss());
         chatgpt_vorgang() = Vorgang{};
@@ -311,14 +375,14 @@ KontoAntwort chatgpt_abmelden() {
 }
 
 bool chatgpt_nutzbar() {
-    const json konto = lies_konto(kKonto);
+    const json konto = konto_lesen();
     return !text(konto, "refresh_token").empty() && hat_nutzung(konto);
 }
 
 json chatgpt_status(bool eigener_rechner) {
-    const json konto = lies_konto(kKonto);
-    const json einstellungen = lade_einstellungen();
-    const bool angebot = angebot_aus(einstellungen, kKonto).has_value();
+    const json konto = konto_lesen();
+    const auto eintrag = angebot_aus(lade_einstellungen(), kKonto);
+    const bool angebot = eintrag && eintrag->umsetzung == "chatgpt";
     std::lock_guard<std::mutex> lock(schloss());
     return {{"angemeldet", !text(konto, "refresh_token").empty() || !text(konto, "access_token").empty()},
             {"nutzung", hat_nutzung(konto)},

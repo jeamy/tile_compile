@@ -91,13 +91,13 @@ std::string pruefe_stufen(const json& roh, const std::string& stelle, json& out)
 }
 
 /// Prueft ein Angebot und bringt es in die feste Form. "" oder die Verletzung.
-std::string pruefe_angebot(const json& roh, json& out) {
+std::string pruefe_angebot(const json& roh, bool ist_abo, json& out) {
     if (!roh.is_object()) return "angebote: Eintrag ist kein Objekt";
     const std::string kennung = roh.value("kennung", std::string());
     if (!kennung_gueltig(kennung)) return "angebote: kennung besteht aus a-z, 0-9 und _";
-    // Das Angebot der Anmeldung ist an seiner Kennung zu erkennen: Aeltere Oberflaechen, die seine Umsetzung
-    // nicht kennen, machen daraus nichts anderes, und sein Token geht nie an eine andere Adresse.
-    const bool abo = kennung == "chatgpt";
+    // Das Angebot der Anmeldung bleibt, was es ist, auch wenn eine aeltere Oberflaeche seine Umsetzung nicht
+    // kennt; sein Token geht nie an eine andere Adresse. Ein eigenes Angebot dieses Namens bleibt, was es war.
+    const bool abo = kennung == "chatgpt" && (ist_abo || roh.value("umsetzung", std::string()) == "chatgpt");
     const std::string umsetzung = abo ? std::string("chatgpt") : roh.value("umsetzung", std::string());
     if (!abo && umsetzung != "anthropic" && umsetzung != "openai_kompatibel")
         return "angebote." + kennung + ": umsetzung ist anthropic oder openai_kompatibel";
@@ -156,7 +156,11 @@ std::string normalisiere(const json& roh, const json& basis, json& out) {
         json liste = json::array();
         for (const auto& eintrag : roh["angebote"]) {
             json fest;
-            const std::string fehler = pruefe_angebot(eintrag, fest);
+            bool ist_abo = false;
+            for (const auto& bisher : basis.value("angebote", json::array()))
+                if (eintrag.is_object() && bisher.value("kennung", std::string()) == eintrag.value("kennung", std::string()))
+                    ist_abo = bisher.value("umsetzung", std::string()) == "chatgpt";
+            const std::string fehler = pruefe_angebot(eintrag, ist_abo, fest);
             if (!fehler.empty()) return fehler;
             for (const auto& vorhanden : liste)
                 if (vorhanden["kennung"] == fest["kennung"]) return "angebote: kennung " + fest["kennung"].get<std::string>() + " ist doppelt";
@@ -447,7 +451,7 @@ std::string key_zustand(const KiAngebot& angebot) {
 }
 
 std::string key_fuer(const KiAngebot& angebot) {
-    if (angebot.umsetzung == "chatgpt") return chatgpt_zugang();
+    if (angebot.umsetzung == "chatgpt") return chatgpt_zugang();  // der Grund ohne Token: chatgpt_zugang(&grund)
     const std::string umgebung = key_aus_umgebung(angebot);
     if (!umgebung.empty()) return umgebung;
     std::lock_guard<std::mutex> lock(datei_mutex());
