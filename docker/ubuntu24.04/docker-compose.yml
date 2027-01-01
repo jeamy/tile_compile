@@ -55,6 +55,9 @@ services:
       TILE_COMPILE_KI_CONTAINER: "1"
       TILE_COMPILE_DOCKER_BIND: "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
       TILE_COMPILE_PUBLIC_PORT: "${HOST_PORT:-8080}"
+      # Host names (reverse proxy, LAN) and other web pages the backend answers to; docs/reference/docker.md.
+      TILE_COMPILE_ALLOWED_HOSTS: "${TILE_COMPILE_ALLOWED_HOSTS:-}"
+      TILE_COMPILE_ALLOWED_ORIGINS: "${TILE_COMPILE_ALLOWED_ORIGINS:-}"
       TILE_COMPILE_KI_CONFIG_DIR: /data/ki/config
       TILE_COMPILE_KI_DATA_DIR: /data/ki/data
       # Provider key of the built-in KI; an empty value counts as "no key". Further offerings

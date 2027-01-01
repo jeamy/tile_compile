@@ -100,6 +100,22 @@ docker compose --env-file .env -f docker/ubuntu24.04/docker-compose.yml down
 The `env_file` directive in the compose file additionally hands the variables of `.env` to the backend in the container.
 Unlike the start scripts, compose does not generate an MCP token: KI and `/mcp` are enabled only when `TILE_COMPILE_MCP_TOKEN` is set in `.env`.
 
+## Host names, reverse proxy, other web pages
+
+The backend has no login, so it refuses requests that other web sites send through your browser (`403`, code
+`HOST_NOT_ALLOWED` or `ORIGIN_NOT_ALLOWED`). Without any setting it answers under `localhost` and under every
+address, on any published port, and to programs such as `curl`, the MCP bridge or the server of the Pi plugin.
+
+| Variable | Needed for | Example |
+|----------|------------|---------|
+| `TILE_COMPILE_ALLOWED_HOSTS` | a host name: a reverse proxy, `nas.local` in the LAN. Names without port, comma separated | `nas.local,tile.example.org` |
+| `TILE_COMPILE_ALLOWED_ORIGINS` | a page served elsewhere that calls the backend: a dev server, a proxy that replaces the `Host` header. Full origins, comma separated | `http://localhost:5173` |
+
+Set them in `.env` (the start scripts and compose pass them on) or in the environment of `start_backend.sh`. A reverse
+proxy should hand on the original `Host` header; then only `TILE_COMPILE_ALLOWED_HOSTS` is needed. When a request is
+refused, the backend's log names the variable and the value that would allow it. `/mcp`, `/api/ki/*` and `/ws/ki` stay
+on loopback and don't follow these settings.
+
 ## KI and MCP in the container
 
 The KI layer and the MCP server run inside the backend. In a container they are enabled only when all of

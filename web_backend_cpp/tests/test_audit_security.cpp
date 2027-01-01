@@ -4,6 +4,7 @@
 // the live-run detection looks for. The desktop opener is a fixture script;
 // nothing is opened on the desktop.
 #include "backend_test_harness.hpp"
+#include "ki_test_support.hpp"
 #include "backend_runtime.hpp"
 #include "job_store.hpp"
 #include "origin_guard.hpp"
@@ -21,22 +22,108 @@ namespace fs = std::filesystem;
 namespace {
 
 void check_origin_rules() {
-    using origin_guard::origin_allowed;
-    expect_true(origin_allowed("", "127.0.0.1:8080"), "no Origin is allowed");
-    expect_true(origin_allowed("http://127.0.0.1:8080", "127.0.0.1:8080"), "same origin");
-    expect_true(origin_allowed("http://localhost:5173", "127.0.0.1:8080"), "loopback dev server");
-    expect_true(origin_allowed("http://127.1.2.3:9000", "127.0.0.1:8080"), "127/8 is loopback");
-    expect_true(origin_allowed("http://[::1]:5173", "localhost:8080"), "IPv6 loopback");
-    expect_true(origin_allowed("http://NAS.local:8080", "nas.local:8080"), "same host over the LAN, any case");
-    expect_true(!origin_allowed("http://nas.local:9999", "nas.local:8080"), "same host, other port");
-    expect_true(!origin_allowed("https://evil.example", "127.0.0.1:8080"), "foreign site");
-    expect_true(!origin_allowed("http://127.0.0.1.evil.example", "127.0.0.1:8080"), "loopback-looking name");
-    expect_true(!origin_allowed("http://localhost@evil.example", "127.0.0.1:8080"), "userinfo trick");
-    expect_true(!origin_allowed("null", "127.0.0.1:8080"), "opaque origin (file://, sandbox)");
-    expect_true(origin_allowed("http://nas.local:8080", "127.0.0.1:8080", "http://other:1, http://nas.local:8080"),
-                "configured extra origin");
-    expect_true(!origin_allowed("https://nas.local:8080", "127.0.0.1:8080", "http://nas.local:8080"),
-                "extra origin compares the scheme too");
+    using namespace origin_guard;
+    const Config plain = make_config("127.0.0.1", "", "");
+    for (const char* host : {"127.0.0.1:8080", "localhost:18123", "LOCALHOST", "[::1]:8080", "192.168.1.5:8080", "[fd00::1]:80", ""})
+        expect_true(host_allowed(host, plain), std::string("host allowed: ") + host);
+    for (const char* host : {"evil.example:8080", "nas.local:8080", "127.0.0.1.evil.example", "localhost.evil.example:8080", "x.localhost", "localhost@evil.example",
+                             "1.2.3", "127.0.0.1:8080:1", "[evil.example]:8080"})
+        expect_true(!host_allowed(host, plain), std::string("host refused: ") + host);
+    const Config named = make_config("nas", "Tile.example.org, http://proxy.local:443", "https://desk.example");
+    for (const char* host : {"nas:8080", "tile.example.org", "TILE.example.org.:8080", "proxy.local", "desk.example"})
+        expect_true(host_allowed(host, named), std::string("configured host: ") + host);
+    expect_true(!host_allowed("other.example.org", named), "a name that isn't configured");
+
+    const auto allowed = [&](const char* origin, const char* host, const Config& cfg) { return origin_allowed(origin, host, cfg); };
+    expect_true(allowed("http://127.0.0.1:8080", "127.0.0.1:8080", plain), "same origin");
+    expect_true(allowed("http://localhost:8080", "127.0.0.1:8080", plain) && allowed("http://127.0.0.1:8080", "localhost:8080", plain) &&
+                allowed("http://[::1]:8080", "localhost:8080", plain), "localhost and 127.0.0.1 are one");
+    expect_true(allowed("http://192.168.1.5:8080", "192.168.1.5:8080", plain), "the LAN by address");
+    expect_true(allowed("https://tile.example.org", "tile.example.org", named) && allowed("https://tile.example.org", "tile.example.org:443", named), "behind a TLS proxy");
+    expect_true(!allowed("http://localhost:5173", "127.0.0.1:8080", plain), "another program's page on this machine");
+    expect_true(!allowed("http://192.168.1.5:9999", "192.168.1.5:8080", plain), "same host, other port");
+    for (const char* origin : {"https://evil.example", "http://127.0.0.1.evil.example:8080", "http://localhost@evil.example:8080", "null", "file://", "http://"})
+        expect_true(!allowed(origin, "127.0.0.1:8080", plain), std::string("foreign origin: ") + origin);
+    const Config dev = make_config("127.0.0.1", "", "http://localhost:5173/, https://desk.example");
+    expect_true(allowed("http://localhost:5173", "127.0.0.1:8080", dev) && allowed("https://desk.example:443", "127.0.0.1:8080", dev), "configured origins");
+    expect_true(!allowed("http://desk.example", "127.0.0.1:8080", dev), "the scheme counts too");
+
+    const auto judged = [&](Request request) { return judge(request, plain) == Verdict::allowed; };
+    expect_true(judged({"GET", "/api/runs", "127.0.0.1:8080", "", "", ""}), "a program");
+    expect_true(judged({"GET", "/api/runs", "127.0.0.1:8080", "", "", "same-origin"}) && judged({"GET", "/api/runs", "127.0.0.1:8080", "", "", "none"}), "the page itself, and the address bar");
+    expect_true(!judged({"GET", "/api/runs", "127.0.0.1:8080", "", "https://evil.example/", "cross-site"}), "a picture or link in a foreign page");
+    expect_true(!judged({"GET", "/api/runs", "127.0.0.1:8080", "", "", "cross-site"}), "which may hide who it is");
+    expect_true(!judged({"GET", "/api/runs?x=1", "127.0.0.1:8080", "", "http://127.0.0.1:3000/", "same-site"}), "another port of this machine");
+    expect_true(judged({"GET", "/ui/", "127.0.0.1:8080", "", "https://evil.example/", "cross-site"}), "a link to the user interface");
+    expect_true(!judged({"POST", "/ui/", "127.0.0.1:8080", "", "", "cross-site"}), "but nothing is sent to it");
+    expect_true(judged({"GET", "/api/runs", "127.0.0.1:8080", "", "http://localhost:8080/ui/", "cross-site"}), "localhost to 127.0.0.1");
+}
+
+/// What a foreign page can do in the browser of the person, sent here as the browser sends it.
+void check_foreign_pages(char** argv) {
+    BackendHarness harness(argv[1], argv[2], argv[3], argv[4]);
+    harness.start();
+    const std::string port = std::to_string(harness.port()), body = nlohmann::json({{"allow_incomplete_snapshot", true}}).dump();
+    const auto run = harness.create_run("precious", {{{"ts", "2026-03-10T10:00:00Z"}, {"type", "run_end"}, {"success", true}}});
+    const auto refused = [&](const HttpResponse& answer, const std::string& code, const std::string& what) {
+        expect_true(fs::exists(run / "config.yaml"), what + ": the run is still there");
+        expect_equal(answer.status_code, 403L, what + ": " + answer.body.substr(0, 200));
+        expect_true(answer.body.find(code) != std::string::npos, what + ": code");
+        expect_true(answer.headers.find("Access-Control-Allow-Origin") == std::string::npos, what + ": no CORS grant");
+    };
+    // DNS rebinding: evil.example was pointed to 127.0.0.1, so for the browser it is the page's own origin.
+    const std::string evil = "evil.example:" + port;
+    refused(harness.post_raw("/api/runs/precious/delete", body, {"Host: " + evil, "Origin: http://" + evil, "Content-Type: application/json", "Sec-Fetch-Site: same-origin"}),
+            "HOST_NOT_ALLOWED", "rebinding, delete");
+    refused(harness.get_with_headers("/api/fs/list?path=/tmp", {"Host: " + evil, "Sec-Fetch-Site: same-origin"}), "HOST_NOT_ALLOWED", "rebinding, read");
+    refused(harness.get_with_headers("/ui/", {"Host: " + evil}), "HOST_NOT_ALLOWED", "rebinding, the page");
+    for (const char* path : {"/api/ws/system", "/api/ws/jobs/job_1", "/api/ws/runs/precious"}) {
+        expect_true(!ki_test::WsClient(harness.port(), "http://" + evil, std::string(path), evil).offen(), std::string("rebinding, ") + path);
+        expect_true(!ki_test::WsClient(harness.port(), "https://evil.example", path).offen(), std::string("foreign page, ") + path);
+        expect_true(!ki_test::WsClient(harness.port(), "http://localhost:3000", path).offen(), std::string("another local page, ") + path);
+    }
+    // No preflight: a form, a text/plain POST; and another program's page on this machine.
+    refused(harness.post_raw("/api/runs/precious/delete", body, {"Origin: https://evil.example", "Content-Type: text/plain"}), "ORIGIN_NOT_ALLOWED", "text/plain");
+    refused(harness.post_raw("/api/runs/precious/delete", body, {"Origin: null", "Content-Type: application/x-www-form-urlencoded"}), "ORIGIN_NOT_ALLOWED", "form of a sandbox");
+    refused(harness.post_raw("/api/runs/precious/delete", body, {"Origin: http://localhost:3000", "Content-Type: text/plain"}), "ORIGIN_NOT_ALLOWED", "another local page");
+    refused(harness.get_with_headers("/api/runs", {"Sec-Fetch-Site: cross-site", "Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: image"}), "ORIGIN_NOT_ALLOWED", "GET as a picture");
+    expect_true(harness.request("OPTIONS", "/api/runs", std::nullopt, {"Origin: https://evil.example", "Access-Control-Request-Method: POST"})
+                    .headers.find("Access-Control-Allow-Origin") == std::string::npos, "a preflight is granted to nobody");
+    const std::string log = slurp_file(harness.log_path());
+    expect_true(log.find("TILE_COMPILE_ALLOWED_HOSTS=evil.example") != std::string::npos, "the log names the setting for a host");
+    expect_true(log.find("TILE_COMPILE_ALLOWED_ORIGINS=http://localhost:3000") != std::string::npos, "and for an origin");
+
+    // v3 as the browser opens it, by either name; then the live channel.
+    for (const std::string host : {"127.0.0.1:" + port, "localhost:" + port, "[::1]:" + port}) {
+        const std::string origin = "http://" + host;
+        expect_equal(harness.get_with_headers("/ui/", {"Host: " + host, "Sec-Fetch-Site: none"}).status_code, 200L, "v3 page: " + host);
+        expect_equal(harness.get_with_headers("/api/runs", {"Host: " + host, "Sec-Fetch-Site: same-origin"}).status_code, 200L, "v3 reads: " + host);
+        expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: " + origin, "Content-Type: application/json"}).status_code, 200L, "v3 writes: " + host);
+        expect_true(ki_test::WsClient(harness.port(), origin, "/api/ws/system", host).offen(), "v3 live channel: " + host);
+    }
+    // The server of the Pi plugin: fetch of Node and a WebSocket client, no Origin.
+    expect_equal(harness.get_with_headers("/api/runs", {"accept: */*", "accept-language: *", "sec-fetch-mode: cors", "user-agent: node"}).status_code, 200L, "plugin reads");
+    expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"content-type: application/json", "sec-fetch-mode: cors", "user-agent: node"}).status_code, 200L, "plugin writes");
+    expect_true(ki_test::WsClient(harness.port(), "", "/api/ws/runs/precious").offen(), "plugin live channel");
+    expect_equal(harness.post_raw("/mcp", R"({"jsonrpc":"2.0","id":1,"method":"ping"})", {"Content-Type: application/json"}).status_code, 200L, "MCP client");
+
+    // In a container, published under another port; and under names and for a page that are set.
+    harness.set_env("TILE_COMPILE_HOST", "0.0.0.0");
+    harness.set_env("TILE_COMPILE_ALLOWED_HOSTS", "nas.local,tile.example.org");
+    harness.set_env("TILE_COMPILE_ALLOWED_ORIGINS", "http://localhost:5173");
+    harness.restart();
+    for (const std::string host : {"localhost:18123", "127.0.0.1:18123", "192.168.1.5:18123", "nas.local:18123"})
+        expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: http://" + host, "Content-Type: application/json"}).status_code, 200L, "container: " + host);
+    expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: tile.example.org", "Origin: https://tile.example.org", "Content-Type: application/json"}).status_code, 200L, "TLS proxy");
+    refused(harness.get_with_headers("/api/runs", {"Host: " + evil}), "HOST_NOT_ALLOWED", "rebinding of a container");
+    const auto dev = harness.get_with_headers("/api/runs", {"Origin: http://localhost:5173"});
+    expect_equal(dev.status_code, 200L, "a page that is set");
+    expect_true(dev.headers.find("Access-Control-Allow-Origin: http://localhost:5173") != std::string::npos, "may read the answer");
+    const auto preflight = harness.request("OPTIONS", "/api/runs/precious/delete", std::nullopt, {"Origin: http://localhost:5173", "Access-Control-Request-Method: POST"});
+    expect_true(preflight.status_code == 204 && preflight.headers.find("Access-Control-Allow-Origin: *") != std::string::npos &&
+                    preflight.headers.find("Access-Control-Allow-Headers: Content-Type") != std::string::npos && preflight.headers.find("Access-Control-Allow-Methods: GET, POST") != std::string::npos, "preflight of a page that is set: " + preflight.headers);
+    refused(harness.post_raw("/api/runs/precious/delete", body, {"Origin: https://evil.example", "Content-Type: application/json"}), "ORIGIN_NOT_ALLOWED", "a page that isn't set, after its preflight");
+    expect_true(harness.get_with_headers("/api/runs", {"Origin: http://localhost:18123", "Host: localhost:18123"}).headers.find("Access-Control-Allow-Origin") == std::string::npos, "the own page needs no grant");
 }
 
 void check_runner_subcommands() {
@@ -230,6 +317,7 @@ int main(int argc, char** argv) {
     try {
         check_resolve_run_dir(scratch);
         check_grant_root(argv, scratch);
+        check_foreign_pages(argv);
 
         const fs::path open_out = scratch / "opened.txt";
         const fs::path opener = write_open_fixture(scratch, open_out);
@@ -283,12 +371,10 @@ int main(int argc, char** argv) {
         const std::string self = "http://127.0.0.1:" + std::to_string(harness.port());
         expect_equal(harness.get_with_headers("/api/health", {"Origin: " + self}).status_code, 200L,
                      "same-origin GET");
-        expect_equal(harness.get_with_headers("/api/health", {"Origin: http://localhost:5173"}).status_code, 200L,
-                     "loopback dev server");
-        expect_equal(harness.get_with_headers("/api/health", {"Origin: http://nas.local:8080", "Host: nas.local:8080"}).status_code,
+        expect_equal(harness.get_with_headers("/api/health", {"Origin: http://192.168.1.5:8080", "Host: 192.168.1.5:8080"}).status_code,
                      200L, "same host over the LAN");
         expect_equal(harness.get_with_headers("/api/health", {"Origin: https://evil.example"}).status_code, 403L,
-                     "foreign GET is rejected (responses carry Access-Control-Allow-Origin: *)");
+                     "foreign GET is rejected");
 
         // The static UI serves only files below its directory: neither the
         // sibling ui_evil/, nor a ".." path, nor an absolute one.

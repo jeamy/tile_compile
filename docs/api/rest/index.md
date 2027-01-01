@@ -23,6 +23,14 @@ http://localhost:8080
 - `GET /api/jobs/:id` — job status
 - `DELETE /api/jobs/:id` — cancel job
 
+### Who is answered
+
+Requests of other web sites are refused on every route, also WebSocket upgrades, `GET` and requests without a
+preflight: `403 HOST_NOT_ALLOWED` for a `Host` that is neither an address, `localhost`, the bound name nor listed in
+`TILE_COMPILE_ALLOWED_HOSTS`; `403 ORIGIN_NOT_ALLOWED` for an `Origin` other than the backend's own page or one of
+`TILE_COMPILE_ALLOWED_ORIGINS`, and for `Sec-Fetch-Site: cross-site` or `same-site` without one. Programs send neither
+header and need no setting. Only a listed origin gets CORS headers. See `docs/reference/docker.md`.
+
 ### Runs
 
 `:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names several directories (in the runs folder, started with a `runs_dir` of its own, or opened before by `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.

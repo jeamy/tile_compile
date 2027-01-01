@@ -278,14 +278,14 @@ struct OpenAiStrom {
 class WsClient {
 public:
     /// Verbindet mit /ws/ki. `origin` leer = kein Origin-Kopf.
-    WsClient(int port, const std::string& origin = "", const std::string& pfad = "/ws/ki") {
+    WsClient(int port, const std::string& origin = "", const std::string& pfad = "/ws/ki", const std::string& host = "") {
         _fd = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         addr.sin_port = htons(static_cast<uint16_t>(port));
         if (connect(_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) throw TestFailure("ws connect failed");
-        std::string anfrage = "GET " + pfad + " HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port) +
+        std::string anfrage = "GET " + pfad + " HTTP/1.1\r\nHost: " + (host.empty() ? "127.0.0.1:" + std::to_string(port) : host) +
                               "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
                               "Sec-WebSocket-Version: 13\r\n";
         if (!origin.empty()) anfrage += "Origin: " + origin + "\r\n";

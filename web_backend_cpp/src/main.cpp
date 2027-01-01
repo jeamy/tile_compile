@@ -238,17 +238,6 @@ int main(int argc, char* argv[]) {
 
         CrowApp app;
 
-        auto& cors = app.get_middleware<crow::CORSHandler>();
-        cors.global()
-            .origin("*")
-            .methods("GET"_method, "POST"_method, "PUT"_method,
-                     "DELETE"_method, "OPTIONS"_method)
-            .headers("Content-Type", "Authorization", "Accept");
-        // Kein CORS fuer die KI-Routen: Eine fremde Seite bekommt dort keine Freigabe
-        // (docs/api/ki_mcp_contract_de.md, Abschnitt 8).
-        cors.prefix("/mcp").ignore();
-        cors.prefix("/api/ki").ignore();
-
         register_system_routes(app, state);
         register_jobs_routes(app, state);
         register_app_state_routes(app, state);
@@ -342,6 +331,10 @@ int main(int argc, char* argv[]) {
         int port = state->runtime.port;
         std::cout << "[tile_compile_web_backend] Starting on http://"
                   << state->runtime.host << ":" << port << "/ui" << std::endl;
+        if (!tile_compile::ki::lauscht_auf_loopback(state->runtime.host)) {
+            std::cout << "[tile_compile_web_backend] Reachable from other machines by address, e.g. http://192.168.1.10:" << port
+                      << "/ui/. For a host name, as behind a reverse proxy, set TILE_COMPILE_ALLOWED_HOSTS=<name>[,<name>]." << std::endl;
+        }
 
         // Run deletion-journal recovery before binding the HTTP listener: a crash after the
         // durable external marker but before the SQLite commit must never expose stale PI rows.

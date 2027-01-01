@@ -543,13 +543,6 @@ void destroy_ctx(crow::websocket::connection& conn) {
 
 /// @brief Registers WebSocket endpoints that stream run, job, and system updates.
 /// @details This is the route-group entry point called from main during Crow setup.
-/// @brief Origin check for WebSocket upgrades, which bypass Crow middlewares.
-static bool ws_origin_allowed(const crow::request& req) {
-    static const std::string extra = origin_guard::configured_extra_origins();
-    return origin_guard::origin_allowed(req.get_header_value("Origin"),
-                                        req.get_header_value("Host"), extra);
-}
-
 void register_ws_routes(CrowApp& app,
                          std::shared_ptr<AppState> state) {
 
@@ -564,7 +557,7 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<RunWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        if (!ws_origin_allowed(req)) return false;
+        if (!guard_allows(req)) return false;
         std::string run_id = run_id_from_ws_url(req.url);
         if (run_id.empty()) return false;  // a refused upgrade never reaches onclose
         const std::string run_dir = req.url_params.get("run_dir") ? req.url_params.get("run_dir") : "";
@@ -583,7 +576,7 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<JobWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        if (!ws_origin_allowed(req)) return false;
+        if (!guard_allows(req)) return false;
         std::string job_id = last_path_component(req.url);
         if (job_id.empty()) return false;  // a refused upgrade never reaches onclose
         *userdata = new std::shared_ptr<JobWsContext>(make_job_ctx(state, job_id));
@@ -601,7 +594,7 @@ void register_ws_routes(CrowApp& app,
         destroy_ctx<SystemWsContext>(conn);
     })
     .onaccept([state](const crow::request& req, void** userdata) -> bool {
-        if (!ws_origin_allowed(req)) return false;
+        if (!guard_allows(req)) return false;
         *userdata = new std::shared_ptr<SystemWsContext>(make_system_ctx(state));
         return true;
     });

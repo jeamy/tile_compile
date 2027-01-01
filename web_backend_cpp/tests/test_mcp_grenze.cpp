@@ -76,8 +76,8 @@ int laeufe(char** argv) {
         }
         expect_true(harness.request("OPTIONS", "/api/health", std::nullopt,
                                     {"Origin: http://127.0.0.1:" + port, "Access-Control-Request-Method: GET"})
-                        .headers.find("Access-Control-Allow-Origin") != std::string::npos,
-                    "other routes keep their CORS headers");
+                        .headers.find("Access-Control-Allow-Origin") == std::string::npos,
+                    "no route grants CORS to its own page, which needs none");
         expect_equal(harness.get("/api/ki/ereignisse").status_code, 200L, "event log readable");
         expect_equal(harness.get_with_headers("/api/ki/ereignisse", {"Origin: http://localhost:3000"}).status_code, 403L,
                      "event log rejects other loopback port");

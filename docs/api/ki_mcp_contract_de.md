@@ -779,6 +779,10 @@ Prüfreihenfolge je Anfrage, die erste Verletzung beendet sie:
 | 3 | `Origin` fehlt oder ist exakt die eigene GUI (Schema, Host, Port) | 403 |
 | 4 | `Authorization: Bearer <token>`, wenn `TILE_COMPILE_MCP_TOKEN` gesetzt ist (nur `/mcp`) | 401 |
 
+- Davor gilt für `Origin` die Regel aller Routen (`origin_guard.hpp`, 403
+  `ORIGIN_NOT_ALLOWED`). Die dort einstellbaren Namen und Ursprünge
+  (`TILE_COMPILE_ALLOWED_HOSTS`, `TILE_COMPILE_ALLOWED_ORIGINS`) erweitern
+  diese Grenze nicht.
 - Der Vergleich des Tokens läuft in konstanter Zeit.
 - Für diese Routen gibt es keine CORS-Freigabe. `OPTIONS` beantwortet Crow
   selbst mit 204; die Antwort trägt kein `Access-Control-Allow-Origin`, ein

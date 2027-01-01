@@ -1,9 +1,9 @@
 #pragma once
 // Lokale Grenze fuer /mcp, /api/ki/* und /ws/ki (docs/api/ki_mcp_contract_de.md, Abschnitt 8).
 //
-// Reine Funktionen ohne Crow, damit die Regeln ohne laufenden Server pruefbar sind. Die Regel aus
-// origin_guard.hpp (beliebiger Loopback-Port, *.localhost) gilt hier bewusst nicht: Eine Seite auf
-// einem anderen lokalen Port darf diese Routen nicht ansprechen.
+// Reine Funktionen ohne Crow, damit die Regeln ohne laufenden Server pruefbar sind. Fuer alle Routen gilt
+// zuerst origin_guard.hpp. Hier ist es enger: nur Loopback mit genau dem eigenen Port, keine eingestellten
+// Namen oder Urspruenge (TILE_COMPILE_ALLOWED_HOSTS, TILE_COMPILE_ALLOWED_ORIGINS).
 
 #include <algorithm>
 #include <cctype>

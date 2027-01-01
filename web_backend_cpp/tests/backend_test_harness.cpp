@@ -202,6 +202,8 @@ void BackendHarness::launch() {
         // Not the user's own KI settings (mode, later keys): a test must not depend on them.
         setenv("TILE_COMPILE_KI_CONFIG_DIR", (_runtime_dir / "ki_config").c_str(), 1);
         unsetenv("TILE_COMPILE_KI_MODUS");
+        unsetenv("TILE_COMPILE_ALLOWED_HOSTS");
+        unsetenv("TILE_COMPILE_ALLOWED_ORIGINS");
         unsetenv("TILE_COMPILE_MCP_TOKEN");
         unsetenv("TILE_COMPILE_KI_CONTAINER");
         unsetenv("TILE_COMPILE_PUBLIC_PORT");
