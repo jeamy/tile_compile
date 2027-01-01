@@ -1114,6 +1114,19 @@ data:
 
 ```
 
+### Flats je Filter (MONO)
+
+Liegen die Flats aller Filter in einem Ordner, waehlt `calibration.flat_pattern` die des Filters aus (leer = `calibration.pattern`).
+
+```yaml
+calibration:
+  use_flat: true
+  flats_dir: /data/session/flats
+  flat_pattern: "*Ha*.fit;*Ha*.fits"
+```
+
+In einer Queue mit mehreren Filtern braucht jeder Eintrag eigene Flats (`flats_dir`, `flat_master` oder `flat_pattern`), sonst wird der Start mit `FLAT_PER_FILTER_REQUIRED` abgelehnt.
+
 ## Raw Stack / Preprocessing
 
 Raw Stack verwendet eine separate Preprocessing-Konfiguration ueber die GUI/API, nicht den normalen `tile_compile.yaml`-Hauptstrang. Eingabeordner und Kalibrierframes werden in der GUI 1:1 wie in `Input & Scan` gewaehlt.

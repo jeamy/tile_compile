@@ -25,6 +25,7 @@ Raw preprocessing (separate pipeline):
 
 ```bash
 tile_compile_runner preprocess --config <preprocess.json> --runs-dir <path>
+# --check runs nothing: it reports missing paths and unused calibration sources
 ```
 
 Options of `reconstruct`:

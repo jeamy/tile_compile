@@ -14,7 +14,7 @@ The pipeline is configured via `tile_compile.yaml`.
   `quality.pyramid.*`, `diagnostics.*`
 - `astrometry` — plate solving
 - `bge` — background gradient extraction
-- `pcc` — photometric color calibration
+- `pcc` — photometric color calibration; `saturation_rule` (`percentile`, or `white_level` with `saturation_white_fraction`) sets which stars count as saturated
 - `hypermetric_stretch` — final non-linear stretch
 - `stacking` — per-frame cosmetic correction
 - `runtime_limits` — memory, time, worker limits, acceleration backend
@@ -34,7 +34,7 @@ runtime_limits:
   memory_budget: 2048
 ```
 
-`auto` prefers CUDA, then OpenCL, then CPU. FORWARD_DRIZZLE has CUDA
+`auto` prefers CUDA, then OpenCL, then CPU. It never picks `metal` (Apple Silicon, FORWARD_DRIZZLE in float32, results within a tolerance of the CPU): set it explicitly. FORWARD_DRIZZLE has CUDA
 acceleration for the geometry/gather hot paths; the CPU path is the
 bit-exactness reference and always remains available as fallback.
 REGISTRATION remains CPU-only. The effective choice is written to

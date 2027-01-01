@@ -17,6 +17,8 @@ All changes: [detailed changelog](detailed_changelog.md).
 
 ## v0.6.2 (2026-12-22)
 
+> **Warning, macOS Apple Silicon:** in this version `tile_compile_runner` is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.
+
 **Master dark scaled to the lights, sensor pattern above `smooth_px`, star cores kept by the per-frame cosmetic correction, wrong motion estimate fixed, AI chat formatting:**
 
 - New `calibration.dark_scale` (off by default): for a master dark from another day or temperature. It measures at the dark's hot pixels how strong the dark is relative to the lights (up to 40 lights) and scales it before subtraction; the pedestal stays. On M31 with a 10-frame dark the factor was 0.28: coarse colour mottle 21–22 % smaller in the linear stack and 55 % in the stretched image; luminance structure changed by less than 5 %. Too few lights or hot pixels, or an implausible factor, leave the dark as it is with a warning; a resume with a changed value is refused (`DARK_SCALE_REQUIRES_NEW_RUN`).
@@ -32,6 +34,8 @@ All changes: [detailed changelog](detailed_changelog.md).
 
 ## v0.6.1 (2026-12-20)
 
+> **Warning, macOS Apple Silicon:** in this version `tile_compile_runner` is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.
+
 **Built-in AI layer and MCP server instead of the Node sidecar, AI chat as a column, Live Image Editor reworked, resume after a resume:**
 
 - The AI now runs inside the C++ backend: page **Tools → AI & MCP** with permissions off / read / write (default read), offerings of the kind Anthropic or OpenAI-compatible (also local model servers), a key per offering, model choice from the provider's list, monthly budget and usage. Node.js is no longer needed to build or run the application.
@@ -43,6 +47,8 @@ All changes: [detailed changelog](detailed_changelog.md).
 - Breaking: the Node sidecar `agent_service`, Jev, the AI recommendation views, the run chat and the routes `/api/ai/*` are removed. At the first start after the update an old PI database (below schema v10) and the old AI, Jev and memory data in the PI storage folder are deleted, not converted; keys are entered again per offering. Docker: `--env-file` and `--no-agent` are gone, new is `--bind` (default `127.0.0.1`).
 
 ## v0.6.0 (2026-12-20)
+
+> **Warning, macOS Apple Silicon:** in this version `tile_compile_runner` is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.
 
 **Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, GUI texts for every parameter:**
 

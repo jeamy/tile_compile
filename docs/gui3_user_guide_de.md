@@ -95,7 +95,7 @@ Das Parameter Studio ist in Kategorien gegliedert:
 | Kategorie | Wichtige Parameter |
 |-----------|-------------------|
 | **Data / Output** | `data.color_mode`, `data.bayer_pattern` (RGGB/BGGR/GBRG/GRBG), `output.*` |
-| **Linearity / Calibration** | `linearity.*`; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, `calibration.sensor_pattern.*`, `calibration.dark_scale` |
+| **Linearity / Calibration** | `linearity.*`; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, `calibration.sensor_pattern.*`, `calibration.dark_scale`, `calibration.flat_pattern` |
 | **Normalization / Global metrics** | `normalization.*`, `global_metrics.*` (Bildgewichte) |
 | **Registration** | `registration.allow_rotation`, `registration.transform_model` (similarity/affine), `registration.engine`, `registration.use_astrometry` |
 | **Dithering** | `dithering.*` |
@@ -103,7 +103,7 @@ Das Parameter Studio ist in Kategorien gegliedert:
 | **Stacking** | `stacking.per_frame_cosmetic_correction`, `stacking.per_frame_cosmetic_correction_sigma`, `stacking.static_defect_map.*` |
 | **Astrometry** | `astrometry.astap_bin`, `astrometry.astap_data_dir` |
 | **BGE** | `bge.method` (einziger Ein/Aus-Schalter, "none" schaltet BGE ab), `bge.auto_detect.*`, `bge.fit.method`, `bge.autobge`, `bge.autotune` |
-| **PCC** | `pcc.source` (auto/siril/vizier_gaia/vizier_apass), `pcc.mag_limit`, `pcc.saturation_rule` (percentile/white_level), `pcc.siril_catalog_dir` |
+| **PCC** | `pcc.source` (auto/siril/vizier_gaia/vizier_apass), `pcc.mag_limit`, `pcc.saturation_rule` (percentile/white_level), `pcc.saturation_white_fraction`, `pcc.siril_catalog_dir` |
 | **Chroma / Luma Denoise** | `chroma_denoise.*`, `luma_denoise.*` |
 | **HyperMetric Stretch** | `hypermetric_stretch.enabled`, `mode`, `sensor_profile`, `target_bg`, `protect_b`, `convergence_power`, `log_d_mode` |
 | **Annotation** | `annotation.*` (beschriftete Vorschau nach dem Stretch) |
