@@ -209,6 +209,29 @@ int main(int argc, char** argv) {
             expect_true(log["items"][0]["eingabe"].get<std::string>().find("sk-geheim-123456") == std::string::npos,
                         "bearer value is filtered from the log");
         }
+        schritt = "Kennzahlen je Frame: nicht berechnet, berechnet, von einem anderen Ordner.";
+        {
+            const auto scanne = [&](const std::string& ordner) {
+                harness.make_file(ordner + "/frame_0001.fit");
+                const auto scan = harness.post_json("/api/scan", {{"input_dir", (harness.fixture_root() / ordner).string()}});
+                harness.wait_for_job(scan["job_id"].get<std::string>());
+            };
+            erwarte_fehler(werkzeug(harness, "tc_scan", {{"teil", "metriken"}}), "NO_SCAN", "metrics without a scan");
+            scanne("scan_a");
+            const auto fehlt = werkzeug(harness, "tc_scan", {{"teil", "metriken"}});
+            erwarte_fehler(fehlt, "NO_SCAN_METRICS", "metrics nobody computed");
+            expect_true(fehlt["_content"][0]["text"].get<std::string>().find("POST /api/scan/metrics") != std::string::npos,
+                        "the answer names the way to compute them");
+            const auto start = harness.post_json("/api/scan/metrics", nlohmann::json::object());
+            harness.wait_for_job(start["job_id"].get<std::string>());
+            const auto da = werkzeug(harness, "tc_scan", {{"teil", "metriken"}});
+            expect_true(da["ok"].get<bool>() && da["ergebnis"].contains("aggregate"), "computed metrics are told");
+            expect_true(!da["ergebnis"].contains("hinweis"), "metrics of the last scan need no note");
+            scanne("scan_b");
+            const auto alt = werkzeug(harness, "tc_scan", {{"teil", "metriken"}});
+            expect_true(alt["ergebnis"].value("hinweis", std::string()).find("scan_b") != std::string::npos,
+                        "metrics of another folder say so");
+        }
         harness.stop();
     } catch (const std::exception& e) {
         harness.stop();

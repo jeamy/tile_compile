@@ -131,6 +131,23 @@ WerkzeugErgebnis tc_kontext(const WerkzeugKontext& k, const json& eingabe) {
 
 // ---- tc_scan -----------------------------------------------------------------------------------
 
+/// Warum es keine Kennzahlen je Frame gibt. Ein Scan liest nur die Kopfdaten; die Kennzahlen brauchen jedes Bild ganz und
+/// alle Kerne, daher stoesst sie niemand von selbst an.
+WerkzeugErgebnis keine_metriken(const WerkzeugKontext& k) {
+    const auto auftraege = rufe_route(*k.app, "GET", "/api/jobs").json();
+    if (auftraege.is_object() && auftraege.contains("items") && auftraege["items"].is_array()) {
+        for (const auto& auftrag : auftraege["items"]) {
+            const std::string stand = auftrag.value("state", std::string());
+            if (auftrag.value("type", std::string()) == "scan-metrics" && (stand == "running" || stand == "pending"))
+                return WerkzeugErgebnis::fehler("NO_SCAN_METRICS", "Die Kennzahlen je Frame werden gerade berechnet, es gibt noch kein Ergebnis.");
+        }
+    }
+    return WerkzeugErgebnis::fehler("NO_SCAN_METRICS",
+        "Kennzahlen je Frame (FWHM, Sterne, Hintergrund, Rauschen) sind nicht berechnet. Ein Scan liest nur die Kopfdaten; "
+        "die Berechnung liest jedes Bild ganz und lastet alle Kerne aus. Keine Oberflaeche bietet sie an: Die Person startet "
+        "sie am Backend mit POST /api/scan/metrics, ohne Inhalt gilt der Ordner des letzten Scans. Danach liefert dieser Teil sie.");
+}
+
 WerkzeugErgebnis tc_scan(const WerkzeugKontext& k, const json& eingabe) {
     const std::string teil = eingabe.value("teil", std::string("uebersicht"));
     const std::string pfad = teil == "qualitaet" ? "/api/scan/quality"
@@ -141,7 +158,17 @@ WerkzeugErgebnis tc_scan(const WerkzeugKontext& k, const json& eingabe) {
     const bool leer = out.ergebnis.is_null() || (out.ergebnis.is_object() && out.ergebnis.empty()) ||
                       (teil == "metriken" && out.ergebnis.is_object() && out.ergebnis.value("ok", true) == false) ||
                       (teil == "uebersicht" && out.ergebnis.is_object() && !out.ergebnis.value("has_scan", true));
-    if (leer) return WerkzeugErgebnis::fehler("NO_SCAN", "Es liegt kein Scan vor.");
+    const json scan = teil == "metriken" ? rufe_route(*k.app, "GET", "/api/scan/latest").json() : json::object();
+    if (leer) {
+        if (teil == "metriken" && scan.is_object() && scan.value("has_scan", false)) return keine_metriken(k);
+        return WerkzeugErgebnis::fehler("NO_SCAN", "Es liegt kein Scan vor.");
+    }
+    if (teil == "metriken" && scan.is_object() && scan.value("has_scan", false)) {
+        const std::string gemessen = out.ergebnis.value("input_path", std::string());
+        const std::string gescannt = scan.value("input_path", std::string());
+        if (gemessen != gescannt)
+            out.ergebnis["hinweis"] = "Diese Kennzahlen gehoeren zu " + gemessen + ", nicht zum letzten Scan von " + gescannt + ".";
+    }
     blaettere_felder(out.ergebnis, ab_wert(eingabe), static_cast<std::size_t>(eingabe.value("anzahl", 50)), out);
     return out;
 }
@@ -553,7 +580,7 @@ std::vector<Werkzeug> lesewerkzeuge() {
               objekt_schema(json::object()), tc_status),
         lesen("tc_kontext", "Der Bezug, den die Person ausdruecklich geteilt hat (eine Stelle der Oberflaeche).",
               objekt_schema({{"bezug_id", text_feld("Kennung des freigegebenen Bezugs", 128)}}), tc_kontext),
-        lesen("tc_scan", "Ergebnis des letzten Scans der Eingabedaten: Uebersicht, Qualitaet oder Metriken je Frame.",
+        lesen("tc_scan", "Ergebnis des letzten Scans der Eingabedaten: Uebersicht, Qualitaet oder Metriken je Frame (nur, wenn sie eigens berechnet wurden).",
               objekt_schema({{"teil", wahl_feld("Welcher Teil", {"uebersicht", "qualitaet", "metriken"})},
                              {"ab", ab}, {"anzahl", zahl_feld("Eintraege je Liste", 1, 200)}}), tc_scan),
         lesen("tc_config_lesen", "Die aktuelle Config oder die Vorgaben, ganz als YAML oder ein Wert nach Pfad.",

@@ -404,7 +404,7 @@ mit `ab` und `anzahl` geblättert.
 | --- | --- | --- | --- | --- |
 | `tc_status` | | `modus`, `app` (Antwort von `/api/app/state`), `guardrails` (Antwort der Route oder `null`) | | `/api/app/state`, `/api/guardrails` |
 | `tc_kontext` | `bezug_id` (nur Weg `mcp`, dort Pflicht) | `{bezug_id, form, angelegt, aufgeloest}` nach Abschnitt 7, auf dem Weg `ki` dazu `gespraech_id`; ohne `bezug_id` der jüngste Bezug des Gesprächs | `BEZUG_UNBEKANNT`, `BEZUG_VERALTET`, `BEZUG_ABGELAUFEN` | neu |
-| `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Antwort der jeweiligen Route; ihre Listen geblättert | `NO_SCAN` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
+| `tc_scan` | `teil` (`uebersicht`, `qualitaet`, `metriken`; Vorgabe `uebersicht`), `ab`, `anzahl` (≤ 200) | Antwort der jeweiligen Route; ihre Listen geblättert. `metriken` gibt es nur nach `POST /api/scan/metrics`, ein Scan berechnet sie nicht; gehören sie zu einem anderen Ordner als der letzte Scan, sagt das `hinweis` | `NO_SCAN`, `NO_SCAN_METRICS` | `/api/scan/latest`, `/quality`, `/metrics/latest` |
 | `tc_config_lesen` | `quelle` (`aktuell`, `vorgabe`; Vorgabe `aktuell`), `pfad` | `quelle`, `config_sha256`, dazu `yaml` (ohne `pfad`) oder `pfad` und `wert` | `CONFIG_PATH_UNKNOWN` | `/api/config/current`, `/defaults` |
 | `tc_config_pruefen` | **`yaml`** | `gueltig`, `fehler[]`, `warnungen[]`, `pfad_hinweise[]` | | `/api/config/validate` |
 | `tc_parameter_erklaeren` | **`pfad`**, `sprache` (`de` \| `en`, Vorgabe `de`) | `pfad`, `schema` (Typ, Bereich, Auswahl), `vorgabe`, `aktuell`, `in_config_gesetzt`, `name`, `hilfe`, `erklaerung` (die Texte `param.<pfad>.label`, `.short_help`, `.explain` der Oberfläche in der gewünschten Sprache; fehlt `short_help`, steht in `hilfe` die `description` des Schemas), `unterpfade[]` | `CONFIG_PATH_UNKNOWN`, `SCHEMA_UNAVAILABLE` | Schema |
@@ -1077,6 +1077,7 @@ Codes der Routen behalten ihre Bedeutung.
 | `RUN_STOP_AMBIGUOUS` | Die Kennung passt auf mehrere aktive Läufe in verschiedenen Ordnern (`details.run_dirs`); nichts wurde gestoppt | ja |
 | `VALIDATION_ERROR`, `NO_VALID_UPDATES`, `SCHEMA_UNAVAILABLE`, `CONFIG_PATH_UNKNOWN` | Config; `CONFIG_PATH_UNKNOWN` ist neu | teils |
 | `NO_SCAN` | kein Scan vorhanden | nein |
+| `NO_SCAN_METRICS` | Scan vorhanden, Kennzahlen je Frame nicht oder noch nicht berechnet; die Meldung nennt den Weg | nein |
 | `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | Artefakt und Bild | nein |
 | `SESSION_NOT_FOUND`, `IO_ERROR`, `SAVE_FAILED` | Live Editor und Export | nein |
 | `LIVE_SESSION_OUTDATED` | Live Editor: Ein anderer Editor hat den Lauf seither geändert, nichts wurde angewendet; die Person öffnet den Editor neu | nein |
