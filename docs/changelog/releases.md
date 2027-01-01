@@ -6,6 +6,8 @@
 
 - **Web interface:** `http://127.0.0.1:8080/ui/`, or just `http://127.0.0.1:8080/`. User guide: [English](../ui_user_guide_en.md), [German](../ui_user_guide_de.md).
 - **Old interface (v3):** `http://127.0.0.1:8080/v3/`.
+- **Fixed:** on a fresh table a tile that grew, as the lights do after their first scan, covered the tiles below it. They move down now.
+- Clearer wording in several hints.
 
 **What changes when you update:**
 
