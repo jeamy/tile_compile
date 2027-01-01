@@ -21,6 +21,7 @@ import { promptGrantRoot } from "../components/path-picker-modal.js";
 import { openHmsPreview } from "../components/hms-preview.js";
 import { openBgePreview } from "../components/bge-preview.js";
 import { getEffectiveCalValues } from "./input-scan.js";
+import { runFrameLimit } from "../utils/scan-form.js";
 import { createRunImagePreviewPanel, loadRunImagePreview } from "../components/run-image-preview.js";
 
 export function createRunMonitorPage() {
@@ -952,6 +953,7 @@ async function startRun() {
       object_name: sd.object_name || "",
       target: sd.object_name || "",
       color_mode: sd.color_mode || "",
+      ...runFrameLimit(sd),
       queue: queue.length > 0 ? queue : undefined,
       config_yaml: configYaml || undefined,
     };

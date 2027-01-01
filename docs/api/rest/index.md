@@ -41,7 +41,7 @@ header and need no setting. Only a listed origin gets CORS headers. See `docs/re
 - `GET /api/runs/:id/logs` — run logs
 - `GET /api/runs/:id/artifacts` — artifact list
 - `GET /api/runs/:id/report` — quality report
-- `POST /api/runs/start` — start a run or a queue; `409 RUN_ACTIVE` when something already works in one of the target directories. Answers `job_id`, `run_id` and `run_dir` (of a queue: its first run)
+- `POST /api/runs/start` — start a run or a queue; `max_frames` takes only the first frames by file name, of each run of a queue (0 or none: all); `409 RUN_ACTIVE` when something already works in one of the target directories. Answers `job_id`, `run_id` and `run_dir` (of a queue: its first run)
   - Queue entry: `{filter, input_dir, pattern?, enabled?, flats_dir?, flat_master?, flat_pattern?}`. `enabled: false` leaves the entry out. The flat fields go into that run's config: `flat_master` alone, or `flats_dir` and/or `flat_pattern` (the pattern alone keeps the config's `flats_dir`).
   - A single run is refused before anything is written where a run or folder of its name exists (`RUN_TARGET_EXISTS`, 409; with a start claim `RUN_CONFIG_SNAPSHOT_CONFLICT`), and with more than one input folder (`MULTIPLE_INPUT_DIRS`, 400, `details.input_dirs`)
   - Refused before anything is written: `FLAT_PER_FILTER_REQUIRED` (400, `details.filters`; `use_flat` with several filters and an entry without flats), `FLAT_SPEC_INVALID` (400), `QUEUE_PATTERN_NO_MATCH` (400, `details.filter/pattern/input_dir`), `QUEUE_DUPLICATE_ID` (400, `details.run_id`), `QUEUE_ALL_DISABLED` (400), `QUEUE_TARGET_EXISTS` (409, `details.run_dir`; the queue's folder or a run of it exists and is not a queue's)

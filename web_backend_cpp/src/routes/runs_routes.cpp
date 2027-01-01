@@ -29,6 +29,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <mutex>
 #include <sstream>
 #include <filesystem>
@@ -1434,13 +1435,15 @@ static std::vector<std::string> runner_run_args(const std::shared_ptr<AppState>&
                                                 const std::string& config_path,
                                                 const std::string& input_dir,
                                                 const std::string& runs_dir,
-                                                const std::string& run_id) {
+                                                const std::string& run_id,
+                                                int max_frames) {
     std::vector<std::string> args = {state->runtime.runner_exe, "reconstruct"};
     args.push_back("--config"); args.push_back(config_path);
     args.push_back("--input-dir"); args.push_back(input_dir);
     args.push_back("--runs-dir"); args.push_back(runs_dir);
     args.push_back("--project-root"); args.push_back(state->runtime.project_root.string());
     if (!run_id.empty()) { args.push_back("--run-id"); args.push_back(run_id); }
+    if (max_frames > 0) { args.push_back("--max-frames"); args.push_back(std::to_string(max_frames)); }
     return args;
 }
 
@@ -1500,6 +1503,13 @@ void register_runs_routes(CrowApp& app,
         std::string config_yaml = body.value("config_yaml", "");
         std::string astap_bin   = body.value("astap_bin", "");
         std::string astap_data_dir = body.value("astap_data_dir", "");
+        // The runner's own limit: the first frames by name, of each run of a queue. 0 takes all.
+        int max_frames = 0;
+        if (const auto it = body.find("max_frames"); it != body.end() && !it->is_null()) {
+            if (!it->is_number_integer() || *it < 0 || *it > std::numeric_limits<int>::max())
+                return err_resp("BAD_REQUEST", "max_frames must be a whole number from 0 on", 400, nlohmann::json::object());
+            max_frames = it->get<int>();
+        }
         std::string base_run_id = sanitize_run_id(run_id.empty() ? "run" : run_id);
         if ((body.contains("queue") && body["queue"].is_array()) ||
             (body.contains("input_dirs") && body["input_dirs"].is_array() && !body["input_dirs"].empty())) {
@@ -1640,7 +1650,7 @@ void register_runs_routes(CrowApp& app,
             auto queue_payload = queue_job_payload(queue_items, 0, effective_run_id, runs_dir);
             queue_payload["config_revision_id"] = revision_id;
             auto run_queue =
-                [queue_items, runs_dir, queue_yaml, revision_id, prior_active_config_revision_id](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
+                [queue_items, runs_dir, queue_yaml, revision_id, prior_active_config_revision_id, max_frames](std::shared_ptr<AppState> state, const std::string& job_id) mutable {
                 fs::path staging_root = fs::path(runs_dir) / ".queue_staging" / job_id;
                 std::error_code ec;
                 fs::create_directories(staging_root, ec);
@@ -1735,7 +1745,7 @@ void register_runs_routes(CrowApp& app,
                         queue_job_payload(queue, static_cast<int>(i), current_run_id, runs_dir));
                     state->job_store.update_progress(job_id, queue.empty() ? 100.0 : (100.0 * i / queue.size()));
 
-                    auto args = runner_run_args(state, config_snapshot_path.string(), effective_input_dir.string(), runs_dir, current_run_id);
+                    auto args = runner_run_args(state, config_snapshot_path.string(), effective_input_dir.string(), runs_dir, current_run_id, max_frames);
                     std::string child_job_id;
                     try {
                         // Schritt 1c (docs/PI/pi_local_learning_plan_de.md): record the outcome as
@@ -1851,7 +1861,7 @@ void register_runs_routes(CrowApp& app,
                                    revision_id, prepared_config_yaml,
                                    prior_active_config_revision_id,
                                    input_dirs.front(), input_dirs.front());
-        auto args = runner_run_args(state, config_snapshot_path.string(), input_dirs.front(), runs_dir, effective_run_id);
+        auto args = runner_run_args(state, config_snapshot_path.string(), input_dirs.front(), runs_dir, effective_run_id, max_frames);
         // Known from the first moment on: the job's directory is what a second start, a resume and a stop look for.
         const nlohmann::json run_job_data = {
             {"input_dir", input_dirs.front()},

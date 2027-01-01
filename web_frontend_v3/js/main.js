@@ -109,8 +109,9 @@ function renderSubTabs(tab) {
 
   if (tab === "processing") {
     bar.appendChild(createGuardrailBadges());
-    refreshGuardrails();
   }
+  // The header shows them on every tab.
+  refreshGuardrails();
 }
 
 function renderContent(tab, subId) {

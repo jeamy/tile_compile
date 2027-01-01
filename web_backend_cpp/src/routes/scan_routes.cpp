@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 #include <sstream>
 #include <thread>
+#include <utility>
 #include <yaml-cpp/yaml.h>
 
 namespace fs = std::filesystem;
@@ -448,6 +449,8 @@ void register_scan_routes(CrowApp& app,
         std::string config_label = "Config fehlt";
         std::string bge_pcc_status = "check";
         std::string bge_pcc_label = "BGE:aus PCC:aus";
+        std::string cal_status = "check";
+        std::string cal_label = "Kalibrierung unbekannt";
         const auto& cfg_path = state->runtime.default_config_path;
         if (fs::exists(cfg_path)) {
             try {
@@ -462,6 +465,15 @@ void register_scan_routes(CrowApp& app,
                     bool bge_enabled = root["bge"] && root["bge"].IsMap() && root["bge"]["method"] &&
                                         root["bge"]["method"].as<std::string>() != "none";
                     bool pcc_enabled = root["pcc"] && root["pcc"].IsMap() && root["pcc"]["enabled"] && root["pcc"]["enabled"].as<bool>();
+                    // Of the saved config, like the rest here: the scan knows no calibration.
+                    std::string kinds;
+                    for (const auto& [key, letter] : {std::pair{"use_bias", " B"}, {"use_dark", " D"}, {"use_flat", " F"}}) {
+                        const auto cal = root["calibration"];
+                        if (cal && cal.IsMap() && cal[key] && cal[key].as<bool>(false)) kinds += letter;
+                    }
+                    cal_status = kinds.empty() ? "check" : "ok";
+                    cal_label = kinds.empty() ? "Kalibrierung aus" : "Cal:" + kinds;
+
                     bge_pcc_status = (bge_enabled || pcc_enabled) ? "ok" : "check";
                     bge_pcc_label = std::string("BGE:") + (bge_enabled ? "an" : "aus") + " PCC:" + (pcc_enabled ? "an" : "aus");
                 }
@@ -473,23 +485,6 @@ void register_scan_routes(CrowApp& app,
         checks.push_back({{"id", "config"}, {"status", config_status}, {"label", config_label}});
         checks.push_back({{"id", "bge_pcc"}, {"status", bge_pcc_status}, {"label", bge_pcc_label}});
 
-        // --- calibration --- (from scan job data)
-        std::string cal_status = "check";
-        std::string cal_label = "Kalibrierung ausstehend";
-        auto scan_job = latest_scan_job(state->job_store);
-        if (scan_job.has_value()) {
-            const auto& data = scan_job->data;
-            if (data.contains("calibration") && data["calibration"].is_object()) {
-                const auto& cal = data["calibration"];
-                bool bias_en = cal.value("bias_enabled", false);
-                bool dark_en = cal.value("dark_enabled", false);
-                bool flat_en = cal.value("flat_enabled", false);
-                if (bias_en || dark_en || flat_en) {
-                    cal_status = "ok";
-                    cal_label = std::string("Cal:") + (bias_en ? " B" : "") + (dark_en ? " D" : "") + (flat_en ? " F" : "");
-                }
-            }
-        }
         checks.push_back({{"id", "calibration"}, {"status", cal_status}, {"label", cal_label}});
 
         // Overall status

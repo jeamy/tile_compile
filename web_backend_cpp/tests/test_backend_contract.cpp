@@ -88,6 +88,20 @@ int main(int argc, char** argv) {
         expect_true(validate["warnings"].is_array(), "config validate warnings array");
         expect_true(validate["path_issues"].is_array(), "config validate path_issues array");
 
+        {
+            const auto calibration = [&]() {
+                const auto guardrails = harness.get_json("/api/guardrails");
+                for (const auto& check : guardrails["checks"]) {
+                    if (check["id"] == "calibration") return check["status"].get<std::string>() + " " + check["label"].get<std::string>();
+                }
+                return std::string("missing");
+            };
+            harness.make_file("config.yaml", "calibration:\n  use_bias: false\n  use_dark: true\n  use_flat: true\n");
+            expect_equal(calibration(), "ok Cal: D F", "the calibration check tells what the saved config switches on");
+            harness.make_file("config.yaml", original_yaml);
+            expect_equal(calibration(), "check Kalibrierung aus", "and that nothing is switched on");
+        }
+
         const auto missing = harness.get_json("/api/runs/does_not_exist/status");
         expect_equal(missing["_http_status"].get<long>(), 404L, "missing run status");
         expect_equal(missing["error"]["code"].get<std::string>(), "NOT_FOUND", "missing run error code");

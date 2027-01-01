@@ -987,7 +987,7 @@ async function applyPreset() {
       configYaml: yamlText,
       draft: deepClone(parsed),
       draftYaml: yamlText,
-      dirty: false,
+      dirty: true, // not saved yet: the file isn't read over it when the page is opened again
     });
     resetSituationCheckboxes();
     const savedCat = getUiState().selectedCategory || "all";

@@ -3,6 +3,7 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <chrono>
 #include <fstream>
@@ -82,6 +83,28 @@ int main(int argc, char** argv) {
             YAML::Node snapshot_root = YAML::Load(snapshot_text.str());
             expect_true(!snapshot_root["method"],
                         "generated config snapshot has no top-level method");
+        }
+
+        {
+            // The runner's own limit of frames goes along; without one, or with 0, there is no flag.
+            const auto limit_of = [&](const nlohmann::json& max_frames) {
+                const auto run = harness.post_json("/api/runs/start", {
+                    {"input_dir", input_dir}, {"run_name", "limit " + max_frames.dump()}, {"max_frames", max_frames},
+                    {"config_yaml", "data:\n  color_mode: OSC\n"}});
+                if (run["_http_status"].get<long>() != 202L) return std::string("refused");
+                const auto command = harness.wait_for_job(run["job_id"].get<std::string>())["data"]["command"];
+                for (size_t i = 0; i + 1 < command.size(); ++i) {
+                    if (command[i] == "--max-frames") return command[i + 1].get<std::string>();
+                }
+                return std::string("none");
+            };
+            expect_equal(limit_of(20), "20", "max_frames reaches the runner");
+            expect_equal(limit_of(0), "none", "0 takes all frames");
+            expect_equal(limit_of(nullptr), "none", "null takes all frames");
+            expect_equal(limit_of(-1), "refused", "a negative limit is refused");
+            expect_equal(limit_of("20"), "refused", "a text is refused");
+            expect_equal(std::count(job["data"]["command"].begin(), job["data"]["command"].end(), "--max-frames"), 0L,
+                         "no limit without max_frames");
         }
 
         bool found_run_id_flag = false;

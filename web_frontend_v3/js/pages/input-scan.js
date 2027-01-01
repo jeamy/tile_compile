@@ -17,9 +17,10 @@ import { pollJob } from "../utils/poll.js";
 import { goToSubTab } from "../utils/navigation.js";
 import { t } from "../i18n/i18n.js";
 import { raisedQueue } from "../utils/queue-rows.js";
+import { SCAN_FORM_DEFAULTS, scanPayload } from "../utils/scan-form.js";
 
 const inputStore = getStore("input-scan", {
-  scanData: { input_dir: "", pattern: "*.fits", runs_dir: "", run_name: "", object_name: "", color_mode: "OSC", frame_min: 30, max_frames: 0, sort: "numeric", with_checksums: false },
+  scanData: SCAN_FORM_DEFAULTS,
   queueItems: [],
   calValues: {},
 });
@@ -51,7 +52,8 @@ async function ensureRunsDir() {
   return backendRunsDir;
 }
 
-export function getScanData() { return inputStore.getState().scanData; }
+// What was stored before a field had an effect has none of the new ones.
+export function getScanData() { return { ...SCAN_FORM_DEFAULTS, ...inputStore.getState().scanData }; }
 function setScanData(patch) { inputStore.setState({ scanData: { ...getScanData(), ...patch } }); }
 
 // The backend creates the final run directory as <runs_dir>/<run_name>_<timestamp>.
@@ -143,11 +145,6 @@ export function createInputScanPage() {
       onInput: (v) => { selectInputDirectory(v); },
     }),
     el("div", { class: "tc-mt-2" },
-      el("label", { class: "tc-label" }, t("ui.field.pattern", "Dateimuster")),
-      el("input", { type: "text", class: "tc-input", value: getScanData().pattern, placeholder: "*.fits",
-        oninput: (e) => setScanData({ pattern: e.target.value }) }),
-    ),
-    el("div", { class: "tc-mt-2" },
       createPathInput({
         label: t("ui.field.runs_dir", "Ausgabeordner"),
         field: "runs_dir",
@@ -185,21 +182,15 @@ export function createInputScanPage() {
     el("div", { class: "tc-grid-2" },
       el("div", {},
         el("label", { class: "tc-label" }, t("ui.field.frame_min", "Frames Minimum")),
-        el("input", { type: "number", class: "tc-input", value: String(getScanData().frame_min),
-          oninput: (e) => setScanData({ frame_min: parseInt(e.target.value) || 0 }) }),
+        el("input", { type: "number", min: "1", step: "1", class: "tc-input", value: String(getScanData().frames_min),
+          title: t("ui.tooltip.input_scan.frames_min", "Der Scan meldet einen Fehler, wenn der Ordner weniger Frames enthält."),
+          oninput: (e) => setScanData({ frames_min: e.target.value }) }),
       ),
       el("div", {},
-        el("label", { class: "tc-label" }, t("ui.field.max_frames", "Max. Frames (0=unbegrenzt)")),
-        el("input", { type: "number", class: "tc-input", value: String(getScanData().max_frames),
-          oninput: (e) => setScanData({ max_frames: parseInt(e.target.value) || 0 }) }),
-      ),
-      el("div", {},
-        el("label", { class: "tc-label" }, t("ui.field.sort", "Sortierung")),
-        el("select", { class: "tc-select", onchange: (e) => setScanData({ sort: e.target.value }) },
-          el("option", { value: "numeric", ...(getScanData().sort === "numeric" ? { selected: true } : {}) }, "numeric"),
-          el("option", { value: "alphabetic", ...(getScanData().sort === "alphabetic" ? { selected: true } : {}) }, "alphabetic"),
-          el("option", { value: "timestamp", ...(getScanData().sort === "timestamp" ? { selected: true } : {}) }, "timestamp"),
-        ),
+        el("label", { class: "tc-label" }, t("ui.field.run_max_frames", "Max. Frames im Lauf (0 = alle)")),
+        el("input", { type: "number", min: "0", step: "1", class: "tc-input", value: String(getScanData().run_max_frames),
+          title: t("ui.tooltip.input_scan.run_max_frames", "Der Lauf nimmt nur die ersten Frames nach Dateiname, bei einer Warteschlange je Filter. Der Scan zählt immer alle."),
+          oninput: (e) => setScanData({ run_max_frames: e.target.value }) }),
       ),
       el("div", {},
         el("label", { class: "tc-label" }, t("ui.field.color_mode", "Farbmodus")),
@@ -260,21 +251,7 @@ async function doScan() {
     setRunState({ currentRunId: null, currentRunDir: null, status: null, phases: [], resumeActive: false, resumePending: false });
     toast(t("ui.toast.scan_starting", "Scan wird gestartet..."), "", "info");
     const effectiveInputDir = sd.input_dir || sd.runs_dir || backendRunsDir || "";
-    const payload = {
-      input_dir: effectiveInputDir,
-      pattern: sd.pattern,
-      runs_dir: sd.runs_dir || backendRunsDir || "",
-      run_name: sd.run_name,
-      object_name: sd.object_name || "",
-      target: sd.object_name || "",
-      color_mode: sd.color_mode,
-      frame_min: sd.frame_min,
-      max_frames: sd.max_frames,
-      sort: sd.sort,
-      with_checksums: sd.with_checksums,
-      queue: getQueueItems(),
-      calibration: getEffectiveCalValues(),
-    };
+    const payload = scanPayload(sd, effectiveInputDir);
     const jobResult = await api.post(API_ENDPOINTS.scan.root, payload);
     const jobId = jobResult?.job_id;
     if (!jobId) {

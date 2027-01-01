@@ -40,17 +40,15 @@ Der erste Schritt ist das Scannen der FITS-Eingabedaten.
 
 1. **Tab Processing → Sub-Tab Input & Scan** auswählen.
 2. **Eingabeordner** wählen: Pfad zum Verzeichnis mit den FITS-Light-Frames angeben (z.B. `/data/M31/lights`).
-3. **Dateimuster** einstellen: Standard ist `*.fits`. Alternativ `*.fit` oder `light_*.fits`.
-4. **Ausgabeordner (Runs-Dir)** wählen: Zielverzeichnis für Run-Outputs. Standardmäßig wird ein Verzeichnis unter `~/tilecompile/runs/` vorgeschlagen.
-5. **Run Name** vergeben: Optionaler Name für den Run-Ordner (z.B. `M31_altaz_test`).
-6. **Parameter einstellen**:
-   - **Frames Minimum**: Mindestanzahl Frames, sonst Abbruch (Standard: 50).
-   - **Max. Frames**: 0 = alle Frames verwenden.
-   - **Sortierung**: `numeric`, `alphabetic` oder `timestamp`.
+3. **Ausgabeordner (Runs-Dir)** wählen: Zielverzeichnis für Run-Outputs. Standardmäßig wird ein Verzeichnis unter `~/tilecompile/runs/` vorgeschlagen.
+4. **Run Name** vergeben: Optionaler Name für den Run-Ordner (z.B. `M31_altaz_test`).
+5. **Parameter einstellen**:
+   - **Frames Minimum**: Mindestanzahl Frames, sonst meldet der Scan einen Fehler (Standard: 1).
+   - **Max. Frames im Lauf**: Der Lauf nimmt nur die ersten Frames nach Dateiname, bei einer Warteschlange je Filter; 0 = alle. Der Scan zählt immer alle.
    - **Farbmodus**: `OSC` (One-Shot-Color / Bayer) oder `MONO`.
    - **Checksummen berechnen**: Optional, für Integritätsprüfung.
-7. **Kalibrierung** (optional): Bias-, Dark- und Flat-Ordner angeben und die jeweiligen Checkboxen aktivieren.
-8. **Scan starten** klicken.
+6. **Kalibrierung** (optional): Bias-, Dark- und Flat-Ordner angeben und die jeweiligen Checkboxen aktivieren.
+7. **Scan starten** klicken.
 
 ### Scan-Ergebnis
 

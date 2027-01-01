@@ -3,6 +3,7 @@
 import { el } from "../utils/dom.js";
 import { getUiState, setUiState } from "../state/ui-state.js";
 import { t } from "../i18n/i18n.js";
+import { createGuardrailSummary } from "./guardrail-badges.js";
 import { chatKnopf } from "../ki/chat.js";
 import { zeigenKnopf } from "../ki/zeigen.js";
 
@@ -18,8 +19,7 @@ export function createHeader(onTabChange) {
     ),
     el("div", { class: "tc-header-right" },
       el("div", { class: "tc-header-status" },
-        el("span", { class: "tc-badge tc-badge-success" }, "\u25cf " + t("ui.badge.run_ready", "Run ready")),
-        el("span", { class: "tc-badge tc-badge-success" }, "\u25cf " + t("ui.badge.guardrails_ok", "Guardrails OK")),
+        createGuardrailSummary(),
       ),
       el("div", { class: "tc-header-ki" },
         el("button", {

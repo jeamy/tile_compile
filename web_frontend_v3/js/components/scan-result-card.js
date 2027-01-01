@@ -25,30 +25,8 @@ export function createScanResultCard(result) {
       kachel("color_mode", t("ui.label.color_mode", "Farbmodus"), result.color_mode || result.colour_mode || "\u2014"),
       kachel("bayer_pattern", t("ui.label.bayer_pattern", "Bayer"), result.bayer_pattern || "\u2014"),
       kachel("image_width", t("ui.label.dimensions", "Dimension"), result.image_width && result.image_height ? `${result.image_width}\u00d7${result.image_height}` : (result.dimensions || result.size || "\u2014")),
-      kachel("bit_depth", t("ui.label.bit_depth", "Bittiefe"), result.bit_depth || "\u2014"),
-      kachel("filter", t("ui.label.filter", "Filter"), result.filter || "\u2014"),
     ),
   );
-
-  if (result.calibration_status) {
-    card.appendChild(el("div", { class: "tc-mt-2" },
-      el("div", { class: "tc-label" }, t("ui.label.cal_status", "Kalibrierung")),
-      el("div", { class: "tc-flex tc-gap-2" },
-        calBadge("Bias", result.calibration_status.bias),
-        calBadge("Dark", result.calibration_status.dark),
-        calBadge("Flat", result.calibration_status.flat),
-      ),
-    ));
-  }
-
-  if (result.guardrails) {
-    card.appendChild(el("div", { class: "tc-mt-2" },
-      el("div", { class: "tc-label" }, t("ui.label.guardrails", "Guardrails")),
-      el("div", { class: "tc-flex tc-gap-2" },
-        ...result.guardrails.map(g => guardrailBadge(g)),
-      ),
-    ));
-  }
 
   const frames = Array.isArray(result.frames) ? result.frames : [];
   const framesTotal = result.frames_total || frames.length;
@@ -108,14 +86,4 @@ function createFrameListSection(frames, total, truncated) {
   tableWrap.appendChild(table);
 
   return el("div", { class: "tc-mt-2" }, toggleBtn, tableWrap);
-}
-
-function calBadge(label, status) {
-  const cls = status === "ok" ? "tc-badge-success" : status === "error" ? "tc-badge-error" : "tc-badge-warning";
-  return el("span", { class: `tc-badge ${cls}` }, `${label}: ${status || "\u2014"}`);
-}
-
-function guardrailBadge(g) {
-  const cls = g.status === "ok" ? "tc-badge-success" : g.status === "error" ? "tc-badge-error" : "tc-badge-warning";
-  return el("span", { class: `tc-badge ${cls}` }, `${g.name}: ${g.status}`);
 }

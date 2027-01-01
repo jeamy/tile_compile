@@ -1,5 +1,14 @@
 ## Changelog
 
+### (unreleased)
+
+- **Fixed, Reset on the parameter page:** it took the backend's whole answer (`config`, `ok`, `yaml`) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.
+- **`save-config`, `POST /api/config/save`:** a text no run could read a setting from is refused (`CONFIG_NOT_A_CONFIG`, 400; exit code 3): no YAML, no mapping, a config wrapped in a key `config`, no known section. The old file stays. Unfinished drafts are saved as before.
+- **Input & Scan:** *Frames Minimum* takes effect (default 1; it was sent under a wrong name). *Max. frames in the run* goes to the runner (`max_frames` of `POST /api/runs/start`, `--max-frames`). File pattern and sort order had no counterpart and are gone; a pattern belongs to a row of the queue. So are bit depth and filter in the scan result and *Downsample* of the plate solve.
+- **Header:** the fixed texts *Run ready* and *Guardrails OK* are replaced by the state of the backend's checks. The calibration check reads the saved config; it was always pending.
+- **Plate solve page:** right ascension, declination and scale of a solution are shown; they were read under wrong names.
+- **AI tool `tc_scan`, part `metriken`:** without computed figures per frame it answers `NO_SCAN_METRICS` and names the way to have them (`POST /api/scan/metrics`) instead of denying the scan; figures of another folder than the last scan say so.
+
 ### (2026-12-31)
 
 **v0.6.3 — runs, their directories and the backend:**
