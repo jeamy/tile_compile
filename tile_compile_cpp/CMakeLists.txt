@@ -458,6 +458,7 @@ endif()
 # Library sources
 set(LIB_SOURCES
     src/core/utils.cpp
+    src/core/run_space.cpp
     src/core/events.cpp
     src/core/acceleration.cpp
     src/core/cfa_warp.cpp
@@ -858,6 +859,7 @@ if(BUILD_TESTS)
             tests/test_photometric_color_cal.cpp
             tests/test_cli_pcc_stdout.cpp
             tests/test_cli_save_config.cpp
+            tests/test_run_space.cpp
             tests/test_preprocess_unused_calibration.cpp
             tests/test_annotation.cpp
             ${_tile_compile_build_info_source}
