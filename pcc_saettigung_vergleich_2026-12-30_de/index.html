@@ -1,0 +1,6015 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://jeamy.github.io/tile_compile/pcc_saettigung_vergleich_2026-12-30_de/">
+      
+      
+        <link rel="prev" href="../analyse_fwhm_pcc_2026-12-30_de/">
+      
+      
+        <link rel="next" href="../pi_roam_plugin_plan_2026-12-30_de/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>PCC-Sättigungsregel, Vergleich - tile_compile</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <script defer src="https://su.w1system.at/script.js" data-website-id="e7d2f3e5-496b-4d4f-8fd4-faae1ab8f449" data-domains="jeamy.github.io"></script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#pcc-sattigungsregel-vergleich-an-vorhandenen-bildern" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tile_compile" class="md-header__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tile_compile
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              PCC-Sättigungsregel, Vergleich
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Website
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start Here
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Workflows & Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/configuration/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Professional & Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cli/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/cpp/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API & Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../changelog/releases/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  History & About
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tile_compile" class="md-nav__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    tile_compile
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Website
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start Here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start Here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schnellstart (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows & Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows & Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reconstruction Method (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rekonstruktionsmethode (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI & MCP (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Basics (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Konfigurationsgrundlagen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Professional & Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Professional & Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Migration Plan (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_scan_pre_rules_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Pre-Rules (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Run Learning & Retention (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PI Run Learning & Retention (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_run_learning_archive_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run Learning Archive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_retention_policy_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retention Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forward_drizzle_v2_zielarchitektur_2026-09-12_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forward Drizzle v2 Target Architecture (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_0_overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process Flow Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume Dependencies (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume-Abhängigkeiten (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_1_scan_normalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 – Scan & Normalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_2_registration_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 – Registration & Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_3_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 – Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_4_forward_drizzle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 – Forward Drizzle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_5_multiband/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 – Multiband
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_6_postprocessing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 – Post-Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/flow_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs & Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration & External Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/project_structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/cpp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API & Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/rest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/ki_mcp_contract_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Contract (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/cli_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference (Getting Started)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History & About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History & About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/detailed_changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detailed Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Methods (superseded)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Historical Methods (superseded)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_de_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.0 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#antwort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antwort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kurznamen-der-laufe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kurznamen der Läufe
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regeln" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regeln
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trifft-der-nachbau-die-laufe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trifft der Nachbau die Läufe?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#weipegel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weißpegel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wirkung-der-einzelregeln" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wirkung der Einzelregeln
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#faktoren-und-unsicherheit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faktoren und Unsicherheit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kreuzvalidierung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kreuzvalidierung
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wiederholbarkeit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wiederholbarkeit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sind-helle-sterne-verfalscht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sind helle Sterne verfälscht?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objekte-mit-nebel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objekte mit Nebel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#was-gegen-eine-anderung-spricht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Was gegen eine Änderung spricht
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#empfehlung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Empfehlung
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#berichtigung-zum-ersten-bericht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Berichtigung zum ersten Bericht
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offen
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#antwort" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antwort
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kurznamen-der-laufe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kurznamen der Läufe
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regeln" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regeln
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trifft-der-nachbau-die-laufe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trifft der Nachbau die Läufe?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#weipegel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weißpegel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wirkung-der-einzelregeln" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wirkung der Einzelregeln
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#faktoren-und-unsicherheit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faktoren und Unsicherheit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kreuzvalidierung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kreuzvalidierung
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wiederholbarkeit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wiederholbarkeit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sind-helle-sterne-verfalscht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sind helle Sterne verfälscht?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objekte-mit-nebel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objekte mit Nebel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#was-gegen-eine-anderung-spricht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Was gegen eine Änderung spricht
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#empfehlung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Empfehlung
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#berichtigung-zum-ersten-bericht" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Berichtigung zum ersten Bericht
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offen
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="pcc-sattigungsregel-vergleich-an-vorhandenen-bildern">PCC-Sättigungsregel: Vergleich an vorhandenen Bildern<a class="headerlink" href="#pcc-sattigungsregel-vergleich-an-vorhandenen-bildern" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Stand:</strong> Vergleich vom 30.12.2026. Variante B ist seit edaefbe7, d6c48ee0 und 5f61a60e eingebaut: <code>pcc.saturation_rule: white_level</code> mit <code>pcc.saturation_white_fraction</code>. Vorgabe bleibt <code>percentile</code> (Variante A). Zeilennummern beziehen sich auf den Stand davor (f943179f). Grundlage ist die <a href="../analyse_fwhm_pcc_2026-12-30_de/">Analyse zu FWHM und PCC-Sternen</a>.</p>
+</blockquote>
+<p>Nur Analyse: kein Code geändert, kein Lauf, kein Backend; Laufordner nur gelesen. Alle Zahlen stammen aus einem Nachbau der Sternauswahl und des Fits, nicht aus neuen Läufen.</p>
+<h2 id="antwort">Antwort<a class="headerlink" href="#antwort" title="Permanent link">&para;</a></h2>
+<p><strong>Nützt die geänderte Sättigungsregel (B) allen Objekten?</strong> Nein. Belegt ist der Nutzen für M66. Bei den sternreichen Objekten ändert sie wenig, bei einem M31-Lauf mit beschädigten Sternkernen verschiebt sie die Faktoren in die falsche Richtung.</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>B gegen heute</th>
+<th>Grundlage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66</td>
+<td>besser</td>
+<td>Farbfehler R/G 6,1 → 3,6 % und 3,5 → 2,3 %, B/G 6,9 → 3,7 % und 3,9 → 2,9 %; Unterschied der zwei Läufe im Rot-Faktor 4,1 → 0,9 %</td>
+</tr>
+<tr>
+<td>M31 (cosmfix, nocosm)</td>
+<td>gleich</td>
+<td>Farbfehler ändert sich um höchstens 0,13 Prozentpunkte, Faktoren um höchstens 0,5 %</td>
+</tr>
+<tr>
+<td>M31 (darkscale)</td>
+<td>Faktoren schlechter</td>
+<td>helle Sterne sind im Stack verfälscht; Abstand zu cosmfix wächst von 4,5/4,4 auf 5,5/6,3 %</td>
+</tr>
+<tr>
+<td>M42, IC5070, Canon</td>
+<td>gleich</td>
+<td>Farbfehler ändert sich um höchstens 0,35 Punkte</td>
+</tr>
+<tr>
+<td>IC434</td>
+<td>gleich bis leicht besser</td>
+<td>R/G 1,6 → 1,3 %, B/G 1,75 → 1,66 %</td>
+</tr>
+<tr>
+<td>M16</td>
+<td>gemischt</td>
+<td>R/G 2,6 → 2,0 %, B/G 3,5 → 3,7 %; Blau bleibt durch <code>k_max</code> gekappt</td>
+</tr>
+<tr>
+<td>M104, IC4605</td>
+<td>Hinweis auf besser</td>
+<td>M104 R/G 2,7 → 2,2 %; IC4605 9,8 → 7,4 %. Der Nachbau trifft diese Läufe nicht</td>
+</tr>
+<tr>
+<td>M45</td>
+<td>nicht entscheidbar</td>
+<td>Farbfehler 15 bis 22 % in allen Varianten</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Allgemein tragfähig ist keine Variante ohne Einschränkung.</strong> B ist die am besten begründete Änderung: großer Gewinn im sternarmen Feld, sonst kleine Änderungen. Voraussetzung sind unbeschädigte Sternkerne.</li>
+<li><strong>C (neue Ringregel) und D (gelockerte Überdeckung)</strong> bringen bei M66, M104 und IC4605 weitere Sterne. C verschlechtert B/G bei M42 (1,8 → 2,3 %) und M16 (3,5 → 5,5 %). D ist gemischt: bei M42 und IC434 in B/G besser, bei IC5070 in R/G schlechter.</li>
+<li><strong>Lohnt sich eine Codeänderung?</strong> Für sternarme Felder ja, als B allein. Für die übrigen Objekte ist kein nennenswerter Nutzen belegt. C und D sind nicht reif für eine Übernahme.</li>
+</ul>
+<p>Unterschiede unter etwa 0,3 Prozentpunkten werte ich als gleich. Das ist eine Setzung; für die zweite Kreuzvalidierung habe ich keine Fehlerbalken gerechnet.</p>
+<h2 id="kurznamen-der-laufe">Kurznamen der Läufe<a class="headerlink" href="#kurznamen-der-laufe" title="Permanent link">&para;</a></h2>
+<p>M66-A und M66-B sind zwei Läufe derselben Aufnahmen vom 27.12. und 26.12. Bei den übrigen steht hinter dem Objekt ein Stichwort zur Fassung des Laufs, zum Beispiel M31-nocosm (ohne Kosmetik-Korrektur), M31-cosmfix (mit der heutigen) und M31-darkscale (mit der älteren).</p>
+<h2 id="regeln">Regeln<a class="headerlink" href="#regeln" title="Permanent link">&para;</a></h2>
+<p>Vor dem Vergleich festgelegt, für alle Objekte gleich:</p>
+<ul>
+<li><strong>A:</strong> heutige Regel, 99,9. Perzentil der positiven Pixel mal 0,995.</li>
+<li><strong>B50, B70, B90:</strong> Stern verworfen, wenn das Maximum im 3×3 in einem Kanal 50, 70 oder 90 % des Weißpegels W erreicht. W = Rohmaximum − Median des Master-Darks (ohne Dark: Rohmaximum).</li>
+<li><strong>C:</strong> B70, dazu neue Ringregel: höchstens 5 % der Ringpixel über Median + 3 σ und Ringstreuung höchstens das Doppelte des Medians aller Sterne, in jedem Kanal.</li>
+<li><strong>D:</strong> B70, Überdeckung aus der Datenmaske aller drei Kanäle statt der gemeinsamen Überdeckung aller Frames; Mindestanteile 0,85 und 0,70 wie heute.</li>
+<li><strong>CD:</strong> C und D zusammen.</li>
+<li><strong>B20:</strong> nachträglich ergänzt, nachdem ich die Residuenkurven gesehen hatte. Nur zur Einordnung, kein Beleg.</li>
+</ul>
+<h2 id="trifft-der-nachbau-die-laufe">Trifft der Nachbau die Läufe?<a class="headerlink" href="#trifft-der-nachbau-die-laufe" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>Eingang</th>
+<th>Sterne Lauf / Nachbau</th>
+<th>k_R Lauf / Nachbau</th>
+<th>k_B Lauf / Nachbau</th>
+<th>Residuum Lauf / Nachbau</th>
+<th>Urteil</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>bge_linear</td>
+<td>16 / 16</td>
+<td>1.926 / 1.938</td>
+<td>2.400 / 2.400</td>
+<td>0.081 / 0.080</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>bge_linear</td>
+<td>20 / 20</td>
+<td>2.015 / 2.022</td>
+<td>2.400 / 2.400</td>
+<td>0.042 / 0.041</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>solve</td>
+<td>737 / 737</td>
+<td>2.125 / 2.128</td>
+<td>2.273 / 2.269</td>
+<td>0.109 / 0.109</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>solve</td>
+<td>723 / 723</td>
+<td>2.177 / 2.181</td>
+<td>2.313 / 2.317</td>
+<td>0.103 / 0.102</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>solve</td>
+<td>878 / 878</td>
+<td>2.228 / 2.229</td>
+<td>2.373 / 2.374</td>
+<td>0.131 / 0.130</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>solve</td>
+<td>349 / 345</td>
+<td>1.124 / 1.126</td>
+<td>1.914 / 1.931</td>
+<td>0.250 / 0.246</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>solve</td>
+<td>1242 / 1246</td>
+<td>1.624 / 1.632</td>
+<td>2.400 / 2.400</td>
+<td>0.334 / 0.338</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>bge_linear</td>
+<td>388 / 388</td>
+<td>0.960 / 0.960</td>
+<td>1.669 / 1.668</td>
+<td>0.245 / 0.250</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>solve</td>
+<td>391 / 390</td>
+<td>1.178 / 1.180</td>
+<td>2.012 / 2.019</td>
+<td>0.111 / 0.111</td>
+<td>trifft</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>solve</td>
+<td>169 / 167</td>
+<td>2.005 / 2.057</td>
+<td>2.227 / 2.400</td>
+<td>0.548 / 0.564</td>
+<td>trifft NICHT</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>solve</td>
+<td>133 / 78</td>
+<td>1.679 / 2.023</td>
+<td>1.980 / 2.400</td>
+<td>0.313 / 0.245</td>
+<td>trifft NICHT</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>solve</td>
+<td>146 / 89</td>
+<td>1.664 / 2.028</td>
+<td>1.945 / 2.400</td>
+<td>0.161 / 0.170</td>
+<td>trifft NICHT</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>solve</td>
+<td>205 / 205</td>
+<td>1.417 / 1.417</td>
+<td>1.754 / 1.755</td>
+<td>0.142 / 0.141</td>
+<td>trifft</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Zehn der 13 Läufe trifft er auf höchstens 1,2 % der Sternzahl und 1 % der Faktoren.</li>
+<li><strong>M45:</strong> Sternzahl passt (167 zu 169), die Faktoren weichen um 3 und 8 % ab. Das liegt innerhalb der Bootstrap-Unsicherheit dieses Fits (3 und 9 %).</li>
+<li><strong>M104, IC4605 (September):</strong> weder Sternzahl noch Faktoren passen. <code>measure_stars</code> ist im Stand vom 25.09. gleich dem heutigen. Der Code enthält eine Dämpfung der Faktoren über den Hintergrund-Farbwächter („Adaptive damping“), die ich nicht nachgebaut habe; sie könnte die Faktoren erklären, nicht die Sternzahl. Ursache offen. Beide Objekte zählen hier nur als Hinweis.</li>
+<li>Die Zählwerte im <code>run.log</code> passen, zum Beispiel M42: Sättigung 256 im Log, 257 im Nachbau; Überdeckung 1332 zu 1332; Ring 285 zu 288.</li>
+</ul>
+<h2 id="weipegel">Weißpegel<a class="headerlink" href="#weipegel" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>Rohmaximum</th>
+<th>Dark-Median</th>
+<th>W = roh - Dark</th>
+<th>Plateau im Lauf (R/G/B)</th>
+<th>Bildmaximum</th>
+<th>P99,9 heute (R/G/B)</th>
+<th>P99,9 / W</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>4095</td>
+<td>200</td>
+<td>3895</td>
+<td>nicht gefunden</td>
+<td>3935</td>
+<td>11/14/11</td>
+<td>0.4 %</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>4095</td>
+<td>200</td>
+<td>3895</td>
+<td>nicht gefunden</td>
+<td>3973</td>
+<td>11/15/11</td>
+<td>0.4 %</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>4095</td>
+<td>198</td>
+<td>3897</td>
+<td>3887/3891/3892</td>
+<td>3907</td>
+<td>115/222/90</td>
+<td>5.7 %</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>4095</td>
+<td>198</td>
+<td>3897</td>
+<td>3894/3892/3888</td>
+<td>3904</td>
+<td>110/221/91</td>
+<td>5.7 %</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>4095</td>
+<td>198</td>
+<td>3897</td>
+<td>3881/3889/3870</td>
+<td>3908</td>
+<td>98/209/77</td>
+<td>5.4 %</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>4095</td>
+<td>200</td>
+<td>3895</td>
+<td>3879/3883/3874</td>
+<td>4764</td>
+<td>443/543/317</td>
+<td>14.0 %</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>4095</td>
+<td>0</td>
+<td>4095</td>
+<td>Feld fehlt (alter Lauf)</td>
+<td>5967</td>
+<td>251/271/229</td>
+<td>6.6 %</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>4095</td>
+<td>199</td>
+<td>3896</td>
+<td>3891/3892/3894</td>
+<td>4025</td>
+<td>393/484/307</td>
+<td>12.4 %</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>4095</td>
+<td>0</td>
+<td>4095</td>
+<td>Feld fehlt (alter Lauf)</td>
+<td>4096</td>
+<td>473/501/389</td>
+<td>12.2 %</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>4095</td>
+<td>0</td>
+<td>4095</td>
+<td>nicht gefunden</td>
+<td>4113</td>
+<td>416/430/402</td>
+<td>10.5 %</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>4095</td>
+<td>198</td>
+<td>3897</td>
+<td>Feld fehlt (alter Lauf)</td>
+<td>3899</td>
+<td>45/74/38</td>
+<td>1.9 %</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>4095</td>
+<td>200</td>
+<td>3895</td>
+<td>Feld fehlt (alter Lauf)</td>
+<td>3896</td>
+<td>27/48/22</td>
+<td>1.2 %</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>15306</td>
+<td>0</td>
+<td>15306</td>
+<td>15289/15263/15217</td>
+<td>15898</td>
+<td>10358/13022/10579</td>
+<td>85.1 %</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>W = Rohmaximum − Dark-Median stimmt mit dem im Lauf gefundenen Plateau auf 0,7 % überein, bei Dwarf (12 Bit) und Canon (Rohmaximum 15306). Normalisierung, Stacking und BGE verschieben den Pegel in diesen Läufen also kaum.</li>
+<li>Einzelne Pixel liegen über W (M42 bis 4764, M16 bis 5967). Das Bildmaximum eignet sich deshalb nicht als Weißpegel.</li>
+<li>Die heutige Schwelle liegt je nach Objekt zwischen 0,4 % (M66) und 85 % (Canon) des Weißpegels. Sie misst die Sterndichte und den Nebelanteil, nicht die Sättigung.</li>
+</ul>
+<p><strong>Plateau-Erkennung (66667055, 0e9342b6):</strong> als alleinige Quelle nicht geeignet. Nachgerechnet auf die Kanäle, ohne die Zusatzprüfung aus 0e9342b6:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>Plateau-Nachbau R/G/B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>0/0/0</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>0/0/0</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>3887/3891/3892</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>3894/3892/3888</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>3881/3889/3870</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>3879/3883/3874</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>691/0/0</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>3891/3892/3894</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>4095/4095/4095</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>15289/15263/15217</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>0/4061/0</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>0/0/0</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>3897/3897/3896</td>
+</tr>
+</tbody>
+</table>
+<p>Sie findet bei M66 und M104 nichts, bei M45 nur einen Kanal und meldet bei M16 für Rot einen falschen Wert (691). Wo sie in allen drei Kanälen anspricht, passt sie zu W.</p>
+<h2 id="wirkung-der-einzelregeln">Wirkung der Einzelregeln<a class="headerlink" href="#wirkung-der-einzelregeln" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>im Bild</th>
+<th>"Saettigung" heute</th>
+<th>ueber 20/50/70/90 % W</th>
+<th>Ueberdeckung gemeinsam / Daten (Anteil Leinwand)</th>
+<th>Ring alt verwirft</th>
+<th>Ring neu verwirft</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>345</td>
+<td>137</td>
+<td>8/3/2/1</td>
+<td>37 % / 68 %</td>
+<td>73 %</td>
+<td>5 %</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>345</td>
+<td>126</td>
+<td>8/3/2/1</td>
+<td>37 % / 68 %</td>
+<td>67 %</td>
+<td>5 %</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>1993</td>
+<td>572</td>
+<td>119/49/36/23</td>
+<td>85 % / 96 %</td>
+<td>43 %</td>
+<td>34 %</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>1992</td>
+<td>583</td>
+<td>118/50/37/24</td>
+<td>85 % / 96 %</td>
+<td>44 %</td>
+<td>27 %</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>1985</td>
+<td>317</td>
+<td>65/28/16/15</td>
+<td>85 % / 96 %</td>
+<td>42 %</td>
+<td>34 %</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>2222</td>
+<td>257</td>
+<td>189/95/70/46</td>
+<td>37 % / 71 %</td>
+<td>54 %</td>
+<td>36 %</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>11927</td>
+<td>973</td>
+<td>53/13/6/2</td>
+<td>26 % / 66 %</td>
+<td>52 %</td>
+<td>49 %</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>2101</td>
+<td>366</td>
+<td>183/88/70/52</td>
+<td>49 % / 73 %</td>
+<td>59 %</td>
+<td>18 %</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>18222</td>
+<td>469</td>
+<td>216/60/38/23</td>
+<td>11 % / 40 %</td>
+<td>65 %</td>
+<td>61 %</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>2164</td>
+<td>135</td>
+<td>31/7/1/1</td>
+<td>43 % / 70 %</td>
+<td>52 %</td>
+<td>1 %</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>2353</td>
+<td>188</td>
+<td>7/4/2/1</td>
+<td>45 % / 79 %</td>
+<td>90 %</td>
+<td>10 %</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>1092</td>
+<td>231</td>
+<td>12/5/3/2</td>
+<td>41 % / 75 %</td>
+<td>76 %</td>
+<td>7 %</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>635</td>
+<td>147</td>
+<td>459/190/161/131</td>
+<td>85 % / 97 %</td>
+<td>59 %</td>
+<td>36 %</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>16</td>
+<td>26</td>
+<td>26</td>
+<td>26</td>
+<td>26</td>
+<td>91</td>
+<td>114</td>
+<td>208</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>20</td>
+<td>32</td>
+<td>32</td>
+<td>32</td>
+<td>32</td>
+<td>91</td>
+<td>109</td>
+<td>208</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>737</td>
+<td>956</td>
+<td>978</td>
+<td>978</td>
+<td>978</td>
+<td>1132</td>
+<td>1080</td>
+<td>1263</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>723</td>
+<td>948</td>
+<td>970</td>
+<td>970</td>
+<td>970</td>
+<td>1240</td>
+<td>1072</td>
+<td>1385</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>878</td>
+<td>995</td>
+<td>1001</td>
+<td>1001</td>
+<td>1001</td>
+<td>1134</td>
+<td>1102</td>
+<td>1267</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>345</td>
+<td>356</td>
+<td>365</td>
+<td>366</td>
+<td>366</td>
+<td>499</td>
+<td>662</td>
+<td>944</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>1246</td>
+<td>1387</td>
+<td>1389</td>
+<td>1389</td>
+<td>1389</td>
+<td>1487</td>
+<td>3215</td>
+<td>3371</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>388</td>
+<td>425</td>
+<td>433</td>
+<td>434</td>
+<td>434</td>
+<td>834</td>
+<td>726</td>
+<td>1166</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>390</td>
+<td>415</td>
+<td>425</td>
+<td>425</td>
+<td>425</td>
+<td>479</td>
+<td>1804</td>
+<td>1984</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>167</td>
+<td>194</td>
+<td>205</td>
+<td>205</td>
+<td>205</td>
+<td>426</td>
+<td>326</td>
+<td>620</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>78</td>
+<td>83</td>
+<td>83</td>
+<td>83</td>
+<td>83</td>
+<td>755</td>
+<td>445</td>
+<td>1331</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>89</td>
+<td>112</td>
+<td>112</td>
+<td>112</td>
+<td>112</td>
+<td>427</td>
+<td>362</td>
+<td>686</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>205</td>
+<td>85</td>
+<td>194</td>
+<td>200</td>
+<td>208</td>
+<td>298</td>
+<td>232</td>
+<td>347</td>
+</tr>
+</tbody>
+</table>
+<p>Heller als 12 mag:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>19</td>
+<td>20</td>
+<td>47</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>0</td>
+<td>4</td>
+<td>4</td>
+<td>4</td>
+<td>4</td>
+<td>19</td>
+<td>15</td>
+<td>46</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>3</td>
+<td>161</td>
+<td>183</td>
+<td>183</td>
+<td>183</td>
+<td>270</td>
+<td>204</td>
+<td>303</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>0</td>
+<td>160</td>
+<td>182</td>
+<td>182</td>
+<td>182</td>
+<td>290</td>
+<td>205</td>
+<td>327</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>74</td>
+<td>190</td>
+<td>196</td>
+<td>196</td>
+<td>196</td>
+<td>282</td>
+<td>219</td>
+<td>315</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>48</td>
+<td>59</td>
+<td>68</td>
+<td>69</td>
+<td>69</td>
+<td>142</td>
+<td>126</td>
+<td>254</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>75</td>
+<td>214</td>
+<td>216</td>
+<td>216</td>
+<td>216</td>
+<td>263</td>
+<td>515</td>
+<td>576</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>23</td>
+<td>60</td>
+<td>68</td>
+<td>69</td>
+<td>69</td>
+<td>195</td>
+<td>140</td>
+<td>289</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>60</td>
+<td>85</td>
+<td>95</td>
+<td>95</td>
+<td>95</td>
+<td>108</td>
+<td>394</td>
+<td>433</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>84</td>
+<td>111</td>
+<td>122</td>
+<td>122</td>
+<td>122</td>
+<td>233</td>
+<td>167</td>
+<td>310</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>9</td>
+<td>13</td>
+<td>13</td>
+<td>13</td>
+<td>13</td>
+<td>140</td>
+<td>78</td>
+<td>246</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>2</td>
+<td>23</td>
+<td>23</td>
+<td>23</td>
+<td>23</td>
+<td>95</td>
+<td>70</td>
+<td>161</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>38</td>
+<td>9</td>
+<td>28</td>
+<td>33</td>
+<td>41</td>
+<td>44</td>
+<td>40</td>
+<td>54</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>B50, B70 und B90 wählen bei fast allen Objekten dieselben Sterne. Die hellsten Sterne scheitern schon an Ring- oder Überdeckungsregel. Welcher Sicherheitsabstand richtig ist, lässt sich mit B daher nicht entscheiden.</li>
+<li>Bei der Canon-Serie liegt die heutige Schwelle bereits nahe am Weißpegel; B70 entfernt dort sogar fünf Sterne.</li>
+</ul>
+<h2 id="faktoren-und-unsicherheit">Faktoren und Unsicherheit<a class="headerlink" href="#faktoren-und-unsicherheit" title="Permanent link">&para;</a></h2>
+<p>Rot-Faktor vor der Kappung:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>1.938</td>
+<td>2.048</td>
+<td>2.048</td>
+<td>2.048</td>
+<td>2.048</td>
+<td>2.070</td>
+<td>2.092</td>
+<td>2.083</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>2.022</td>
+<td>2.067</td>
+<td>2.067</td>
+<td>2.067</td>
+<td>2.067</td>
+<td>2.082</td>
+<td>2.094</td>
+<td>2.089</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>2.128</td>
+<td>2.140</td>
+<td>2.139</td>
+<td>2.139</td>
+<td>2.139</td>
+<td>2.138</td>
+<td>2.141</td>
+<td>2.140</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>2.181</td>
+<td>2.174</td>
+<td>2.172</td>
+<td>2.172</td>
+<td>2.172</td>
+<td>2.174</td>
+<td>2.173</td>
+<td>2.174</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>2.229</td>
+<td>2.261</td>
+<td>2.263</td>
+<td>2.263</td>
+<td>2.263</td>
+<td>2.271</td>
+<td>2.262</td>
+<td>2.269</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>1.126</td>
+<td>1.127</td>
+<td>1.130</td>
+<td>1.130</td>
+<td>1.130</td>
+<td>1.129</td>
+<td>1.130</td>
+<td>1.131</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>1.632</td>
+<td>1.617</td>
+<td>1.617</td>
+<td>1.617</td>
+<td>1.617</td>
+<td>1.596</td>
+<td>1.606</td>
+<td>1.595</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.960</td>
+<td>0.968</td>
+<td>0.969</td>
+<td>0.969</td>
+<td>0.969</td>
+<td>0.976</td>
+<td>0.977</td>
+<td>0.980</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>1.180</td>
+<td>1.181</td>
+<td>1.182</td>
+<td>1.182</td>
+<td>1.182</td>
+<td>1.162</td>
+<td>1.180</td>
+<td>1.175</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>2.057</td>
+<td>2.080</td>
+<td>2.106</td>
+<td>2.106</td>
+<td>2.106</td>
+<td>2.147</td>
+<td>2.054</td>
+<td>2.117</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>2.023</td>
+<td>1.942</td>
+<td>1.942</td>
+<td>1.942</td>
+<td>1.942</td>
+<td>1.898</td>
+<td>1.874</td>
+<td>1.855</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>2.028</td>
+<td>2.002</td>
+<td>2.002</td>
+<td>2.002</td>
+<td>2.002</td>
+<td>2.018</td>
+<td>2.034</td>
+<td>2.014</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>1.417</td>
+<td>1.399</td>
+<td>1.415</td>
+<td>1.416</td>
+<td>1.416</td>
+<td>1.416</td>
+<td>1.422</td>
+<td>1.417</td>
+</tr>
+</tbody>
+</table>
+<p>Blau-Faktor vor der Kappung:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>2.410</td>
+<td>2.413</td>
+<td>2.413</td>
+<td>2.413</td>
+<td>2.413</td>
+<td>2.335</td>
+<td>2.314</td>
+<td>2.335</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>2.419</td>
+<td>2.397</td>
+<td>2.397</td>
+<td>2.397</td>
+<td>2.397</td>
+<td>2.336</td>
+<td>2.326</td>
+<td>2.341</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>2.269</td>
+<td>2.264</td>
+<td>2.269</td>
+<td>2.269</td>
+<td>2.269</td>
+<td>2.261</td>
+<td>2.271</td>
+<td>2.258</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>2.317</td>
+<td>2.301</td>
+<td>2.306</td>
+<td>2.306</td>
+<td>2.306</td>
+<td>2.300</td>
+<td>2.306</td>
+<td>2.298</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>2.374</td>
+<td>2.417</td>
+<td>2.421</td>
+<td>2.421</td>
+<td>2.421</td>
+<td>2.425</td>
+<td>2.417</td>
+<td>2.422</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>1.931</td>
+<td>1.926</td>
+<td>1.919</td>
+<td>1.919</td>
+<td>1.919</td>
+<td>1.908</td>
+<td>1.936</td>
+<td>1.913</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>3.148</td>
+<td>3.124</td>
+<td>3.123</td>
+<td>3.123</td>
+<td>3.123</td>
+<td>3.023</td>
+<td>3.112</td>
+<td>3.037</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>1.668</td>
+<td>1.675</td>
+<td>1.672</td>
+<td>1.673</td>
+<td>1.673</td>
+<td>1.668</td>
+<td>1.680</td>
+<td>1.670</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>2.019</td>
+<td>2.015</td>
+<td>2.014</td>
+<td>2.014</td>
+<td>2.014</td>
+<td>1.999</td>
+<td>2.023</td>
+<td>2.012</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>2.472</td>
+<td>2.345</td>
+<td>2.346</td>
+<td>2.346</td>
+<td>2.346</td>
+<td>2.386</td>
+<td>2.371</td>
+<td>2.341</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>2.641</td>
+<td>2.698</td>
+<td>2.698</td>
+<td>2.698</td>
+<td>2.698</td>
+<td>2.819</td>
+<td>2.821</td>
+<td>2.796</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>2.465</td>
+<td>2.491</td>
+<td>2.491</td>
+<td>2.491</td>
+<td>2.491</td>
+<td>2.497</td>
+<td>2.490</td>
+<td>2.499</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>1.755</td>
+<td>1.718</td>
+<td>1.748</td>
+<td>1.752</td>
+<td>1.754</td>
+<td>1.761</td>
+<td>1.751</td>
+<td>1.760</td>
+</tr>
+</tbody>
+</table>
+<p>Bootstrap-Unsicherheit Rot in %:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>5.0</td>
+<td>2.6</td>
+<td>2.6</td>
+<td>2.6</td>
+<td>2.6</td>
+<td>1.2</td>
+<td>0.9</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>2.6</td>
+<td>1.6</td>
+<td>1.6</td>
+<td>1.6</td>
+<td>1.6</td>
+<td>1.1</td>
+<td>1.0</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>0.5</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>0.5</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.2</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.2</td>
+<td>0.3</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>0.5</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.3</td>
+<td>0.4</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>0.5</td>
+<td>0.6</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.4</td>
+<td>0.2</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>3.0</td>
+<td>1.9</td>
+<td>2.0</td>
+<td>2.0</td>
+<td>2.0</td>
+<td>1.7</td>
+<td>2.6</td>
+<td>1.4</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>9.3</td>
+<td>7.2</td>
+<td>7.2</td>
+<td>7.2</td>
+<td>7.2</td>
+<td>0.9</td>
+<td>2.0</td>
+<td>0.7</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>2.4</td>
+<td>1.5</td>
+<td>1.5</td>
+<td>1.5</td>
+<td>1.5</td>
+<td>0.6</td>
+<td>0.8</td>
+<td>0.5</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>0.4</td>
+<td>1.5</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.4</td>
+<td>0.3</td>
+</tr>
+</tbody>
+</table>
+<p>Bootstrap-Unsicherheit Blau in %:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>3.2</td>
+<td>2.7</td>
+<td>2.7</td>
+<td>2.7</td>
+<td>2.7</td>
+<td>1.3</td>
+<td>0.8</td>
+<td>0.7</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>2.7</td>
+<td>2.0</td>
+<td>2.0</td>
+<td>2.0</td>
+<td>2.0</td>
+<td>1.5</td>
+<td>0.9</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>0.5</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>0.5</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.7</td>
+<td>0.7</td>
+<td>0.7</td>
+<td>0.7</td>
+<td>0.5</td>
+<td>0.6</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.3</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.4</td>
+<td>0.5</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.6</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.3</td>
+<td>0.2</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>0.5</td>
+<td>0.5</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.6</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>9.0</td>
+<td>4.9</td>
+<td>4.5</td>
+<td>4.5</td>
+<td>4.5</td>
+<td>3.4</td>
+<td>3.7</td>
+<td>3.0</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>16.3</td>
+<td>10.2</td>
+<td>10.2</td>
+<td>10.2</td>
+<td>10.2</td>
+<td>1.1</td>
+<td>2.3</td>
+<td>0.9</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>2.3</td>
+<td>1.4</td>
+<td>1.4</td>
+<td>1.4</td>
+<td>1.4</td>
+<td>0.6</td>
+<td>1.0</td>
+<td>0.5</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>0.4</td>
+<td>1.2</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.4</td>
+<td>0.3</td>
+<td>0.4</td>
+<td>0.2</td>
+</tr>
+</tbody>
+</table>
+<p>Kappung durch <code>k_max</code> 2,4 (Buchstabe = gekappter Kanal):</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>M66-A {&#39;A&#39;: &#39;B&#39;, &#39;B20&#39;: &#39;B&#39;, &#39;B50&#39;: &#39;B&#39;, &#39;B70&#39;: &#39;B&#39;, &#39;B90&#39;: &#39;B&#39;}
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  M66-B {&#39;A&#39;: &#39;B&#39;}
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  M31-cosmfix {}
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  M31-nocosm {}
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  M31-darkscale {&#39;B20&#39;: &#39;B&#39;, &#39;B50&#39;: &#39;B&#39;, &#39;B70&#39;: &#39;B&#39;, &#39;B90&#39;: &#39;B&#39;, &#39;C&#39;: &#39;B&#39;, &#39;D&#39;: &#39;B&#39;, &#39;CD&#39;: &#39;B&#39;}
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  M42-sp {}
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  M16-k {&#39;A&#39;: &#39;B&#39;, &#39;B20&#39;: &#39;B&#39;, &#39;B50&#39;: &#39;B&#39;, &#39;B70&#39;: &#39;B&#39;, &#39;B90&#39;: &#39;B&#39;, &#39;C&#39;: &#39;B&#39;, &#39;D&#39;: &#39;B&#39;, &#39;CD&#39;: &#39;B&#39;}
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  IC434-base {}
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  IC5070-C {}
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  M45-hlring {&#39;A&#39;: &#39;B&#39;}
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  IC4605-off2 {&#39;A&#39;: &#39;B&#39;, &#39;B20&#39;: &#39;B&#39;, &#39;B50&#39;: &#39;B&#39;, &#39;B70&#39;: &#39;B&#39;, &#39;B90&#39;: &#39;B&#39;, &#39;C&#39;: &#39;B&#39;, &#39;D&#39;: &#39;B&#39;, &#39;CD&#39;: &#39;B&#39;}
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  M104-on {&#39;A&#39;: &#39;B&#39;, &#39;B20&#39;: &#39;B&#39;, &#39;B50&#39;: &#39;B&#39;, &#39;B70&#39;: &#39;B&#39;, &#39;B90&#39;: &#39;B&#39;, &#39;C&#39;: &#39;B&#39;, &#39;D&#39;: &#39;B&#39;, &#39;CD&#39;: &#39;B&#39;}
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  Canon-base {}
+</span></code></pre></div>
+<ul>
+<li>Bei M16 liegt der Blau-Faktor vor der Kappung bei 3,0 bis 3,15. Die Kappung auf 2,4 verändert die Farbe dort weit stärker als jede Sternauswahl.</li>
+<li>Bei M66 fällt Blau mit C und D auf 2,31 bis 2,34 und wird nicht mehr gekappt.</li>
+</ul>
+<p>Residuum ungeclippt:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>0.117</td>
+<td>0.102</td>
+<td>0.102</td>
+<td>0.102</td>
+<td>0.102</td>
+<td>0.123</td>
+<td>0.137</td>
+<td>0.155</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>0.142</td>
+<td>0.129</td>
+<td>0.129</td>
+<td>0.129</td>
+<td>0.129</td>
+<td>0.123</td>
+<td>0.139</td>
+<td>0.152</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>0.128</td>
+<td>0.125</td>
+<td>0.126</td>
+<td>0.126</td>
+<td>0.126</td>
+<td>0.128</td>
+<td>0.127</td>
+<td>0.129</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>0.122</td>
+<td>0.121</td>
+<td>0.123</td>
+<td>0.123</td>
+<td>0.123</td>
+<td>0.125</td>
+<td>0.123</td>
+<td>0.126</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>0.143</td>
+<td>0.146</td>
+<td>0.146</td>
+<td>0.146</td>
+<td>0.146</td>
+<td>0.150</td>
+<td>0.146</td>
+<td>0.152</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.412</td>
+<td>0.414</td>
+<td>0.416</td>
+<td>0.416</td>
+<td>0.416</td>
+<td>0.456</td>
+<td>0.381</td>
+<td>0.423</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>0.741</td>
+<td>0.733</td>
+<td>0.733</td>
+<td>0.733</td>
+<td>0.733</td>
+<td>0.596</td>
+<td>0.723</td>
+<td>0.651</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.302</td>
+<td>0.316</td>
+<td>0.320</td>
+<td>0.320</td>
+<td>0.320</td>
+<td>0.345</td>
+<td>0.322</td>
+<td>0.353</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>0.579</td>
+<td>0.561</td>
+<td>0.554</td>
+<td>0.554</td>
+<td>0.554</td>
+<td>0.621</td>
+<td>0.715</td>
+<td>0.684</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>0.834</td>
+<td>0.753</td>
+<td>0.731</td>
+<td>0.731</td>
+<td>0.731</td>
+<td>0.725</td>
+<td>0.699</td>
+<td>0.711</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>0.670</td>
+<td>0.646</td>
+<td>0.646</td>
+<td>0.646</td>
+<td>0.646</td>
+<td>0.528</td>
+<td>0.583</td>
+<td>0.575</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>0.192</td>
+<td>0.187</td>
+<td>0.187</td>
+<td>0.187</td>
+<td>0.187</td>
+<td>0.200</td>
+<td>0.211</td>
+<td>0.227</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>0.228</td>
+<td>0.266</td>
+<td>0.228</td>
+<td>0.228</td>
+<td>0.227</td>
+<td>0.231</td>
+<td>0.212</td>
+<td>0.232</td>
+</tr>
+</tbody>
+</table>
+<p>Residuum geclippt:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>0.080</td>
+<td>0.070</td>
+<td>0.070</td>
+<td>0.070</td>
+<td>0.070</td>
+<td>0.090</td>
+<td>0.086</td>
+<td>0.117</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>0.041</td>
+<td>0.068</td>
+<td>0.068</td>
+<td>0.068</td>
+<td>0.068</td>
+<td>0.095</td>
+<td>0.098</td>
+<td>0.115</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>0.109</td>
+<td>0.105</td>
+<td>0.106</td>
+<td>0.106</td>
+<td>0.106</td>
+<td>0.111</td>
+<td>0.105</td>
+<td>0.111</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>0.102</td>
+<td>0.102</td>
+<td>0.104</td>
+<td>0.104</td>
+<td>0.104</td>
+<td>0.104</td>
+<td>0.103</td>
+<td>0.103</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>0.130</td>
+<td>0.133</td>
+<td>0.132</td>
+<td>0.132</td>
+<td>0.132</td>
+<td>0.136</td>
+<td>0.132</td>
+<td>0.137</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.246</td>
+<td>0.252</td>
+<td>0.254</td>
+<td>0.254</td>
+<td>0.254</td>
+<td>0.286</td>
+<td>0.240</td>
+<td>0.274</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>0.338</td>
+<td>0.363</td>
+<td>0.363</td>
+<td>0.363</td>
+<td>0.363</td>
+<td>0.332</td>
+<td>0.342</td>
+<td>0.340</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.250</td>
+<td>0.257</td>
+<td>0.257</td>
+<td>0.257</td>
+<td>0.257</td>
+<td>0.281</td>
+<td>0.264</td>
+<td>0.279</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>0.111</td>
+<td>0.117</td>
+<td>0.118</td>
+<td>0.118</td>
+<td>0.118</td>
+<td>0.127</td>
+<td>0.146</td>
+<td>0.141</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>0.564</td>
+<td>0.375</td>
+<td>0.357</td>
+<td>0.357</td>
+<td>0.357</td>
+<td>0.370</td>
+<td>0.375</td>
+<td>0.431</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>0.245</td>
+<td>0.263</td>
+<td>0.263</td>
+<td>0.263</td>
+<td>0.263</td>
+<td>0.316</td>
+<td>0.359</td>
+<td>0.352</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>0.170</td>
+<td>0.158</td>
+<td>0.158</td>
+<td>0.158</td>
+<td>0.158</td>
+<td>0.133</td>
+<td>0.154</td>
+<td>0.155</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>0.141</td>
+<td>0.143</td>
+<td>0.130</td>
+<td>0.137</td>
+<td>0.140</td>
+<td>0.133</td>
+<td>0.142</td>
+<td>0.139</td>
+</tr>
+</tbody>
+</table>
+<p>Das Residuum taugt nicht zur Rangfolge, weil jede Variante es an anderen Sternen misst. Bei M66 steigt das geclippte Residuum mit mehr Sternen, obwohl die Vorhersage besser wird.</p>
+<p>Temperaturbereich:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B70</th>
+<th>C</th>
+<th>D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>3683/5553/6474</td>
+<td>3823/5676/6558</td>
+<td>3836/5747/6912</td>
+<td>3839/5867/6921</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>3618/5526/6983</td>
+<td>3714/5594/6945</td>
+<td>3836/5747/6912</td>
+<td>3834/5828/6892</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>4154/5852/6900</td>
+<td>4118/5879/7114</td>
+<td>4045/5877/7209</td>
+<td>4104/5879/7118</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>4183/5885/6910</td>
+<td>4114/5883/7116</td>
+<td>4045/5888/7212</td>
+<td>4104/5890/7115</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>4180/5894/7009</td>
+<td>4120/5876/7117</td>
+<td>4012/5862/7222</td>
+<td>4105/5887/7117</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>2743/4601/6531</td>
+<td>2763/4656/6784</td>
+<td>2596/4651/7413</td>
+<td>2838/4658/6773</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>2000/4453/6555</td>
+<td>2002/4395/6605</td>
+<td>2151/4624/6836</td>
+<td>2022/4542/6795</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>3221/4812/6445</td>
+<td>3089/4861/6635</td>
+<td>3066/4869/6915</td>
+<td>3110/4876/6651</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>2154/5409/6834</td>
+<td>2173/5469/7302</td>
+<td>2133/5289/7183</td>
+<td>2000/5199/7341</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>3358/4970/6371</td>
+<td>3397/5148/8006</td>
+<td>3481/5249/8192</td>
+<td>3484/5144/7885</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>2428/3387/4979</td>
+<td>2437/3421/5085</td>
+<td>2587/3904/5868</td>
+<td>2571/3792/5679</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>4357/5630/6557</td>
+<td>4068/5616/6625</td>
+<td>4173/5631/6806</td>
+<td>4200/5720/6828</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>2464/4272/6215</td>
+<td>2449/4229/6070</td>
+<td>2448/4148/5950</td>
+<td>2560/4320/6194</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kreuzvalidierung">Kreuzvalidierung<a class="headerlink" href="#kreuzvalidierung" title="Permanent link">&para;</a></h2>
+<p><strong>Erste Prüfung:</strong> Prüfsterne sind die Sterne, die alle Varianten gemeinsam haben; die Hälfte wird zurückgehalten. Diese Prüfung ist schief: A verliert die Hälfte seiner Sterne, die anderen behalten ihre zusätzlichen. Außerdem sind die Prüfsterne schwache Sterne aus dem Bereich von A. Ich stütze die Antwort deshalb nicht darauf.</p>
+<p>R/G in %:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>8.54</td>
+<td>6.20</td>
+<td>6.20</td>
+<td>6.20</td>
+<td>6.20</td>
+<td>5.99</td>
+<td>6.12</td>
+<td>6.12</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>4.72</td>
+<td>3.36</td>
+<td>3.36</td>
+<td>3.36</td>
+<td>3.36</td>
+<td>3.82</td>
+<td>3.69</td>
+<td>3.67</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>0.95</td>
+<td>0.77</td>
+<td>0.78</td>
+<td>0.78</td>
+<td>0.78</td>
+<td>0.71</td>
+<td>0.84</td>
+<td>0.70</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>1.08</td>
+<td>0.57</td>
+<td>0.56</td>
+<td>0.56</td>
+<td>0.56</td>
+<td>0.54</td>
+<td>0.55</td>
+<td>0.52</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>1.12</td>
+<td>2.92</td>
+<td>3.02</td>
+<td>3.02</td>
+<td>3.02</td>
+<td>3.17</td>
+<td>2.83</td>
+<td>3.03</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.54</td>
+<td>0.57</td>
+<td>0.69</td>
+<td>0.70</td>
+<td>0.70</td>
+<td>0.40</td>
+<td>0.80</td>
+<td>0.50</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>2.30</td>
+<td>1.13</td>
+<td>1.10</td>
+<td>1.10</td>
+<td>1.10</td>
+<td>1.10</td>
+<td>0.58</td>
+<td>0.75</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>0.87</td>
+<td>1.29</td>
+<td>1.35</td>
+<td>1.37</td>
+<td>1.37</td>
+<td>1.61</td>
+<td>1.86</td>
+<td>2.02</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>1.21</td>
+<td>1.26</td>
+<td>1.19</td>
+<td>1.19</td>
+<td>1.19</td>
+<td>0.63</td>
+<td>1.64</td>
+<td>1.09</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>7.26</td>
+<td>6.43</td>
+<td>7.46</td>
+<td>7.46</td>
+<td>7.46</td>
+<td>7.63</td>
+<td>5.23</td>
+<td>6.28</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>5.48</td>
+<td>4.72</td>
+<td>4.72</td>
+<td>4.72</td>
+<td>4.72</td>
+<td>3.16</td>
+<td>2.94</td>
+<td>2.96</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>3.68</td>
+<td>2.55</td>
+<td>2.55</td>
+<td>2.55</td>
+<td>2.55</td>
+<td>1.75</td>
+<td>1.90</td>
+<td>1.86</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>0.91</td>
+<td>1.31</td>
+<td>0.90</td>
+<td>0.91</td>
+<td>0.90</td>
+<td>0.62</td>
+<td>0.79</td>
+<td>0.62</td>
+</tr>
+</tbody>
+</table>
+<p>B/G in %:</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>A</th>
+<th>B20</th>
+<th>B50</th>
+<th>B70</th>
+<th>B90</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>5.65</td>
+<td>3.97</td>
+<td>3.97</td>
+<td>3.97</td>
+<td>3.97</td>
+<td>3.32</td>
+<td>3.42</td>
+<td>3.06</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>4.87</td>
+<td>2.89</td>
+<td>2.89</td>
+<td>2.89</td>
+<td>2.89</td>
+<td>2.46</td>
+<td>2.60</td>
+<td>2.28</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>1.80</td>
+<td>1.32</td>
+<td>1.41</td>
+<td>1.41</td>
+<td>1.41</td>
+<td>0.96</td>
+<td>1.47</td>
+<td>0.98</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>1.16</td>
+<td>0.46</td>
+<td>0.43</td>
+<td>0.43</td>
+<td>0.43</td>
+<td>0.47</td>
+<td>0.42</td>
+<td>0.45</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>2.12</td>
+<td>4.93</td>
+<td>5.04</td>
+<td>5.04</td>
+<td>5.04</td>
+<td>4.91</td>
+<td>4.64</td>
+<td>4.36</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>0.81</td>
+<td>0.64</td>
+<td>0.54</td>
+<td>0.55</td>
+<td>0.55</td>
+<td>1.09</td>
+<td>1.21</td>
+<td>0.49</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>2.92</td>
+<td>1.78</td>
+<td>1.78</td>
+<td>1.78</td>
+<td>1.78</td>
+<td>1.61</td>
+<td>1.30</td>
+<td>0.97</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>1.22</td>
+<td>1.04</td>
+<td>0.98</td>
+<td>0.99</td>
+<td>0.99</td>
+<td>0.67</td>
+<td>1.01</td>
+<td>0.62</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>1.65</td>
+<td>1.07</td>
+<td>0.83</td>
+<td>0.83</td>
+<td>0.83</td>
+<td>0.61</td>
+<td>1.66</td>
+<td>1.51</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>15.10</td>
+<td>10.64</td>
+<td>9.37</td>
+<td>9.37</td>
+<td>9.37</td>
+<td>8.10</td>
+<td>8.24</td>
+<td>7.12</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>14.23</td>
+<td>11.97</td>
+<td>11.97</td>
+<td>11.97</td>
+<td>11.97</td>
+<td>6.62</td>
+<td>8.23</td>
+<td>7.76</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>3.48</td>
+<td>2.48</td>
+<td>2.48</td>
+<td>2.48</td>
+<td>2.48</td>
+<td>1.95</td>
+<td>2.39</td>
+<td>2.05</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>2.53</td>
+<td>2.19</td>
+<td>2.43</td>
+<td>2.52</td>
+<td>2.53</td>
+<td>2.42</td>
+<td>2.51</td>
+<td>2.35</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Zweite Prüfung (maßgeblich):</strong> Jede Variante verliert dieselbe zufällige Hälfte aller Sterne, 60 Wiederholungen. Geprüft wird an zurückgehaltenen Sternen, unabhängig von der Ringregel (Spitze unter 70 % W, 3500 bis 8000 K), in drei Helligkeitsklassen mit gleichem Gewicht. Diese Prüfung habe ich nach der ersten ergänzt; die Varianten blieben unverändert. Angabe: Farbfehler R/G / B/G in %.</p>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>Prüfsterne 6-12 / 12-13 / 13-14 mag</th>
+<th>A</th>
+<th>B70</th>
+<th>C</th>
+<th>D</th>
+<th>CD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66-A</td>
+<td>52 / 54 / 118</td>
+<td>6.1 / 6.9</td>
+<td>3.6 / 3.7</td>
+<td>2.3 / 2.6</td>
+<td>2.4 / 2.6</td>
+<td>2.4 / 2.6</td>
+</tr>
+<tr>
+<td>M66-B</td>
+<td>53 / 53 / 121</td>
+<td>3.5 / 3.9</td>
+<td>2.3 / 2.9</td>
+<td>2.1 / 2.6</td>
+<td>2.2 / 2.6</td>
+<td>2.0 / 2.6</td>
+</tr>
+<tr>
+<td>M31-cosmfix</td>
+<td>369 / 439 / 1004</td>
+<td>1.3 / 1.2</td>
+<td>1.2 / 1.1</td>
+<td>1.2 / 1.1</td>
+<td>1.2 / 1.1</td>
+<td>1.2 / 1.1</td>
+</tr>
+<tr>
+<td>M31-nocosm</td>
+<td>369 / 439 / 1004</td>
+<td>1.0 / 1.0</td>
+<td>1.0 / 0.8</td>
+<td>0.9 / 0.9</td>
+<td>1.0 / 0.8</td>
+<td>1.0 / 0.9</td>
+</tr>
+<tr>
+<td>M31-darkscale</td>
+<td>381 / 438 / 999</td>
+<td>6.3 / 8.0</td>
+<td>5.8 / 7.2</td>
+<td>5.8 / 7.3</td>
+<td>5.8 / 7.3</td>
+<td>5.8 / 7.4</td>
+</tr>
+<tr>
+<td>M42-sp</td>
+<td>276 / 289 / 535</td>
+<td>1.4 / 1.8</td>
+<td>1.5 / 1.8</td>
+<td>1.2 / 2.3</td>
+<td>1.6 / 1.4</td>
+<td>1.4 / 2.0</td>
+</tr>
+<tr>
+<td>M16-k</td>
+<td>773 / 1321 / 2714</td>
+<td>2.6 / 3.5</td>
+<td>2.0 / 3.7</td>
+<td>1.6 / 5.5</td>
+<td>1.7 / 3.8</td>
+<td>1.6 / 5.1</td>
+</tr>
+<tr>
+<td>IC434-base</td>
+<td>278 / 329 / 660</td>
+<td>1.6 / 1.7</td>
+<td>1.3 / 1.7</td>
+<td>1.2 / 1.8</td>
+<td>1.3 / 1.3</td>
+<td>1.5 / 1.7</td>
+</tr>
+<tr>
+<td>IC5070-C</td>
+<td>721 / 1153 / 2092</td>
+<td>0.8 / 6.5</td>
+<td>1.0 / 6.9</td>
+<td>1.0 / 7.2</td>
+<td>1.2 / 6.2</td>
+<td>0.8 / 6.4</td>
+</tr>
+<tr>
+<td>Canon-base</td>
+<td>52 / 114 / 183</td>
+<td>0.9 / 0.9</td>
+<td>0.9 / 0.9</td>
+<td>0.9 / 0.9</td>
+<td>0.9 / 1.0</td>
+<td>1.0 / 0.9</td>
+</tr>
+<tr>
+<td>M45-hlring</td>
+<td>271 / 140 / 200</td>
+<td>14.7 / 21.8</td>
+<td>16.3 / 20.9</td>
+<td>17.9 / 22.0</td>
+<td>14.8 / 20.8</td>
+<td>16.8 / 21.2</td>
+</tr>
+<tr>
+<td>M104-on</td>
+<td>184 / 235 / 367</td>
+<td>2.7 / 2.7</td>
+<td>2.2 / 2.5</td>
+<td>1.8 / 2.4</td>
+<td>1.9 / 2.7</td>
+<td>1.8 / 2.4</td>
+</tr>
+<tr>
+<td>IC4605-off2</td>
+<td>166 / 277 / 557</td>
+<td>9.8 / 12.0</td>
+<td>7.4 / 9.8</td>
+<td>2.8 / 4.2</td>
+<td>2.4 / 4.0</td>
+<td>1.7 / 3.5</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Die Prüfsterne liegen auch außerhalb der gemeinsamen Überdeckung. Das kommt D und CD entgegen.</li>
+<li>Der Fehler enthält Abweichungen zwischen hellen und schwachen Sternen, die keine Auswahl beseitigt: bei IC5070 weichen die 13-14-mag-Sterne in B/G um rund 10 % ab, bei M31 darkscale die hellen um 9 bis 13 %.</li>
+</ul>
+<h2 id="wiederholbarkeit">Wiederholbarkeit<a class="headerlink" href="#wiederholbarkeit" title="Permanent link">&para;</a></h2>
+<p>Unterschied der Faktoren vor der Kappung zwischen zwei Läufen derselben Aufnahmen, in %:</p>
+<p>| M66-A gegen M66-B | A: R 4.1 B 0.3 | B20: R 0.9 B 0.7 | B50: R 0.9 B 0.7 | B70: R 0.9 B 0.7 | B90: R 0.9 B 0.7 | C: R 0.6 B 0.0 | D: R 0.1 B 0.5 | CD: R 0.3 B 0.3 |
+| M31-cosmfix gegen M31-nocosm | A: R 2.4 B 2.1 | B20: R 1.6 B 1.6 | B50: R 1.5 B 1.6 | B70: R 1.5 B 1.6 | B90: R 1.5 B 1.6 | C: R 1.6 B 1.7 | D: R 1.5 B 1.5 | CD: R 1.5 B 1.8 |
+| M31-cosmfix gegen M31-darkscale | A: R 4.5 B 4.4 | B20: R 5.4 B 6.3 | B50: R 5.5 B 6.3 | B70: R 5.5 B 6.3 | B90: R 5.5 B 6.3 | C: R 5.9 B 6.8 | D: R 5.4 B 6.0 | CD: R 5.7 B 6.8 |</p>
+<ul>
+<li>M66: deutlich besser in Rot, in Blau 0,3 → 0,7 %. Es ist nur ein Laufpaar, und beide Läufe teilen die Aufnahmen; die Zahl prüft die Stabilität der Auswahl, nicht die Richtigkeit.</li>
+<li>M31 cosmfix gegen nocosm: 2,4/2,1 → 1,5/1,6 %.</li>
+<li>M31 cosmfix gegen darkscale: schlechter mit jeder neuen Variante.</li>
+</ul>
+<h2 id="sind-helle-sterne-verfalscht">Sind helle Sterne verfälscht?<a class="headerlink" href="#sind-helle-sterne-verfalscht" title="Permanent link">&para;</a></h2>
+<p>Aufgetragen ist ln(Bild/Gerade) gegen den Spitzenwert; Bezug sind die schwächeren Sterne des Objekts. Werte für 4000 bis 7500 K.</p>
+<ul>
+<li><strong>M31 ohne Kosmetik (nocosm):</strong> Abweichung bis 90 % W höchstens 1 %. Eine Nichtlinearität unterhalb der Sättigung ist hier nicht zu sehen.</li>
+<li><strong>M31 mit heutiger Kosmetik (cosmfix):</strong> B/G weicht ab 20 % W um 2 bis 4 % ab. Rot bleibt unter 2 %.</li>
+<li><strong>M31 darkscale (gleiche Config wie cosmfix, älterer Programmstand):</strong> ab 2 % W Abweichungen von 5 bis 19 %. Die damalige Kosmetik-Korrektur ersetzte Kerne scharfer Sterne; e5012814 vom 22.12.2026 beschreibt und behebt genau das. Die heutige Perzentilregel hat einen Teil dieser Sterne nebenbei ausgeschlossen.</li>
+<li><strong>M42:</strong> ab 10 % W R/G −2 bis −4 %, B/G +5 bis +6 %.</li>
+<li><strong>IC434:</strong> ab 10 % W R/G rund −4 %, B/G unauffällig.</li>
+<li><strong>IC5070, M16:</strong> B/G +10 bis +16 % bei den helleren Sternen, wenige Sterne je Klasse.</li>
+<li><strong>Canon:</strong> unter 90 % W höchstens 4 %, darüber springt das Residuum auf +5 und +8 %. Hier ist die Sättigung sichtbar.</li>
+<li><strong>M66, M104:</strong> bis 20 % W keine Abweichung über 3 %; darüber zu wenige Sterne.</li>
+</ul>
+<p>Einen gemeinsamen Beginn der Nichtlinearität gibt es nicht. In M42, IC434, IC5070 und M16 kann der Trend auch von Rötung, Nebel im Ring oder der Temperaturschätzung aus dem Schwarzkörper kommen; das ist nicht getrennt. Für 90 % W spricht damit wenig: Die Canon-Daten zeigen die Störung direkt darüber, Reserve bleibt keine. 50 oder 70 % sind nach diesen Daten gleich gut.</p>
+<h2 id="objekte-mit-nebel">Objekte mit Nebel<a class="headerlink" href="#objekte-mit-nebel" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Objekt</th>
+<th>C gegen B70 (R/G, B/G)</th>
+<th>D gegen B70 (R/G, B/G)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M42</td>
+<td>1,5 → 1,2 / 1,8 → 2,3</td>
+<td>1,5 → 1,6 / 1,8 → 1,4</td>
+</tr>
+<tr>
+<td>IC434</td>
+<td>1,3 → 1,3 / 1,7 → 1,8</td>
+<td>1,3 → 1,3 / 1,7 → 1,3</td>
+</tr>
+<tr>
+<td>M16</td>
+<td>2,0 → 1,6 / 3,7 → 5,5</td>
+<td>2,0 → 1,7 / 3,7 → 3,8</td>
+</tr>
+<tr>
+<td>IC5070</td>
+<td>1,0 → 1,0 / 6,9 → 7,2</td>
+<td>1,0 → 1,2 / 6,9 → 6,2</td>
+</tr>
+</tbody>
+</table>
+<p>C verschlechtert Blau bei M16 deutlich und bei M42 leicht. D zeigt bei keinem Nebelobjekt eine deutliche Verschlechterung, sein Vorteil ist aber durch die Wahl der Prüfsterne begünstigt.</p>
+<h2 id="was-gegen-eine-anderung-spricht">Was gegen eine Änderung spricht<a class="headerlink" href="#was-gegen-eine-anderung-spricht" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Der belegte Nutzen beschränkt sich auf ein Objekt mit zwei Läufen derselben Aufnahmen.</li>
+<li>B lässt Sterne zu, die durch andere Verarbeitungsschritte beschädigt sein können (M31 darkscale). Die heutige Regel verdeckt solche Fehler teilweise.</li>
+<li>Bei M16, M104 und IC4605 begrenzt <code>k_max</code> den Blau-Faktor in jeder Variante.</li>
+<li>Ob der Unterschied im fertigen Bild sichtbar ist, ist nicht geprüft.</li>
+</ul>
+<h2 id="empfehlung">Empfehlung<a class="headerlink" href="#empfehlung" title="Permanent link">&para;</a></h2>
+<ol>
+<li>B mit 70 % umsetzen, W aus Rohmaximum und Dark ableiten und an die PCC übergeben; Plateau nur als Gegenprobe. Ist W unbekannt, bei der heutigen Regel bleiben und das im Ereignis vermerken. Betroffen: <code>photometric_color_cal.cpp:656-659</code> und <code>:730-744</code>, dazu die Übergabe in <code>runner_downstream.cpp</code>.</li>
+<li>Zählwerte der Regeln und die Sterntabelle als Artefakt schreiben, damit der Vergleich ohne Nachbau möglich ist.</li>
+<li>C und D nicht übernehmen. D ist der aussichtsreichere Kandidat für eine eigene Prüfung.</li>
+</ol>
+<p><strong>Nötiger Vergleich danach:</strong> PCC mit alter und neuer Regel auf demselben linearen Stack, sonst gleiche Einstellungen, für M66, M31 (heutiger Programmstand), M42, M16, IC434 und Canon. Erwartung aus dieser Rechnung: Rot-Faktor M66 +2 bis +6 %, übrige Objekte unter 1 %. Größere Abweichungen sprechen gegen den Nachbau oder die Umsetzung. Zusätzlich je ein neuer Lauf für M104 und IC4605, weil deren alte Läufe nicht nachvollziehbar sind.</p>
+<h2 id="berichtigung-zum-ersten-bericht">Berichtigung zum ersten Bericht<a class="headerlink" href="#berichtigung-zum-ersten-bericht" title="Permanent link">&para;</a></h2>
+<ul>
+<li>In der <a href="../analyse_fwhm_pcc_2026-12-30_de/">Analyse</a> stand offen, warum die Kosmetik der alten Läufe die negativen Pixel nicht beseitigte. f5c513aa vom 19.12.2026, 22:50, hat die Korrektur erst in den Hauptlauf eingebaut; davor war der Schalter dort ohne Wirkung.</li>
+<li>Die Abweichung des Rot-Faktors beim M66-Lauf vom 24.09. (1,80 statt 1,91) ist weiterhin ungeklärt. Die Trefferaussage gilt dort nur für die Sternzahl.</li>
+</ul>
+<h2 id="offen">Offen<a class="headerlink" href="#offen" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Warum M104 und IC4605 (September) nicht getroffen werden.</li>
+<li>Ursache der Helligkeitstrends in M42, IC434, IC5070 und M16.</li>
+<li>M45: Ursache des großen Farbfehlers. 253 Sterne haben dort in mindestens einem Kanal keinen positiven Fluss.</li>
+<li>Fehlerbalken der zweiten Kreuzvalidierung und Sichtbarkeit im Bild.</li>
+</ul>
+<p>Skripte, Messwerte je Stern und Diagramme der Auswertung liegen nicht im Repo.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/jeamy/tile_compile" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.indexes", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

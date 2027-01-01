@@ -1011,6 +1011,45 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Working image and persistence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-result-and-which-steps-a-working-copy-belongs-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which result and which steps a working copy belongs to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#several-editors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several editors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#large-pictures-memory-and-earlier-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Large pictures, memory and earlier copies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2610,6 +2649,8 @@
       
         
       
+        
+      
     
     
     
@@ -2933,6 +2974,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -2996,6 +3191,45 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Working image and persistence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-result-and-which-steps-a-working-copy-belongs-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which result and which steps a working copy belongs to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#several-editors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several editors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#large-pictures-memory-and-earlier-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Large pictures, memory and earlier copies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3100,6 +3334,32 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>runs/&lt;run-id&gt;/outputs/live_edit.fits
 </span></code></pre></div>
 <p>This file contains the current linear float image. It is written after every successful operation, undo, redo, repeat, and reset. The active operation history is stored separately from a complete edit timeline in the PI runtime data for the run; the timeline includes explicit undo and redo actions.</p>
+<p>The source FITS is the result the run itself names: the output of the last image phase that ended well in the run log (<code>HYPERMETRIC_STRETCH</code>, <code>PCC</code>, <code>BGE</code> or <code>STACKING</code>), without such entries <code>final_output</code> in <code>artifacts/forward_drizzle_checkpoint.json</code>, otherwise the file with the fixed name of the furthest phase. Single channel files such as <code>pcc_R.fit</code> are not taken as the result of a run that names an image. When the result is not certain the editor opens nothing and names the files: <code>RESULT_AMBIGUOUS</code> after a resume that did not finish, or with several files and nothing that tells; <code>RESULT_MISSING</code> when the named result is not there. The answer of <code>create</code> names the opened file in <code>result_file</code> and what named it in <code>result_source</code> (<code>events</code>, <code>checkpoint</code>, <code>name</code>); <code>state</code> names <code>result_file</code>.</p>
+<p><code>live_edit.fits</code>, exports and presets are written beside the existing file, checked, and only then put in its place. When that fails, for example on a full disk, the working copy and the saved steps both stay as they were. The answer then has <code>"persisted": false</code> and a warning with the reason (<code>LIVE_EDIT_WRITE_FAILED</code>, <code>LIVE_SESSION_PERSIST_FAILED</code>), and the editor shows it. The step counts in the open session; saving is tried again with the next step and on closing. For the exchange <code>outputs/</code> briefly needs the space of a second working copy. Before a file takes the place of the old one, the disk has to have taken it in (<code>fsync</code>), so that a loss of power leaves the old or the new version.</p>
+<h3 id="which-result-and-which-steps-a-working-copy-belongs-to">Which result and which steps a working copy belongs to<a class="headerlink" href="#which-result-and-which-steps-a-working-copy-belongs-to" title="Permanent link">&para;</a></h3>
+<p>The list of steps holds what they were made on (<code>source</code>: file, size, time, SHA-256) and a <code>revision</code> with a random <code>revision_id</code>; the working copy has the same in its header (<code>TCLEREV</code>, <code>TCLEID</code>, <code>TCLESRC</code>). All steps are saved, also beyond the 100 that can be taken back one by one.</p>
+<p>When <code>create</code> finds a working copy that is not known to be of the run's present result, it opens nothing and answers <code>409 LIVE_EDIT_CHOICE_REQUIRED</code>. <code>details.reason</code> is</p>
+<ul>
+<li><code>source_changed</code>: the run's result has another content since;</li>
+<li><code>unknown_origin</code>: nothing tells what the copy was made of, as with every copy of a version before this one;</li>
+<li><code>copy_and_steps_differ</code>: copy and list are of different states and it can't be told which counts;</li>
+<li><code>other_folder</code>: the saved steps belong to another run with the same id.</li>
+</ul>
+<p><code>details</code> also has the saved steps (<code>operations</code>), whether they are complete (<code>steps_complete</code>), <code>can_rebuild</code>, <code>can_keep</code>, <code>failed_step</code> and a <code>choice_token</code>. The same call with this <code>choice_token</code> and a <code>choice</code> goes on; it counts only for the state that was shown:</p>
+<ul>
+<li><code>rebuild</code> applies all steps to the present result. A step it can't take is told, none is left out.</li>
+<li><code>keep</code> goes on with the older picture. Its earlier steps are part of it and can't be taken back one by one; the answers have <code>kept_copy: true</code>. This is asked again only when the result changes once more. Reset leads to the present result.</li>
+<li><code>fresh</code> begins with the present result without steps.</li>
+</ul>
+<p>With each of them the earlier copy stays as <code>outputs/live_edit.fits.&lt;time&gt;.old</code>. These files are never removed by the editor.</p>
+<p>A copy that can't be read or is not there, or that is one state behind its list after a crash, is made anew from the steps when they are of the present result. The editor says so (<code>LIVE_EDIT_REBUILT</code> with <code>reason</code> <code>unreadable</code>, <code>missing</code> or <code>interrupted</code>); an unreadable copy is kept as an <code>.old</code> file too. When the result is written again while the editor is open, every answer has the warning <code>LIVE_EDIT_SOURCE_CHANGED</code>.</p>
+<h3 id="several-editors">Several editors<a class="headerlink" href="#several-editors" title="Permanent link">&para;</a></h3>
+<p>A run can be open in several editors. Changes to one run happen one after the other. An editor that is behind, because another one has saved since, gets <code>409 LIVE_SESSION_OUTDATED</code>: nothing is applied, and it has to be opened again. It can still show and export its picture, and <code>close</code> writes nothing then. Only when its last steps could never be saved does <code>close</code> refuse as well, until it is sent <code>"discard": true</code>.</p>
+<h3 id="large-pictures-memory-and-earlier-copies">Large pictures, memory and earlier copies<a class="headerlink" href="#large-pictures-memory-and-earlier-copies" title="Permanent link">&para;</a></h3>
+<p>A saved working copy is shown as it is: its steps are not computed again when the editor opens. The picture before a step is made of the source and the steps when it is first taken back, which takes as long as those steps; the pictures before the last 6 steps are then held. Each session computes by itself, without keeping other runs' editors waiting.</p>
+<p>A session with steps that could not be saved is not dropped for its age or because more than five are open. Every opening of an editor tries to save it once more. When that still fails, <code>create</code> warns with <code>LIVE_SESSION_UNSAVED</code> for the same run, and refuses with <code>503 LIVE_EDIT_MEMORY</code> when there is too little memory beside such sessions (six times the result's size has to be available).</p>
+<p><code>create</code> names the earlier copies kept as <code>.old</code> in <code>old_copies</code> (<code>file</code>, <code>bytes</code>, <code>modified</code>, <code>in_use</code>), as does <code>GET /api/pi/live-image-chat/old-copies?run_id=…&amp;run_dir=…</code>. <code>POST /api/pi/live-image-chat/old-copies/delete</code> with <code>run_id</code>, <code>run_dir</code> and <code>file</code> deletes one; the copy the steps are made on is refused with <code>OLD_COPY_IN_USE</code>. The editor shows their number and size, each with a button to delete it.</p>
+<p>What a crash left half written (<code>.live_edit.fits.&lt;process&gt;-&lt;number&gt;.part</code> and the like) is removed when the editor opens, if its process is gone and neither an editor nor a computation of the run is open.</p>
 <p>Reset restores the immutable source FITS, replaces <code>live_edit.fits</code>, clears undo/redo and chat history, and refreshes the run preview. Old derived <code>live_edit</code> PNG/JPEG files are removed so they cannot be mistaken for the current FITS.</p>
 <h2 id="preview-and-fits-values">Preview and FITS values<a class="headerlink" href="#preview-and-fits-values" title="Permanent link">&para;</a></h2>
 <p>The editor preview is generated from the current in-memory float image. It does not run another image operation. Linear values are mapped directly from <code>[0, 1]</code> to 8-bit for the browser preview; no histogram stretch or gamma correction is applied. The FITS remains the authoritative data representation. JPEG encoding can introduce small compression differences, but not an additional brightness or contrast adjustment.</p>

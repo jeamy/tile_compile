@@ -3121,6 +3121,8 @@
       
         
       
+        
+      
     
     
     
@@ -3417,6 +3419,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -4186,7 +4342,16 @@
 - Auflösung und Farbmodus der Frames
 - Frames-Größen und Checksummen (falls aktiviert)</p>
 <h3 id="run-queue-fur-mono">Run-Queue (für MONO)<a class="headerlink" href="#run-queue-fur-mono" title="Permanent link">&para;</a></h3>
-<p>MONO-Nutzer können mehrere Eingabeordner (L/R/G/B) über die Run-Queue hinzufügen. Jede Queue-Eingabe wird als separater Kanal verarbeitet.</p>
+<p>MONO-Nutzer können mehrere Eingabeordner (L/R/G/B) über die Run-Queue hinzufügen. Jede Queue-Eingabe wird als separater Kanal verarbeitet.
+Mit einem Dateimuster je Filter (<code>*</code>, <code>?</code>) dürfen alle Filter im selben Lights-Ordner liegen.</p>
+<p>Die Läufe der Queue heißen <code>&lt;queue&gt;/&lt;filter&gt;</code> und liegen in <code>&lt;runs_dir&gt;/&lt;queue&gt;/&lt;filter&gt;</code>; unter diesem Namen erscheinen
+sie in der Laufliste, im Protokoll und im Bericht. Backend und Runner müssen dafür denselben Stand haben: nur dann meldet
+<code>GET /api/app/constants</code> <code>features: ["nested_run_id"]</code>.</p>
+<p><strong>Flats je Filter:</strong> Mit <code>calibration.use_flat</code> und mehreren Filtern braucht jeder Queue-Eintrag eigene Flats (<code>flats_dir</code>,
+<code>flat_master</code> oder <code>flat_pattern</code> im Eintrag), sonst wird der Start mit <code>FLAT_PER_FILTER_REQUIRED</code> abgelehnt. Jede
+Queue-Zeile hat dafür die Felder Flat-Ordner, Flat-Master und Flat-Muster. Die Angabe unter „Kalibrierung“ bleibt
+nötig, wenn keine Zeile einen Ordner oder Master nennt. Der Name der Queue
+darf kein vorhandener Lauf oder Ordner sein; ausgeschaltete Zeilen (<code>off</code>) werden ausgelassen.</p>
 <hr />
 <h2 id="3-parameter-einstellen-parameter-studio">3. Parameter einstellen (Parameter Studio)<a class="headerlink" href="#3-parameter-einstellen-parameter-studio" title="Permanent link">&para;</a></h2>
 <blockquote>
@@ -4215,7 +4380,7 @@
 </tr>
 <tr>
 <td><strong>Linearity / Calibration</strong></td>
-<td><code>linearity.*</code>; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, <code>calibration.sensor_pattern.*</code>, <code>calibration.dark_scale</code></td>
+<td><code>linearity.*</code>; Bias/Dark/Flat-Ordner oder Master, Dark-Auswahl, <code>calibration.sensor_pattern.*</code>, <code>calibration.dark_scale</code>, <code>calibration.flat_pattern</code></td>
 </tr>
 <tr>
 <td><strong>Normalization / Global metrics</strong></td>
@@ -4247,7 +4412,7 @@
 </tr>
 <tr>
 <td><strong>PCC</strong></td>
-<td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.siril_catalog_dir</code></td>
+<td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.saturation_rule</code> (percentile/white_level), <code>pcc.saturation_white_fraction</code>, <code>pcc.siril_catalog_dir</code></td>
 </tr>
 <tr>
 <td><strong>Chroma / Luma Denoise</strong></td>
@@ -4600,7 +4765,10 @@ noch <code>config.yaml</code>.</p>
 <li>Alternativ: <strong>Install CLI</strong> und <strong>Download Catalog</strong> direkt über die GUI.</li>
 </ol>
 <blockquote>
-<p>Die ASTAP-Kataloge können auch direkt über die GUI3 heruntergeladen werden (Tools → Astrometry → Download Catalog).</p>
+<p>Die ASTAP-Kataloge können auch direkt über die GUI3 heruntergeladen werden (Tools → Astrometry → Download Catalog).
+Ein Katalog gilt erst als installiert, wenn er vollständig entpackt und sein Archiv gelöscht ist. Nach einem Abbruch
+setzt ein erneuter Download fort. Weiterleitungen werden nur auf https-Adressen befolgt. Eine Prüfsumme wird nicht
+geprüft: SourceForge veröffentlicht für diese Dateien nur MD5, keine SHA-256-Summe und keine Signatur.</p>
 </blockquote>
 <h3 id="lokaler-gaia-dr3-katalog-fur-pcc-und-astrometrie-fallback">Lokaler Gaia-DR3-Katalog (für PCC und Astrometrie-Fallback)<a class="headerlink" href="#lokaler-gaia-dr3-katalog-fur-pcc-und-astrometrie-fallback" title="Permanent link">&para;</a></h3>
 <ol>

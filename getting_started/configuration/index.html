@@ -2577,6 +2577,8 @@
       
         
       
+        
+      
     
     
     
@@ -2900,6 +2902,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3041,7 +3197,7 @@
   <code>quality.pyramid.*</code>, <code>diagnostics.*</code></li>
 <li><code>astrometry</code> — plate solving</li>
 <li><code>bge</code> — background gradient extraction</li>
-<li><code>pcc</code> — photometric color calibration</li>
+<li><code>pcc</code> — photometric color calibration; <code>saturation_rule</code> (<code>percentile</code>, or <code>white_level</code> with <code>saturation_white_fraction</code>) sets which stars count as saturated</li>
 <li><code>hypermetric_stretch</code> — final non-linear stretch</li>
 <li><code>stacking</code> — per-frame cosmetic correction</li>
 <li><code>runtime_limits</code> — memory, time, worker limits, acceleration backend</li>
@@ -3053,11 +3209,11 @@ with a migration warning. <code>tile_compile_cli migrate-config &lt;in&gt; &lt;o
 writes a cleaned file.</p>
 <h2 id="gpu-backend">GPU backend<a class="headerlink" href="#gpu-backend" title="Permanent link">&para;</a></h2>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">runtime_limits</span><span class="p">:</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">acceleration_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span><span class="w">  </span><span class="c1"># auto | opencv_cuda | opencv_opencl | cpu</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">acceleration_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto</span><span class="w">  </span><span class="c1"># auto | cuda | metal | opencv_cuda | opencv_opencl | cpu</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">parallel_workers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">memory_budget</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2048</span>
 </span></code></pre></div>
-<p><code>auto</code> prefers CUDA, then OpenCL, then CPU. FORWARD_DRIZZLE has CUDA
+<p><code>auto</code> prefers CUDA, then OpenCL, then CPU. It never picks <code>metal</code> (Apple Silicon, FORWARD_DRIZZLE in float32, results within a tolerance of the CPU): set it explicitly. FORWARD_DRIZZLE has CUDA
 acceleration for the geometry/gather hot paths; the CPU path is the
 bit-exactness reference and always remains available as fallback.
 REGISTRATION remains CPU-only. The effective choice is written to

@@ -2616,6 +2616,8 @@
       
         
       
+        
+      
     
     
     
@@ -2939,6 +2941,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3125,16 +3281,26 @@
 <li><code>DELETE /api/jobs/:id</code> — cancel job</li>
 </ul>
 <h3 id="runs">Runs<a class="headerlink" href="#runs" title="Permanent link">&para;</a></h3>
+<p><code>:id</code> is the whole id of a run, or its path. The beginning of an id stands for no run: <code>404 NOT_FOUND</code>. An id that names several directories (in the runs folder, started with a <code>runs_dir</code> of its own, or opened before by <code>run_dir</code>) is refused with <code>409 RUN_ID_AMBIGUOUS</code> and <code>details.run_dirs</code>; with <code>run_dir</code> the directory alone decides.</p>
 <ul>
-<li><code>GET /api/runs</code> — list runs</li>
+<li><code>GET /api/runs</code> — list runs. <code>status</code> is the same in the list, <code>/status</code>, the live channel and <code>/api/app/state</code>: <code>running</code> or <code>pending</code> only while a job or a runner process works in the directory; <code>cancelled</code> after a stop this backend knows of; <code>aborted</code> for a run or resume without an end on which nothing works; else <code>completed</code> or <code>failed</code>. <code>has_result_image</code> tells of a picture also when a later resume was broken off. A runner of the command line without <code>--run-id</code> is found by the event log it holds open; if that can't be read, every run without an end in its <code>--runs-dir</code> counts as computed (<code>process_unknown_run</code>). A log without an end that was written within the last 10 minutes (<code>TILE_COMPILE_RUN_LOG_RECENT_S</code>, 0 switches it off) counts as computed too, perhaps by a container or another machine (<code>activity: log_recent</code>), but not after an end or a stop this backend knows of. Reading writes nothing into a run</li>
 <li><code>GET /api/runs/:id</code> — run details</li>
+<li><code>GET /api/runs/:id/status</code> — phases, progress and state; optional <code>run_dir</code> for a run outside the default runs folder. A run or resume goes on when the backend ends: a new backend on the same port finds its process, reports it as <code>running</code> and refuses a second one with <code>RUN_ACTIVE</code>. Stop it with its <code>run_dir</code>. The items of a queue that had not begun are not started any more</li>
 <li><code>GET /api/runs/:id/logs</code> — run logs</li>
 <li><code>GET /api/runs/:id/artifacts</code> — artifact list</li>
 <li><code>GET /api/runs/:id/report</code> — quality report</li>
+<li><code>POST /api/runs/start</code> — start a run or a queue; <code>409 RUN_ACTIVE</code> when something already works in one of the target directories. Answers <code>job_id</code>, <code>run_id</code> and <code>run_dir</code> (of a queue: its first run)</li>
+<li>Queue entry: <code>{filter, input_dir, pattern?, enabled?, flats_dir?, flat_master?, flat_pattern?}</code>. <code>enabled: false</code> leaves the entry out. The flat fields go into that run's config: <code>flat_master</code> alone, or <code>flats_dir</code> and/or <code>flat_pattern</code> (the pattern alone keeps the config's <code>flats_dir</code>).</li>
+<li>A single run is refused before anything is written where a run or folder of its name exists (<code>RUN_TARGET_EXISTS</code>, 409; with a start claim <code>RUN_CONFIG_SNAPSHOT_CONFLICT</code>), and with more than one input folder (<code>MULTIPLE_INPUT_DIRS</code>, 400, <code>details.input_dirs</code>)</li>
+<li>Refused before anything is written: <code>FLAT_PER_FILTER_REQUIRED</code> (400, <code>details.filters</code>; <code>use_flat</code> with several filters and an entry without flats), <code>FLAT_SPEC_INVALID</code> (400), <code>QUEUE_PATTERN_NO_MATCH</code> (400, <code>details.filter/pattern/input_dir</code>), <code>QUEUE_DUPLICATE_ID</code> (400, <code>details.run_id</code>), <code>QUEUE_ALL_DISABLED</code> (400), <code>QUEUE_TARGET_EXISTS</code> (409, <code>details.run_dir</code>; the queue's folder or a run of it exists and is not a queue's)</li>
+<li><code>POST /api/runs/:id/resume</code> — resume from <code>from_phase</code>, with <code>dry_run</code> only checked; <code>409 RUN_ACTIVE</code> while a job or a runner process works in the run's directory, before <code>config.yaml</code> is replaced. <code>error.details</code> names <code>reason</code> (<code>job_active</code>, <code>job_stopping</code>, <code>process_running</code>, <code>process_unknown_run</code>, <code>log_recent</code>, <code>being_deleted</code>), <code>job_id</code>, <code>job_type</code>, <code>pid</code> and <code>run_dir</code></li>
+<li><code>POST /api/runs/:id/stop</code> — stops the job with exactly this id or directory. A runner without a job of this backend is ended only when it works in exactly the run's directory. Optional: <code>run_dir</code> in the body or <code>runs_dir</code> in the query, then the directory alone decides; <code>403 PATH_NOT_ALLOWED</code> outside the allowed roots. The id <code>pending</code> stands for the only active run. Answers <code>ok: true</code> with <code>cancelled_jobs</code> and <code>killed_pids</code>; <code>ok: false</code> with <code>reason: RUN_NOT_ACTIVE</code> when the run isn't active; <code>404</code> for an unknown run; <code>409 RUN_STOP_AMBIGUOUS</code> when several active runs match. Nothing is ended unless <code>ok</code> is <code>true</code></li>
+<li><code>POST /api/runs/:id/delete</code> — delete the run's files; <code>409 RUN_ACTIVE</code> while something works in its directory or below, <code>409 MOUNT_INSIDE_RUN</code> with <code>details.mount_points</code> when a drive or folder is mounted in it. Links are removed, never followed; <code>409 RUN_DIR_IS_LINK</code> with <code>details.target</code> when the run directory is a link itself</li>
 </ul>
 <h3 id="config">Config<a class="headerlink" href="#config" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>POST /api/config/validate</code> — validate config YAML; returns <code>ok</code>, <code>errors</code>, <code>warnings</code> and <code>path_issues</code> (configured paths missing on this machine, each with <code>key</code>, <code>status</code>, <code>fallback</code>, <code>blocking</code>, <code>message</code>)</li>
+<li><code>POST /api/config/save</code>, <code>POST /api/config/patch</code> with <code>persist</code>, <code>POST /api/config/revisions/:id/restore</code> and <code>POST /api/runs/:id/config-revisions/:revision/restore</code> write a config; <code>409 RUN_ACTIVE</code> when the file lies in the directory of a run that is being computed or resumed. The shared config stays writable: a run works on its own copy</li>
 <li><code>POST /api/config/suggest</code> — parameter suggestions</li>
 <li><code>GET /api/config/schema</code> — config schema</li>
 </ul>
@@ -3142,6 +3308,7 @@
 <ul>
 <li><code>GET /api/files/list</code> — list directory</li>
 <li><code>GET /api/files/grant</code> — request path access</li>
+<li><code>POST /api/fs/grant-root</code> — allows a folder; answers its resolved <code>path</code>. <code>403 ROOT_NOT_GRANTABLE</code> for the file system's root, system folders, and <code>/home</code>, <code>/mnt</code>, <code>/media</code>, <code>/run/media</code>, <code>/Volumes</code> as a whole, also through a link. Folders below the last five may be granted. Such an entry granted earlier stays in force; the backend warns of it as it starts</li>
 <li><code>POST /api/files/scan</code> — scan for frames</li>
 </ul>
 <h3 id="pcc">PCC<a class="headerlink" href="#pcc" title="Permanent link">&para;</a></h3>

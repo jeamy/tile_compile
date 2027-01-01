@@ -2474,6 +2474,8 @@
       
         
       
+        
+      
     
     
     
@@ -2623,6 +2625,17 @@
   
     <nav class="md-nav" aria-label="Changelog">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#2026-12-22" class="md-nav__link">
@@ -3565,6 +3578,163 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3629,6 +3799,17 @@
   
     <nav class="md-nav" aria-label="Changelog">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#2026-12-22" class="md-nav__link">
@@ -4359,6 +4540,60 @@
   <h1>Detailed Changelog</h1>
 
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
+<h3 id="2026-12-31">(2026-12-31)<a class="headerlink" href="#2026-12-31" title="Permanent link">&para;</a></h3>
+<p><strong>v0.6.3 — runs, their directories and the backend:</strong></p>
+<ul>
+<li>One runner per run directory: a second one is refused, and a stop ends exactly the run that is named. A run is taken by its whole id, never by its beginning; an id that names two directories is refused.</li>
+<li>A run goes on when the backend ends and is found again after a restart. Its status is told by the jobs in its own directory; a broken-off run or resume is shown as such, also in the report, and the run monitor says when a run is still active, a stop ended nothing or files are being deleted.</li>
+<li>While a run is computed its config is kept as it is, the PCC tool and a new preprocessing stay out of its directory, and a run that a runner or a machine computes without telling which is left alone.</li>
+<li>Deleting a run directory is refused while something is mounted in it; no folder that opens the whole system or every drive is granted, and allowed roots with control characters are refused.</li>
+<li>Run output stays off the memory disk, with its event log apart from it.</li>
+<li>AI: config revisions and run config snapshots; prices of the prompt cache and prices that depend on the length of a request, with the tiers shown.</li>
+<li>A change of the input selection no longer keeps the old run directory.</li>
+</ul>
+<p><strong>Metal backend for Apple Silicon (FORWARD_DRIZZLE):</strong></p>
+<ul>
+<li><strong><code>acceleration_backend: metal</code> (new):</strong> the v2 band kernel runs on the Apple GPU (scatter, fold, pilot barrier, finalize). float32, within a tolerance of the CPU; <code>auto</code> does not pick it. A resume that switches between <code>metal</code> and another backend recomputes FORWARD_DRIZZLE. Needs a build with Xcode's Metal compiler; the Apple Silicon release package is built with it.</li>
+<li><strong>Fixed, macOS Apple Silicon package:</strong> <code>tile_compile_runner</code> was killed at start (code signature invalid): the packaging step rewrites the bundled library paths and did not sign the files again, so no run could start. They are signed ad hoc now, and the build fails if the bundled runner does not start.</li>
+<li><strong>Fixed, macOS release packages:</strong> they were built without OpenMP, so the runner's OpenMP loops ran on one thread. The build now uses Homebrew's <code>libomp</code> and bundles it.</li>
+<li><strong>Fixed on macOS:</strong> the drizzle memory budget did not know the free memory and could grow without bound; the RSS figures of the run report were 0 or in bytes instead of KiB.</li>
+</ul>
+<p><strong>Run queue (MONO filters) starts again:</strong></p>
+<ul>
+<li><strong>Fixed:</strong> the queue names each filter's run <code>&lt;queue&gt;/&lt;filter&gt;</code>, which the runner refused with <code>FORWARD_RUN_INVALID_ID</code>, so no filter started. The runner takes exactly this form, each part of letters, digits, <code>.</code>, <code>_</code> and <code>-</code> and never <code>.</code> or <code>..</code>; a resume goes on under the whole id, and the report and post-run evaluation name it. A filter named <code>..</code> no longer leaves the queue's directory.</li>
+<li><strong>Flats per filter:</strong> a queue with <code>use_flat</code> and several filters needs each entry's own <code>flats_dir</code>, <code>flat_master</code> or <code>flat_pattern</code> (<code>FLAT_PER_FILTER_REQUIRED</code>). New <code>calibration.flat_pattern</code> (default empty = <code>calibration.pattern</code>). The runner ends a run whose lights and flats name different <code>FILTER</code>s (<code>FLAT_FILTER_MISMATCH</code>), also a single run.</li>
+<li><strong>Fixed:</strong> a queue no longer writes into an existing run or folder of its name (<code>QUEUE_TARGET_EXISTS</code>), two entries of one name, a pattern without a file and switched-off entries are settled before the start, and a resume of a queue's run outside the default folder names the right runs directory. The web page switches new queue rows on.</li>
+<li><strong>Fixed:</strong> a single run under the name of an existing run or folder no longer replaces its <code>config.yaml</code> before the runner refuses (<code>RUN_TARGET_EXISTS</code>); several <code>input_dirs</code> without a queue are refused (<code>MULTIPLE_INPUT_DIRS</code>) instead of computing the first alone. The flat filter check knows <code>O3</code>/<code>OIII</code>, <code>S2</code>/<code>SII</code>, ignores a bandwidth, and also guards the raw stack.</li>
+<li>
+<p><strong><code>GET /api/app/constants</code>:</strong> <code>features</code> holds <code>nested_run_id</code> when the configured runner reports it itself (<code>tile_compile_runner --version --json</code>). Backend and runner have to be rebuilt.</p>
+</li>
+<li>
+<p><strong><code>pcc.saturation_rule</code> (new, default <code>percentile</code> = unchanged, bit-identical):</strong> <code>white_level</code> leaves stars out of the PCC fit from <code>pcc.saturation_white_fraction</code> (0.70) of the sensor's white level on, instead of from the image's 99.9th percentile on. The white level is, per colour channel, the clip level of the raw lights minus the level calibration subtracted and the background BGE removed; it is proven from the run's records and lights, never estimated: the files must be the recorded ones (SHA-256, for older master darks size and time), all lights taken alike, and the clip a pile of pixels on one value. Where that is not possible the percentile rule applies, with the reason in the PCC event and a warning.</p>
+</li>
+<li><strong>PCC event:</strong> new field <code>saturation</code> (rule asked for and applied, thresholds, stars rejected, evidence of the white level). The calibration record of SCAN_INPUT holds the median subtracted by bias and dark (<code>median_subtracted</code>).</li>
+<li><strong>Fixed, PCC tool without a result:</strong> <code>tile_compile_cli pcc-run</code> wrote its <code>[PCC]</code> log to stdout before the JSON, so the backend could not read it and the job had no <code>data.result</code> (stars, residual). The log now goes to stderr and stdout holds the JSON alone. A failed PCC job names the reason from the result as its error instead of the first log lines.</li>
+<li><strong>Fixed, ASTAP catalogs:</strong> an archive left from a broken download, or one unpacked in part, counted as an installed catalog, also for <code>/retry</code>. A catalog is installed once its files are unpacked and the archive is gone; it is unpacked into a folder of its own first. An archive that was loaded completely is unpacked on the next download instead of failing with HTTP 416, and a damaged zip is loaded anew. Downloads of the tools follow redirects to https only. SourceForge publishes only MD5 sums for these files, no SHA-256 and no signature: no checksum is verified.</li>
+<li><strong>Raw Stack, calibration switches:</strong> <code>calibration.use_&lt;type&gt;</code> switches a type on, for its folder and its master file alike, and <code>calibration.&lt;type&gt;_use_master</code> chooses between the two. Before, any folder or master path that was filled in switched its type on, and a master won over the folder. Configurations that relied on that have to set the switches; a warning names every source that is set but not used.</li>
+<li><strong>Raw stack page:</strong> file pattern, method and both sigmas are sent under the names the runner reads and are checked first; they had no effect before, nor had the calibration folders. The methods are the runner's: <code>sigma</code>, <code>winsor</code>, <code>median</code> (<code>average</code> never existed there). New config key <code>lights_pattern</code> (default <code>*</code>: all FITS files, as before).</li>
+<li><strong>Raw Stack, <code>hypermetric_stretch.output_rgb</code>:</strong> a file name only. A path was followed out of the run's folder and could replace any file; it is refused now, by the backend and by the runner.</li>
+<li><strong>Raw Stack, unused calibration:</strong> a source that is set but not used is told, with the switch behind it: by the new <code>POST /api/tools/preprocessing/check</code> (runner: <code>preprocess --check</code>), which the raw stack page asks before each start, in the answer of <code>/run</code>, as a warning in the log, in <code>path_check.json</code> and in <code>unused_sources</code> of the CALIBRATION phase. <code>output_rgb</code> also refuses the names of the run's own images.</li>
+<li><strong>ASTAP catalogs:</strong> after unpacking, every archive of that catalog is removed, also one of another platform. A complete catalog that is loaded anew stays installed until the new files are there.</li>
+<li><strong>Failed jobs:</strong> without a result, the job's error is the end of its stderr, not the beginning; the PCC page shows the job's error before its log.</li>
+<li><strong>Main run, calibration:</strong> when the chosen source of a master fails and the other one is used, the log warns with both paths and the reason. What is used has not changed.</li>
+<li><strong>Run provenance:</strong> <code>run_provenance.json</code> records <code>BITPIX</code> of every light. The checksum over the list (<code>input_manifest.sha256</code>) therefore differs from that of older runs made from the same lights; the SHA-256 of each light does not.</li>
+<li><strong><code>tile_compile_cli pcc-run</code>:</strong> <code>--saturation-rule</code>, <code>--saturation-white-fraction</code> and <code>--white-level</code>; the result holds <code>saturation</code>.</li>
+</ul>
+<p><strong>Live Image Editor — a failed write is told, and the edited file is the run's result:</strong></p>
+<ul>
+<li><strong>Fixed, working copy:</strong> a write of <code>outputs/live_edit.fits</code> that failed (full disk, permissions, an error on closing) was reported as saved, and the list of steps moved on without its image. The copy is now written beside the old one, read back and then exchanged; steps and copy are saved together or not at all. The answers of the editing routes, now also of <code>reset</code>, carry <code>persisted: false</code> with <code>LIVE_EDIT_WRITE_FAILED</code> or <code>LIVE_SESSION_PERSIST_FAILED</code>, <code>close</code> refuses with that code and keeps the session, and the editor shows the reason. Exports and presets are exchanged the same way; a failed FITS export answers <code>EXPORT_FAILED</code>.</li>
+<li><strong>Fixed, choice of the image:</strong> <code>create</code> picked by file name and folder order and could open a single channel (<code>pcc_R.fit</code>, <code>hms_B.fit</code>) or a stretched image older than the last resume. It now takes the result the run log names, refuses with <code>RESULT_AMBIGUOUS</code> (409) or <code>RESULT_MISSING</code> (404) instead of guessing, and names the opened file in <code>result_file</code> and <code>result_source</code>.</li>
+<li>A damaged <code>live_edit.fits</code> no longer keeps the editor from opening: it is made anew from the saved steps (<code>LIVE_EDIT_REBUILT</code>), and the damaged file is kept.</li>
+<li><strong>Fixed, older picture taken for the new result:</strong> after a resume the editor went on with the working copy of the earlier result and showed and exported it as the new one. Steps and copy now carry the content hash of the file they were made on. When it is not the present result, or unknown as for every copy made before this version, <code>create</code> answers <code>409 LIVE_EDIT_CHOICE_REQUIRED</code> and the editor asks: apply the steps to the present result, go on with the saved picture, or begin afresh.</li>
+<li><strong>Fixed, copy and steps of different states:</strong> two editors of one run, or two steps at the same time, could leave the steps of one beside the image of the other. Changes to a run are now made one after the other, copy and list carry the same revision, an editor that is behind gets <code>409 LIVE_SESSION_OUTDATED</code>, and a crash between the two exchanges is noticed and repaired from the steps.</li>
+<li><strong>Fixed, more than 100 steps:</strong> only the last 100 were saved, and a copy made anew from them was wrong. All are saved now.</li>
+<li><strong>Opening large pictures:</strong> the steps of a saved copy are no longer computed again when the editor opens, and no session waits for the computing of another. A session with steps that could not be saved is kept until they are, or refused beside with <code>LIVE_EDIT_MEMORY</code>. The earlier copies (<code>.old</code>) are listed with their size and can be deleted one by one.</li>
+<li>The working copy, steps, exports and presets are flushed to the disk before they replace the old file; what a crash left half written is removed when the editor opens.</li>
+</ul>
 <h3 id="2026-12-22">(2026-12-22)<a class="headerlink" href="#2026-12-22" title="Permanent link">&para;</a></h3>
 <p><strong>v0.6.2 — per-frame cosmetic correction no longer eats star cores, Windows build (2026-12-22):</strong></p>
 <ul>

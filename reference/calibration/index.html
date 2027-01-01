@@ -2561,6 +2561,8 @@
       
         
       
+        
+      
     
     
     
@@ -2884,6 +2886,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -2999,6 +3155,7 @@
 <ul>
 <li>Master frames (<code>bias_master</code>, <code>dark_master</code>, <code>flat_master</code>) can be used directly</li>
 <li>Directory-based masters (<code>bias_dir</code>, <code>darks_dir</code>, <code>flats_dir</code>) can be built automatically</li>
+<li><code>*_use_master</code> chooses between the two. In the main run the other source is used when the chosen one fails; the log then holds a warning (<code>Calibration dark: the master file … is used although calibration.dark_use_master is off; …</code>), also in <code>calibration.steps.&lt;type&gt;.fallback</code>. In the raw stack there is no such fallback, and <code>use_bias</code>, <code>use_dark</code> and <code>use_flat</code> switch folder and master file alike: a source that is filled in while its switch is off is not used, and a warning says so</li>
 <li>When <code>use_bias: true</code> and <code>use_dark: true</code>, raw darks are bias-corrected internally unless <code>dark_already_bias_corrected: true</code> is set</li>
 <li><code>dark_auto_select: true</code> matches darks by exposure time (±5%)</li>
 </ul>

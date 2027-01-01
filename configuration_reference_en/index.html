@@ -1691,6 +1691,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#calibrationflat_pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calibration.flat_pattern
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#calibrationsensor_pattern" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3361,6 +3372,28 @@
     <span class="md-ellipsis">
       
         pcc.highlight_color
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_white_fraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_white_fraction
       
     </span>
   </a>
@@ -4952,6 +4985,8 @@
       
         
       
+        
+      
     
     
     
@@ -5248,6 +5283,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -5657,6 +5846,17 @@
     <span class="md-ellipsis">
       
         calibration.pattern
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calibrationflat_pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calibration.flat_pattern
       
     </span>
   </a>
@@ -7341,6 +7541,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#pccsaturation_rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_white_fraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_white_fraction
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pccchroma_strength" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8422,6 +8644,28 @@ source:
 </tbody>
 </table>
 <p><strong>Purpose:</strong> Glob pattern used for calibration file discovery. Several patterns are separated by <code>;</code> or <code>,</code>; the search is not recursive.</p>
+<hr />
+<h3 id="calibrationflat_pattern"><code>calibration.flat_pattern</code><a class="headerlink" href="#calibrationflat_pattern" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Type</strong></td>
+<td>string</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>""</code> (then <code>calibration.pattern</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Purpose:</strong> Pattern for the flats in <code>flats_dir</code> alone, for example when the flats of several filters lie in one folder. Bias and dark files are still found by <code>calibration.pattern</code>. The run queue sets it per filter.</p>
+<p><strong>Filter check:</strong> Before calibrating, the runner compares the FITS header <code>FILTER</code> of the lights and of the flats used (or the flat master). Where they don't agree the run ends with <code>FLAT_FILTER_MISMATCH</code>; lights of several filters have no matching flats. A missing header gives a warning. The same are: <code>Luminance</code>/<code>L</code>, <code>Red</code>/<code>R</code>, <code>Green</code>/<code>G</code>, <code>Blue</code>/<code>B</code>, <code>H-alpha</code>/<code>HA</code>, <code>O3</code>/<code>OIII</code>, <code>S2</code>/<code>SII</code>; a bandwidth (<code>Ha 7nm</code>) is not looked at. Where lights and flats belong together under different names, make their <code>FILTER</code> headers agree. The raw stack checks the same.</p>
 <hr />
 <h3 id="calibrationsensor_pattern"><code>calibration.sensor_pattern.*</code><a class="headerlink" href="#calibrationsensor_pattern" title="Permanent link">&para;</a></h3>
 <table>
@@ -12157,6 +12401,66 @@ Gaia catalogue is unavailable or the star match is not robust, the existing
 </tbody>
 </table>
 <p><strong>Purpose:</strong> Target colour of <code>pcc.highlight_protection</code> above the knee. <code>ring</code> takes the chroma (R/Y, G/Y, B/Y after the PCC apply) of the unclipped pixels around the area, averaged in the smallest window (radius 4, 16, 64 or 256 pixels) in which they make up at least 5 %; a star keeps its colour, a nebula core that of the surrounding nebula. Pixels without such neighbours become neutral. <code>neutral</code> blends towards grey at the same luminance.</p>
+<h3 id="pccsaturation_rule"><code>pcc.saturation_rule</code><a class="headerlink" href="#pccsaturation_rule" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Type</strong></td>
+<td>string</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>percentile</code></td>
+</tr>
+<tr>
+<td><strong>Allowed values</strong></td>
+<td><code>percentile</code>, <code>white_level</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Purpose:</strong> Which stars the PCC fit leaves out as saturated. A star is left out when the 3x3 maximum at its position reaches the threshold in at least one channel. <code>percentile</code> sets the threshold to 99.5 % of the channel's 99.9th percentile of the positive pixels. That number follows star density and nebulosity rather than saturation: in the measured stacks it lay between 0.4 % (M66) and 85 % (Canon) of the white level, and in star-poor fields it removes most bright stars. <code>white_level</code> sets it to <code>pcc.saturation_white_fraction</code> of the sensor's white level W.</p>
+<p><strong>Where W comes from:</strong> the value at which the raw lights clip, for each colour channel, minus the median of what calibration subtracted (master dark, and bias if used), in ADU. If PCC works on the BGE result, the background BGE removed (95th percentile per channel) is subtracted as well. Every step must be proven:</p>
+<ul>
+<li>All lights must have been taken alike: the same <code>INSTRUME</code>, <code>GAIN</code>, <code>OFFSET</code>, exposure and <code>BITPIX</code> in the run's record, as far as the headers name them. A header without such a key is not noticed.</li>
+<li>Up to 5 lights from the whole session are read (at least 3 must still be there). Each must match the SHA-256 the run recorded; a changed one ends the check.</li>
+<li>In each channel the highest values of these lights must agree within 0.2 %, and pixels must be piled up on them (within 0.1 %) with few in the 1 % below. On the end of a converter's range (2^n - 1 for 10 to 16 bits, also shifted into a wider word) 8 pixels in all lights together are enough, at least 4 times as many as below. On any other value it takes 100 pixels and 10 times as many as below.</li>
+<li>A channel whose stars do not reach the end of the converter's range takes it from a channel that does, unless its own pixels pile up below that end (8 pixels and 4 times as many as in the 1 % below): that is a clip of its own, and if it is too weak to be proven, or differs from light to light, the <code>percentile</code> rule applies. Without such a channel every channel needs a clip of its own.</li>
+<li>The level subtracted by calibration comes from the run's calibration record. Older runs without it are read from their explicit master dark, if that file is the recorded one: by its SHA-256, or where none was recorded by size and modification time. A dark that was copied or restored with a new time therefore counts as changed.</li>
+<li>At most 1 % of the frames may clip below the threshold at the stack's photometric scale. Long exposures among short ones do.</li>
+</ul>
+<p><strong>Not applicable:</strong> with a flat field (the white level then differs from pixel to pixel), with MONO or RGB input, in the standalone preprocessing, and in runs whose lights or master dark are gone or changed. In all these cases the <code>percentile</code> rule applies. The PCC event then has <code>saturation.rule = percentile</code> and the reason in <code>saturation.fallback_reason</code>, and a warning is logged. <code>tile_compile_cli pcc-run</code> has no run to read: it uses <code>white_level</code> only with a <code>--white-level</code> in the units of the image.</p>
+<p><strong>Output:</strong> the PCC event (<code>logs/run_events.jsonl</code>) holds <code>saturation</code> with the rule asked for and applied, thresholds per channel, <code>stars_rejected</code>, and for <code>white_level</code> the white level per channel and its evidence.</p>
+<p><strong>Which one:</strong> <code>percentile</code> is the default because the benefit of <code>white_level</code> is shown only for a star-poor field: in a recalculation on existing stacks the colour error of M66 fell from 6.1 to 3.6 % (R/G) and from 6.9 to 3.7 % (B/G); star-rich fields changed little. <code>white_level</code> lets in bright stars. If their cores were damaged by an earlier step, they shift the gains (seen on one M31 run made with an old cosmetic correction). The rule can be changed afterwards with a PCC resume. Without switching it on, the result stays bit-identical.</p>
+<h3 id="pccsaturation_white_fraction"><code>pcc.saturation_white_fraction</code><a class="headerlink" href="#pccsaturation_white_fraction" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Type</strong></td>
+<td>number</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>0.70</code></td>
+</tr>
+<tr>
+<td><strong>Range</strong></td>
+<td>[0.30, 0.95]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Purpose:</strong> Fraction of the white level from which <code>pcc.saturation_rule = white_level</code> leaves a star out. 0.50 and 0.70 selected nearly the same stars in all measured stacks; above 0.90 no margin to the visible onset of saturation is left. Without effect with <code>percentile</code>.</p>
 <h3 id="pccchroma_strength"><code>pcc.chroma_strength</code><a class="headerlink" href="#pccchroma_strength" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -13005,7 +13309,7 @@ resume path. Exceeding the limit aborts the run with
 </tr>
 <tr>
 <td><strong>Valid values</strong></td>
-<td><code>auto</code>, <code>cpu</code>, <code>opencv_cuda</code>, <code>opencv_opencl</code>, <code>opencl</code>, <code>cuda</code></td>
+<td><code>auto</code>, <code>cpu</code>, <code>opencv_cuda</code>, <code>opencv_opencl</code>, <code>opencl</code>, <code>cuda</code>, <code>metal</code></td>
 </tr>
 </tbody>
 </table>
@@ -13015,7 +13319,8 @@ resume path. Exceeding the limit aborts the run with
 - <code>opencv_cuda</code>: NVIDIA CUDA through OpenCV, PREWARP only (requires CUDA-enabled OpenCV build and NVIDIA GPU).
 - <code>opencv_opencl</code> / <code>opencl</code> (the same choice): OpenCL through OpenCV, PREWARP only (requires OpenCL-enabled OpenCV build; works with AMD Radeon, Intel iGPU, NVIDIA GPUs).
 - <code>cpu</code>: Disables GPU acceleration entirely.
-- <code>cuda</code>: the project's own CUDA kernel, FORWARD_DRIZZLE only (requires a build with CUDA).</p>
+- <code>cuda</code>: the project's own CUDA kernel, FORWARD_DRIZZLE only (requires a build with CUDA).
+- <code>metal</code>: Metal backend for Apple Silicon, FORWARD_DRIZZLE only (requires a build with Metal). It computes in float32: results agree with the CPU within a tolerance, not bit for bit as with <code>cuda</code>; for mono data at <code>pixfrac: 1</code> single pixels can differ more because rounding decides the weighted median there. <code>auto</code> does not pick <code>metal</code>. Without a Metal build the choice falls back to the CPU (<code>metal_backend_not_built</code>); a device error restarts the phase on the CPU. A resume that switches between <code>metal</code> and another backend discards the existing bands and recomputes FORWARD_DRIZZLE.</p>
 <p><strong>Hardware compatibility:</strong>
 - <strong>NVIDIA GPUs:</strong> Both <code>opencv_cuda</code> (recommended for best performance) and <code>opencv_opencl</code> work.
 - <strong>AMD GPUs (Radeon RX 470/480/570/580/590, Vega, RDNA):</strong> Use <code>opencv_opencl</code> or <code>auto</code>.
@@ -13031,6 +13336,7 @@ resume path. Exceeding the limit aborts the run with
 <li><code>GET /api/tools/preprocessing/defaults</code></li>
 <li><code>GET /api/tools/preprocessing/parameters</code></li>
 <li><code>PATCH /api/tools/preprocessing/parameters</code></li>
+<li><code>POST /api/tools/preprocessing/check</code></li>
 <li><code>POST /api/tools/preprocessing/run</code></li>
 </ul>
 <p>The process shares code and algorithms with Tile-Compile but does not appear in the normal Run Studio or the normal Parameter Studio.</p>
@@ -13076,10 +13382,16 @@ resume path. Exceeding the limit aborts the run with
 <td>Light/raw input directory; in the GUI this is handled by the same controls as <code>Input &amp; Scan</code>.</td>
 </tr>
 <tr>
+<td><code>lights_pattern</code></td>
+<td>string</td>
+<td><code>*</code></td>
+<td>File names of the lights as glob patterns, several with <code>;</code> between them, e.g. <code>light_*.fits;*.fit</code>; case matters. <code>*</code> takes all FITS files; other files never count. When none matches, the run stops in INPUT_SCAN.</td>
+</tr>
+<tr>
 <td><code>bias_dir</code>, <code>darks_dir</code>, <code>flats_dir</code>, <code>darkflats_dir</code></td>
 <td>string</td>
 <td><code>""</code></td>
-<td>Calibration directories.</td>
+<td>Calibration directories. They act only with <code>calibration.use_&lt;type&gt;</code> on, <code>darkflats_dir</code> with <code>use_flat</code>.</td>
 </tr>
 <tr>
 <td><code>input_mode</code></td>
@@ -13635,7 +13947,7 @@ protected regions and produces dark pixels/chroma fringing at star edges.</p>
 <li><code>pcc.max_condition_number</code>, <code>pcc.max_residual_rms</code>: matrix/fit stability limits.</li>
 <li><code>pcc.radii_mode</code>, <code>pcc.aperture_fwhm_mult</code>, <code>pcc.annulus_inner_fwhm_mult</code>, <code>pcc.annulus_outer_fwhm_mult</code>, <code>pcc.min_aperture_px</code>: adaptive radius controls.</li>
 <li><code>pcc.siril_catalog_dir</code>: local Siril catalog path override.</li>
-<li><code>pcc.background_neutralization_mode</code>, <code>pcc.chroma_strength</code>, <code>pcc.k_max</code>, <code>pcc.highlight_protection</code>, <code>pcc.highlight_knee</code>, <code>pcc.highlight_color</code>: optional PCC apply/background-neutralization controls.</li>
+<li><code>pcc.background_neutralization_mode</code>, <code>pcc.chroma_strength</code>, <code>pcc.k_max</code>, <code>pcc.highlight_protection</code>, <code>pcc.highlight_knee</code>, <code>pcc.highlight_color</code>, <code>pcc.saturation_rule</code>, <code>pcc.saturation_white_fraction</code>: optional PCC apply/background-neutralization controls.</li>
 <li><code>hypermetric_stretch.enabled</code>: enables VeraLux HyperMetric Stretch after PCC (default on; without a successful PCC <code>require_successful_pcc</code> decides).</li>
 <li><code>hypermetric_stretch.require_successful_pcc</code>: <code>true</code> skips HMS without a successful PCC (an enabled PCC that fails fails the run), <code>false</code> stretches the uncalibrated RGB and a PCC failure is not fatal.</li>
 <li><code>hypermetric_stretch.mode</code>: <code>ready_to_use</code> with final scaling/soft clip or <code>scientific</code> (same hyperbolic stretch, without the ready-to-use polish).</li>

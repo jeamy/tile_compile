@@ -1,0 +1,4221 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://jeamy.github.io/tile_compile/analyse_fwhm_pcc_2026-12-30_de/">
+      
+      
+        <link rel="prev" href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de/">
+      
+      
+        <link rel="next" href="../pcc_saettigung_vergleich_2026-12-30_de/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>FWHM-Messgrenze und PCC-Sterne - tile_compile</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <script defer src="https://su.w1system.at/script.js" data-website-id="e7d2f3e5-496b-4d4f-8fd4-faae1ab8f449" data-domains="jeamy.github.io"></script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#analyse-fwhm-messgrenze-und-zahl-der-pcc-sterne-in-tile_compile" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tile_compile" class="md-header__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tile_compile
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              FWHM-Messgrenze und PCC-Sterne
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Website
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start Here
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Workflows & Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/configuration/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Professional & Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cli/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/cpp/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API & Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../changelog/releases/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  History & About
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tile_compile" class="md-nav__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    tile_compile
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Website
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start Here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start Here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schnellstart (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows & Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows & Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reconstruction Method (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rekonstruktionsmethode (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI & MCP (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Basics (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Konfigurationsgrundlagen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Professional & Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Professional & Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Migration Plan (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_scan_pre_rules_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Pre-Rules (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Run Learning & Retention (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PI Run Learning & Retention (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_run_learning_archive_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run Learning Archive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_retention_policy_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retention Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forward_drizzle_v2_zielarchitektur_2026-09-12_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forward Drizzle v2 Target Architecture (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_0_overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process Flow Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume Dependencies (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume-Abhängigkeiten (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_1_scan_normalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 – Scan & Normalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_2_registration_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 – Registration & Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_3_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 – Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_4_forward_drizzle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 – Forward Drizzle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_5_multiband/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 – Multiband
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_6_postprocessing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 – Post-Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/flow_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs & Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration & External Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/project_structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/cpp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API & Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/rest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/ki_mcp_contract_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Contract (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/cli_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference (Getting Started)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History & About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History & About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/detailed_changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detailed Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Methods (superseded)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Historical Methods (superseded)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_de_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.0 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#thema-1-fwhm-an-der-messgrenze" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thema 1: FWHM an der Messgrenze
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Thema 1: FWHM an der Messgrenze">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ergebnis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rechnung-und-nachbau" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        a) Rechnung und Nachbau
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-warum-dieselben-aufnahmen-einmal-65-und-einmal-142-px-zeigen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        b) Warum dieselben Aufnahmen einmal 6,5 und einmal 14,2 px zeigen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#c-wohin-der-wert-fliet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        c) Wohin der Wert fließt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d-star_count-und-roundness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        d) star_count und roundness
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auswirkung-auf-die-ergebnisbilder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auswirkung auf die Ergebnisbilder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vorschlage-zur-behebung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vorschläge zur Behebung
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soll-an-der-config-jetzt-etwas-geandert-werden" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Soll an der Config jetzt etwas geändert werden?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#thema-2-wenige-pcc-sterne-bei-m66" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thema 2: wenige PCC-Sterne bei M66
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Thema 2: wenige PCC-Sterne bei M66">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ergebnis_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#belege" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Belege
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reichen-16-bis-20-sterne-und-wie-stark-hangt-das-ergebnis-an-einzelnen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reichen 16 bis 20 Sterne, und wie stark hängt das Ergebnis an einzelnen?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auswirkung-auf-die-ergebnisbilder_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auswirkung auf die Ergebnisbilder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vorschlage-zur-behebung_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vorschläge zur Behebung
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soll-an-der-config-jetzt-etwas-geandert-werden_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Soll an der Config jetzt etwas geändert werden?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#was-ich-nicht-klaren-konnte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Was ich nicht klären konnte
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#thema-1-fwhm-an-der-messgrenze" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thema 1: FWHM an der Messgrenze
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Thema 1: FWHM an der Messgrenze">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ergebnis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-rechnung-und-nachbau" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        a) Rechnung und Nachbau
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-warum-dieselben-aufnahmen-einmal-65-und-einmal-142-px-zeigen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        b) Warum dieselben Aufnahmen einmal 6,5 und einmal 14,2 px zeigen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#c-wohin-der-wert-fliet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        c) Wohin der Wert fließt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d-star_count-und-roundness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        d) star_count und roundness
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auswirkung-auf-die-ergebnisbilder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auswirkung auf die Ergebnisbilder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vorschlage-zur-behebung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vorschläge zur Behebung
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soll-an-der-config-jetzt-etwas-geandert-werden" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Soll an der Config jetzt etwas geändert werden?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#thema-2-wenige-pcc-sterne-bei-m66" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thema 2: wenige PCC-Sterne bei M66
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Thema 2: wenige PCC-Sterne bei M66">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ergebnis_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ergebnis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#belege" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Belege
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reichen-16-bis-20-sterne-und-wie-stark-hangt-das-ergebnis-an-einzelnen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reichen 16 bis 20 Sterne, und wie stark hängt das Ergebnis an einzelnen?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#auswirkung-auf-die-ergebnisbilder_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Auswirkung auf die Ergebnisbilder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vorschlage-zur-behebung_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vorschläge zur Behebung
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#soll-an-der-config-jetzt-etwas-geandert-werden_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Soll an der Config jetzt etwas geändert werden?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#was-ich-nicht-klaren-konnte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Was ich nicht klären konnte
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="analyse-fwhm-messgrenze-und-zahl-der-pcc-sterne-in-tile_compile">Analyse: FWHM-Messgrenze und Zahl der PCC-Sterne in tile_compile<a class="headerlink" href="#analyse-fwhm-messgrenze-und-zahl-der-pcc-sterne-in-tile_compile" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Stand:</strong> Analyse vom 30.12.2026 am Code-Stand f943179f; Zeilennummern beziehen sich darauf. Die daraus entstandene Sättigungsregel ist seit edaefbe7, d6c48ee0 und 5f61a60e als <code>pcc.saturation_rule</code> eingebaut, Vorgabe bleibt <code>percentile</code> (die hier beschriebene Regel). Der Vergleich an mehreren Objekten steht in <a href="../pcc_saettigung_vergleich_2026-12-30_de/">PCC-Sättigungsregel: Vergleich</a>, dort auch eine Berichtigung zu diesem Bericht.</p>
+</blockquote>
+<p>Nur Analyse: kein Code geändert, kein Lauf, kein Backend gestartet. Laufordner wurden nur gelesen. Die genannten Skripte (<code>*.py</code>) waren Hilfsmittel der Auswertung und liegen nicht im Repo.</p>
+<p>Kurznamen der M66-Läufe: M66-A = 27.12., M66-B = 26.12., M66-C = 24.09., M66-E = 10.06.2026.</p>
+<p>Kennzeichnung der Aussagen: <strong>[bewiesen]</strong> = am Code gelesen und an Laufdaten oder einem Nachbau zahlenmäßig nachvollzogen; <strong>[wahrscheinlich]</strong> = stimmig belegt, aber nicht abschließend geprüft; <strong>[offen]</strong> = nicht geklärt. Alle Aussagen über Läufe sind aus Artefakten abgeleitet, nicht durch neue Läufe geprüft.</p>
+<hr />
+<h2 id="thema-1-fwhm-an-der-messgrenze">Thema 1: FWHM an der Messgrenze<a class="headerlink" href="#thema-1-fwhm-an-der-messgrenze" title="Permanent link">&para;</a></h2>
+<h3 id="ergebnis">Ergebnis<a class="headerlink" href="#ergebnis" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Die Vermutung stimmt. <strong>[bewiesen]</strong> <code>fit_elliptical_psf_2d</code> rechnet gewichtete zweite Momente über den ganzen 21×21-Ausschnitt mit dem Gewicht <code>max(0, Wert − Median)</code>. Ohne Stern ist dieses Gewicht räumlich gleichverteilt, und es ergibt sich 2,3548·√((21²−1)/12) = 14,26 px. Der Nachbau liefert für reines Rauschen im Median 14,20 px.</li>
+<li>Der Wert 14,2 px in den Läufen ist keine Sternbreite. <strong>[bewiesen]</strong> Gemessen werden Ausschnitte ohne Stern. Bei M31, M42, IC434, M104, IC4605 und den älteren M66-Läufen sind das Stellen, an denen das Master-Dark heiße Pixel überkorrigiert hat (negative Einzelpixel von −90 bis −290 σ). Bei den aussortierten M66-Frames vom 27.12. sind es Rauschspitzen in Frames ohne Sterne.</li>
+<li>Auch die „guten“ Werte sind nach oben verzerrt. <strong>[bewiesen am Nachbau, wahrscheinlich für die echten Daten]</strong> Für M66 (27.12.) meldet die Pipeline 5,2 bis 5,3 px, ein Gauß-Fit an denselben Sternen ergibt 3,9 bis 4,3 px. Der Schätzer reagiert stärker auf Sternhelligkeit und Rauschen als auf die Sternbreite.</li>
+<li>Der Wert fließt in die Frame-Gewichte, in die Wahl der Referenzframes, in die Apertur der photometrischen Skalierung, und derselbe Schätzer steckt in der Kandidaten-Validierung und der PCC-Apertur. <strong>[bewiesen, Stellen unten]</strong></li>
+<li>Eine Auswirkung auf die Ergebnisbilder ist <strong>nicht nachgewiesen</strong>. Belegt ist nur, dass sich die Rangfolge der Frame-Gewichte deutlich ändert.</li>
+<li><code>star_count</code> und <code>roundness</code> haben dieselbe Ursache. <strong>[bewiesen]</strong></li>
+</ol>
+<h3 id="a-rechnung-und-nachbau">a) Rechnung und Nachbau<a class="headerlink" href="#a-rechnung-und-nachbau" title="Permanent link">&para;</a></h3>
+<p>Code:</p>
+<ul>
+<li><code>tile_compile_cpp/src/metrics/psf_fit.cpp:20</code> und <code>:37</code>: Gewicht <code>max(0, row[x] − bg)</code>, Summen über alle Pixel des Ausschnitts, kein Fenster, keine Schwelle über dem Rauschen.</li>
+<li><code>tile_compile_cpp/src/metrics/metrics.cpp:601-610</code> (<code>estimate_fwhm_xy</code>) und <code>:517-526</code> (<code>estimate_fwhm_from_patch</code>): <code>bg</code> ist der Median des Ausschnitts. Die einzige Prüfung ist <code>max &gt; bg + 3σ</code>.</li>
+<li><code>metrics.cpp:629-635</code>: Kandidaten kommen aus <code>goodFeaturesToTrack</code> auf dem Bild minus 31×31-Mittel, mit <code>qualityLevel</code> 0,01 <strong>relativ zur stärksten Ecke</strong> und Mindestabstand 6 px. Es gibt keine Prüfung, ob an der Ecke ein positives, kompaktes Maximum liegt.</li>
+<li><code>metrics.cpp:660</code>: MAD-Clip mit 2,5 σ über die Einzelwerte, danach Median.</li>
+</ul>
+<p>Folgen aus dem Code:</p>
+<ul>
+<li>Die 3-σ-Schwelle hält Rauschen nicht ab: unter 441 Pixeln liegt in 48 % der reinen Rauschausschnitte ein Pixel über 3 σ (Nachbau: 52 % abgelehnt, 48 % gültig).</li>
+<li>Das positive Rauschen wirkt wie ein Stern mit dem „Fluss“ N·σ/√(2π) = 176 σ bei der Varianz 36,7 px². Näherung: var = (F·s² + 176σ·36,7)/(F + 176σ) mit F = 2π·s²·A. Ein Stern mit 3 px FWHM und Spitzen-SNR 17 hat nur 176 σ Fluss, also so viel Gewicht wie das Rauschen.</li>
+</ul>
+<p>Nachbau: <code>replica.py</code> (Messung), <code>sim.py</code> (künstliche Sterne, Hintergrund 100, Gauß-Rauschen, 300 bis 2000 Versuche je Feld). Der Nachbau trifft die Artefakte der Läufe auf zwei bis drei Nachkommastellen (M66 27.12., Frame 0: Artefakt 5,317, Nachbau 5,322; Frame 775: 13,844 zu 13,844; <code>star_count</code> 383 zu 383).</p>
+<p>Median des Messwerts in px (Zeile: wahre FWHM, Spalte: Spitzen-SNR = Amplitude/σ):</p>
+<table>
+<thead>
+<tr>
+<th>wahr</th>
+<th>5</th>
+<th>10</th>
+<th>20</th>
+<th>50</th>
+<th>100</th>
+<th>200</th>
+<th>500</th>
+<th>1000</th>
+<th>5000</th>
+<th>ohne Rauschen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2,0</td>
+<td>13,51</td>
+<td>12,78</td>
+<td>11,64</td>
+<td>9,42</td>
+<td>7,50</td>
+<td>5,80</td>
+<td>4,10</td>
+<td>3,24</td>
+<td>2,30</td>
+<td>2,00</td>
+</tr>
+<tr>
+<td>3,0</td>
+<td>12,75</td>
+<td>11,50</td>
+<td>9,76</td>
+<td>7,31</td>
+<td>5,71</td>
+<td>4,58</td>
+<td>3,69</td>
+<td>3,35</td>
+<td>3,06</td>
+<td>3,00</td>
+</tr>
+<tr>
+<td>4,0</td>
+<td>11,92</td>
+<td>10,18</td>
+<td>8,27</td>
+<td>6,15</td>
+<td>5,12</td>
+<td>4,54</td>
+<td>4,18</td>
+<td>4,07</td>
+<td>4,00</td>
+<td>4,00</td>
+</tr>
+<tr>
+<td>5,0</td>
+<td>11,04</td>
+<td>9,10</td>
+<td>7,30</td>
+<td>5,82</td>
+<td>5,28</td>
+<td>5,05</td>
+<td>4,96</td>
+<td>4,95</td>
+<td>4,97</td>
+<td>4,97</td>
+</tr>
+<tr>
+<td>6,0</td>
+<td>10,26</td>
+<td>8,27</td>
+<td>6,82</td>
+<td>5,98</td>
+<td>5,79</td>
+<td>5,76</td>
+<td>5,78</td>
+<td>5,79</td>
+<td>5,79</td>
+<td>5,79</td>
+</tr>
+<tr>
+<td>8,0</td>
+<td>9,17</td>
+<td>7,62</td>
+<td>6,93</td>
+<td>6,81</td>
+<td>6,81</td>
+<td>6,81</td>
+<td>6,82</td>
+<td>6,81</td>
+<td>6,81</td>
+<td>6,82</td>
+</tr>
+</tbody>
+</table>
+<p>Ablesbar:</p>
+<ul>
+<li><strong>Ab wann unbrauchbar:</strong> Für Sterne von 3 bis 4 px (der Bereich der DWARF-Daten) liegt der Fehler unter 10 % erst ab Spitzen-SNR von etwa 500 bis 1000. Bei SNR 100 sind es +28 bis +90 %, bei SNR 20 das Zwei- bis Dreifache.</li>
+<li><strong>Verzerrung schwacher echter Sterne:</strong> ja, immer nach oben, in Richtung 14,26.</li>
+<li><strong>Abschneiden breiter Sterne:</strong> auch ohne Rauschen wird 6 px als 5,79 und 8 px als 6,81 gemessen, weil der Ausschnitt die Flügel abschneidet.</li>
+<li><strong>Falsche Richtung:</strong> Bei gleicher Spitzenhöhe misst der Schätzer für den breiteren Stern den <strong>kleineren</strong> Wert (wahr 3,0 → 3,6 px: bei SNR 100 von 5,71 auf 5,25, also −8 % statt +20 %), weil der breitere Stern mehr Fluss hat. Bei gleichem Fluss (Näherungsformel, Ausgang 3,0 px und SNR 100) bringt +20 % Seeing nur +4,4 %, dagegen −30 % Transparenz +12,3 % und +30 % Rauschen +8,9 %.</li>
+<li><strong>roundness:</strong> runde Sterne ergeben bei SNR 5 bis 100 Werte von 0,93 bis 0,95 statt 1,00. Ein elliptischer Stern 3×6 px (wahr 0,50) ergibt bei SNR 20 0,87, bei SNR 100 0,66. Reines Rauschen ergibt 0,937.</li>
+<li><strong>Einzelpixel:</strong> ein negatives Einzelpixel (−100 σ) in der Mitte ergibt 14,20 px und roundness 0,932. Ein positives Einzelpixel ergibt je nach Höhe 13,8 px (10 σ) bis 5,5 px (1000 σ).</li>
+</ul>
+<p>Vergleich an echten Sternen (<code>realstars.py</code>, normalisierte Frames aus <code>cache/normalized_frames</code> des Laufs <code>M66-A</code>, Gauß-Fit auf dem 2×2-Grünmittel, 22 Sterne je Frame, Spitzen-SNR 92 bis 106):</p>
+<table>
+<thead>
+<tr>
+<th>Frame</th>
+<th>Pipeline (Momente)</th>
+<th>Gauß-Fit</th>
+<th>Verhältnis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>5,34</td>
+<td>4,33</td>
+<td>1,24</td>
+</tr>
+<tr>
+<td>3</td>
+<td>5,31</td>
+<td>4,08</td>
+<td>1,31</td>
+</tr>
+<tr>
+<td>100</td>
+<td>5,21</td>
+<td>3,92</td>
+<td>1,31</td>
+</tr>
+</tbody>
+</table>
+<p>Das passt zur Tabelle (wahr 4 px bei SNR 100 → 5,12). Einschränkung: der Gauß-Fit ist ein eigener, nicht geprüfter Vergleichsschätzer; das 2×2-Mittel verbreitert leicht. <strong>[wahrscheinlich]</strong></p>
+<h3 id="b-warum-dieselben-aufnahmen-einmal-65-und-einmal-142-px-zeigen">b) Warum dieselben Aufnahmen einmal 6,5 und einmal 14,2 px zeigen<a class="headerlink" href="#b-warum-dieselben-aufnahmen-einmal-65-und-einmal-142-px-zeigen" title="Permanent link">&para;</a></h3>
+<p>Ursache ist die Kalibrierung, nicht die Version des Messcodes. <code>metrics.cpp</code> und <code>psf_fit.cpp</code> wurden seit dem 21.07.2026 an der Messung nicht geändert (<code>git log</code>: b015fef8 <code>fit_elliptical_psf_2d</code> am 21.07., danach nur 0cd3db79 am 18.12. für die Gewichte). <strong>[bewiesen]</strong></p>
+<p>Belege aus Läufen (gleiche Aufnahmen, Unterschied laut <code>diff</code> der <code>config.yaml</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Aufnahmen</th>
+<th>Lauf</th>
+<th>Unterschied</th>
+<th>fwhm-Median</th>
+<th>star_count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M42 (610)</td>
+<td><code>M42-base</code></td>
+<td>Dark an, <code>sensor_pattern</code> fehlt</td>
+<td>14,20</td>
+<td>234</td>
+</tr>
+<tr>
+<td>M42 (610)</td>
+<td><code>M42-sp</code></td>
+<td>nur <code>calibration.sensor_pattern.enabled: true</code></td>
+<td>6,53</td>
+<td>212</td>
+</tr>
+<tr>
+<td>M31 (645)</td>
+<td><code>M31-dark</code></td>
+<td>Dark an</td>
+<td>14,21</td>
+<td>273</td>
+</tr>
+<tr>
+<td>M31 (645)</td>
+<td><code>M31-nodark</code></td>
+<td>nur <code>use_dark: false</code></td>
+<td>9,51</td>
+<td>339</td>
+</tr>
+<tr>
+<td>M31 (645)</td>
+<td><code>M31-nocosm</code></td>
+<td>Sensormuster an, <code>per_frame_cosmetic_correction: false</code></td>
+<td>10,26</td>
+<td>339</td>
+</tr>
+<tr>
+<td>M31 (645)</td>
+<td><code>M31-cosmfix</code></td>
+<td>dasselbe mit Kosmetik an</td>
+<td>7,25</td>
+<td>201</td>
+</tr>
+<tr>
+<td>M66 (975)</td>
+<td><code>M66-C</code></td>
+<td>Dark an, kein Sensormuster</td>
+<td>14,21</td>
+<td>346</td>
+</tr>
+<tr>
+<td>M66 (975)</td>
+<td><code>M66-A</code></td>
+<td>Dark, Sensormuster, Kosmetik</td>
+<td>5,40</td>
+<td>28</td>
+</tr>
+</tbody>
+</table>
+<p>Nachstellung an den Rohaufnahmen (<code>check_variants.py</code>, <code>check_neg.py</code>; Light, optional minus Master-Dark, optional minus <code>sensor_pattern_seg1.fits</code>, kanalweise Hintergrund abgezogen):</p>
+<table>
+<thead>
+<tr>
+<th>Objekt, Frame 0</th>
+<th>roh</th>
+<th>minus Dark</th>
+<th>minus Dark minus Sensormuster</th>
+<th>Artefakt des Laufs mit Dark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M42</td>
+<td>9,58 (341)</td>
+<td><strong>14,21 (234)</strong></td>
+<td>6,05 (159)</td>
+<td>14,21 (238)</td>
+</tr>
+<tr>
+<td>M31</td>
+<td>9,54 (341)</td>
+<td><strong>14,18 (277)</strong></td>
+<td>11,35 (396)</td>
+<td>14,18 (273)</td>
+</tr>
+<tr>
+<td>M66</td>
+<td>9,91 (385)</td>
+<td><strong>14,20 (352)</strong></td>
+<td>12,07 (68); Frame 100: 5,32 (22)</td>
+<td>14,20 (352)</td>
+</tr>
+</tbody>
+</table>
+<p>In Klammern <code>star_count</code>. Die Spalte „minus Dark“ trifft die Artefakte der alten Läufe auf 0,01 px.</p>
+<p>Was dabei gemessen wird <strong>[bewiesen]</strong>:</p>
+<ul>
+<li>Die heißen Pixel des Master-Darks sind rund 2,5-mal so stark wie dieselben Pixel in den Lights (Verhältnis (Light−Median)/(Dark−Median) im Median 0,395 bei M42 und 0,405 bei M66). Nach dem Abzug bleiben negative Einzelpixel: 3798 Pixel unter −10 σ bei M42, 3761 bei M66.</li>
+<li>68 % (M42) und 95 % (M66) der Ecken liegen auf einem solchen Loch (Minimum im 7×7-Umfeld im Median −87 σ und −139 σ). 98 bis 100 % dieser Ecken liefern einen Wert über 12 px. Das Maximum im Ausschnitt ist dort nur Rauschen (Median 2,5 bis 3 σ).</li>
+<li><code>goodFeaturesToTrack</code> unterscheidet das Vorzeichen nicht. Die Löcher sind die stärksten Ecken, setzen die relative Schwelle und füllen die 400 Plätze. Der MAD-Clip entfernt dann die wenigen echten Sterne als Ausreißer.</li>
+<li>Ohne Dark sind es positive heiße Pixel (80 bis 95 % der Ecken sind Einzelpixel), das ergibt 9,5 bis 10 px. Der Wert 9,5 bei <code>M31-nodark</code> ist also ebenfalls keine Sternbreite.</li>
+<li>Mit Sensormuster-Korrektur (seit 72693111 vom 19.12.2026, Standard <code>enabled = false</code>, <code>configuration.hpp:42</code>) verschwinden die Löcher weitgehend. <code>calibration.dark_scale</code> (10716b46) setzt an derselben Ursache an.</li>
+</ul>
+<p>Gegenbelege und Grenzen:</p>
+<ul>
+<li><code>IC434-sp</code> (Sensormuster an) zeigt weiterhin 12,56 px, 44 % der Frames über 13,8. Das Sensormuster allein reicht also nicht immer. <strong>[bewiesen aus Artefakt, Ursache offen]</strong></li>
+<li>IC5070 und M16 zeigen mit Dark keine 14,2, sondern 9,1 und 8,4 px. Nicht untersucht. <strong>[offen]</strong></li>
+<li>Meine Nachstellung enthält weder die Kosmetik-Korrektur noch <code>dark_scale</code>; für M31 mit Sensormuster kommt sie auf 9,9 bis 11,4 statt der 6,8 bis 7,3 der Läufe.</li>
+<li>Die alten Läufe hatten <code>per_frame_cosmetic_correction: true</code> und zeigen trotzdem exakt die Werte der Nachstellung ohne Kosmetik. Warum die Kosmetik die Löcher damals nicht beseitigt hat, habe ich nicht untersucht. <strong>[offen]</strong></li>
+<li>CFA gegen Proxy: <code>global_metrics.json</code> wird auf dem normalisierten CFA-Mosaik gemessen (<code>apps/runner_phase_metrics.cpp:760</code>), die Gewichte der Rekonstruktion auf dem Grün-Proxy (<code>src/reconstruction/source_quality_map_cache.cpp:820</code>). Beide Messungen desselben Frames korrelieren nur mäßig (Spearman 0,55 bei M31 cosmfix, 0,59 bei M66 27.12.).</li>
+<li>Datenbereich: 12-Bit-Daten (Maximum 4095), Hintergrund nach Dark nur 1 bis 4 ADU. Kein Hinweis, dass das die Ursache ist.</li>
+</ul>
+<h3 id="c-wohin-der-wert-fliet">c) Wohin der Wert fließt<a class="headerlink" href="#c-wohin-der-wert-fliet" title="Permanent link">&para;</a></h3>
+<p>Nachgewiesene Wege:</p>
+<table>
+<thead>
+<tr>
+<th>Weg</th>
+<th>Stelle</th>
+<th>Wirkung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Globales Gewicht (Artefakt <code>global_weight</code>)</td>
+<td><code>metrics.cpp:319-339</code>, <code>:425-427</code>; Aufruf <code>apps/runner_phase_metrics.cpp:820-827</code></td>
+<td>z-normalisierte fwhm, roundness, star_count gehen mit den Config-Gewichten in Q ein</td>
+</tr>
+<tr>
+<td>Wahl der Referenz- und Ankerframes</td>
+<td><code>apps/runner_phase_registration.cpp:1112</code>, <code>:1274</code></td>
+<td>Rangfolge nach <code>global_weights</code></td>
+</tr>
+<tr>
+<td>Frame-Gewicht der Rekonstruktion (<code>g_quality</code>, <code>g_eff</code>)</td>
+<td><code>apps/runner_forward_drizzle.cpp:145</code>, <code>src/reconstruction/source_quality_artifact.cpp:196-203</code>, <code>src/reconstruction/global_quality.cpp:162-170</code></td>
+<td>gleiche Formel, Messwerte vom Proxy</td>
+</tr>
+<tr>
+<td>Apertur der photometrischen Skalierung</td>
+<td><code>apps/runner_photometric_scale.cpp:60-75</code>, <code>:152-153</code></td>
+<td>Radius = clamp(1,8 · p90(fwhm), 8, 40)</td>
+</tr>
+<tr>
+<td>PCC-Radien bei <code>radii_mode: auto_fwhm</code></td>
+<td><code>apps/runner_downstream.cpp:1915-1926</code>, <code>apps/runner_shared.cpp:770-776</code></td>
+<td>derselbe Schätzer auf dem gestackten Grünkanal</td>
+</tr>
+<tr>
+<td>Kandidaten-Validierung Raw/Multiband</td>
+<td><code>src/reconstruction/multiband_validation.cpp:107</code>, <code>src/reconstruction/stack_validation.cpp:351-353</code>, <code>:385</code>, <code>:396</code></td>
+<td>derselbe Schätzer an Sternpositionen des Stacks</td>
+</tr>
+<tr>
+<td>Schärfewächter von luma_denoise</td>
+<td><code>src/reconstruction/luma_denoise.cpp:497</code></td>
+<td><code>fit_elliptical_psf_2d</code>, vorher/nachher gepaart</td>
+</tr>
+</tbody>
+</table>
+<p>Nicht nachgewiesen oder kein Weg:</p>
+<ul>
+<li>BGE-Kachelgröße: liest <code>seeing_fwhm_median</code> aus <code>tile_grid.json</code> oder <code>validation.json</code> (<code>runner_downstream.cpp:729-762</code>). Diese Artefakte gibt es in den Läufen nicht, es gilt der feste Wert 3,0.</li>
+<li>Kernel: keinen Weg gefunden.</li>
+<li>Ablehnung von Frames über FWHM: <code>runner_phase_quality_analysis.cpp:351-366</code> enthält eine solche Regel; ob sie im <code>reconstruct</code>-Pfad aktiv ist, habe ich nicht geprüft. Im Lauf vom 27.12. sind von 115 Frames mit fwhm &gt; 12 px 108 laut <code>registration_sampling.json</code> ungültig (keine Registrierung, insgesamt 119 ungültig). Sie wurden also nicht über die FWHM aussortiert. <strong>[bewiesen für diesen Lauf]</strong></li>
+</ul>
+<p>Wichtig: Die Standardgewichte im Code sind <code>fwhm = 0</code> und <code>roundness = 0</code> (<code>configuration.hpp:414-415</code>). Der Einfluss entsteht erst durch die Configs: 0,25/0,10 in den Demo-Configs, 0,30/0,20 in der M66-Config vom 27.12., 0,10/0,00 am 26.12.</p>
+<p>Unterscheidungskraft, beziffert (<code>cmp_runs.py</code>, <code>qshare.py</code>):</p>
+<ul>
+<li>Im 14,2-Regime ist die Streuung von fwhm über die Frames 0,023 bis 0,028 px (0,16 bis 0,20 %), die von roundness 0,003. Das ist Messrauschen. Die Normalisierung <code>(v − Median)/σ_MAD</code> (<code>metrics.cpp:114-126</code>) zieht dieses Rauschen auf volle Einheitsstreuung auf.</li>
+<li>Anteil an Q: Bei Gewichten 0,25/0,10 ist die robuste Streuung des Anteils fwhm+roundness so groß wie die aller übrigen Kriterien zusammen (M42 base 0,254 zu 0,250; M31 dark 0,251 zu 0,234). In der Config vom 27.12. ist er doppelt so groß (0,402 zu 0,194). Gerechnet aus <code>global_metrics.json</code>.</li>
+<li>Der fwhm-Wert im 14,2-Lauf trägt keine Information über den Wert im reparierten Lauf: Spearman 0,040 (M42 base gegen sp), 0,015 (M31 dark gegen cosmfix), 0,006 (M66 24.09. gegen 27.12.). Zum Vergleich noise 0,94 bis 0,997, background 0,96 bis 0,99.</li>
+<li>Folge für die Gewichte: Spearman von <code>g_quality</code> zwischen den Laufpaaren 0,53 (M42), −0,004 (M31), 0,27 (M66). Überlappung der besten 20 % der Frames: 25 %, 15 %, 31 % (Zufall wäre 20 %). Die schlechtesten 20 % überlappen bei M42 zu 87 %, bei M31 zu 27 %. In diese Paare gehen auch die übrigen Config-Unterschiede ein (Sensormuster, bei M66 andere Gewichte); die Zahl ist eine Obergrenze für den FWHM-Effekt.</li>
+<li>Die effektive Framezahl ändert sich kaum (Kish: M42 81,5 % gegen 82,2 %, M31 95,1 % gegen 93,8 %). Es wird also nicht stärker oder schwächer gewichtet, sondern nach einer anderen, im 14,2-Regime zur Hälfte zufälligen Rangfolge.</li>
+<li>Auch im reparierten Regime ist der Wert schwach: An 77 Frames von M66 (27.12.) korreliert die Pipeline-FWHM mit dem Gauß-Fit derselben Sterne mit Spearman 0,08 (<code>truth.py</code>). Einschränkung wie oben: eigener, ungeprüfter Vergleichsschätzer. <strong>[wahrscheinlich]</strong></li>
+<li>Photometrische Skalierung: Apertur 25,6 px bei <code>M42-base</code> und <code>M31-dark</code> (fwhm_p90 14,24) gegen 13,8 und 13,4 px bei <code>M42-sp</code> und <code>M31-cosmfix</code>, 10,1 px bei M66 27.12. Aus <code>photometric_scale.json</code>.</li>
+<li>Stack-Seite: Die Validierung misst an hellen Sternen des Stacks, dort ist die Verzerrung klein. Median-FWHM Raw gegen Multiband: 3,9795 gegen 3,9768 (M42 base), 3,9617 gegen 3,9486 (M66 27.12.). PCC-Apertur 7,76 px entspricht F = 4,31 px; <code>annotation.json</code> nennt für denselben Stack Halbwertsdurchmesser 3,05 px und Momenten-FWHM 4,07 px.</li>
+</ul>
+<h3 id="d-star_count-und-roundness">d) star_count und roundness<a class="headerlink" href="#d-star_count-und-roundness" title="Permanent link">&para;</a></h3>
+<p>Gleiche Ursache. <strong>[bewiesen]</strong></p>
+<ul>
+<li><code>star_count</code> ist die Zahl der Ecken, die die 3-σ-Prüfung und den MAD-Clip überstehen (<code>metrics.cpp:679</code>), höchstens 400. Die Eckenschwelle ist relativ zur stärksten Ecke.</li>
+<li>Gute M66-Frames: Bildmaximum rund 3900, nur 23 bis 24 Ecken über 1 % der stärksten, daraus 21 bis 22 Sterne mit Spitzen-SNR 45 bis 170.</li>
+<li>Schlechte M66-Frames (775, 780, 900): Bildmaximum 130 bis 230, keine Sterne. Die Schwelle fällt ins Rauschen, alle 400 Plätze werden mit Rauschspitzen gefüllt (Spitzen-SNR im Median 5,3 bis 5,7), 99 bis 100 % davon über 12 px, <code>star_count</code> 383 bis 393.</li>
+<li><code>star_count</code> ist damit bei sternlosen Frames am höchsten. Es steht in allen betrachteten Configs mit Gewicht 0.</li>
+<li>roundness liegt in beiden Fällen bei 0,92 bis 0,93, dem Wert für reines Rauschen (Nachbau 0,937). <code>wfwhm</code> wird in <code>global_metrics.json</code> aus <code>star_count</code> gebildet und ist im guten Fall entsprechend groß (100 bis 130 gegen 14 im schlechten Fall).</li>
+</ul>
+<h3 id="auswirkung-auf-die-ergebnisbilder">Auswirkung auf die Ergebnisbilder<a class="headerlink" href="#auswirkung-auf-die-ergebnisbilder" title="Permanent link">&para;</a></h3>
+<p>Nicht nachgewiesen. Belegt sind geänderte Gewichte, geänderte Rangfolgen und eine fast doppelt so große Photometrie-Apertur. Ob das im Stack messbar ist, lässt sich aus den vorhandenen Läufen nicht trennen, weil sich die Laufpaare immer auch in der Kalibrierung unterscheiden. Dafür bräuchte es zwei Läufe auf denselben Daten, die sich nur in <code>global_metrics.weights.fwhm</code> und <code>roundness</code> unterscheiden.</p>
+<h3 id="vorschlage-zur-behebung">Vorschläge zur Behebung<a class="headerlink" href="#vorschlage-zur-behebung" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Schätzer.</strong> Lokalen Hintergrund aus einem Ring statt aus dem Median des Ausschnitts nehmen, Gewichte erst oberhalb einer Rauschschwelle zählen, und die Momente auf ein Fenster um den Schwerpunkt begrenzen, oder das vorhandene Halbwertsflächen-Verfahren der Annotation (<code>halfmax_area_v1</code>, <code>include/tile_compile/image/star_profile.hpp</code>) verwenden.</li>
+<li>Betroffen: <code>psf_fit.cpp</code>, <code>metrics.cpp:506-534</code>, <code>:590-612</code>; mittelbar <code>tile_metrics.cpp:67</code>, <code>luma_denoise.cpp:497</code>, <code>multiband_validation.cpp:107</code>, <code>stack_validation.cpp:351-353</code>, <code>runner_shared.cpp:776</code>, <code>cli_main.cpp:1680</code>.</li>
+<li>Risiko: Alle FWHM-Zahlen ändern sich. Schwellen der Validierung (<code>fwhm_ratio_max</code>, <code>p90_fwhm_ratio_max</code>, <code>max_fwhm_increase_pct</code>) sind am alten Schätzer eingestellt. Photometrie- und PCC-Radien werden kleiner. Gespeicherte Metriken (<code>source_quality_metrics-v1.json</code>) und ihre Hashes passen nicht mehr; die Version muss hochgezählt werden, damit ein Resume nicht alte Werte mischt.</li>
+<li>Prüfung: die Tabelle aus a) als Test (wahre FWHM 2 bis 6 px, SNR 20 bis 1000, Fehler unter 10 %); reines Rauschen und Einzelpixel müssen „kein Stern“ ergeben; Vergleich alt gegen neu auf M66, M42, M31.</li>
+<li><strong>Sternsuche.</strong> Nur positive, kompakte Maxima zulassen (Maximum nahe der Ausschnittmitte, Mindest-SNR gegen das lokale Rauschen, kein Einzelpixel), Schwelle in σ statt relativ zur stärksten Ecke.</li>
+<li>Betroffen: <code>metrics.cpp:547-556</code>, <code>:629-638</code>.</li>
+<li>Risiko: <code>star_count</code> ändert seine Bedeutung; <code>wfwhm</code> ebenso.</li>
+<li>Prüfung: Frames 775 bis 782 von M66 müssen <code>star_count</code> nahe 0 ergeben; ein Light minus Dark ohne Sensormuster darf nicht 14,2 ergeben.</li>
+<li><strong>Ungültig statt Grenzwert.</strong> Wenn zu wenige echte Sterne bleiben, fwhm und roundness als nicht anwendbar melden. <code>metrics.cpp:329-335</code> ersetzt ungültige Werte bereits durch den Median.</li>
+<li><strong>Normalisierung.</strong> Für die z-Werte eine Untergrenze der Streuung setzen (zum Beispiel relativ zum Median), damit reines Messrauschen nicht auf volle Streuung aufgezogen wird.</li>
+<li>Betroffen: <code>metrics.cpp:114-126</code>. Risiko: ändert alle Gewichte geringfügig.</li>
+<li><strong>Photometrie-Apertur</strong> an einen geprüften Wert koppeln oder den p90 gegen den Grenzwert absichern (<code>runner_photometric_scale.cpp:152-153</code>).</li>
+</ol>
+<p>Reihenfolge: 2 und 3 vor 1 (sie beseitigen den 14,2-Fall), 1 vor 4 und 5.</p>
+<h3 id="soll-an-der-config-jetzt-etwas-geandert-werden">Soll an der Config jetzt etwas geändert werden?<a class="headerlink" href="#soll-an-der-config-jetzt-etwas-geandert-werden" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>global_metrics.weights.fwhm</code> und <code>roundness</code> auf 0 setzen (das ist der Code-Standard), bis der Schätzer behoben ist. Begründung: Die Werte folgen eher Helligkeit und Rauschen als der Sternbreite; im Lauf vom 27.12. bestimmen sie den größeren Teil der Gewichtsstreuung. Risiko: nicht durch einen Lauf geprüft. Die sieben sternlosen Frames, die am 27.12. im Stack blieben, haben auch mit fwhm-Gewicht 0,10 (26.12.) ein <code>g_eff</code> von 0,006 gegen 0,50 im Median und zusammen 0,011 % der Gewichtssumme; sie hängen also nicht am FWHM-Gewicht.</li>
+<li><code>calibration.sensor_pattern.enabled: true</code>, <code>dark_scale</code> und <code>per_frame_cosmetic_correction</code> beibehalten. Ältere Configs ohne Sensormuster fallen bei den DWARF-Darks in das 14,2-Regime.</li>
+</ul>
+<hr />
+<h2 id="thema-2-wenige-pcc-sterne-bei-m66">Thema 2: wenige PCC-Sterne bei M66<a class="headerlink" href="#thema-2-wenige-pcc-sterne-bei-m66" title="Permanent link">&para;</a></h2>
+<h3 id="ergebnis_1">Ergebnis<a class="headerlink" href="#ergebnis_1" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Die Sterne gehen nicht in der Katalogabfrage verloren und nicht an SNR oder sigma_clip. <strong>[bewiesen]</strong> Im Bild liegen 345 Katalogsterne von 6 bis 14 mag. Drei Regeln in <code>measure_stars</code> verwerfen 329 davon: die „Sättigungs“-Regel 137, die Überdeckungsregel 160, die Hintergrundring-Regel 32. Übrig bleiben 16, alle zwischen 13,0 und 13,8 mag.</li>
+<li>M66 als sternarmes Feld erklärt das nur mittelbar. <strong>[bewiesen]</strong> Sterne sind genug da. Die „Sättigungs“-Schwelle ist aber das 99,9. Perzentil der Bildwerte, und das liegt in einem Feld mit wenigen Sternpixeln bei 11 bis 14 Einheiten, während echte Sättigung bei rund 3900 liegt. Verworfen werden damit alle Sterne heller als etwa 13 mag.</li>
+<li>Der Unterschied zwischen September (31 bis 32 zugeordnet) und Dezember (16 bis 20) entsteht an der Hintergrundring-Regel, nicht an der Config und nicht an einer Änderung der Auswahlregeln. <strong>[bewiesen am Nachbau]</strong> Im September verwarf die Ringregel alle verbliebenen Sterne. Der Code wiederholte daraufhin die Messung ohne diese Regel und kam auf 31. Im Dezember lässt die Ringregel 16 bis 20 Sterne durch, das reicht für <code>min_stars</code>, also bleibt sie aktiv und verwirft weitere 31 bis 32.</li>
+<li>„Benutzt 7 bis 8“ ist kein Maß für die Stützung der Kalibrierung. <strong>[bewiesen]</strong> Der Fit verwendet alle zugeordneten Sterne (16 und 20). <code>stars_used</code> zählt nur, wie viele Sterne der sigma_clip bei der Berechnung des Residuums übrig lässt. Das kleine Residuum 0,04 bis 0,08 ist eine Folge dieses Clips.</li>
+<li>Die Kalibrierung mit 16 bis 20 Sternen ist merklich unsicherer als bei anderen Objekten, hängt aber nicht an einem einzelnen Stern: Weglassen je eines Sterns ändert den Rot-Faktor um höchstens +1,8 %, Bootstrap ergibt rund ±5 %. Der Lauf vom September mit 31 Sternen war unsicherer (±16 %).</li>
+<li>Die Einstellungen <code>min_stars: 3</code> und <code>max_residual_rms: 0,9</code> sind für die neuen Läufe ohne Wirkung; sie würden auch mit den Standardwerten 10 und 0,35 durchlaufen.</li>
+</ol>
+<h3 id="belege">Belege<a class="headerlink" href="#belege" title="Permanent link">&para;</a></h3>
+<p>Code:</p>
+<ul>
+<li>Helligkeit und Rand: <code>src/astrometry/photometric_color_cal.cpp:719-724</code>.</li>
+<li>„Sättigung“: <code>:656-659</code> (99,9. Perzentil der positiven Pixel, jeder achte Pixel), <code>:730-744</code> (Stern verworfen, wenn das Maximum im 3×3 in einem Kanal 99,5 % dieser Schwelle erreicht).</li>
+<li>Überdeckung: <code>:759-768</code> mit 0,85 und 0,70 als Mindestanteilen (<code>include/tile_compile/astrometry/photometric_color_cal.hpp:56-57</code>). Maske ist <code>outputs/common_overlap_mask.fits</code> (<code>apps/runner_downstream.cpp:1185-1188</code>).</li>
+<li>Hintergrundring: <code>:771-778</code>, Schwelle <code>:696-697</code> = clamp(0,25 + 0,5 · sicherer Anteil; 0,25; 0,55). Die Maske (<code>src/image/background_extraction.cpp:1446-1540</code>) markiert Pixel mit Helligkeit unter dem 60. Perzentil und Gradient unter dem 70. Perzentil.</li>
+<li>Wiederholung ohne Ringregel: <code>:830-846</code>, nur wenn weniger als <code>min_stars</code> gültig sind.</li>
+<li><code>stars_matched</code>: <code>:1123</code>. <code>stars_used</code>: <code>:1094-1095</code> nach <code>robust_mean_weighted</code> (<code>:993-1019</code>, bis zu fünf Durchgänge mit sigma_clip · MAD), übernommen in <code>:1295-1300</code> und <code>:2886-2891</code>.</li>
+<li>Weißreferenz: <code>:1193-1245</code> wählt Sterne nach <code>s-&gt;teff</code>. Für den Siril-Katalog bleibt dieses Feld 0 (<code>src/astrometry/gaia_catalog.cpp:302-316</code> setzt es nicht, die aus dem XP-Spektrum geschätzte Temperatur wird in <code>:795-799</code> nur lokal verwendet). Es greift deshalb immer die dritte Stufe „alle Sterne, begrenzt auf 0,8 bis 1,2“. <strong>[wahrscheinlich: am Code gelesen; der Nachbau mit dieser Annahme trifft die Faktoren der Läufe auf unter 1 %]</strong></li>
+</ul>
+<p>Die Zählwerte der Regeln schreibt der Code nur auf die Standardausgabe (<code>:848-861</code>); in <code>run_events.jsonl</code> stehen sie nicht, ein Laufprotokoll liegt in den Laufordnern nicht. Ich habe die Auswahl deshalb nachgebaut: <code>pcc_replica.py</code>, <code>pcc_more.py</code>. Eingaben: PCC-Eingangsbild des Laufs, <code>artifacts/stacked_rgb.wcs</code>, <code>outputs/common_overlap_mask.fits</code>, Siril-Katalog, Radien aus dem PCC-Ereignis.</p>
+<p>Güte des Nachbaus:</p>
+<table>
+<thead>
+<tr>
+<th>Lauf</th>
+<th>zugeordnet Lauf / Nachbau</th>
+<th>Residuum Lauf / Nachbau</th>
+<th>Rot-Faktor Lauf / Nachbau</th>
+<th>Blau-Faktor Lauf / Nachbau</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66 27.12.</td>
+<td>16 / 16</td>
+<td>0,0810 / 0,0804</td>
+<td>1,926 / 1,938</td>
+<td>2,400 / 2,400</td>
+</tr>
+<tr>
+<td>M66 26.12.</td>
+<td>20 / 20</td>
+<td>0,0424 / 0,0415</td>
+<td>2,015 / 2,022</td>
+<td>2,400 / 2,400</td>
+</tr>
+<tr>
+<td>M66 24.09. (<code>M66-C</code>)</td>
+<td>31 / 31</td>
+<td>0,533 / 0,549</td>
+<td>1,909 / 1,797</td>
+<td>2,310 / 2,332</td>
+</tr>
+<tr>
+<td>M31 22.12. (<code>M31-cosmfix</code>)</td>
+<td>737 / 737</td>
+<td>0,1094 / 0,1092</td>
+<td>2,125 / 2,128</td>
+<td>2,273 / 2,269</td>
+</tr>
+</tbody>
+</table>
+<p><code>stars_used</code> trifft der Nachbau bei M31 genau (700), bei M66 nur ungefähr (6 statt 8, 9 statt 7, 30 statt 29).</p>
+<p>Verbleib der Katalogsterne (Suchkreis bis 14 mag):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>M66 27.12.</th>
+<th>M66 26.12.</th>
+<th>M66 24.09.</th>
+<th>M31 22.12.</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>im Suchkreis</td>
+<td>616</td>
+<td>617</td>
+<td>615</td>
+<td>4186</td>
+</tr>
+<tr>
+<td>außerhalb Bild oder Rand</td>
+<td>271</td>
+<td>272</td>
+<td>273</td>
+<td>2191</td>
+</tr>
+<tr>
+<td>im Bild, 6 bis 14 mag</td>
+<td>345</td>
+<td>345</td>
+<td>342</td>
+<td>1993</td>
+</tr>
+<tr>
+<td>„Sättigung“</td>
+<td>137</td>
+<td>126</td>
+<td>179</td>
+<td>572</td>
+</tr>
+<tr>
+<td>Überdeckung</td>
+<td>160</td>
+<td>168</td>
+<td>131</td>
+<td>199</td>
+</tr>
+<tr>
+<td>Hintergrundring</td>
+<td>32</td>
+<td>31</td>
+<td>(31, dann Regel abgeschaltet)</td>
+<td>485</td>
+</tr>
+<tr>
+<td>Fluss ≤ 0 in einem Kanal</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>gültig = <code>stars_matched</code></td>
+<td>16</td>
+<td>20</td>
+<td>31</td>
+<td>737</td>
+</tr>
+<tr>
+<td>„Sättigungs“-Schwelle R/G/B</td>
+<td>11,4 / 13,7 / 10,9</td>
+<td>11,4 / 15,2 / 10,8</td>
+<td>18,0 / 20,3 / 15,0</td>
+<td>115 / 222 / 90</td>
+</tr>
+<tr>
+<td>Bildmaximum</td>
+<td>rund 3900</td>
+<td>rund 3900</td>
+<td>3300 bis 3900</td>
+<td>rund 3900</td>
+</tr>
+<tr>
+<td>Überdeckungsmaske, Anteil an der Leinwand</td>
+<td>37,2 %</td>
+<td>37,1 %</td>
+<td>36,8 %</td>
+<td>84,8 %</td>
+</tr>
+</tbody>
+</table>
+<p>Nach Helligkeit (M66 27.12.): 6 bis 10 mag 17 Sterne, davon 16 „gesättigt“; 10 bis 12 mag 75, davon 52 „gesättigt“, der Rest außerhalb der Überdeckung; 12 bis 13 mag 85, davon 58 „gesättigt“; 13 bis 14 mag 168, davon 11 „gesättigt“, 110 außerhalb der Überdeckung, 31 am Ring verworfen, 16 gültig.</p>
+<p>Einordnung der einzelnen Vermutungen aus dem Auftrag:</p>
+<ul>
+<li>Katalogabfrage: kein Verlust (616 Sterne, 345 im Bild). <code>annotation.json</code> desselben Laufs nennt 437 Gaia-Sterne bis 15 mag und 381 im Bild bestätigte.</li>
+<li>Helligkeitsgrenzen 6 und 14 mag: kein Stern verworfen.</li>
+<li>Zuordnung: Es gibt keine Positionszuordnung; gemessen wird an der Katalogposition.</li>
+<li>Sättigung: größter Einzelverlust, aber keine echte Sättigung.</li>
+<li>SNR: kein eigener Schnitt; Fluss ≤ 0 trifft 0 bis 1 Stern.</li>
+<li>Randbereich: Die Überdeckungsregel ist der größte Verlust. Die gemeinsame Überdeckung ist bei M66 nur 37 % der Leinwand (Alt/Az-Serie mit Felddrehung, <code>common_overlap_required_fraction: 1</code>), bei M31 85 %.</li>
+<li>sigma_clip: verwirft keine Sterne aus dem Fit, nur aus der Residuumsstatistik.</li>
+</ul>
+<p>Gegenprobe (26.12.): Ohne „Sättigungs“- und Ringregel blieben 96 Sterne mit positivem Fluss innerhalb der Überdeckung, ohne Überdeckungs- und Ringregel 51.</p>
+<p>Die „Sättigungs“-Regel wirkt bei allen Objekten: Auch bei M31 fallen alle Sterne heller als 10 mag und 376 von 391 zwischen 10 und 12 mag weg. PCC kalibriert überall nur an Sternen von etwa 12 bis 14 mag; bei M66 bleiben wegen der niedrigen Schwelle nur 13 bis 14 mag.</p>
+<p>Die Ringregel hat einen Zufallsanteil: Der „sichere“ Anteil der Pixel ist über das ganze Bild 42 % (M66) bis 46 % (M31), verlangt werden im Ring 46 bis 48 %. Bei M31 fallen damit 485 von 1222 sonst gültigen Sternen weg, bei M66 im Dezember 32 von 48. <strong>[bewiesen als Zählung; dass es Zufall und keine echte Hintergrundstörung ist, ist wahrscheinlich]</strong></p>
+<p>Warum im September kein Stern die Ringregel bestand und im Dezember ein Drittel: Der sichere Anteil lag bei 37,2 % gegen eine Schwelle von 43,6 %, im Dezember bei 42,3 % gegen 46,1 %. PCC-Eingang war im September <code>stacked_rgb_solve.fits</code>, im Dezember <code>stacked_rgb_bge_linear.fits</code>, und der Stack ist rauschärmer. Welche dieser Änderungen den Ausschlag gibt, habe ich nicht zerlegt. <strong>[offen]</strong></p>
+<p>Code- oder Config-Änderung als Erklärung: Die PCC-Einstellungen beider Configs sind gleich (<code>min_stars: 3</code>, <code>sigma_clip: 2,5</code>, <code>max_residual_rms: 0,9</code>, <code>mag_limit: 14</code>, <code>radii_mode: auto_fwhm</code>). Der Nachbau mit den heutigen Regeln trifft auch den Septemberlauf; eine Änderung der Auswahlregeln ist zur Erklärung nicht nötig. Die Datei wurde seit September viermal geändert (471c7a37, c6f041c5, 90e78a1f, 66667055/0e9342b6); die Diffs habe ich nicht einzeln gelesen. <strong>[wahrscheinlich]</strong></p>
+<p>Der Lauf <code>M66-E</code> ist nicht untersucht.</p>
+<h3 id="reichen-16-bis-20-sterne-und-wie-stark-hangt-das-ergebnis-an-einzelnen">Reichen 16 bis 20 Sterne, und wie stark hängt das Ergebnis an einzelnen?<a class="headerlink" href="#reichen-16-bis-20-sterne-und-wie-stark-hangt-das-ergebnis-an-einzelnen" title="Permanent link">&para;</a></h3>
+<p>Aus dem Nachbau (Faktoren vor der Begrenzung durch <code>k_max</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Lauf</th>
+<th>Sterne</th>
+<th>Weglassen je eines Sterns: Rot</th>
+<th>Blau</th>
+<th>Bootstrap 16/50/84 %: Rot</th>
+<th>Blau</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M66 27.12.</td>
+<td>16</td>
+<td>−0,8 % bis +1,8 %</td>
+<td>−1,5 % bis +1,5 %</td>
+<td>1,893 / 1,949 / 2,113</td>
+<td>2,329 / 2,412 / 2,472</td>
+</tr>
+<tr>
+<td>M66 26.12.</td>
+<td>20</td>
+<td>−1,7 % bis +0,7 %</td>
+<td>−0,6 % bis +0,2 %</td>
+<td>1,974 / 2,035 / 2,089</td>
+<td>2,328 / 2,413 / 2,476</td>
+</tr>
+<tr>
+<td>M66 24.09.</td>
+<td>31</td>
+<td>−5,8 % bis +6,5 %</td>
+<td>−7,7 % bis +5,2 %</td>
+<td>1,585 / 1,847 / 2,182</td>
+<td>1,945 / 2,210 / 2,596</td>
+</tr>
+<tr>
+<td>M31 22.12.</td>
+<td>737</td>
+<td>±0,0 %</td>
+<td>bis +0,1 %</td>
+<td>2,118 / 2,129 / 2,142</td>
+<td>2,260 / 2,270 / 2,282</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Kein einzelner Stern kippt das Ergebnis; der wiederholte Median fängt Ausreißer ab.</li>
+<li>Die Unsicherheit des Rot-Faktors liegt bei M66 im Dezember bei rund ±5 %, bei M31 bei ±0,6 %. Die beiden Dezemberläufe unterscheiden sich tatsächlich um 4,5 % (2,015 gegen 1,926), das passt dazu.</li>
+<li>Die neuen Läufe sind trotz weniger Sterne enger bestimmt als der Septemberlauf.</li>
+<li>Der Blau-Faktor liegt in beiden Dezemberläufen an der Grenze <code>k_max: 2,4</code> (roh 2,41 und 2,42, <code>photometric_color_cal.cpp:1263-1266</code>). Die Kappung beträgt 0,4 bis 0,8 %, ist also klein, aber Blau kann nicht weiter steigen.</li>
+<li>Alle Sterne sind 13,0 bis 13,9 mag. Die Kalibrierung beruht damit auf den schwächsten zulässigen Sternen.</li>
+<li>Temperaturspanne der 16 Sterne: 3383 bis 6557 K, ausreichend für die Geradenanpassung.</li>
+</ul>
+<p>Das Residuum taugt nicht zum Vergleich zwischen Läufen: 0,04 bis 0,08 im Dezember entsteht aus 6 bis 9 Sternen nach dem Clip, 0,53 im September aus 29 bis 30.</p>
+<h3 id="auswirkung-auf-die-ergebnisbilder_1">Auswirkung auf die Ergebnisbilder<a class="headerlink" href="#auswirkung-auf-die-ergebnisbilder_1" title="Permanent link">&para;</a></h3>
+<p>Nicht nachgewiesen. Aus den Faktoren abgeleitet: Der Rot-Grün-Abgleich von M66 ist auf rund 5 % unsicher, und die beiden Dezemberläufe unterscheiden sich um diesen Betrag. Ob das im gestreckten Bild als Farbstich sichtbar ist, habe ich nicht geprüft.</p>
+<h3 id="vorschlage-zur-behebung_1">Vorschläge zur Behebung<a class="headerlink" href="#vorschlage-zur-behebung_1" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Sättigungsschwelle aus dem echten Weißpegel</strong> statt aus dem 99,9. Perzentil. Eine Plateau-Erkennung gibt es bereits für den Highlight-Schutz (66667055, 0e9342b6).</li>
+<li>Betroffen: <code>photometric_color_cal.cpp:656-659</code>, <code>:730-744</code>.</li>
+<li>Risiko: Helle Sterne kommen bei allen Objekten in den Fit; nichtlineare oder im Stack angeschnittene Kerne könnten die Farbe verfälschen. Faktoren aller Objekte ändern sich.</li>
+<li>Prüfung: Faktoren und Residuen vorher/nachher für M31, M42, IC434, M16, M66; Farbvergleich an Sternen bekannter Temperatur; Test mit einem sternarmen künstlichen Feld.</li>
+<li><strong>Hintergrundring-Regel</strong> an das binden, was sie schützen soll (Nebel oder Nachbarstern im Ring), zum Beispiel über die Streuung oder Schiefe der Ringpixel, statt über eine Maske, die bei reinem Rauschen etwa die Hälfte der Pixel als unsicher markiert. Außerdem den Sprung vermeiden, dass die Regel je nach <code>min_stars</code> ganz oder gar nicht gilt.</li>
+<li>Betroffen: <code>:696-697</code>, <code>:771-778</code>, <code>:830-846</code>.</li>
+<li>Risiko: In Nebelfeldern (IC434, M42) schützt die Regel heute vermutlich wirklich; dort gezielt prüfen.</li>
+<li><strong>Überdeckungsregel</strong> für PCC lockern: Photometrie auch dort zulassen, wo Apertur und Ring in allen drei Kanälen genügend Abdeckung haben, statt nur in der gemeinsamen Überdeckung aller Frames.</li>
+<li>Betroffen: <code>:759-768</code>, <code>apps/runner_downstream.cpp:1181-1200</code>.</li>
+<li>Risiko: Am Rand ist das Rauschen höher und die Kanäle sind ungleich abgedeckt; Gewichtung nach Abdeckung nötig.</li>
+<li><strong>Zählwerte der Regeln in <code>phase_end</code></strong> und ein Artefakt mit den verwendeten Sternen schreiben, <code>stars_used</code> umbenennen oder zusätzlich die Zahl der Fit-Sterne melden, das Residuum auch ungeclippt angeben.</li>
+<li>Betroffen: <code>:848-861</code>, <code>:1094-1095</code>, <code>apps/runner_downstream.cpp:1943-1944</code>, <code>:2135-2136</code>. Risiko gering; Frontend und Berichte lesen <code>stars_used</code>.</li>
+<li><strong>Temperatur für die Weißreferenz</strong> aus dem XP-Spektrum übernehmen, damit die Stufen 5500 bis 7000 K und 4500 bis 8000 K greifen.</li>
+<li>Betroffen: <code>:756</code>, <code>:795-799</code>, <code>:1193-1245</code>.</li>
+<li>Risiko: ändert die Faktoren aller Siril-Läufe; vorher/nachher vergleichen.</li>
+</ol>
+<p>Reihenfolge: 4 zuerst (macht alles Weitere messbar), dann 1, dann 2 und 3, 5 getrennt.</p>
+<h3 id="soll-an-der-config-jetzt-etwas-geandert-werden_1">Soll an der Config jetzt etwas geändert werden?<a class="headerlink" href="#soll-an-der-config-jetzt-etwas-geandert-werden_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Für die Sternzahl gibt es keinen Config-Schalter; die drei Regeln sind nicht einstellbar.</li>
+<li><code>min_stars: 3</code> und <code>max_residual_rms: 0,9</code> können bleiben oder auf die Standardwerte zurück; die Dezemberläufe bestehen beide Varianten (16 und 20 ≥ 10; 0,04 und 0,08 &lt; 0,35). Der Septemberlauf wäre mit 0,35 am Residuum gescheitert.</li>
+<li><code>mag_limit</code> auf 15 anzuheben brächte schwächere Sterne unter der „Sättigungs“-Schwelle hinzu (der Katalog reicht laut <code>annotation.json</code> bis 14,99 mag). Das ist nicht geprüft und erhöht das Rauschen je Stern; nur als Versuch, nicht als Empfehlung.</li>
+</ul>
+<hr />
+<h2 id="was-ich-nicht-klaren-konnte">Was ich nicht klären konnte<a class="headerlink" href="#was-ich-nicht-klaren-konnte" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Auswirkung beider Befunde auf die Ergebnisbilder (bräuchte gezielte Vergleichsläufe).</li>
+<li>Ob die FWHM im reparierten Regime überhaupt dem Seeing folgt; mein Vergleichsschätzer ist nicht unabhängig geprüft.</li>
+<li>Warum IC5070 und M16 mit Dark nicht bei 14,2 liegen, und warum <code>IC434-sp</code> trotz Sensormuster bei 12,6 bleibt.</li>
+<li>Warum die Kosmetik-Korrektur der alten Läufe die negativen Löcher nicht beseitigt hat.</li>
+<li>Welche Änderung zwischen September und Dezember die Ringregel von „alle verworfen“ auf „ein Drittel besteht“ gebracht hat.</li>
+<li>Ob die FWHM-Ablehnung aus <code>runner_phase_quality_analysis.cpp</code> im <code>reconstruct</code>-Pfad aktiv ist.</li>
+<li>Lauf <code>M66-E</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/jeamy/tile_compile" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.indexes", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

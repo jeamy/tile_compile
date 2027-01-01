@@ -2257,6 +2257,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#apple-silicon-metal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apple Silicon (metal)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#auto-selection" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2699,6 +2710,8 @@
       
         
       
+        
+      
     
     
     
@@ -3022,6 +3035,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3116,6 +3283,17 @@
     <span class="md-ellipsis">
       
         AMD/Intel/NVIDIA OpenCL (opencv_opencl)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apple-silicon-metal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apple Silicon (metal)
       
     </span>
   </a>
@@ -3303,6 +3481,15 @@
 <li>Works with AMD Radeon (Polaris/Vega/RDNA), Intel integrated GPUs, and NVIDIA GPUs.</li>
 <li>Generally easier to set up than CUDA on non-NVIDIA hardware.</li>
 </ul>
+<h3 id="apple-silicon-metal">Apple Silicon (metal)<a class="headerlink" href="#apple-silicon-metal" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>FORWARD_DRIZZLE</code> only, with <code>acceleration_backend: metal</code>; <code>auto</code> does not pick it.</li>
+<li>Needs an Apple Silicon Mac and Xcode: the Command Line Tools have no Metal compiler. If <code>xcode-select</code> points to the Command Line Tools, set <code>DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer</code>.</li>
+<li><code>TILE_COMPILE_ENABLE_METAL</code> is on by default when the compiler is found. The shader is compiled at build time and embedded in the library.</li>
+<li>Metal computes in float32: results agree with the CPU reference within a tolerance, not bit for bit.</li>
+<li>Install <code>libomp</code> too, otherwise the CPU phases run on one thread. A plain <code>cmake</code> call needs <code>-DOpenMP_ROOT=$(brew --prefix libomp)</code>; the packaging script sets it.</li>
+<li>Build and test: <code>tile_compile_cpp/scripts/metal_test_macos.sh</code> (<code>--all</code> for the whole suite).</li>
+</ul>
 <h3 id="auto-selection">Auto-selection<a class="headerlink" href="#auto-selection" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>acceleration_backend: auto</code> (default) automatically detects available GPU backends at runtime.</li>
@@ -3364,7 +3551,7 @@ CPU within the same semantics. Live progress logs report <code>cpu_workers</code
 </span></code></pre></div>
 <h3 id="macos-homebrew">macOS (Homebrew)<a class="headerlink" href="#macos-homebrew" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>xcode-select<span class="w"> </span>--install
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>brew<span class="w"> </span>install<span class="w"> </span>cmake<span class="w"> </span>ninja<span class="w"> </span>pkg-config<span class="w"> </span>eigen<span class="w"> </span>cfitsio<span class="w"> </span>yaml-cpp<span class="w"> </span>nlohmann-json<span class="w"> </span>openssl<span class="w"> </span>curl
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>brew<span class="w"> </span>install<span class="w"> </span>cmake<span class="w"> </span>ninja<span class="w"> </span>pkg-config<span class="w"> </span>eigen<span class="w"> </span>cfitsio<span class="w"> </span>yaml-cpp<span class="w"> </span>nlohmann-json<span class="w"> </span>openssl<span class="w"> </span>curl<span class="w"> </span>libomp
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>brew<span class="w"> </span>install<span class="w"> </span>opencv
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>brew<span class="w"> </span>upgrade<span class="w"> </span>yaml-cpp<span class="w">  </span><span class="c1"># ensure &gt;= 0.8 to avoid linker errors on Intel Macs</span>
 </span></code></pre></div>

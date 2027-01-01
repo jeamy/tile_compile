@@ -2605,6 +2605,8 @@
       
         
       
+        
+      
     
     
     
@@ -2928,6 +2930,160 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3132,9 +3288,10 @@
 normalized-frame cache at run end and therefore disables reconstruction
 resume (downstream resume from persisted outputs still works).</p>
 <h3 id="preprocessing-pipeline">Preprocessing pipeline<a class="headerlink" href="#preprocessing-pipeline" title="Permanent link">&para;</a></h3>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>./tile_compile_runner<span class="w"> </span>preprocess<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>--config<span class="w"> </span>/path/to/preprocess.json<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/path/to/runs
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># With --check it runs nothing and prints missing paths and unused calibration sources as JSON ({&quot;path_issues&quot;: [...]})</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>./tile_compile_runner<span class="w"> </span>preprocess<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--config<span class="w"> </span>/path/to/preprocess.json<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/path/to/runs
 </span></code></pre></div>
 <p>Options: <code>--project-root &lt;path&gt;</code>, <code>--run-id &lt;id&gt;</code>, <code>--stdin</code> (with <code>--config -</code>, JSON from stdin).</p>
 <h2 id="cli-scan">CLI Scan<a class="headerlink" href="#cli-scan" title="Permanent link">&para;</a></h2>
@@ -3166,18 +3323,20 @@ resume (downstream resume from persisted outputs still works).</p>
 </span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="c1"># FITS analysis</span>
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>./tile_compile_cli<span class="w"> </span>fits-stats<span class="w"> </span>/path/to/image.fits
 </span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>
-</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="c1"># Photometric color calibration (PCC)</span>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="c1"># Photometric color calibration (PCC): the result is one JSON object on stdout, the [PCC] log goes to stderr</span>
 </span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>./tile_compile_cli<span class="w"> </span>pcc-run<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span>--wcs<span class="w"> </span>&lt;wcs.fits&gt;<span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>siril<span class="p">|</span>vizier_gaia<span class="p">|</span>vizier_apass<span class="o">]</span>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="c1">#   Without --source (or any other value): Siril catalogue, then Gaia, then APASS.</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="c1">#   Further options: --siril-catalog-dir, --mag-limit, --mag-bright-limit, --min-stars, --sigma-clip,</span>
-</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="c1">#   --aperture-radius-px, --annulus-inner-px, --annulus-outer-px, --radii-mode, --aperture-fwhm-mult,</span>
-</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="c1">#   --annulus-inner-fwhm-mult, --annulus-outer-fwhm-mult, --min-aperture-px, --background-model,</span>
-</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="c1">#   --chroma-strength, --k-max, --apply-attenuation, --max-condition-number, --max-residual-rms</span>
-</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>./tile_compile_cli<span class="w"> </span>pcc-apply<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span><span class="o">[</span>--r<span class="w"> </span>X<span class="o">]</span><span class="w"> </span><span class="o">[</span>--g<span class="w"> </span>Y<span class="o">]</span><span class="w"> </span><span class="o">[</span>--b<span class="w"> </span>Z<span class="o">]</span>
-</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>
-</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="c1"># GUI state (for external tool integration)</span>
-</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>./tile_compile_cli<span class="w"> </span>load-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span>
-</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>./tile_compile_cli<span class="w"> </span>save-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--stdin<span class="w"> </span><span class="p">|</span><span class="w"> </span>&lt;JSON&gt;<span class="o">]</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="c1"># Saturated stars by the white level (default: percentile); there is no run to prove it, so it is given in image units:</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>./tile_compile_cli<span class="w"> </span>pcc-run<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span>--wcs<span class="w"> </span>&lt;wcs.fits&gt;<span class="w"> </span>--saturation-rule<span class="w"> </span>white_level<span class="w"> </span>--white-level<span class="w"> </span><span class="m">3895</span><span class="w"> </span><span class="o">[</span>--saturation-white-fraction<span class="w"> </span><span class="m">0</span>.70<span class="o">]</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="c1">#   Without --source (or any other value): Siril catalogue, then Gaia, then APASS.</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="c1">#   Further options: --siril-catalog-dir, --mag-limit, --mag-bright-limit, --min-stars, --sigma-clip,</span>
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="c1">#   --aperture-radius-px, --annulus-inner-px, --annulus-outer-px, --radii-mode, --aperture-fwhm-mult,</span>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="c1">#   --annulus-inner-fwhm-mult, --annulus-outer-fwhm-mult, --min-aperture-px, --background-model,</span>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="c1">#   --chroma-strength, --k-max, --apply-attenuation, --max-condition-number, --max-residual-rms</span>
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>./tile_compile_cli<span class="w"> </span>pcc-apply<span class="w"> </span>&lt;<span class="k">in</span>.fits&gt;<span class="w"> </span>&lt;out.fits&gt;<span class="w"> </span><span class="o">[</span>--r<span class="w"> </span>X<span class="o">]</span><span class="w"> </span><span class="o">[</span>--g<span class="w"> </span>Y<span class="o">]</span><span class="w"> </span><span class="o">[</span>--b<span class="w"> </span>Z<span class="o">]</span>
+</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>
+</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="c1"># GUI state (for external tool integration)</span>
+</span><span id="__span-4-38"><a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>./tile_compile_cli<span class="w"> </span>load-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span>
+</span><span id="__span-4-39"><a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a>./tile_compile_cli<span class="w"> </span>save-gui-state<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;file&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--stdin<span class="w"> </span><span class="p">|</span><span class="w"> </span>&lt;JSON&gt;<span class="o">]</span>
 </span></code></pre></div>
 <h2 id="diagnostic-report">Diagnostic Report<a class="headerlink" href="#diagnostic-report" title="Permanent link">&para;</a></h2>
 <p>Generate an HTML quality report from a finished run via GUI3 (<strong>Generate

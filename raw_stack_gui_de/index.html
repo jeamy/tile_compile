@@ -2893,6 +2893,8 @@
       
         
       
+        
+      
     
     
     
@@ -3189,6 +3191,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -3684,7 +3840,7 @@
 <h3 id="eingabeordner">Eingabeordner<a class="headerlink" href="#eingabeordner" title="Permanent link">&para;</a></h3>
 <p>Der Ordner mit den Light-Frames (FITS-Dateien). Mehrere Ordner koennen ueber die Run-Queue hinzugefuegt werden. Fuer eine einzelne Session genuegt ein Ordner im Feld <strong>Eingabeordner</strong>.</p>
 <h3 id="dateimuster">Dateimuster<a class="headerlink" href="#dateimuster" title="Permanent link">&para;</a></h3>
-<p>Filtert, welche Dateien innerhalb des Ordners als Light-Frames behandelt werden. Standard: <code>*.fits</code>. Erlaubt sind einfache Glob-Muster wie <code>*.fit</code>, <code>light_*.fits</code>.</p>
+<p>Filtert, welche Dateien innerhalb des Ordners als Light-Frames behandelt werden. Standard: <code>*</code> (alle FITS-Dateien). Erlaubt sind einfache Glob-Muster wie <code>*.fit</code>, <code>light_*.fits</code>, mehrere mit <code>;</code> getrennt; Gross- und Kleinschreibung zaehlt. In der Config: <code>lights_pattern</code>.</p>
 <h3 id="ausgabeordner-runs-dir">Ausgabeordner (Runs-Dir)<a class="headerlink" href="#ausgabeordner-runs-dir" title="Permanent link">&para;</a></h3>
 <p>Elternverzeichnis, unter dem Raw Stack den Run-Ordner anlegt. Der vollstaendige Pfad wird aus Ausgabeordner + Run-Name + Zeitstempel zusammengesetzt: <code>&lt;runs_dir&gt;/&lt;run_name&gt;_YYYYMMDD_HHMMSS</code>.</p>
 <h3 id="run-name">Run Name<a class="headerlink" href="#run-name" title="Permanent link">&para;</a></h3>
@@ -3735,6 +3891,7 @@
 </ul>
 <h3 id="flat">Flat<a class="headerlink" href="#flat" title="Permanent link">&para;</a></h3>
 <p>Korrigiert Vignettierung und Pixelempfindlichkeits-Unterschiede. Der Flat-Master wird auf seinen Median normiert (Pixel / Median), sodass Lights nach Division unveraenderte mittlere Helligkeit behalten.</p>
+<p><strong>Ordner oder Master in der Config</strong>: <code>calibration.use_dark</code> schaltet den Dark ein, für Ordner und Master-Datei gleichermaßen; ausgeschaltet wird keine der beiden Quellen benutzt, auch wenn sie eingetragen ist. <code>calibration.dark_use_master</code> wählt: an die Datei <code>dark_master</code>, aus den Ordner <code>darks_dir</code>. Für Bias und Flat gilt dasselbe. Einen Ausweichweg von der einen Quelle zur anderen gibt es im Raw Stack nicht. Fuer Dark-Flats gilt <code>darkflat_use_master</code> ebenso, sie wirken nur zusammen mit einem Flat. Jede eingetragene, aber nicht benutzte Quelle wird vor dem Start gezeigt und steht als Warnung im Protokoll, in <code>path_check.json</code> und in <code>unused_sources</code> der Phase CALIBRATION.</p>
 <blockquote>
 <p><strong>Tipp:</strong> Bias, Dark und Flat sind optional. Werden keine Kalibrierordner angegeben, werden die Lights direkt weiterverarbeitet (Phase wird als <code>skipped</code> markiert, kein Fehler).</p>
 </blockquote>
@@ -3792,12 +3949,12 @@
 <tbody>
 <tr>
 <td><strong>Rejection</strong></td>
-<td>Rejection-Methode pro Pixel</td>
+<td>Rejection-Methode pro Pixel: <code>sigma</code> (Ausreißer verwerfen), <code>winsor</code> (auf die Grenze setzen), <code>median</code> (Median aller Werte, ohne Sigma-Grenzen)</td>
 <td><code>sigma</code></td>
 </tr>
 <tr>
 <td><strong>Low / High</strong></td>
-<td>Sigma-Grenzen (bei Sigma-Rejection)</td>
+<td>Sigma-Grenzen (bei <code>sigma</code> und <code>winsor</code>), größer als 0</td>
 <td><code>3.0 / 3.0</code></td>
 </tr>
 <tr>
@@ -3888,7 +4045,7 @@
 </tr>
 <tr>
 <td><code>output_rgb</code></td>
-<td>Ausgabedateiname im <code>outputs/</code>-Ordner</td>
+<td>Ausgabedateiname im <code>outputs/</code>-Ordner; ein Name ohne Ordner. Pfade und die Namen der eigenen Bilder des Laufs (z. B. <code>stacked_rgb.fits</code>) werden abgelehnt</td>
 <td><code>stacked_rgb_hms.fits</code></td>
 </tr>
 </tbody>

@@ -3109,6 +3109,8 @@
       
         
       
+        
+      
     
     
     
@@ -3405,6 +3407,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -4682,7 +4838,7 @@ auch wenn das Modell oder die Person sie nennt (5.2, Filter).</p>
 <tr>
 <td><code>lauf</code></td>
 <td>string</td>
-<td>Lauf-Kennung oder <code>run_uid</code>; wird wie in den Lauf-Routen aufgelöst</td>
+<td>Lauf-Kennung oder <code>run_uid</code>; wird wie in den Lauf-Routen aufgelöst: nur die ganze Kennung, nie ihr Anfang (<code>RUN_NOT_FOUND</code>)</td>
 </tr>
 <tr>
 <td><code>ab</code></td>
@@ -4918,7 +5074,12 @@ mit <code>ab</code> und <code>anzahl</code> geblättert.</p>
 <li><code>tc_lauf_starten</code> übernimmt weder Programmpfade noch Datenverzeichnisse
   externer Programme (<code>astap_bin</code>, <code>astap_data_dir</code>); die kommen aus den
   Einstellungen. <code>eingabe_ordner</code> muss innerhalb freigegebener Wurzeln
-  liegen.</li>
+  liegen. Eine mitgegebene <code>yaml</code> wird als unveränderlicher Config-Snapshot
+  im neu gestarteten Lauf gespeichert; abgeschlossene Lauf-Ordner werden nie
+  nachträglich geändert.</li>
+<li>Nach Bestätigung von <code>tc_config_vorschlag</code> wird die globale Config als neue
+  Revision gespeichert. Diese Revision kann im Parameter-Editor ausgewählt
+  und wiederhergestellt werden.</li>
 <li>Die Jev-Felder der Start-Route entfallen mit M5.</li>
 <li>Stand M4, Abweichungen vom Entwurf:</li>
 <li><code>tc_hms_vorschau</code> und <code>tc_bge_vorschau</code> nehmen <code>parameter</code> (das Objekt,
@@ -4928,7 +5089,12 @@ mit <code>ab</code> und <code>anzahl</code> geblättert.</p>
     solches Feld; den Umfang prüft sie selbst aus Phase, Lauf und Config.
     Das Werkzeug ruft dafür vor der Vorschau denselben Probelauf (<code>dry_run</code>)
     wie die Oberfläche und gibt dessen Ablehnung weiter
-    (<code>RESUME_PHASE_NOT_FEASIBLE</code> mit <code>details.reason</code>).</li>
+    (<code>RESUME_PHASE_NOT_FEASIBLE</code> mit <code>details.reason</code>; <code>RUN_ACTIVE</code>, solange
+    im Ordner des Laufs schon etwas rechnet).</li>
+<li><code>tc_lauf_stoppen</code> beendet nur den Lauf mit genau dieser Kennung oder
+    diesem Ordner; einen Runner ohne eigenen Job nur in genau diesem Ordner.
+    Ist er nicht aktiv, ist <code>gestoppt</code> <code>false</code>, und es wird kein Stopp in der
+    Herkunft vermerkt (<code>herkunft_vermerkt</code> <code>false</code>).</li>
 <li><code>tc_live_editor</code>, <code>export</code>: <code>ziel</code> ist das Format. Die Export-Route legt
     den Dateinamen selbst fest (<code>outputs/live_image_export_&lt;8 Zeichen der
     Sitzung&gt;.&lt;format&gt;</code> im Lauf); ein frei wählbarer Zielpfad wäre ein neuer
@@ -5034,15 +5200,31 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.</p>
 <ul>
 <li><strong>Preise</strong> je Modell in den Einstellungen, in USD je Million Tokens:
   <code>eingabe</code>, <code>ausgabe</code>, <code>cache_schreiben</code>, <code>cache_lesen</code>. Mitgelieferte
-  Vorgaben: <code>claude-sonnet-5-5</code> 2 / 10, <code>claude-opus-5-5</code> 4 / 20,
-  <code>claude-haiku-5-5</code> 0,10 / 0,50, <code>claude-fable-5-2</code> 8 / 40 (Eingabe /
-  Ausgabe). Fehlt ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
+  Vorgaben (Eingabe / Ausgabe / Cache schreiben / Cache lesen):
+  <code>claude-sonnet-5-5</code> 2 / 10 / 2,5 / 0,1, <code>claude-opus-5-5</code> 4 / 20 / 5 / 0,2,
+  <code>claude-haiku-5-5</code> 0,10 / 0,50 / 0,125 / 0,01 und ab 100 000 Tokens Eingabe
+  0,50 / 2,50 / 0,625 / 0,05, <code>claude-fable-5-2</code> 8 / 40 / 10 / 0,2. Sie gelten,
+  solange keine Preise gespeichert sind. Sind für ein Modell welche gespeichert
+  und Eingabe- und Ausgabepreis noch die der Vorgabe, ergänzt das Programm beim
+  Lesen leere Cache-Preise und fehlende <code>stufen</code> daraus; <code>null</code> gilt dabei als
+  leer, <code>stufen: []</code> als gelöscht. <code>GET</code> zeigt das Ergebnis, die Datei ändert
+  erst ein Speichern der Preise. Wer Cache-Tokens zum Eingabepreis rechnen will,
+  trägt diesen als Cache-Preis ein. Fehlt danach noch ein Cache-Preis, rechnet die Schicht mit dem Eingabepreis.
   Die Person kann jeden Preis überschreiben.</li>
+<li><strong>Preisstufen</strong> (<code>stufen</code>, freiwillig, höchstens 10 je Modell): Es gilt die
+  höchste Stufe, deren <code>ab_eingabe_tokens</code> die gesamte Eingabe der Anfrage
+  erreicht (<code>eingabe</code> + <code>cache_schreiben</code> + <code>cache_lesen</code>), und zwar für alle
+  Tokens dieser Anfrage, auch die Ausgabe. <code>eingabe</code> und <code>ausgabe</code> sind in einer
+  Stufe Pflicht; fehlt ein Cache-Preis, gilt der Eingabepreis der Stufe. Schickt
+  ein <code>PUT</code> ein Modell ohne <code>stufen</code>, bleiben die gespeicherten; <code>[]</code> oder <code>null</code>
+  löscht sie.</li>
 <li><strong>Kosten einer Runde:</strong> Summe aus Tokens mal Preis je Art.</li>
 <li><strong>Monatsbudget</strong> (optional, USD, Kalendermonat in Ortszeit).</li>
 <li><strong>Reservierung vor jeder Runde:</strong>
-  <code>geschaetzte_eingabe_tokens × eingabe_preis + max_ausgabe_tokens ×
-  ausgabe_preis</code>.</li>
+  <code>geschaetzte_eingabe_tokens × max(eingabe_preis, cache_schreiben_preis) +
+  max_ausgabe_tokens × ausgabe_preis</code>, mit den Preisen der Stufe, in die die
+  geschätzte Eingabe fällt. Erreicht sie mit einem Viertel mehr eine höhere
+  Stufe, gilt der höhere der beiden Beträge.</li>
 <li>Die Schätzung der Eingabe: Bytes von Systemregeln, Werkzeugschemata und
     Verlauf geteilt durch 3, aufgerundet; je Bild <code>breite × hoehe / 750</code>,
     aufgerundet. Ab der zweiten Runde eines Gesprächs gilt stattdessen die
@@ -5591,8 +5773,9 @@ Angebot; die lokale Antwort nennt dann, was das Programm zum Bezug weiß.</p>
 </span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">                  </span><span class="nt">&quot;eager_input_streaming&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span>
 </span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">  </span><span class="nt">&quot;wahl&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;angebot&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;anthropic&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;modell&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;claude-sonnet-5-5&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;effort&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;medium&quot;</span><span class="w"> </span><span class="p">},</span>
 </span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">  </span><span class="nt">&quot;grenzen&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;max_runden&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;max_ausgabe_tokens&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">16000</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;zeitlimit_s&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">  </span><span class="nt">&quot;preise&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;&lt;modell&gt;&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;eingabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;ausgabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">10.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_schreiben&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_lesen&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">  </span><span class="nt">&quot;budget&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;monat_usd&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">  </span><span class="nt">&quot;preise&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;&lt;modell&gt;&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;eingabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;ausgabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">10.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_schreiben&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">2.5</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_lesen&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">    </span><span class="nt">&quot;stufen&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;ab_eingabe_tokens&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100000</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;eingabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">4.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;ausgabe&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">20.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_schreiben&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cache_lesen&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">  </span><span class="nt">&quot;budget&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;monat_usd&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>Wertebereiche: <code>max_runden</code> 1 bis 40, <code>max_ausgabe_tokens</code> 1024 bis 64000,
 <code>zeitlimit_s</code> 30 bis 1800. Die Kennung eines Angebots besteht aus <code>a-z</code>,
@@ -5873,6 +6056,21 @@ Codes der Routen behalten ihre Bedeutung.</p>
 <td>nein</td>
 </tr>
 <tr>
+<td><code>RUN_ACTIVE</code></td>
+<td>Im Lauf-Ordner rechnet schon ein Lauf oder ein Resume, ein gestoppter Prozess ist noch nicht beendet, oder die Dateien werden gerade gelöscht (<code>details.reason</code>: <code>job_active</code>, <code>job_stopping</code>, <code>process_running</code>, <code>process_unknown_run</code>, <code>log_recent</code>, <code>being_deleted</code>)</td>
+<td>nein</td>
+</tr>
+<tr>
+<td><code>RUN_ID_AMBIGUOUS</code></td>
+<td>Die Kennung allein nennt mehrere Ordner (<code>details.run_dirs</code>); nichts wurde geändert. Den Lauf mit seinem Ordner nennen</td>
+<td>ja</td>
+</tr>
+<tr>
+<td><code>RUN_STOP_AMBIGUOUS</code></td>
+<td>Die Kennung passt auf mehrere aktive Läufe in verschiedenen Ordnern (<code>details.run_dirs</code>); nichts wurde gestoppt</td>
+<td>ja</td>
+</tr>
+<tr>
 <td><code>VALIDATION_ERROR</code>, <code>NO_VALID_UPDATES</code>, <code>SCHEMA_UNAVAILABLE</code>, <code>CONFIG_PATH_UNKNOWN</code></td>
 <td>Config; <code>CONFIG_PATH_UNKNOWN</code> ist neu</td>
 <td>teils</td>
@@ -5890,6 +6088,11 @@ Codes der Routen behalten ihre Bedeutung.</p>
 <tr>
 <td><code>SESSION_NOT_FOUND</code>, <code>IO_ERROR</code>, <code>SAVE_FAILED</code></td>
 <td>Live Editor und Export</td>
+<td>nein</td>
+</tr>
+<tr>
+<td><code>LIVE_SESSION_OUTDATED</code></td>
+<td>Live Editor: Ein anderer Editor hat den Lauf seither geändert, nichts wurde angewendet; die Person öffnet den Editor neu</td>
 <td>nein</td>
 </tr>
 <tr>
@@ -6039,7 +6242,7 @@ Jev-Routen, <code>PRESET_NOT_FOUND</code> der KI-Routen) verschwinden mit M5.</p
 <li><strong>Schlüssel in <code>ui_state.json</code> und im localStorage</strong> (10.5): Die genaue
    Liste wird in M5 aus <code>state/ai-state.js</code>, <code>feature-flags.js</code> und den
    Backend-Routen übernommen.</li>
-<li><strong>Cache-Preise</strong> der Anthropic-Modelle sind nicht vorbelegt (5.3).</li>
+<li><strong>Cache-Preise</strong> der Anthropic-Modelle: erledigt, sie sind vorbelegt (5.3).</li>
 <li><strong>Test <code>run_start_naming</code></strong> war bei einem früheren Lauf rot
    (<code>JEV_PROPOSAL_STALE</code>); er wird vor M1 neu geprüft.</li>
 </ol>

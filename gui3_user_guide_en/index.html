@@ -3121,6 +3121,8 @@
       
         
       
+        
+      
     
     
     
@@ -3417,6 +3419,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -4186,7 +4342,16 @@
 - Resolution and color mode of the frames
 - Frame sizes and checksums (if enabled)</p>
 <h3 id="run-queue-for-mono">Run Queue (for MONO)<a class="headerlink" href="#run-queue-for-mono" title="Permanent link">&para;</a></h3>
-<p>MONO users can add multiple input folders (L/R/G/B) via the Run Queue. Each queue entry is processed as a separate channel.</p>
+<p>MONO users can add multiple input folders (L/R/G/B) via the Run Queue. Each queue entry is processed as a separate channel.
+With a file pattern per filter (<code>*</code>, <code>?</code>) all filters may lie in one lights folder.</p>
+<p>The queue's runs are named <code>&lt;queue&gt;/&lt;filter&gt;</code> and lie in <code>&lt;runs_dir&gt;/&lt;queue&gt;/&lt;filter&gt;</code>; the run list, the log and the
+report name them so. Backend and runner have to be of the same state for this: only then does
+<code>GET /api/app/constants</code> report <code>features: ["nested_run_id"]</code>.</p>
+<p><strong>Flats per filter:</strong> with <code>calibration.use_flat</code> and several filters every queue entry needs flats of its own
+(<code>flats_dir</code>, <code>flat_master</code> or <code>flat_pattern</code> in the entry), else the start is refused with <code>FLAT_PER_FILTER_REQUIRED</code>.
+Every queue row has the fields flat folder, flat master and flat pattern for this; the calibration panel still needs a
+flats folder or master for its own check. The queue's name must not be
+an existing run or folder; rows switched off are left out.</p>
 <hr />
 <h2 id="3-adjusting-parameters-parameter-studio">3. Adjusting Parameters (Parameter Studio)<a class="headerlink" href="#3-adjusting-parameters-parameter-studio" title="Permanent link">&para;</a></h2>
 <blockquote>
@@ -4215,7 +4380,7 @@
 </tr>
 <tr>
 <td><strong>Linearity / Calibration</strong></td>
-<td><code>linearity.*</code>; bias/dark/flat directories or masters, dark auto-selection, <code>calibration.sensor_pattern.*</code>, <code>calibration.dark_scale</code></td>
+<td><code>linearity.*</code>; bias/dark/flat directories or masters, dark auto-selection, <code>calibration.sensor_pattern.*</code>, <code>calibration.dark_scale</code>, <code>calibration.flat_pattern</code></td>
 </tr>
 <tr>
 <td><strong>Normalization / Global metrics</strong></td>
@@ -4247,7 +4412,7 @@
 </tr>
 <tr>
 <td><strong>PCC</strong></td>
-<td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.siril_catalog_dir</code></td>
+<td><code>pcc.source</code> (auto/siril/vizier_gaia/vizier_apass), <code>pcc.mag_limit</code>, <code>pcc.saturation_rule</code> (percentile/white_level), <code>pcc.saturation_white_fraction</code>, <code>pcc.siril_catalog_dir</code></td>
 </tr>
 <tr>
 <td><strong>Chroma / Luma denoise</strong></td>
@@ -4587,7 +4752,10 @@ calculations do not modify FITS files or <code>config.yaml</code>.</p>
 <li>Alternatively: use <strong>Install CLI</strong> and <strong>Download Catalog</strong> directly from the GUI.</li>
 </ol>
 <blockquote>
-<p>ASTAP catalogs can also be downloaded directly via GUI3 (Tools → Astrometry → Download Catalog).</p>
+<p>ASTAP catalogs can also be downloaded directly via GUI3 (Tools → Astrometry → Download Catalog).
+A catalog counts as installed only once it is unpacked completely and its archive is deleted. After an interruption a
+new download continues. Redirects are followed to https addresses only. No checksum is verified: SourceForge publishes
+only MD5 for these files, no SHA-256 sum and no signature.</p>
 </blockquote>
 <h3 id="local-gaia-dr3-catalog-for-pcc-and-astrometry-fallback">Local Gaia DR3 Catalog (for PCC and astrometry fallback)<a class="headerlink" href="#local-gaia-dr3-catalog-for-pcc-and-astrometry-fallback" title="Permanent link">&para;</a></h3>
 <ol>

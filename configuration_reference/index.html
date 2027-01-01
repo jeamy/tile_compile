@@ -1719,6 +1719,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#calibrationflat_pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calibration.flat_pattern
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#calibrationsensor_pattern" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3191,6 +3202,28 @@
     <span class="md-ellipsis">
       
         pcc.highlight_color
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_white_fraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_white_fraction
       
     </span>
   </a>
@@ -4964,6 +4997,8 @@
       
         
       
+        
+      
     
     
     
@@ -5260,6 +5295,160 @@
     
   
     TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
   
 
     
@@ -5669,6 +5858,17 @@
     <span class="md-ellipsis">
       
         calibration.pattern
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calibrationflat_pattern" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calibration.flat_pattern
       
     </span>
   </a>
@@ -7155,6 +7355,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#pccsaturation_rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pccsaturation_white_fraction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pcc.saturation_white_fraction
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#pccchroma_strength" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8528,6 +8750,28 @@ konfigurierte Quelle:
 </tbody>
 </table>
 <p><strong>Zweck:</strong> Glob-Pattern für Kalibrierungsdateien. Mehrere Muster werden durch <code>;</code> oder <code>,</code> getrennt; die Suche ist nicht rekursiv.</p>
+<hr />
+<h3 id="calibrationflat_pattern"><code>calibration.flat_pattern</code><a class="headerlink" href="#calibrationflat_pattern" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Eigenschaft</th>
+<th>Wert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Typ</strong></td>
+<td>string</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>""</code> (dann gilt <code>calibration.pattern</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Zweck:</strong> Muster nur für die Flats in <code>flats_dir</code>, etwa wenn die Flats mehrerer Filter in einem Ordner liegen. Bias und Dark sucht weiter <code>calibration.pattern</code>. Die Run-Queue setzt den Wert je Filter.</p>
+<p><strong>Filterprüfung:</strong> Vor der Kalibrierung vergleicht der Runner den <code>FITS</code>-Header <code>FILTER</code> der Lights und der verwendeten Flats (oder des Flat-Masters). Passen sie nicht zusammen, endet der Lauf mit <code>FLAT_FILTER_MISMATCH</code>; Lights mehrerer Filter haben keine passenden Flats. Fehlt der Header, gibt es eine Warnung. Als gleich gelten: <code>Luminance</code>/<code>L</code>, <code>Red</code>/<code>R</code>, <code>Green</code>/<code>G</code>, <code>Blue</code>/<code>B</code>, <code>H-alpha</code>/<code>HA</code>, <code>O3</code>/<code>OIII</code>, <code>S2</code>/<code>SII</code>; eine Bandbreite (<code>Ha 7nm</code>) wird nicht beachtet. Gehören Lights und Flats trotz verschiedener Namen zusammen, gleiche man die <code>FILTER</code>-Header an. Der Raw Stack prüft dasselbe.</p>
 <hr />
 <h3 id="calibrationsensor_pattern"><code>calibration.sensor_pattern.*</code><a class="headerlink" href="#calibrationsensor_pattern" title="Permanent link">&para;</a></h3>
 <table>
@@ -12036,6 +12280,66 @@ erhalten.</p>
 </tbody>
 </table>
 <p><strong>Zweck:</strong> Zielfarbe von <code>pcc.highlight_protection</code> oberhalb des Knies. <code>ring</code> nimmt die Chroma (R/Y, G/Y, B/Y nach dem PCC-Apply) der nicht abgeschnittenen Pixel um den Bereich, gemittelt im kleinsten Fenster (Radius 4, 16, 64 oder 256 Pixel), in dem sie mindestens 5 % ausmachen; ein Stern behaelt so seine Farbe, ein Nebelkern die des umgebenden Nebels. Pixel ohne solche Nachbarn werden neutral. <code>neutral</code> mischt zu Grau bei gleicher Luminanz.</p>
+<h3 id="pccsaturation_rule"><code>pcc.saturation_rule</code><a class="headerlink" href="#pccsaturation_rule" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Eigenschaft</th>
+<th>Wert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Typ</strong></td>
+<td>string</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>percentile</code></td>
+</tr>
+<tr>
+<td><strong>Erlaubte Werte</strong></td>
+<td><code>percentile</code>, <code>white_level</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Zweck:</strong> Welche Sterne der PCC-Fit als gesaettigt auslaesst. Ein Stern faellt weg, wenn das 3x3-Maximum an seiner Position in mindestens einem Kanal die Schwelle erreicht. <code>percentile</code> setzt die Schwelle auf 99,5 % des 99,9. Perzentils der positiven Pixel des Kanals. Diese Zahl folgt der Sterndichte und dem Nebelanteil, nicht der Saettigung: In den gemessenen Stacks lag sie zwischen 0,4 % (M66) und 85 % (Canon) des Weisspegels, und in sternarmen Feldern entfernt sie die meisten hellen Sterne. <code>white_level</code> setzt sie auf <code>pcc.saturation_white_fraction</code> des Weisspegels W des Sensors.</p>
+<p><strong>Woher W kommt:</strong> der Wert, bei dem die rohen Lights abschneiden, je Farbkanal, minus dem Median dessen, was die Kalibrierung abgezogen hat (Master-Dark, dazu Bias, falls benutzt), in ADU. Arbeitet PCC auf dem BGE-Ergebnis, wird auch der von BGE entfernte Hintergrund abgezogen (95. Perzentil je Kanal). Jeder Schritt muss belegt sein:</p>
+<ul>
+<li>Alle Lights muessen gleich aufgenommen sein: im Protokoll des Laufs gleiche Werte fuer <code>INSTRUME</code>, <code>GAIN</code>, <code>OFFSET</code>, Belichtung und <code>BITPIX</code>, soweit die Header sie nennen. Fehlt ein solcher Schluessel in allen Headern, faellt ein Unterschied nicht auf.</li>
+<li>Bis zu 5 Lights aus der ganzen Sitzung werden gelesen (mindestens 3 muessen noch da sein). Jedes muss zur SHA-256 passen, die der Lauf vermerkt hat; ein geaendertes beendet die Pruefung.</li>
+<li>In jedem Kanal muessen die Hoechstwerte dieser Lights auf 0,2 % uebereinstimmen, und die Pixel muessen sich dort haeufen (innerhalb 0,1 %), mit wenigen im 1 % darunter. Am Ende des Wandlerbereichs (2^n - 1 bei 10 bis 16 Bit, auch in ein breiteres Wort verschoben) genuegen 8 Pixel in allen Lights zusammen und das 4-fache der Pixel darunter. Bei jedem anderen Wert sind 100 Pixel und das 10-fache noetig.</li>
+<li>Ein Kanal, dessen Sterne das Ende des Wandlerbereichs nicht erreichen, uebernimmt es von einem Kanal, der es erreicht. Haeufen sich seine eigenen Pixel unterhalb davon (8 Pixel und das 4-fache der Pixel im 1 % darunter), schneidet er selbst ab. Ist das zu schwach belegt oder von Light zu Light verschieden, gilt die Regel <code>percentile</code>. Ohne einen solchen Kanal muss jeder Kanal selbst abschneiden.</li>
+<li>Der von der Kalibrierung abgezogene Pegel steht im Kalibrierprotokoll des Laufs. Bei aelteren Laeufen ohne diesen Eintrag wird das explizit angegebene Master-Dark gelesen, wenn es die vermerkte Datei ist: nach SHA-256, oder wo keine vermerkt ist, nach Groesse und Aenderungszeit. Ein mit neuer Zeit kopiertes oder zurueckgespieltes Dark gilt deshalb als geaendert.</li>
+<li>Hoechstens 1 % der Frames duerfen auf der photometrischen Skala des Stacks unterhalb der Schwelle abschneiden. Lange Belichtungen zwischen kurzen tun das.</li>
+</ul>
+<p><strong>Nicht anwendbar:</strong> mit Flat (der Weisspegel ist dann von Pixel zu Pixel verschieden), bei MONO- oder RGB-Eingaben, in der eigenstaendigen Vorverarbeitung und bei Laeufen, deren Lights oder Master-Dark fehlen oder geaendert sind. In allen diesen Faellen gilt die Regel <code>percentile</code>. Im PCC-Ereignis steht dann <code>saturation.rule = percentile</code> und der Grund in <code>saturation.fallback_reason</code>, dazu kommt eine Warnung ins Protokoll. <code>tile_compile_cli pcc-run</code> hat keinen Lauf, aus dem es lesen koennte: Es benutzt <code>white_level</code> nur mit <code>--white-level</code> in den Einheiten des Bildes.</p>
+<p><strong>Ausgabe:</strong> Das PCC-Ereignis (<code>logs/run_events.jsonl</code>) enthaelt <code>saturation</code> mit gewuenschter und benutzter Regel, Schwellen je Kanal, <code>stars_rejected</code> und bei <code>white_level</code> dem Weisspegel je Kanal samt Herkunft.</p>
+<p><strong>Welche Regel:</strong> <code>percentile</code> ist der Default, weil der Nutzen von <code>white_level</code> nur fuer ein sternarmes Feld belegt ist: In einer Nachrechnung an vorhandenen Stacks sank der Farbfehler bei M66 von 6,1 auf 3,6 % (R/G) und von 6,9 auf 3,7 % (B/G); sternreiche Felder aenderten sich wenig. <code>white_level</code> laesst helle Sterne zu. Hat ein frueherer Schritt deren Kerne beschaedigt, verschieben sie die Gains (gesehen an einem M31-Lauf mit einer alten Kosmetik-Korrektur). Die Regel laesst sich ueber einen PCC-Resume nachtraeglich aendern. Ohne Einschalten bleibt das Ergebnis bitgleich.</p>
+<h3 id="pccsaturation_white_fraction"><code>pcc.saturation_white_fraction</code><a class="headerlink" href="#pccsaturation_white_fraction" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Eigenschaft</th>
+<th>Wert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Typ</strong></td>
+<td>number</td>
+</tr>
+<tr>
+<td><strong>Default</strong></td>
+<td><code>0.70</code></td>
+</tr>
+<tr>
+<td><strong>Bereich</strong></td>
+<td>[0.30, 0.95]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Zweck:</strong> Anteil des Weisspegels, ab dem <code>pcc.saturation_rule = white_level</code> einen Stern auslaesst. 0,50 und 0,70 waehlten in allen gemessenen Stacks fast dieselben Sterne; ueber 0,90 bleibt kein Abstand zum sichtbaren Beginn der Saettigung. Ohne Wirkung bei <code>percentile</code>.</p>
 <h3 id="pccchroma_strength"><code>pcc.chroma_strength</code><a class="headerlink" href="#pccchroma_strength" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -13065,7 +13369,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 </tr>
 <tr>
 <td><strong>Gültige Werte</strong></td>
-<td><code>auto</code>, <code>cpu</code>, <code>opencv_cuda</code>, <code>opencv_opencl</code>, <code>opencl</code>, <code>cuda</code></td>
+<td><code>auto</code>, <code>cpu</code>, <code>opencv_cuda</code>, <code>opencv_opencl</code>, <code>opencl</code>, <code>cuda</code>, <code>metal</code></td>
 </tr>
 </tbody>
 </table>
@@ -13075,7 +13379,8 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 - <code>opencv_cuda</code>: NVIDIA CUDA über OpenCV, nur für PREWARP (benötigt CUDA-fähigen OpenCV-Build und NVIDIA-GPU).
 - <code>opencv_opencl</code> / <code>opencl</code> (gleiche Wahl): OpenCL über OpenCV, nur für PREWARP (benötigt OpenCL-fähigen OpenCV-Build; funktioniert mit AMD Radeon, Intel iGPU, NVIDIA-GPUs).
 - <code>cpu</code>: Deaktiviert GPU-Beschleunigung vollständig.
-- <code>cuda</code>: Eigener CUDA-Kernel, nur für FORWARD_DRIZZLE (benötigt einen Build mit CUDA).</p>
+- <code>cuda</code>: Eigener CUDA-Kernel, nur für FORWARD_DRIZZLE (benötigt einen Build mit CUDA).
+- <code>metal</code>: Metal-Backend für Apple Silicon, nur für FORWARD_DRIZZLE (benötigt einen Build mit Metal). Rechnet in float32: Die Ergebnisse stimmen mit der CPU innerhalb einer Toleranz überein, nicht bitgleich wie bei <code>cuda</code>; bei Mono mit <code>pixfrac: 1</code> können einzelne Pixel stärker abweichen, weil der gewichtete Median dort durch Rundung entschieden wird. <code>auto</code> wählt <code>metal</code> nicht. Ohne Metal-Build fällt die Wahl auf die CPU zurück (<code>metal_backend_not_built</code>); ein Gerätefehler startet die Phase auf der CPU neu. Wechselt ein Resume zwischen <code>metal</code> und einem anderen Backend, werden die vorhandenen Bänder verworfen und FORWARD_DRIZZLE neu gerechnet.</p>
 <p><strong>Hardware-Kompatibilität:</strong>
 - <strong>NVIDIA-GPUs:</strong> Sowohl <code>opencv_cuda</code> (empfohlen für beste Performance) als auch <code>opencv_opencl</code> funktionieren.
 - <strong>AMD-GPUs (Radeon RX 470/480/570/580/590, Vega, RDNA):</strong> Verwende <code>opencv_opencl</code> oder <code>auto</code>.
@@ -13365,6 +13670,7 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 <li><code>GET /api/tools/preprocessing/defaults</code></li>
 <li><code>GET /api/tools/preprocessing/parameters</code></li>
 <li><code>PATCH /api/tools/preprocessing/parameters</code></li>
+<li><code>POST /api/tools/preprocessing/check</code></li>
 <li><code>POST /api/tools/preprocessing/run</code></li>
 </ul>
 <p>Der Prozess teilt Code und Algorithmen mit Tile-Compile, erscheint aber nicht im normalen Run Studio oder normalen Parameter Studio.</p>
@@ -13410,10 +13716,16 @@ Phasengrenzen geprüft. Bei Überschreitung endet der Lauf mit
 <td>Light-/Raw-Eingabeordner; in der GUI 1:1 ueber <code>Input &amp; Scan</code>-Controls.</td>
 </tr>
 <tr>
+<td><code>lights_pattern</code></td>
+<td>string</td>
+<td><code>*</code></td>
+<td>Dateinamen der Lights als Glob-Muster, mehrere mit <code>;</code> getrennt, z. B. <code>light_*.fits;*.fit</code>; Gross- und Kleinschreibung zaehlt. <code>*</code> nimmt alle FITS-Dateien; andere Dateien zaehlen nie. Passt keine, bricht der Lauf in INPUT_SCAN ab.</td>
+</tr>
+<tr>
 <td><code>bias_dir</code>, <code>darks_dir</code>, <code>flats_dir</code>, <code>darkflats_dir</code></td>
 <td>string</td>
 <td><code>""</code></td>
-<td>Kalibrierordner.</td>
+<td>Kalibrierordner. Wirken nur mit eingeschaltetem <code>calibration.use_&lt;typ&gt;</code>, <code>darkflats_dir</code> mit <code>use_flat</code>.</td>
 </tr>
 <tr>
 <td><code>input_mode</code></td>
@@ -13968,7 +14280,7 @@ Bereichen und erzeugt dunkle Pixel/Chroma-Fransen an Sternrändern.</p>
 <li><code>pcc.max_condition_number</code>, <code>pcc.max_residual_rms</code>: Stabilitaetsgrenzen fuer Matrix/Fit.</li>
 <li><code>pcc.radii_mode</code>, <code>pcc.aperture_fwhm_mult</code>, <code>pcc.annulus_inner_fwhm_mult</code>, <code>pcc.annulus_outer_fwhm_mult</code>, <code>pcc.min_aperture_px</code>: adaptive Radiussteuerung.</li>
 <li><code>pcc.siril_catalog_dir</code>: optionaler lokaler Siril-Katalogpfad.</li>
-<li><code>pcc.background_neutralization_mode</code>, <code>pcc.chroma_strength</code>, <code>pcc.k_max</code>, <code>pcc.highlight_protection</code>, <code>pcc.highlight_knee</code>, <code>pcc.highlight_color</code>: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.</li>
+<li><code>pcc.background_neutralization_mode</code>, <code>pcc.chroma_strength</code>, <code>pcc.k_max</code>, <code>pcc.highlight_protection</code>, <code>pcc.highlight_knee</code>, <code>pcc.highlight_color</code>, <code>pcc.saturation_rule</code>, <code>pcc.saturation_white_fraction</code>: optionale PCC-Apply-/Hintergrundneutralisierungs-Kontrollen.</li>
 <li><code>hypermetric_stretch.enabled</code>: aktiviert VeraLux HyperMetric Stretch nach PCC (Default an; ohne erfolgreiche PCC entscheidet <code>require_successful_pcc</code>).</li>
 <li><code>hypermetric_stretch.require_successful_pcc</code>: <code>true</code> überspringt HMS ohne erfolgreiche PCC (eine eingeschaltete, gescheiterte PCC lässt den Lauf scheitern), <code>false</code> streckt das unkalibrierte RGB, und ein PCC-Fehler ist nicht fatal.</li>
 <li><code>hypermetric_stretch.mode</code>: <code>ready_to_use</code> mit finalem Scaling/Soft-Clip oder <code>scientific</code> (gleicher hyperbolischer Stretch, ohne Ready-to-Use-Polish).</li>

@@ -2474,6 +2474,8 @@
       
         
       
+        
+      
     
     
     
@@ -2587,6 +2589,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v063-2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.6.3 (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v062-2026-12-22" class="md-nav__link">
@@ -3640,6 +3653,163 @@
   
   
   
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="../../about/" class="md-nav__link">
         
@@ -3694,6 +3864,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#v063-2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.6.3 (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#v062-2026-12-22" class="md-nav__link">
@@ -4505,7 +4686,23 @@
 
 
 <h1 id="release-notes">Release Notes<a class="headerlink" href="#release-notes" title="Permanent link">&para;</a></h1>
+<h2 id="v063-2026-12-31">v0.6.3 (2026-12-31)<a class="headerlink" href="#v063-2026-12-31" title="Permanent link">&para;</a></h2>
+<p><strong>The Apple Silicon package works again, Metal on Apple Silicon, safer handling of running runs, Live Image Editor keeps steps and picture together:</strong></p>
+<ul>
+<li><strong>Fixed, macOS Apple Silicon:</strong> in v0.6.2 <code>tile_compile_runner</code> was killed at start (invalid code signature of the bundled libraries), so no run could start. Use v0.6.3.</li>
+<li><strong>Fixed, macOS (both packages):</strong> built with OpenMP now; before, the runner's OpenMP loops ran on one thread.</li>
+<li><strong>New, <code>runtime_limits.acceleration_backend: metal</code>:</strong> FORWARD_DRIZZLE on the GPU of an Apple Silicon Mac. It computes in float32 and agrees with the CPU within a tolerance, not bit for bit; <code>auto</code> does not pick it. On an M1 Max, FORWARD_DRIZZLE of 645 DWARF II frames of M31 took 238 s against 638 s on its CPU (one run each).</li>
+<li>Runs: one runner per run directory, a run goes on when the backend ends and is found again, broken-off runs are shown as such, and deleting or preprocessing no longer reaches into a directory that is in use. The filter queue (MONO) starts again and takes flats per filter.</li>
+<li>New <code>pcc.saturation_rule</code> (default unchanged): <code>white_level</code> leaves stars out of the PCC fit from the sensor's proven white level on.</li>
+<li>Live Image Editor: a failed write is reported, the edited picture is the run's result, and steps and picture stay together.</li>
+<li>Raw Stack: the calibration switches and the settings of the page take effect as written; a configured source that is not used is named before the start. Configurations that relied on a filled-in path switching its type on have to set <code>calibration.use_&lt;type&gt;</code>.</li>
+<li>AI: cache prices and price tiers, config revisions and run config snapshots.</li>
+</ul>
+<p>All changes: <a href="../detailed_changelog/">detailed changelog</a>.</p>
 <h2 id="v062-2026-12-22">v0.6.2 (2026-12-22)<a class="headerlink" href="#v062-2026-12-22" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Warning, macOS Apple Silicon:</strong> in this version <code>tile_compile_runner</code> is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.</p>
+</blockquote>
 <p><strong>Master dark scaled to the lights, sensor pattern above <code>smooth_px</code>, star cores kept by the per-frame cosmetic correction, wrong motion estimate fixed, AI chat formatting:</strong></p>
 <ul>
 <li>New <code>calibration.dark_scale</code> (off by default): for a master dark from another day or temperature. It measures at the dark's hot pixels how strong the dark is relative to the lights (up to 40 lights) and scales it before subtraction; the pedestal stays. On M31 with a 10-frame dark the factor was 0.28: coarse colour mottle 21–22 % smaller in the linear stack and 55 % in the stretched image; luminance structure changed by less than 5 %. Too few lights or hot pixels, or an implausible factor, leave the dark as it is with a warning; a resume with a changed value is refused (<code>DARK_SCALE_REQUIRES_NEW_RUN</code>).</li>
@@ -4520,6 +4717,9 @@
 <li>GUI: the Explain panel of the Parameter page keeps paragraph breaks; <code>dark_scale</code> and <code>coarse</code> have full descriptions in German and English.</li>
 </ul>
 <h2 id="v061-2026-12-20">v0.6.1 (2026-12-20)<a class="headerlink" href="#v061-2026-12-20" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Warning, macOS Apple Silicon:</strong> in this version <code>tile_compile_runner</code> is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.</p>
+</blockquote>
 <p><strong>Built-in AI layer and MCP server instead of the Node sidecar, AI chat as a column, Live Image Editor reworked, resume after a resume:</strong></p>
 <ul>
 <li>The AI now runs inside the C++ backend: page <strong>Tools → AI &amp; MCP</strong> with permissions off / read / write (default read), offerings of the kind Anthropic or OpenAI-compatible (also local model servers), a key per offering, model choice from the provider's list, monthly budget and usage. Node.js is no longer needed to build or run the application.</li>
@@ -4531,6 +4731,9 @@
 <li>Breaking: the Node sidecar <code>agent_service</code>, Jev, the AI recommendation views, the run chat and the routes <code>/api/ai/*</code> are removed. At the first start after the update an old PI database (below schema v10) and the old AI, Jev and memory data in the PI storage folder are deleted, not converted; keys are entered again per offering. Docker: <code>--env-file</code> and <code>--no-agent</code> are gone, new is <code>--bind</code> (default <code>127.0.0.1</code>).</li>
 </ul>
 <h2 id="v060-2026-12-20">v0.6.0 (2026-12-20)<a class="headerlink" href="#v060-2026-12-20" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Warning, macOS Apple Silicon:</strong> in this version <code>tile_compile_runner</code> is killed at start (invalid code signature of the bundled libraries), so no run can start. Use v0.6.3 or later.</p>
+</blockquote>
 <p><strong>Sensor pattern against walking noise, configuration checked against the code, HMS without PCC abort, GUI texts for every parameter:</strong></p>
 <ul>
 <li>New <code>calibration.sensor_pattern</code> (off by default): measures the fixed sensor pattern from the session's own lights and subtracts it before registration, against walking noise; <code>min_gain</code> 5 skips sessions where it would not pay off.</li>
