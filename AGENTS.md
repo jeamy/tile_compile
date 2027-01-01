@@ -68,6 +68,9 @@ running when finishing a task.
 - `web_backend_cpp/`: separate C++ HTTP backend and backend contract tests.
 - `web_frontend_v3/`: active static frontend (`index.html`, CSS, JavaScript,
   i18n JSON). It has no npm build step.
+- `web_frontend_v4/`: built web v4, served under `/v4/`. Never edit it here: its
+  source is the repository `pi-roam-tile-compile` (MIT), `npm run build:web`.
+  No code or text may be taken from this repository (GPL) into that one.
 - `web_frontend/`: legacy/static frontend. Do not update it automatically when
   changing v3 unless the behavior is shared or the user requests parity.
 - `docs/`: methodology, configuration references, process descriptions, and

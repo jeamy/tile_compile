@@ -1,6 +1,6 @@
 # Web v4: die Oberfläche des Pi-Roam-Plugins als eigenständige Webseite
 
-Stand 01.01.2027. Plan, noch nichts gebaut. Grundlage: Plugin `pi-roam-tile-compile` 0.6.2 und später, `web_frontend_v3`, Backend-Stand `2f91a644`.
+Stand 01.01.2027. Umgesetzt bis auf Restpunkte, siehe [Befunde](web_v4_befunde_2027-01-01_de.md). Grundlage: Plugin `pi-roam-tile-compile` 0.6.2 und später, `web_frontend_v3`, Backend-Stand `2f91a644`.
 
 ## 1. Ergebnis in Kürze
 
