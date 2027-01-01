@@ -27,7 +27,7 @@ if not defined HOST_PORT set "HOST_PORT=8080"
 rem Host address the port is published on. 127.0.0.1 keeps the backend (no login) off
 rem the LAN and is the condition for the built-in KI and /mcp.
 if not defined TILE_COMPILE_DOCKER_BIND set "TILE_COMPILE_DOCKER_BIND=127.0.0.1"
-if not defined ACCESS_DIR set "ACCESS_DIR=%PROJECT_ROOT%\tmp\docker-access"
+if not defined DATA_DIR set "DATA_DIR=%PROJECT_ROOT%\tmp\docker-data"
 if not defined KI_DIR set "KI_DIR=%PROJECT_ROOT%\tmp\docker-ki"
 if not defined MCP_TOKEN_FILE set "MCP_TOKEN_FILE=%PROJECT_ROOT%\.tile_compile_mcp_token"
 if not defined INPUT_DIR set "INPUT_DIR=%PROJECT_ROOT%\tmp\docker-input"
@@ -61,7 +61,7 @@ if not "%TILE_COMPILE_DOCKER_BIND%"=="127.0.0.1" if not "%TILE_COMPILE_NETWORK%"
 if "%TILE_COMPILE_NETWORK%"=="1" if not defined TILE_COMPILE_PUBLIC_ADDRESSES (
   echo [docker] Set TILE_COMPILE_PUBLIC_ADDRESSES to the address of this computer that the phone opens, see ipconfig.
 )
-if not exist "%ACCESS_DIR%" mkdir "%ACCESS_DIR%"
+if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 if not exist "%INPUT_DIR%" mkdir "%INPUT_DIR%"
 if not exist "%RUNS_DIR%" mkdir "%RUNS_DIR%"
 
@@ -80,7 +80,7 @@ if not errorlevel 1 (
   docker rm -f "%CONTAINER_NAME%" >nul 2>&1
 )
 
-set "ALLOWED_ROOTS=/opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/tmp"
+set "ALLOWED_ROOTS=/opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/data/app/config:/tmp"
 set "MOUNT_EXTRA="
 
 rem KI and /mcp only when the port is published on the host's loopback
@@ -114,8 +114,9 @@ docker run -d ^
   -v "%ASTAP_DATA_DIR%:/data/astap" ^
   -v "%SIRIL_CATALOG_DIR%:/data/siril" ^
   !KI_FLAGS! ^
-  -v "%ACCESS_DIR%:/data/access" ^
-  -e TILE_COMPILE_ACCESS_DIR="/data/access" ^
+  -v "%DATA_DIR%:/data/app" ^
+  -e TILE_COMPILE_RUNTIME_DIR="/data/app/runtime" ^
+  -e TILE_COMPILE_ALLOWED_ROOTS_FILE="/data/app/runtime/allowed_roots" ^
   -e TILE_COMPILE_CONTAINER=1 ^
   -e TILE_COMPILE_NETWORK="%TILE_COMPILE_NETWORK%" ^
   -e TILE_COMPILE_PUBLIC_PORT="%HOST_PORT%" ^
@@ -132,7 +133,7 @@ docker run -d ^
   -e TILE_COMPILE_ASTAP_DATA_DIR="/data/astap" ^
   -e TILE_COMPILE_SIRIL_CATALOG_DIR="/data/siril" ^
   -e TILE_COMPILE_UI_DIR="/opt/tile_compile/web_frontend_v3" ^
-  -e TILE_COMPILE_CONFIG="/opt/tile_compile/tile_compile_cpp/tile_compile.yaml" ^
+  -e TILE_COMPILE_CONFIG="/data/app/config/tile_compile.yaml" ^
   -e TILE_COMPILE_SCHEMA="/opt/tile_compile/tile_compile_cpp/tile_compile.schema.yaml" ^
   -e TILE_COMPILE_PRESETS_DIR="/opt/tile_compile/tile_compile_cpp/examples" ^
   -e TILE_COMPILE_CLI="/opt/tile_compile/tile_compile_cpp/build/tile_compile_cli" ^
@@ -149,7 +150,7 @@ docker logs --tail 30 "%CONTAINER_NAME%" 2>&1
 if "%TILE_COMPILE_NETWORK%"=="1" (
   timeout /t 3 /nobreak >nul
   echo [docker] Open once in the browser of this computer: http://127.0.0.1:%HOST_PORT%/pair/#owner=^<key^> with this key:
-  docker exec "%CONTAINER_NAME%" cat /data/access/owner_key
+  docker exec "%CONTAINER_NAME%" cat /data/app/runtime/access/owner_key
 )
 echo [docker] Open: http://127.0.0.1:%HOST_PORT%/ui/
 exit /b 0

@@ -14,6 +14,7 @@ The generated release archive contains:
 - `payload/` with:
   - `web_backend_cpp/`
   - `web_frontend_v3/`
+  - `web_frontend_v4/`, if it was there when building
   - `tile_compile_cpp/build/` with `tile_compile_runner` and `tile_compile_cli`
   - `web_backend_cpp/build/` with `tile_compile_web_backend`
   - `tile_compile_cpp/lib/` with bundled native runtime libraries

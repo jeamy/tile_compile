@@ -23,6 +23,9 @@ RUN apt-get update \
 WORKDIR /src
 COPY . /src
 
+# Web v4 comes as a finished bundle; without it the image has an empty folder.
+RUN mkdir -p web_frontend_v4
+
 RUN cmake -S tile_compile_cpp -B tile_compile_cpp/build-release -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_TESTS=OFF \
@@ -56,6 +59,7 @@ WORKDIR /opt/tile_compile
 
 # Frontend
 COPY web_frontend_v3 /opt/tile_compile/web_frontend_v3
+COPY --from=builder /src/web_frontend_v4 /opt/tile_compile/web_frontend_v4
 
 # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
 COPY docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md /opt/tile_compile/docs/
@@ -76,13 +80,12 @@ COPY docker/ubuntu24.04/entrypoint.sh /opt/tile_compile/entrypoint.sh
 RUN chmod +x /opt/tile_compile/entrypoint.sh
 
 # Default runtime paths inside container
-RUN mkdir -p /data/access /data/input /data/runs /data/astap /data/siril /opt/tile_compile/web_backend_cpp/build
+RUN mkdir -p /data/app /data/input /data/runs /data/astap /data/siril /opt/tile_compile/web_backend_cpp/build
 
 ENV TILE_COMPILE_CLI=/opt/tile_compile/tile_compile_cpp/build/tile_compile_cli
 ENV TILE_COMPILE_RUNNER=/opt/tile_compile/tile_compile_cpp/build/tile_compile_runner
 ENV TILE_COMPILE_HOST=0.0.0.0
 ENV TILE_COMPILE_CONTAINER=1
-ENV TILE_COMPILE_ACCESS_DIR=/data/access
 ENV TILE_COMPILE_PORT=8080
 ENV TILE_COMPILE_RUNS_DIR=/data/runs
 ENV TILE_COMPILE_INPUT_DIR=/data/input

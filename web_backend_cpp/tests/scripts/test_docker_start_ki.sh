@@ -12,7 +12,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 run_script() {
   # Keine .env des Checkouts, kein Token aus der Umgebung des Aufrufers.
   env -u TILE_COMPILE_NETWORK -u TILE_COMPILE_PUBLIC_ADDRESSES -u TILE_COMPILE_MCP_TOKEN -u TILE_COMPILE_DOCKER_BIND -u HOST_PORT \
-    ENV_FILE="${WORK}/keine.env" ACCESS_DIR="${WORK}/access" MCP_TOKEN_FILE="${WORK}/token" KI_DIR="${WORK}/ki" \
+    ENV_FILE="${WORK}/keine.env" DATA_DIR="${WORK}/data" MCP_TOKEN_FILE="${WORK}/token" KI_DIR="${WORK}/ki" \
     INPUT_DIR="${WORK}/in" RUNS_DIR="${WORK}/runs" ASTAP_DATA_DIR="${WORK}/astap" SIRIL_CATALOG_DIR="${WORK}/siril" \
     bash "${REPO_ROOT}/start_gui3_docker.sh" --dry-run --port 18123 "$@"
 }
@@ -46,6 +46,29 @@ if grep -qE -- '-e (ANTHROPIC_API_KEY|TILE_COMPILE_KI_LOKAL_KEY)' <<<"${out}"; t
 run_script >/dev/null
 [[ "$(cat "${WORK}/token")" == "${token}" ]] || fail "token is kept across starts"
 
+# Was ein `docker rm` ueberleben muss, liegt im Datenordner.
+grep -q -- "-v ${WORK}/data:/data/app" <<<"${out}" || fail "the data folder is mounted"
+for part in TILE_COMPILE_RUNTIME_DIR=/data/app/runtime TILE_COMPILE_ALLOWED_ROOTS_FILE=/data/app/runtime/allowed_roots TILE_COMPILE_CONFIG=/data/app/config/tile_compile.yaml; do
+  grep -q -- "-e ${part}" <<<"${out}" || fail "the script sets ${part}"
+  grep -q -- "${part/=/: }" "${REPO_ROOT}/docker/ubuntu24.04/docker-compose.yml" || fail "compose sets ${part}"
+  grep -q -- "-e ${part/=/=\"}\"" "${REPO_ROOT}/start_gui3_docker.bat" || fail "bat sets ${part}"
+done
+
+# Die Config kommt beim ersten Start aus dem Image und folgt ihm, bis jemand sie aendert.
+entry() {
+  TILE_COMPILE_BACKEND_BIN=/bin/true TILE_COMPILE_DEFAULT_CONFIG="${WORK}/image.yaml" TILE_COMPILE_CONFIG="$1" \
+    bash "${REPO_ROOT}/docker/ubuntu24.04/entrypoint.sh" >/dev/null
+}
+kept="${WORK}/app/config/tile_compile.yaml"
+echo "a: 1" > "${WORK}/image.yaml"; entry "${kept}"
+[[ "$(cat "${kept}")" == "a: 1" ]] || fail "the config comes from the image"
+echo "a: 2" > "${WORK}/image.yaml"; entry "${kept}"
+[[ "$(cat "${kept}")" == "a: 2" ]] || fail "an untouched config follows the image"
+echo "mine: 1" > "${kept}"; echo "a: 3" > "${WORK}/image.yaml"; entry "${kept}"
+[[ "$(cat "${kept}")" == "mine: 1" ]] || fail "a changed config stays"
+entry "${WORK}/image.yaml"
+[[ ! -e "${WORK}/image.yaml.from_image" ]] || fail "a container without the data folder is left as it was"
+
 # Ohne Zugangsschutz wird nichts ins Netz veroeffentlicht.
 if run_script --bind 0.0.0.0 >/dev/null 2>&1; then fail "--bind 0.0.0.0 alone must not start"; fi
 grep -q -- '-e TILE_COMPILE_CONTAINER=1' <<<"${out}" || fail "the backend knows that it is in a container"
@@ -56,7 +79,6 @@ grep -q -- '-p 192.168.7.7:18123:8080' <<<"${out}" || fail "an address can be ch
 grep -q -- '-e TILE_COMPILE_PUBLIC_ADDRESSES=192.168.7.7' <<<"${out}" || fail "and is offered to phones"
 out="$(run_script --network)"
 grep -q -- '-e TILE_COMPILE_NETWORK=1' <<<"${out}" || fail "the access control is on"
-grep -q -- ':/data/access' <<<"${out}" || fail "paired devices are kept"
 grep -q -- '-e TILE_COMPILE_PUBLIC_PORT=18123' <<<"${out}" || fail "published port is passed"
 grep -q -- '-p 0.0.0.0:18123:8080' <<<"${out}" || fail "LAN publishes on 0.0.0.0"
 if grep -q -- 'TILE_COMPILE_KI_CONTAINER' <<<"${out}"; then fail "LAN must not enable container mode"; fi

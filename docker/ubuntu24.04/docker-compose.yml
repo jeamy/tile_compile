@@ -29,8 +29,8 @@ services:
       - "${SIRIL_CATALOG_DIR:-./tmp/docker-siril}:/data/siril"
       # Settings, keys and conversations of the KI survive `docker rm` here.
       - "${KI_DIR:-./tmp/docker-ki}:/data/ki"
-      # Paired phones and tablets, and the owner's key.
-      - "${ACCESS_DIR:-./tmp/docker-access}:/data/access"
+      # The shared config and its versions, values and orders of web v4, granted folders, paired devices.
+      - "${DATA_DIR:-./tmp/docker-data}:/data/app"
     extra_hosts:
       # A model server on the host (Ollama, LM Studio) is reachable under this name.
       - "host.docker.internal:host-gateway"
@@ -41,13 +41,14 @@ services:
       TILE_COMPILE_PROJECT_ROOT: /opt/tile_compile
       TILE_COMPILE_HOST: 0.0.0.0
       TILE_COMPILE_PORT: 8080
-      TILE_COMPILE_ALLOWED_ROOTS: /opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/tmp
+      TILE_COMPILE_ALLOWED_ROOTS: /opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/data/app/config:/tmp
       TILE_COMPILE_RUNS_DIR: /data/runs
       TILE_COMPILE_INPUT_DIR: /data/input
       TILE_COMPILE_ASTAP_DATA_DIR: /data/astap
       TILE_COMPILE_SIRIL_CATALOG_DIR: /data/siril
       TILE_COMPILE_UI_DIR: /opt/tile_compile/web_frontend_v3
-      TILE_COMPILE_CONFIG: /opt/tile_compile/tile_compile_cpp/tile_compile.yaml
+      # Put there from the image at the first start (entrypoint.sh).
+      TILE_COMPILE_CONFIG: /data/app/config/tile_compile.yaml
       TILE_COMPILE_SCHEMA: /opt/tile_compile/tile_compile_cpp/tile_compile.schema.yaml
       TILE_COMPILE_PRESETS_DIR: /opt/tile_compile/tile_compile_cpp/examples
       TILE_COMPILE_CLI: /opt/tile_compile/tile_compile_cpp/build/tile_compile_cli
@@ -59,7 +60,8 @@ services:
       TILE_COMPILE_DOCKER_BIND: "${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
       TILE_COMPILE_PUBLIC_PORT: "${HOST_PORT:-8080}"
       TILE_COMPILE_CONTAINER: "1"
-      TILE_COMPILE_ACCESS_DIR: /data/access
+      TILE_COMPILE_RUNTIME_DIR: /data/app/runtime
+      TILE_COMPILE_ALLOWED_ROOTS_FILE: /data/app/runtime/allowed_roots
       TILE_COMPILE_NETWORK: "${TILE_COMPILE_NETWORK:-}"
       # Addresses of this computer that a phone opens, comma separated, e.g. 192.168.1.5
       TILE_COMPILE_PUBLIC_ADDRESSES: "${TILE_COMPILE_PUBLIC_ADDRESSES:-}"

@@ -54,12 +54,20 @@ copy_payload() {
   
   if [[ "${is_update}" == "true" ]]; then
     # Selective update: only replace app directories, preserve user data
+    # Values, orders, config versions and paired devices lie in the backend's runtime folder. Older releases kept it
+    # among the app files, where an update would delete it.
+    if [[ -d "${INSTALL_ROOT}/web_backend_cpp/runtime" && ! -e "${INSTALL_ROOT}/runtime" ]]; then
+      mv "${INSTALL_ROOT}/web_backend_cpp/runtime" "${INSTALL_ROOT}/runtime"
+    fi
     # Remove old app directories
-    rm -rf "${INSTALL_ROOT}/web_frontend_v3" "${INSTALL_ROOT}/web_backend_cpp" "${INSTALL_ROOT}/tile_compile_cpp" "${INSTALL_ROOT}/agent_service"
+    rm -rf "${INSTALL_ROOT}/web_frontend_v4" "${INSTALL_ROOT}/web_frontend_v3" "${INSTALL_ROOT}/web_backend_cpp" "${INSTALL_ROOT}/tile_compile_cpp" "${INSTALL_ROOT}/agent_service"
     
     # Copy only app directories from payload
     if [[ -d "${PAYLOAD_DIR}/web_frontend_v3" ]]; then
       cp -a "${PAYLOAD_DIR}/web_frontend_v3" "${INSTALL_ROOT}/"
+    fi
+    if [[ -d "${PAYLOAD_DIR}/web_frontend_v4" ]]; then
+      cp -a "${PAYLOAD_DIR}/web_frontend_v4" "${INSTALL_ROOT}/"
     fi
     if [[ -d "${PAYLOAD_DIR}/web_backend_cpp" ]]; then
       cp -a "${PAYLOAD_DIR}/web_backend_cpp" "${INSTALL_ROOT}/"
@@ -166,6 +174,10 @@ run_backend_foreground() {
   export TILE_COMPILE_SCHEMA="${INSTALL_ROOT}/tile_compile_cpp/tile_compile.schema.yaml"
   export TILE_COMPILE_PRESETS_DIR="${INSTALL_ROOT}/tile_compile_cpp/examples"
   export TILE_COMPILE_UI_DIR="${INSTALL_ROOT}/web_frontend_v3"
+  # An installation that wasn't updated since still has it among the app files.
+  if [[ -d "${INSTALL_ROOT}/runtime" || ! -d "${INSTALL_ROOT}/web_backend_cpp/runtime" ]]; then
+    export TILE_COMPILE_RUNTIME_DIR="${TILE_COMPILE_RUNTIME_DIR:-${INSTALL_ROOT}/runtime}"
+  fi
   export TILE_COMPILE_GUI3_INSTALL_ROOT="${INSTALL_ROOT}"
   local allowed_roots=("${INSTALL_ROOT}" "$(printf '%s' "${HOME}")" "/tmp" "/media")
   if [[ -n "${TMPDIR:-}" ]]; then

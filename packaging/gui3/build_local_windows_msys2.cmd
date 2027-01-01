@@ -124,6 +124,7 @@ assemble_bundle() {
   cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.bat" "${ROOT}/start_gui3.bat"
   cp "${PROJECT_ROOT}/packaging/gui3/start_gui3.ps1" "${ROOT}/start_gui3.ps1"
   cp -a "${PROJECT_ROOT}/web_frontend_v3" "${PAYLOAD}/"
+  if [[ -f "${PROJECT_ROOT}/web_frontend_v4/index.html" ]]; then cp -a "${PROJECT_ROOT}/web_frontend_v4" "${PAYLOAD}/"; fi
   # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
   mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
   cp "${PROJECT_ROOT}/docs/"gui3_user_guide_*.md "${PROJECT_ROOT}/docs/"configuration_reference*.md "${PROJECT_ROOT}/docs/"configuration_examples_practical_*.md "${PROJECT_ROOT}/docs/"raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"

@@ -79,12 +79,33 @@ Docker-relevant settings in `.env`:
 | `RUNS_DIR` | Host directory for run output (mounted to `/data/runs`) | `./tmp/docker-runs` |
 | `ASTAP_DATA_DIR` | Host directory with ASTAP binary and star catalog (mounted to `/data/astap`) | `./tmp/docker-astap` |
 | `SIRIL_CATALOG_DIR` | Host directory with Siril/PCC Gaia catalog (mounted to `/data/siril`) | `./tmp/docker-siril` |
+| `DATA_DIR` | Host directory for what has to survive a new container, see below (mounted to `/data/app`) | `./tmp/docker-data` |
 | `HOST_PORT` | Host port mapped to container 8080 | `8080` |
 | `IMAGE_TAG` | Docker image tag | `tile-compile-web-backend:ubuntu24.04` |
 | `CONTAINER_NAME` | Container name | `tile-compile-web-backend` |
 | `EXTRA_ALLOWED_ROOTS` | Additional host path mounted at `/data/extra` | — |
 
 CLI arguments (`--input-dir`, `--runs-dir`, etc.) override `.env` values.
+
+## What survives a new container
+
+The start scripts remove the old container at each start. Kept on the host are the runs, the KI's folder (`KI_DIR`) and the
+data folder (`DATA_DIR`):
+
+- `config/tile_compile.yaml`: the shared config. It is taken from the image at the first start and follows the image's until
+  you change it; `tile_compile.yaml.from_image` tells which one that was.
+- `runtime/`: versions of the config, values and orders of web v4, granted folders, paired devices, previews.
+
+Before this folder existed, all of that was lost with the container. To keep a config you have changed in a container of an
+older version, copy it before you start the new one:
+
+```bash
+mkdir -p tmp/docker-data/config
+docker cp tile-compile-web-backend:/opt/tile_compile/tile_compile_cpp/tile_compile.yaml tmp/docker-data/config/
+```
+
+With a `docker run` of your own nothing changes unless you mount `/data/app` and set `TILE_COMPILE_RUNTIME_DIR`,
+`TILE_COMPILE_ALLOWED_ROOTS_FILE` and `TILE_COMPILE_CONFIG` as `start_gui3_docker.sh --dry-run` shows them.
 
 ## Docker Compose (alternative)
 

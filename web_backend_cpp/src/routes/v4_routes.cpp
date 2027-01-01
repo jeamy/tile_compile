@@ -64,7 +64,7 @@ std::string content_type(const std::string& extension) {
 
 crow::response serve_v4(const fs::path& root, std::string path) {
     std::error_code ec;
-    if (!fs::is_directory(root, ec))
+    if (!fs::is_regular_file(root / "index.html", ec))
         return refuse(404, "UI_V4_NOT_INSTALLED", "web v4 is not installed here: the folder web_frontend_v4 (or TILE_COMPILE_UI_V4_DIR) is missing");
     const fs::path asked(path);
     const auto not_found = [] { return refuse(404, "NOT_FOUND", "no such file"); };

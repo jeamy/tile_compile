@@ -46,8 +46,15 @@ function Sync-Payload {
   
   if ($IsUpdate) {
     # Selective update: only replace app directories, preserve user data
+    # Values, orders, config versions and paired devices lie in the backend's runtime folder. Older releases kept it
+    # among the app files, where an update would delete it.
+    $OldRuntime = Join-Path $InstallRoot "web_backend_cpp\runtime"
+    $NewRuntime = Join-Path $InstallRoot "runtime"
+    if ((Test-Path $OldRuntime) -and -not (Test-Path $NewRuntime)) {
+      Move-Item -Path $OldRuntime -Destination $NewRuntime
+    }
     # Remove old app directories
-    $AppDirs = @("web_frontend_v3", "web_backend_cpp", "tile_compile_cpp", "agent_service")
+    $AppDirs = @("web_frontend_v3", "web_frontend_v4", "web_backend_cpp", "tile_compile_cpp", "agent_service")
     foreach ($dir in $AppDirs) {
       $targetDir = Join-Path $InstallRoot $dir
       if (Test-Path $targetDir) {
@@ -117,6 +124,10 @@ $env:TILE_COMPILE_CONFIG = Join-Path $InstallRoot "tile_compile_cpp\tile_compile
 $env:TILE_COMPILE_SCHEMA = Join-Path $InstallRoot "tile_compile_cpp\tile_compile.schema.yaml"
 $env:TILE_COMPILE_PRESETS_DIR = Join-Path $InstallRoot "tile_compile_cpp\examples"
 $env:TILE_COMPILE_UI_DIR = Join-Path $InstallRoot "web_frontend_v3"
+# An installation that wasn't updated since still has it among the app files.
+if (-not $env:TILE_COMPILE_RUNTIME_DIR -and ((Test-Path (Join-Path $InstallRoot "runtime")) -or -not (Test-Path (Join-Path $InstallRoot "web_backend_cpp\runtime")))) {
+  $env:TILE_COMPILE_RUNTIME_DIR = Join-Path $InstallRoot "runtime"
+}
 $AllowedRoots = @($InstallRoot, $env:USERPROFILE)
 if ($env:TEMP) { $AllowedRoots += $env:TEMP }
 if ($env:TMP -and $env:TMP -ne $env:TEMP) { $AllowedRoots += $env:TMP }

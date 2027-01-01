@@ -72,6 +72,7 @@ steps:
       cp packaging/gui3/start_gui3.command "${ROOT}/start_gui3.command"
       chmod +x "${ROOT}/start_gui3.sh" "${ROOT}/start_gui3.command"
       cp -a web_frontend_v3 "${PAYLOAD}/"
+      if [[ -f web_frontend_v4/index.html ]]; then cp -a web_frontend_v4 "${PAYLOAD}/"; fi
       # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
       mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
       cp docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"

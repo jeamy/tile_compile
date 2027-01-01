@@ -25,8 +25,9 @@ EXTRA_ALLOWED_ROOTS="${EXTRA_ALLOWED_ROOTS:-}"
 # and /mcp. 0.0.0.0 opens it to the LAN and switches both off.
 DOCKER_BIND="${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
 KI_DIR="${KI_DIR:-${PROJECT_ROOT}/tmp/docker-ki}"
-# Paired devices survive a new image here.
-ACCESS_DIR="${ACCESS_DIR:-${PROJECT_ROOT}/tmp/docker-access}"
+# The shared config and its versions, values and orders of web v4, granted folders and paired
+# devices: all that has to survive `docker rm`.
+DATA_DIR="${DATA_DIR:-${PROJECT_ROOT}/tmp/docker-data}"
 NETWORK="${TILE_COMPILE_NETWORK:-}"
 MCP_TOKEN_FILE="${MCP_TOKEN_FILE:-${PROJECT_ROOT}/.tile_compile_mcp_token}"
 DRY_RUN="${TILE_COMPILE_DOCKER_DRY_RUN:-0}"
@@ -55,6 +56,7 @@ Options:
 Environment overrides:
   IMAGE_TAG, CONTAINER_NAME, HOST_PORT, INPUT_DIR, RUNS_DIR,
   EXTRA_ALLOWED_ROOTS, TILE_COMPILE_DOCKER_BIND,
+  DATA_DIR (config, values, orders and paired devices; default: tmp/docker-data),
   KI_DIR (settings, keys and conversations of the KI), TILE_COMPILE_MCP_TOKEN
   (default: generated once into ${MCP_TOKEN_FILE})
 EOF
@@ -130,7 +132,7 @@ else
 fi
 
 if [[ "${DRY_RUN}" != "1" ]]; then
-  mkdir -p "${ACCESS_DIR}" && chmod 700 "${ACCESS_DIR}"
+  mkdir -p "${DATA_DIR}"
   mkdir -p "${INPUT_DIR}" "${RUNS_DIR}" "${ASTAP_DATA_DIR}" "${SIRIL_CATALOG_DIR}"
   if [[ ${#KI_FLAGS[@]} -gt 0 ]]; then mkdir -p "${KI_DIR}"; fi
 fi
@@ -145,7 +147,7 @@ if [[ "${DRY_RUN}" != "1" ]] && docker ps -a --format '{{.Names}}' | grep -qx "$
   docker rm -f "${CONTAINER_NAME}" >/dev/null
 fi
 
-ALLOWED_ROOTS="/opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/tmp"
+ALLOWED_ROOTS="/opt/tile_compile:/data/input:/data/runs:/data/astap:/data/siril:/data/app/config:/tmp"
 MOUNT_EXTRA=()
 if [[ -n "${EXTRA_ALLOWED_ROOTS}" ]]; then
   if [[ "${DRY_RUN}" != "1" ]]; then mkdir -p "${EXTRA_ALLOWED_ROOTS}"; fi
@@ -166,8 +168,9 @@ echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/ui/"
   -v "${SIRIL_CATALOG_DIR}:/data/siril" \
   "${MOUNT_EXTRA[@]}" \
   "${KI_FLAGS[@]}" \
-  -v "${ACCESS_DIR}:/data/access" \
-  -e TILE_COMPILE_ACCESS_DIR="/data/access" \
+  -v "${DATA_DIR}:/data/app" \
+  -e TILE_COMPILE_RUNTIME_DIR="/data/app/runtime" \
+  -e TILE_COMPILE_ALLOWED_ROOTS_FILE="/data/app/runtime/allowed_roots" \
   -e TILE_COMPILE_CONTAINER=1 \
   -e TILE_COMPILE_NETWORK="${NETWORK}" \
   -e TILE_COMPILE_PUBLIC_PORT="${HOST_PORT}" \
@@ -184,7 +187,7 @@ echo "[docker] Starting ${CONTAINER_NAME} on http://127.0.0.1:${HOST_PORT}/ui/"
   -e TILE_COMPILE_ASTAP_DATA_DIR="/data/astap" \
   -e TILE_COMPILE_SIRIL_CATALOG_DIR="/data/siril" \
   -e TILE_COMPILE_UI_DIR="/opt/tile_compile/web_frontend_v3" \
-  -e TILE_COMPILE_CONFIG="/opt/tile_compile/tile_compile_cpp/tile_compile.yaml" \
+  -e TILE_COMPILE_CONFIG="/data/app/config/tile_compile.yaml" \
   -e TILE_COMPILE_SCHEMA="/opt/tile_compile/tile_compile_cpp/tile_compile.schema.yaml" \
   -e TILE_COMPILE_PRESETS_DIR="/opt/tile_compile/tile_compile_cpp/examples" \
   -e TILE_COMPILE_CLI="/opt/tile_compile/tile_compile_cpp/build/tile_compile_cli" \
@@ -198,7 +201,7 @@ docker logs --tail 30 "${CONTAINER_NAME}" || true
 if [[ "${NETWORK_ON}" == "1" ]]; then
   OWNER_KEY=""
   for _ in $(seq 20); do
-    OWNER_KEY="$(docker exec "${CONTAINER_NAME}" cat /data/access/owner_key 2>/dev/null || true)"
+    OWNER_KEY="$(docker exec "${CONTAINER_NAME}" cat /data/app/runtime/access/owner_key 2>/dev/null || true)"
     [[ -n "${OWNER_KEY}" ]] && break
     sleep 0.5
   done
