@@ -1,4 +1,4 @@
-Tile Compile, web page 0.7.0
+Tile Compile, web page 0.7.1
 
 MIT License
 
