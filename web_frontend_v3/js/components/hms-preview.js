@@ -2,7 +2,7 @@ import { wheelZoom } from "../utils/canvas-zoom.js";
 import { yamlScalar, yamlScalarText } from "../utils/yaml-scalar.js";
 import { el } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
-import { api } from "../api/client.js";
+import { accessMessage, api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { imageFromResponse } from "../utils/image-blob.js";
 
@@ -192,7 +192,7 @@ export function openHmsPreview({ runId, runDir, yaml, onApply }) {
     const current = ++generation; controller?.abort(); controller = new AbortController(); status.textContent = t("ui.message.hms_loading", "Vorschau wird geladen…");
     try {
       const response = await fetch(api.httpUrl(API_ENDPOINTS.runs.hmePreview(runId)), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run_dir: runDir, params: nestParams(params()) }), signal: controller.signal });
-      if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error?.error?.message || `HTTP ${response.status}`); }
+      if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(accessMessage(error) || error?.error?.message || `HTTP ${response.status}`); }
       const diag = JSON.parse(response.headers.get("X-HMS-Diagnostics") || "{}"); const next = await imageFromResponse(response);
       if (current !== generation) return; image = next; fit(); histogram(hist, image);
       diagnostics.textContent = `${t("ui.label.hms_source", "Quelle")}: ${diag.source || "PCC"} · log D ${Number(diag.log_d || 0).toFixed(3)} · ${t("ui.label.hms_anchor", "Anker")} ${Number(diag.anchor || 0).toFixed(4)} · ${t("ui.label.hms_black_clip", "Schwarz")} ${Number(diag.black_clip_percent || 0).toFixed(3)}% · ${t("ui.label.hms_white_clip", "Weiß")} ${Number(diag.white_clip_percent || 0).toFixed(3)}%`;

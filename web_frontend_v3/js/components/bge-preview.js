@@ -2,7 +2,7 @@ import { wheelZoom } from "../utils/canvas-zoom.js";
 import { yamlScalar, yamlScalarText } from "../utils/yaml-scalar.js";
 import { el } from "../utils/dom.js";
 import { t } from "../i18n/i18n.js";
-import { api } from "../api/client.js";
+import { accessMessage, api } from "../api/client.js";
 import { API_ENDPOINTS } from "../api/endpoints.js";
 import { imageFromResponse } from "../utils/image-blob.js";
 
@@ -444,7 +444,7 @@ export function openBgePreview({ runId, runDir, yaml, onApply }) {
     );
     if (!response.ok) {
       const e = await response.json().catch(() => ({}));
-      throw new Error(e?.error?.message || `HTTP ${response.status}`);
+      throw new Error(accessMessage(e) || e?.error?.message || `HTTP ${response.status}`);
     }
     return response;
   }

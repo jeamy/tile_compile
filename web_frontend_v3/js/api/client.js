@@ -1,5 +1,22 @@
 // js/api/client.js – ApiClient (aus GUI2 migriert, 1:1)
 
+import { t } from "../i18n/i18n.js";
+
+/** What a paired phone or tablet may not do, in the words of the person; "" for any other answer (docs/api/v4_access_de.md). */
+export function accessMessage(payload) {
+  const error = payload?.error;
+  if (error?.code === "ACCESS_LEVEL" && error.details?.needed === "operate") {
+    return t("ui.error.access_operate", "Dieses Gerät darf nur ansehen. Zum Bedienen am Rechner selbst unter /pair/ mit „bedienen“ neu koppeln.");
+  }
+  if (error?.code === "ACCESS_LEVEL") return t("ui.error.access_local", "Das geht nur am Rechner selbst, nicht von einem gekoppelten Gerät.");
+  if (error?.code === "ACCESS_KI") return t("ui.error.access_ki", "Dieses Gerät darf die KI nicht benutzen. Das lässt sich am Rechner selbst einschalten.");
+  if (error?.code === "PROGRAM_PATH_LOCAL_ONLY") {
+    return t("ui.error.access_program", "Welche Programme laufen, lässt sich nur am Rechner selbst ändern. Nichts wurde gespeichert oder gestartet.");
+  }
+  if (error?.code === "ACCESS_REQUIRED") return t("ui.error.access_required", "Dieses Gerät ist nicht mehr gekoppelt. Bitte unter /pair/ neu koppeln.");
+  return "";
+}
+
 class ApiClient {
   constructor(baseUrl = "/") {
     this.setBase(baseUrl);
@@ -72,9 +89,12 @@ class ApiClient {
       }
 
       if (!resp.ok) {
-        const message = payload?.message || payload?.error?.message || payload?.detail?.error?.message || `HTTP ${resp.status}`;
+        const access = accessMessage(payload);
+        const message = access || payload?.message || payload?.error?.message || payload?.detail?.error?.message || `HTTP ${resp.status}`;
         const e = new Error(message);
         e.status = resp.status;
+        // Pages that read the answer themselves find the same words there.
+        if (access) payload.error.message = access;
         e.payload = payload;
         throw e;
       }
