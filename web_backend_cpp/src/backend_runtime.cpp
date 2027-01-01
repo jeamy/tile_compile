@@ -593,6 +593,8 @@ bool BackendRuntime::is_path_allowed(const fs::path& p) const {
         roots.assign(_allowed_roots.begin(), _allowed_roots.end());
     }
     const fs::path candidate = normalize_path(p);
+    for (const auto& closed : closed_paths)
+        if (normalized_within(candidate, normalize_path(closed))) return false;
     for (const auto& root : roots) {
         if (normalized_within(candidate, normalize_path(fs::path(root)))) return true;
     }

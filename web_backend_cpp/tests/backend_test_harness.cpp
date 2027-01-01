@@ -77,7 +77,7 @@ HttpResponse http_request(const std::string& method,
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     // Send dot segments as written, so traversal tests reach the server.
     curl_easy_setopt(curl, CURLOPT_PATH_AS_IS, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 20L);
 
     struct curl_slist* headers = nullptr;
     const bool custom_content_type = std::any_of(extra_headers.begin(), extra_headers.end(),

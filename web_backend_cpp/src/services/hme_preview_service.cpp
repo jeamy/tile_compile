@@ -230,8 +230,7 @@ Proxy load_proxy(const fs::path& run_dir) {
     return proxy;
 }
 
-std::shared_ptr<const Proxy> get_proxy(const fs::path& run_dir) {
-    const std::string key = fs::weakly_canonical(run_dir).string();
+std::string current_signature(const fs::path& run_dir) {
     const fs::path outputs = run_dir / "outputs";
     const std::vector<fs::path> channels = {outputs / "pcc_R.fit", outputs / "pcc_G.fit", outputs / "pcc_B.fit"};
     std::vector<fs::path> sources;
@@ -250,7 +249,12 @@ std::shared_ptr<const Proxy> get_proxy(const fs::path& run_dir) {
     // A coverage map written later (resume) must invalidate the proxy.
     if (fs::exists(outputs / "effective_support.fits"))
         sources.push_back(outputs / "effective_support.fits");
-    const std::string signature = file_signature(sources);
+    return file_signature(sources);
+}
+
+std::shared_ptr<const Proxy> get_proxy(const fs::path& run_dir) {
+    const std::string key = fs::weakly_canonical(run_dir).string();
+    const std::string signature = current_signature(run_dir);
     {
         std::lock_guard<std::mutex> lock(cache_mutex);
         auto it = cache.find(key);
@@ -273,6 +277,8 @@ bool finite_range(float v, float lo, float hi) {
 }
 
 } // namespace
+
+std::string hme_preview_sources(const fs::path& run_dir) { return current_signature(run_dir); }
 
 HmePreviewResult create_hme_preview(const fs::path& run_dir, const nlohmann::json& params) {
     HmePreviewResult result;

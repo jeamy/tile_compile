@@ -14,6 +14,7 @@
 #include "services/scan_summary.hpp"
 #include "services/hme_preview_service.hpp"
 #include "services/bge_preview_service.hpp"
+#include "services/preview_images.hpp"
 #include "services/pi/pi_outcome_recorder.hpp"
 #include "services/pi/pi_resume_scope.hpp"
 #include "services/pi/pi_json_io.hpp"
@@ -51,7 +52,19 @@
 
 namespace fs = std::filesystem;
 
+static constexpr int kPreviewEdge = 1400;  ///< longest edge of a preview nobody gave a size for
 static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, int max_edge);
+
+/// What a preview service made, in the wished size.
+template <class Result>
+static tile_compile::web::PreviewImage sized_preview(const Result& made, const std::string& code, int edge) {
+    if (!made.ok) throw tile_compile::web::PreviewFailed(made.status, code, made.error);
+    return tile_compile::web::make_preview_image(cv::imdecode(made.png, cv::IMREAD_COLOR), edge);
+}
+
+static crow::response bad_edge() {
+    return tile_compile::routes::err_resp("BAD_REQUEST", "edge must be the longest edge in pixels, from 1 on", 400, nlohmann::json::object());
+}
 
 static void capture_pi_learning(const std::shared_ptr<AppState>& state, const std::string& run_id,
                                 const fs::path& run_dir, const std::string& stage, const std::string& status) {
@@ -836,7 +849,9 @@ static std::pair<float, float> robust_range(const std::vector<cv::Mat>& planes) 
     return {lo, hi};
 }
 
-static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, int max_edge = 1400) {
+/// The picture of a FITS file, 8 bit. `same_tone`: brightness and contrast as in the usual size, whatever `max_edge` is.
+/// `full` gets the size of the file's picture.
+static cv::Mat render_fits_preview(const fs::path& path, int max_edge, bool same_tone = false, cv::Size* full = nullptr) {
     long w = 0, h = 0, p = 0;
     auto rv = read_fits_plane_preview(path, 1, w, h, p);
     cv::Mat r = plane_to_mat(rv, w, h);
@@ -852,6 +867,9 @@ static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, 
         if (g.cols != r.cols || g.rows != r.rows || b.cols != r.cols || b.rows != r.rows)
             throw std::runtime_error("RGB FITS planes have different dimensions");
     }
+    if (full) *full = r.size();
+    std::optional<std::pair<float, float>> tone;
+    if (same_tone) tone = robust_range({tile_compile::web::shrink_to(r, kPreviewEdge), tile_compile::web::shrink_to(g, kPreviewEdge), tile_compile::web::shrink_to(b, kPreviewEdge)});
     const int edge = std::max(r.rows, r.cols);
     if (edge > max_edge) {
         const double scale = static_cast<double>(max_edge) / static_cast<double>(edge);
@@ -887,7 +905,7 @@ static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, 
             }
         }
     } else {
-        const auto [lo, hi] = robust_range({r, g, b});
+        const auto [lo, hi] = tone ? *tone : robust_range({r, g, b});
         const float denom = std::max(hi - lo, 1e-9f);
         for (int y = 0; y < r.rows; ++y) {
             for (int x = 0; x < r.cols; ++x) {
@@ -904,8 +922,12 @@ static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, 
             }
         }
     }
+    return out;
+}
+
+static std::vector<unsigned char> render_fits_preview_png(const fs::path& path, int max_edge = kPreviewEdge) {
     std::vector<unsigned char> png;
-    if (!cv::imencode(".png", out, png)) throw std::runtime_error("PNG encoding failed");
+    if (!cv::imencode(".png", render_fits_preview(path, max_edge), png)) throw std::runtime_error("PNG encoding failed");
     return png;
 }
 
@@ -2104,6 +2126,23 @@ void register_runs_routes(CrowApp& app,
         const std::string run_dir_str = body.value("run_dir", std::string());
         fs::path run_dir;
         if (auto err = resolve_request_run_dir(state, run_id, run_dir_str, run_dir)) return std::move(*err);
+        const auto edge = tile_compile::web::preview_step_of(body);
+        if (!edge) return bad_edge();
+        if (*edge > 0) {
+            try {
+                const auto params = body.value("params", nlohmann::json::object());
+                return state->previews->respond(req, run_dir, "hms\n" + tile_compile::web::hme_preview_sources(run_dir) + params.dump() + "\n" + std::to_string(*edge), true, [&] {
+                    const auto made = tile_compile::web::create_hme_preview(run_dir, params);
+                    auto image = sized_preview(made, "HMS_PREVIEW_FAILED", *edge);
+                    image.about["diagnostics"] = made.diagnostics;
+                    return image;
+                });
+            } catch (const tile_compile::web::PreviewFailed& e) {
+                return err_resp(e.code, e.what(), e.status, nlohmann::json::object());
+            } catch (const std::exception& e) {
+                return err_resp("HMS_PREVIEW_FAILED", e.what(), 404, nlohmann::json::object());
+            }
+        }
         const auto preview = tile_compile::web::create_hme_preview(
             run_dir, body.value("params", nlohmann::json::object()));
         if (!preview.ok) return err_resp("HMS_PREVIEW_FAILED", preview.error,
@@ -2127,6 +2166,22 @@ void register_runs_routes(CrowApp& app,
         if (auto err = resolve_request_run_dir(state, run_id,
                 body.value("run_dir", std::string()), run_dir)) return std::move(*err);
         const std::string view = body.value("view", std::string("corrected"));
+        const auto edge = tile_compile::web::preview_step_of(body);
+        if (!edge) return bad_edge();
+        if (*edge > 0 && view != "diagnostics") {
+            try {
+                const auto params = body.value("params", nlohmann::json::object()), polygons = body.value("exclusion_polygons", nlohmann::json::array()),
+                           points = body.value("manual_sample_points", nlohmann::json::array());
+                const std::string key = "bge\n" + tile_compile::web::bge_preview_sources(run_dir) + "\n" + params.dump() + polygons.dump() + points.dump() + "\n" + view + "\n" + std::to_string(*edge);
+                return state->previews->respond(req, run_dir, key, true, [&] {
+                    return sized_preview(tile_compile::web::create_bge_preview(run_dir, params, polygons, points, view), "BGE_PREVIEW_FAILED", *edge);
+                });
+            } catch (const tile_compile::web::PreviewFailed& e) {
+                return err_resp(e.code, e.what(), e.status, nlohmann::json::object());
+            } catch (const std::exception& e) {
+                return err_resp("BGE_PREVIEW_FAILED", e.what(), 400, nlohmann::json::object());
+            }
+        }
         const auto preview = tile_compile::web::create_bge_preview(
             run_dir, body.value("params", nlohmann::json::object()),
             body.value("exclusion_polygons", nlohmann::json::array()),
@@ -2436,7 +2491,20 @@ void register_runs_routes(CrowApp& app,
             if (!full) return err_resp("ARTIFACT_PATH_INVALID", "artifact path must stay inside run directory", 400, nlohmann::json::object());
             if (!fs::exists(*full) || !fs::is_regular_file(*full)) return err_resp("ARTIFACT_NOT_FILE", "artifact path is not a file", 400, nlohmann::json::object());
             const std::string ext = full->extension().string();
-            if (ext != ".fits" && ext != ".fit" && ext != ".fts") {
+            const bool fits = ext == ".fits" || ext == ".fit" || ext == ".fts";
+            const auto edge = tile_compile::web::preview_step_of(req);
+            if (!edge) return bad_edge();
+            if (*edge > 0 && (fits || ext == ".png" || ext == ".jpg" || ext == ".jpeg")) {
+                return state->previews->respond(req, run_dir, "file\n" + tile_compile::web::file_mark(*full) + std::to_string(*edge), true, [&] {
+                    if (!fits) return tile_compile::web::make_preview_image(cv::imread(full->string(), cv::IMREAD_COLOR), *edge);
+                    cv::Size size;
+                    auto image = tile_compile::web::make_preview_image(render_fits_preview(*full, *edge, true, &size), *edge);
+                    image.about["full_width"] = size.width;
+                    image.about["full_height"] = size.height;
+                    return image;
+                });
+            }
+            if (!fits) {
                 return err_resp("UNSUPPORTED_PREVIEW_FORMAT", "image-preview currently supports FITS files", 415, nlohmann::json::object());
             }
             const auto png = render_fits_preview_png(*full);
@@ -2467,10 +2535,19 @@ void register_runs_routes(CrowApp& app,
             if (!sz_ec && fsize > kMaxArtifactRawBytes) {
                 return err_resp("ARTIFACT_TOO_LARGE", "artifact exceeds 512 MiB raw download limit", 413, nlohmann::json::object());
             }
+            const std::string etag = tile_compile::web::PreviewCache::etag_of("raw\n" + tile_compile::web::file_mark(*full));
+            if (req.get_header_value("If-None-Match").find(etag) != std::string::npos) {
+                crow::response same(304);
+                same.set_header("ETag", etag);
+                same.set_header("Cache-Control", "private, no-cache");
+                return same;
+            }
             std::ifstream f(*full, std::ios::binary);
             std::string body((std::istreambuf_iterator<char>(f)),
                               std::istreambuf_iterator<char>());
             crow::response res(200, body);
+            res.set_header("ETag", etag);
+            res.set_header("Cache-Control", "private, no-cache");
             std::string ext = full->extension().string();
             if      (ext == ".html") res.set_header("Content-Type", "text/html");
             else if (ext == ".json") res.set_header("Content-Type", "application/json");
@@ -2562,6 +2639,7 @@ void register_runs_routes(CrowApp& app,
             }
             catch (const std::exception&) { learning.mark_artifacts_state(run_uid, "delete_failed"); throw; }
             learning.mark_artifacts_deleted(run_uid);
+            state->previews->forget(run_dir);
             auto context = tile_compile::pi::pi_active_context(state);
             const std::string deleted_key = snapshot["run_key"];
             const std::string context_key = context.is_object() ? context.value("run_key", std::string()) : std::string();

@@ -36,8 +36,8 @@ in `<Zugangsordner>/owner_key` ab (nur für den Besitzer lesbar). Wer
 `http://127.0.0.1:8080/pair/#owner=<Schlüssel>` einmal öffnet, bekommt ein Cookie und gilt dort als eigener Rechner. Es
 wirkt nur mit lokalem `Host`. Das Docker-Skript zeigt den Link an. Neuer Schlüssel: Datei löschen, neu starten.
 
-Der Zugangsordner ist `<runtime>/access`, sonst `TILE_COMPILE_ACCESS_DIR`; im Docker `/data/access`, damit Geräte ein
-neues Image überleben.
+Der Zugangsordner ist `<runtime>/access`, sonst `TILE_COMPILE_ACCESS_DIR`; im Docker liegt er im Datenordner, damit
+Geräte ein neues Image überleben.
 
 ## 3. Stufen
 
@@ -52,6 +52,8 @@ neues Image überleben.
   gesperrt. Ein Test vergleicht sie mit allen Routen im Quelltext.
 - `view` sieht nur Läufe im Ordner der Läufe und solche, die das Backend schon kennt. Ein `run_dir` oder eine Lauf-ID mit
   Pfad außerhalb, `path` bei der Config und `dir` bei den Presets brauchen `operate`.
+- `operate` liest Dateien nur aus Ordnern, die ein Lauf sind, und als Config nur `.yaml` und `.yml`.
+- Den Zugangsordner und die Keys der KI gibt keine Route heraus, auch nicht am eigenen Rechner.
 - **Programmpfade:** Nennt ein Gerät in `astap_bin`, `astap_cli` oder `astap_data_dir` etwas anderes als die gespeicherte
   Config, kommt 403 `PROGRAM_PATH_LOCAL_ONLY`, gleich ob als Feld, im Config-Text oder in einem Teil der Warteschlange.
   Gleiche oder leere Werte gehen durch. Eine Config speichern Geräte nur an den üblichen Ort.

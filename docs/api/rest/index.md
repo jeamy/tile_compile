@@ -44,6 +44,10 @@ devices: `/api/access/*`, contract `docs/api/v4_access_de.md`, for users `docs/r
 lost answer or a crash. Values with a version: `/api/app/state/v4`; orders: `/api/orders`; events over
 `/api/ws/system?events=1`. All of it: `docs/api/v4_state_orders_de.md`.
 
+### Previews
+
+`edge=480|960|1600|2400` gives the longest edge of a picture, as JPEG with an `ETag`: `docs/api/v4_previews_de.md`.
+
 ### Runs
 
 `:id` is the whole id of a run, or its path. The beginning of an id stands for no run: `404 NOT_FOUND`. An id that names several directories (in the runs folder, started with a `runs_dir` of its own, or opened before by `run_dir`) is refused with `409 RUN_ID_AMBIGUOUS` and `details.run_dirs`; with `run_dir` the directory alone decides.

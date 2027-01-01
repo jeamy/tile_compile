@@ -3,6 +3,8 @@
 #include "routes/jobs_routes.hpp"
 #include "routes/app_state_routes.hpp"
 #include "routes/v4_routes.hpp"
+#include "services/ki/ki_modus.hpp"
+#include "services/preview_images.hpp"
 #include "routes/access_routes.hpp"
 #include "routes/scan_routes.hpp"
 #include "routes/pi_routes.hpp"
@@ -237,6 +239,14 @@ int main(int argc, char* argv[]) {
         state->revision_store.configure(state->runtime.runtime_dir / "config_revisions.json");
         state->v4_store.configure(state->runtime.runtime_dir / "v4");
         state->access.configure(access);
+        state->runtime.closed_paths = {access.dir, tile_compile::ki::ki_config_dir() / "ki_keys.json"};
+        {
+            std::uint64_t disk_mb = 512;
+            try { disk_mb = std::stoull(tile_compile::ki::grenze_env("TILE_COMPILE_PREVIEW_CACHE_MB")); } catch (...) {}
+            constexpr std::uint64_t mb = 1024 * 1024;
+            state->previews = std::make_shared<tile_compile::web::PreviewCache>(
+                state->runtime.runtime_dir / "preview_cache", 64 * mb, std::min<std::uint64_t>(disk_mb, 1024 * 1024) * mb);
+        }
 #ifdef __linux__
         cleanup_orphan_backend_processes(state->runtime);
 #endif

@@ -4,6 +4,7 @@
 #include "pair_page.hpp"
 #include "program_paths.hpp"
 #include "routes/route_utils.hpp"
+#include "run_event_file.hpp"
 #include "services/werkzeuge/schreibwerkzeuge.hpp"
 
 #include <cctype>
@@ -53,12 +54,27 @@ bool is_outside_runs(const AppState& state, const std::string& named) {
     return !BackendRuntime::is_within_root(path.is_absolute() ? path : state.runtime.runs_dir / path, state.runtime.runs_dir);
 }
 
-/// Who may only look sees the runs, and no other folder by way of them.
-bool looks_elsewhere(const AppState& state, const crow::request& req) {
+/// True if a folder is no run at all. Files are read by way of a run's folder, so any folder would do for any file.
+bool is_no_run(const fs::path& dir) {
+    std::error_code ec;
+    return !fs::is_directory(dir / "artifacts", ec) && !find_run_event_file(dir);
+}
+
+/// Who may only look sees the runs, and no other folder by way of them. Who may operate also sees runs elsewhere.
+bool looks_elsewhere(const AppState& state, const crow::request& req, bool may_operate) {
+    const auto is_outside_runs = [may_operate](const AppState& app, const std::string& named) {
+        if (!::is_outside_runs(app, named)) return false;
+        return !may_operate || is_no_run(fs::path(named).is_absolute() ? fs::path(named) : app.runtime.runs_dir / named);
+    };
+    if (may_operate) {
+        const char* path = req.url == "/api/config/current" ? req.url_params.get("path") : nullptr;
+        const std::string extension = path ? fs::path(path).extension().string() : ".yaml";
+        if (extension != ".yaml" && extension != ".yml") return true;
+    }
     for (const char* name : {"run_dir", "runs_dir", "run_id"})
         if (const char* value = req.url_params.get(name); value && is_outside_runs(state, value)) return true;
-    if (req.url == "/api/config/current" && req.url_params.get("path")) return true;
-    if (req.url == "/api/config/presets" && req.url_params.get("dir")) return true;
+    if (!may_operate && req.url == "/api/config/current" && req.url_params.get("path")) return true;
+    if (!may_operate && req.url == "/api/config/presets" && req.url_params.get("dir")) return true;
     for (const std::string prefix : {"/api/runs/", "/api/ws/runs/"}) {
         if (req.url.rfind(prefix, 0) != 0) continue;
         const std::string id = req.url.substr(prefix.size(), req.url.find('/', prefix.size()) - prefix.size());
@@ -84,8 +100,9 @@ std::optional<V4Answer> program_refusal(const AppState& state, const json& body)
 std::optional<V4Answer> device_refusal(const std::shared_ptr<AppState>& state, const crow::request& req, const Caller& caller) {
     if (!caller.is_device()) return std::nullopt;
     const auto local_only = [] { return access_refusal(403, "ACCESS_LEVEL", "this is done at the computer itself", {{"needed", "local"}}); };
-    if (caller.level < Level::operate && looks_elsewhere(*state, req))
+    if (caller.level < Level::operate && looks_elsewhere(*state, req, false))
         return access_refusal(403, "ACCESS_LEVEL", "this device sees the runs only", {{"needed", "operate"}});
+    if (looks_elsewhere(*state, req, true)) return local_only();
     if (req.method == crow::HTTPMethod::Get || req.body.empty()) {
         // A card's request has a body; without one it is refused by its route.
         return std::nullopt;

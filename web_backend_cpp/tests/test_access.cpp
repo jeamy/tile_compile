@@ -406,6 +406,17 @@ void check_levels(char** argv) {
     expect_true(!ki_test::WsClient(backend.port(), "", "/api/ws/runs/x?run_dir=" + elsewhere, viewer.line()).offen(), "nor by the live channel");
     expect_true(ki_test::WsClient(backend.port(), "", "/api/ws/runs/m31", viewer.line()).offen(), "the live channel of a run");
 
+    // Files are read by way of runs and configs. A folder that is no run, and the backend's own secrets, are none.
+    backend.make_file("secrets/id.txt", "SECRET");
+    const std::string secrets = (backend.fixture_root() / "secrets").string(), own = (backend.runtime_dir() / "access").string();
+    for (const std::string path : {"/api/runs/x/artifacts/raw/id.txt?run_dir=" + secrets, "/api/runs/" + b64(secrets) + "/artifacts/raw/id.txt", "/api/config/current?path=" + secrets + "/id.txt"})
+        expect_refused(phone.ask("GET", path), 403, "ACCESS_LEVEL", "operate: " + path);
+    for (const auto& who : {phone, Client{backend, "localhost:" + std::to_string(backend.port()), {}, {}}})
+        for (const std::string path : {"/api/runs/x/artifacts/raw/devices.json?run_dir=" + own, "/api/config/current?path=" + own + "/devices.json", "/api/fs/list?include_files=1&path=" + own}) {
+            const auto answer = who.raw("GET", path);
+            expect_true(answer.status_code == 403 && answer.body.find("Telefon") == std::string::npos, "the devices are nobody's to read: " + path + " " + answer.body.substr(0, 200));
+        }
+
     // Operating: no other programs, by whatever way.
     const std::string evil = "/tmp/evil";
     backend.make_file("lights/a.fit");

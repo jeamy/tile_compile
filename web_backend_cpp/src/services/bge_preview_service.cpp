@@ -62,13 +62,18 @@ std::string signature(const fs::path& image, const fs::path& mask) {
             fs::last_write_time(mask).time_since_epoch().count()));
 }
 
-std::shared_ptr<const InputProxy> load_input(const fs::path& run_dir) {
+std::pair<fs::path, fs::path> input_files(const fs::path& run_dir) {
     const fs::path outputs=run_dir/"outputs";
     fs::path image=outputs/"stacked_rgb_solve.fits";
     if (!fs::exists(image)) image=outputs/"stacked_rgb.fits";
     const fs::path mask_path=outputs/"canvas_mask.fits";
     if (!fs::exists(image)) throw std::runtime_error("No pre-BGE RGB artifact found");
     if (!fs::exists(mask_path)) throw std::runtime_error("canvas_mask.fits is required");
+    return {image, mask_path};
+}
+
+std::shared_ptr<const InputProxy> load_input(const fs::path& run_dir) {
+    const auto [image, mask_path] = input_files(run_dir);
     const std::string sig=signature(image,mask_path);
     const std::string key=fs::weakly_canonical(run_dir).string();
     {
@@ -126,6 +131,11 @@ std::pair<float,float> display_range(const InputProxy& in){std::vector<float> v;
 std::vector<unsigned char> encode(const Matrix2Df&r,const Matrix2Df&g,const Matrix2Df&b,float lo,float hi){cv::Mat out(r.rows(),r.cols(),CV_8UC3);const float d=std::max(hi-lo,1e-9f);for(int y=0;y<r.rows();++y)for(int x=0;x<r.cols();++x){auto&p=out.at<cv::Vec3b>(y,x);p[2]=cv::saturate_cast<uchar>((r(y,x)-lo)/d*255);p[1]=cv::saturate_cast<uchar>((g(y,x)-lo)/d*255);p[0]=cv::saturate_cast<uchar>((b(y,x)-lo)/d*255);}std::vector<uchar> png;if(!cv::imencode(".png",out,png))throw std::runtime_error("PNG encoding failed");return png;}
 
 } // namespace
+
+std::string bge_preview_sources(const fs::path& run_dir) {
+    const auto [image, mask] = input_files(run_dir);
+    return signature(image, mask);
+}
 
 BgePreviewResult create_bge_preview(const fs::path& run_dir,const nlohmann::json& params,const nlohmann::json& polygons,const nlohmann::json& manual_sample_points,const std::string& view){
     BgePreviewResult out;

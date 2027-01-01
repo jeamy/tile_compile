@@ -15,6 +15,9 @@ struct BgePreviewResult {
     nlohmann::json diagnostics = nlohmann::json::object();
 };
 
+/// The files a preview is made of, as they are now: others give another text. Throws if they are missing.
+std::string bge_preview_sources(const std::filesystem::path& run_dir);
+
 BgePreviewResult create_bge_preview(const std::filesystem::path& run_dir,
                                     const nlohmann::json& params,
                                     const nlohmann::json& polygons,

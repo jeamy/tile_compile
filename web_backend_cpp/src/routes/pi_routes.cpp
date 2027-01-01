@@ -2,6 +2,7 @@
 
 #include "app_state.hpp"
 #include "routes/route_utils.hpp"
+#include "services/preview_images.hpp"
 #include "services/pi/pi_context_builder.hpp"
 #include "services/pi/pi_action_validator.hpp"
 #include "services/pi/pi_memory_store.hpp"
@@ -414,7 +415,8 @@ cv::Mat read_fits_to_float_bgr(const fs::path& path) {
     return bgr;
 }
 
-std::string mat_to_jpeg_base64(const cv::Mat& img, int quality = 85) {
+std::string mat_to_jpeg_base64(const cv::Mat& full, int quality = 85, int edge = 0) {
+    const cv::Mat img = tile_compile::web::shrink_to(full, edge);
     cv::Mat display;
     if (img.depth() == CV_32F) {
         display = render_float_bgr_to_bgr8(img);
@@ -779,10 +781,33 @@ nlohmann::json stack_top_label(const std::vector<nlohmann::json>& stack) {
     return top;
 }
 
+/// What a request of the live editor wants to see of the picture: "edge" its size, "image": false nothing, because it
+/// is loaded from /image. Without both the answer is as it always was.
+struct PreviewWish {
+    bool image{true};
+    int edge{0};
+    bool given{false};
+};
+
+std::optional<PreviewWish> preview_wish(const nlohmann::json& body) {
+    const auto edge = tile_compile::web::preview_step_of(body);
+    if (!edge || (body.contains("image") && !body["image"].is_boolean())) return std::nullopt;
+    return PreviewWish{body.value("image", true), *edge, *edge > 0 || body.contains("image")};
+}
+
+crow::response bad_wish() { return err_resp("BAD_REQUEST", "edge must be the longest edge in pixels, image true or false", 400); }
+
+/// Differs with each picture of a session: what it is made of, and the steps on it.
+std::string live_image_key(const tile_compile::pi::LiveImageSession& s) {
+    return "live\n" + s.session_id + "\n" + s.source.to_json().dump() + s.kept.dump() + s.operation_history.dump();
+}
+
 struct LiveImageStateSnapshot {
     bool found{false};
     cv::Mat image;
     std::string image_base64;
+    std::string image_version;  ///< the ETag of /image, when a wish was given
+    bool with_image{true};
     int width{0};
     int height{0};
     bool can_undo{false};
@@ -795,8 +820,9 @@ struct LiveImageStateSnapshot {
 LiveImageStateSnapshot live_image_state_snapshot(
     const std::shared_ptr<tile_compile::pi::LiveImageSessionStore>& store,
     const std::string& session_id,
-    bool encode_preview = true) {
+    const PreviewWish& wish = {}) {
     LiveImageStateSnapshot snapshot;
+    snapshot.with_image = wish.image;
     snapshot.found = store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
         snapshot.image = s.current_fits;
         snapshot.width = s.current_fits.cols;
@@ -806,9 +832,10 @@ LiveImageStateSnapshot live_image_state_snapshot(
         snapshot.next_undo = stack_top_label(s.undo_stack);
         snapshot.next_redo = stack_top_label(s.redo_stack);
         snapshot.adjust_count = s.adjust_count;
+        if (wish.given) snapshot.image_version = tile_compile::web::PreviewCache::etag_of(live_image_key(s));
     });
-    if (snapshot.found && encode_preview && !snapshot.image.empty()) {
-        snapshot.image_base64 = mat_to_jpeg_base64(snapshot.image, 85);
+    if (snapshot.found && wish.image && !snapshot.image.empty()) {
+        snapshot.image_base64 = mat_to_jpeg_base64(snapshot.image, 85, wish.edge);
     }
     return snapshot;
 }
@@ -816,8 +843,11 @@ LiveImageStateSnapshot live_image_state_snapshot(
 void add_live_image_state(nlohmann::json& response,
                           const LiveImageStateSnapshot& snapshot,
                           bool include_dimensions = false) {
-    response["image_base64"] = snapshot.image_base64;
-    response["image_mime"] = "image/jpeg";
+    if (snapshot.with_image) {
+        response["image_base64"] = snapshot.image_base64;
+        response["image_mime"] = "image/jpeg";
+    }
+    if (!snapshot.image_version.empty()) response["image_version"] = snapshot.image_version;
     response["can_undo"] = snapshot.can_undo;
     response["can_redo"] = snapshot.can_redo;
     response["next_undo"] = snapshot.next_undo;
@@ -2558,6 +2588,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string run_id = body->value("run_id", std::string());
         if (run_id.empty()) return err_resp("BAD_REQUEST", "run_id is required", 400);
         const std::string run_dir_hint = body->contains("run_dir") && (*body)["run_dir"].is_string()
@@ -2745,7 +2777,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             });
             live_store->evict_expired(1800, 5);
 
-            const auto snapshot = live_image_state_snapshot(live_store, session_id);
+            const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
 
             nlohmann::json resp = {
                 {"session_id", session_id},
@@ -2784,6 +2816,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         // A structured request (a GUI command from the dropdown or the crop
@@ -2988,7 +3022,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         append_live_assistant_chat(live_store, session_id, summary, summary_key, summary_params,
                                    applied_ops.empty() ? nlohmann::json(nullptr) : applied_ops);
 
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
 
         nlohmann::json resp = {
             {"schema_version", "pi.live-image-chat.v1"},
@@ -3019,6 +3053,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         const LiveSessionWrite writing(state, live_store, session_id);
@@ -3034,7 +3070,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                                    "liveImage.repeatDone", nlohmann::json::object(),
                                    repeated_op.is_null() ? nlohmann::json(nullptr) : nlohmann::json::array({repeated_op}));
         const auto persistence_error = try_persist_live_session(state, live_store, session_id, true);
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {
             {"session_id", session_id},
             {"summary", "Operation erneut angewendet."},
@@ -3054,6 +3090,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const auto session_id = body->value("session_id", std::string());
         nlohmann::json operations = body->value("operations", nlohmann::json::array());
         if (operations.is_object()) operations = nlohmann::json::array({operations});
@@ -3071,7 +3109,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         append_live_assistant_chat(live_store, session_id, summary, summary_key,
                                    nlohmann::json::object(), operations);
         const auto persistence_error = try_persist_live_session(state, live_store, session_id, true);
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {
             {"ok", true},
             {"summary", summary},
@@ -3089,6 +3127,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const auto session_id = body->value("session_id", std::string());
         auto operation = body->value("operation", nlohmann::json::object());
         cv::Mat current;
@@ -3097,7 +3137,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
             return live_session_not_found();
         auto result = tile_compile::pi::apply_image_op_fits(current, operation);
         if (!result.success) return err_resp("PREVIEW_FAILED", result.error, 400);
-        return json_resp({{"ok", true}, {"image_base64", mat_to_jpeg_base64(result.image, 85)},
+        return json_resp({{"ok", true}, {"image_base64", mat_to_jpeg_base64(result.image, 85, wish->edge)},
                           {"image_mime", "image/jpeg"}});
     });
 
@@ -3106,6 +3146,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         const std::string direction = body->value("direction", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
@@ -3118,7 +3160,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!res.success && !res.error.empty())
             return err_resp("ADJUST_FAILED", res.error, 400);
 
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {
             {"adjust_count", snapshot.adjust_count},
             {"direction", direction}
@@ -3134,6 +3176,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
@@ -3144,7 +3188,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (res.image.empty())
             return err_resp("NOTHING_TO_UNDO", "nothing to undo", 409);
 
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {{"summary", res.summary}};
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
@@ -3157,6 +3201,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
@@ -3167,7 +3213,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (res.image.empty())
             return err_resp("NOTHING_TO_REDO", "nothing to redo", 409);
 
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {{"summary", res.summary}};
         add_live_image_state(response, snapshot);
         add_persistence_status(response, try_persist_live_session(state, live_store, session_id, true));
@@ -3180,6 +3226,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const std::string session_id = body->value("session_id", std::string());
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
 
@@ -3223,11 +3271,16 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         }
 
         nlohmann::json response = {
-            {"image_base64", mat_to_jpeg_base64(img, 85)},
-            {"image_mime", "image/jpeg"},
             {"can_undo", false},
             {"can_redo", false}
         };
+        if (wish->image) {
+            response["image_base64"] = mat_to_jpeg_base64(img, 85, wish->edge);
+            response["image_mime"] = "image/jpeg";
+        }
+        if (wish->given) live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+            response["image_version"] = tile_compile::web::PreviewCache::etag_of(live_image_key(s));
+        });
         add_persistence_status(response, persistence_error);
         add_source_warning(response, live_store, session_id);
         return json_resp(response);
@@ -3354,6 +3407,8 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
     ([state, live_store](const crow::request& req) {
         auto body = parse_body(req);
         if (!body) return err_resp("BAD_REQUEST", "Invalid JSON", 400);
+        const auto wish = preview_wish(*body);
+        if (!wish) return bad_wish();
         const auto session_id = body->value("session_id", std::string());
         const auto id = body->value("preset_id", std::string());
         if (session_id.empty() || id.empty()) return err_resp("BAD_REQUEST", "session_id and preset_id are required", 400);
@@ -3366,7 +3421,7 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         append_live_assistant_chat(live_store, session_id, "Preset angewendet: " + preset.value("name", id),
                                    "liveImage.summary.presetApplied", {{"name", preset.value("name", id)}},
                                    preset.value("operations", nlohmann::json::array()));
-        const auto snapshot = live_image_state_snapshot(live_store, session_id);
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, *wish);
         nlohmann::json response = {
             {"ok", true},
             {"preset", live_preset_summary(preset)}
@@ -3432,7 +3487,9 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (!live_session_exists(live_store, session_id)) return live_session_not_found();
         const char* image_param = req.url_params.get("image");
         const bool with_image = image_param && std::string(image_param) == "1";
-        const auto snapshot = live_image_state_snapshot(live_store, session_id, with_image);
+        const auto edge = tile_compile::web::preview_step_of(req);
+        if (!edge) return bad_wish();
+        const auto snapshot = live_image_state_snapshot(live_store, session_id, {with_image, *edge, image_param || *edge > 0});
         const nlohmann::json operations = live_store->get_operation_history(session_id);
         std::string result_file;
         bool kept = false;
@@ -3446,11 +3503,44 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
                           {"can_undo", snapshot.can_undo}, {"can_redo", snapshot.can_redo},
                           {"next_undo", snapshot.next_undo}, {"next_redo", snapshot.next_redo},
                           {"image_width", snapshot.width}, {"image_height", snapshot.height}};
+        if (!snapshot.image_version.empty()) resp["image_version"] = snapshot.image_version;
         if (with_image) {
             resp["image_base64"] = snapshot.image_base64;
             resp["image_mime"] = "image/jpeg";
         }
         return json_resp(resp);
+    });
+
+    // The picture alone, as a file: the browser keeps it, and after an undo it is there already.
+    CROW_ROUTE(app, "/api/pi/live-image-chat/image").methods("GET"_method)
+    ([state, live_store](const crow::request& req) {
+        const std::string session_id = req.url_params.get("session_id") ? std::string(req.url_params.get("session_id")) : "";
+        if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
+        const auto edge = tile_compile::web::preview_step_of(req);
+        if (!edge) return bad_wish();
+        cv::Mat picture;
+        fs::path run_dir;
+        std::string key;
+        const bool found = live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) {
+            picture = s.current_fits;
+            run_dir = s.run_dir;
+            key = live_image_key(s);
+        });
+        if (!found) return live_session_not_found();
+        if (picture.empty()) return err_resp("INTERNAL", "current image is empty", 500);
+        // Without edge the whole picture; its ETag is the image_version of the other answers.
+        if (*edge > 0) key += "\n" + std::to_string(*edge);
+        try {
+            return state->previews->respond(req, run_dir, key, false, [&] {
+                const cv::Mat small = tile_compile::web::shrink_to(picture, *edge);
+                auto image = tile_compile::web::make_preview_image(small.depth() == CV_32F ? render_float_bgr_to_bgr8(small) : small, 0);
+                image.about["full_width"] = picture.cols;
+                image.about["full_height"] = picture.rows;
+                return image;
+            });
+        } catch (const std::exception& e) {
+            return err_resp("RENDER_FAILED", e.what(), 500);
+        }
     });
 
     // 9. POST /api/pi/live-image-chat/close

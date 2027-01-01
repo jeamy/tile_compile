@@ -9,6 +9,7 @@
 #include "services/config_revisions.hpp"
 #include <algorithm>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <mutex>
 #include <vector>
@@ -52,6 +53,10 @@ private:
     std::vector<std::filesystem::path> _dirs;
 };
 
+namespace tile_compile::web {
+class PreviewCache;
+}
+
 /// @brief Shared mutable state for all HTTP, WebSocket, and background-job handlers.
 /// @details The backend passes one AppState instance to every route group so runtime paths,
 /// transient UI state, job tracking, subprocess control, and revision history stay consistent
@@ -63,6 +68,7 @@ struct AppState {
     UiEventStore ui_event_store;
     V4Store v4_store{ui_event_store};
     access_control::Access access;
+    std::shared_ptr<tile_compile::web::PreviewCache> previews;  ///< set by main
     ConfigRevisionStore revision_store;
 
     mutable std::mutex state_mutex;

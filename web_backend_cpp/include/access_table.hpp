@@ -93,7 +93,7 @@ inline const std::vector<Route>& routes() {
         {"POST", "/api/pi/live-image-chat/presets/save-as", operate}, {"POST", "/api/pi/live-image-chat/presets/save", operate},
         {"POST", "/api/pi/live-image-chat/presets/apply", operate}, {"GET", "/api/pi/live-image-chat/old-copies", view},
         {"POST", "/api/pi/live-image-chat/old-copies/delete", local}, {"GET", "/api/pi/live-image-chat/history", view},
-        {"GET", "/api/pi/live-image-chat/state", view},
+        {"GET", "/api/pi/live-image-chat/state", view}, {"GET", "/api/pi/live-image-chat/image", view},
 
         // The archive of finished runs, and what was learned from them.
         {"GET", "/api/pi/context", view}, {"GET", "/api/pi/active-context", view}, {"GET", "/api/pi/reason-codes", view},

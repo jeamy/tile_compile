@@ -193,6 +193,7 @@ set(BACKEND_SOURCES
     src/routes/app_state_routes.cpp
     src/routes/v4_routes.cpp
     src/routes/access_routes.cpp
+    src/services/preview_images.cpp
     src/routes/scan_routes.cpp
     src/routes/pi_routes.cpp
     src/routes/config_routes.cpp
@@ -562,6 +563,9 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_v4_state_orders tests/test_v4_state_orders.cpp)
     target_sources(web_backend_cpp_v4_state_orders PRIVATE src/ui_event_store.cpp src/v4_store.cpp)
     target_link_libraries(web_backend_cpp_v4_state_orders PRIVATE OpenSSL::Crypto)
+    add_backend_cpp_test(web_backend_cpp_previews tests/test_previews.cpp)
+    target_include_directories(web_backend_cpp_previews PRIVATE ${CFITSIO_INCLUDE_DIRS} ${OPENCV4_INCLUDE_DIRS})
+    target_link_libraries(web_backend_cpp_previews PRIVATE ${CFITSIO_LINK_LIBRARIES} ${OPENCV4_LINK_LIBRARIES})
     add_backend_cpp_test(web_backend_cpp_access tests/test_access.cpp)
     target_sources(web_backend_cpp_access PRIVATE src/ui_event_store.cpp src/v4_store.cpp src/access_control.cpp)
     target_link_libraries(web_backend_cpp_access PRIVATE OpenSSL::Crypto)

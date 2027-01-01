@@ -103,6 +103,8 @@ struct BackendRuntime {
     PathResolution resolve_input_path(const fs::path& p, bool must_exist = false) const;
     /// @brief Returns whether a path is inside one of the configured or granted roots.
     bool is_path_allowed(const fs::path& p) const;
+    /// Files and folders that no request may name, also below an allowed root: secrets of the backend itself.
+    std::vector<fs::path> closed_paths;
     /// @brief Adds a normalized directory to the allowed-root set for the current backend process.
     /// @return False, and nothing is granted, for a path with a control character.
     bool grant_root(const fs::path& p);
