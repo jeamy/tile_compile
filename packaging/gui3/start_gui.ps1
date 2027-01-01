@@ -178,7 +178,7 @@ if (Test-ServerReady) {
 }
 
 Write-Info "Starte Crow-Backend im Vordergrund auf $Url (Ctrl+C zum Beenden)."
-Write-Info "Alte Oberflaeche: ${Url}ui/"
+Write-Info "Alte Oberflaeche (v3): ${Url}v3/"
 Write-Info ""
 Write-Info "Installationsverzeichnis: $InstallRoot"
 Write-Info "  - Runs / Ergebnisse:     $RunsDir"

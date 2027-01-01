@@ -167,7 +167,7 @@ if "%HOST%"=="0.0.0.0" (
 ) else (
   echo [backend] Open: http://%HOST%:%PORT%/
 )
-echo [backend] The old interface: the same address with /ui/
+echo [backend] The old interface ^(v3^): the same address with /v3/
 echo [backend] Runner: %TILE_COMPILE_RUNNER%
 echo [backend] CLI:    %TILE_COMPILE_CLI%
 echo [backend] Config: %TILE_COMPILE_CONFIG%

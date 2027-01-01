@@ -1,14 +1,15 @@
-# Typical Workflow (GUI3)
+# Typical Workflow
 
-The standard user workflow with GUI3 involves three steps:
+The whole work is done in the web interface at `http://127.0.0.1:8080/ui/`, on computer, tablet or phone:
 
-1. **Scan input** — Tab *Processing → Input & Scan*: Select input folder with FITS lights, optionally specify calibration frames (bias/dark/flat), start scan. The scan detects frames, resolution, and color mode.
-2. **Adjust parameters** — Tab *Processing → Parameter*: Load an example config or adjust values. Key parameters: registration (rotation, transform model), reconstruction (`internal_scale`/`output_scale`, `pixfrac`, coverage gate, multiband), cache retention, Bayer pattern. There is no reconstruction-method selector — every run uses CFA forward drizzle + multiband. Validate and save configuration.
-3. **Start and monitor run** — Tab *Processing → Run Monitor*: Start run, track phase progress in real time, abort or resume from a specific phase as needed.
+1. **Lights** — choose the folder of FITS lights and press **Scan**. The scan finds frames, resolution and colour mode.
+2. **Calibration** and **Parameters** — optional: add dark, bias and flat, choose a situation or load a preset. Key parameters: registration (rotation, transform model), reconstruction (`internal_scale`/`output_scale`, `pixfrac`, coverage gate, multiband), cache retention, Bayer pattern. There is no reconstruction-method selector — every run uses CFA forward drizzle + multiband.
+3. **Run monitor** — press **New run**, read the check, **Start now**, and follow the phases. A run can be stopped and resumed from a phase.
+4. **Statistics** and **Live editor** — look at the result and its checks, edit and export the picture.
 
-After completion: Results are in `runs/<run_id>/outputs/`. Generate a diagnostic report via *Generate Stats* in the Run Monitor or via Run History.
+After completion: Results are in `runs/<run_id>/outputs/`. Generate a diagnostic report in **Statistics**.
 
-Full guide: [GUI3 User Guide](../gui3_user_guide_en.md) · Method: [CFA Forward Drizzle + Multiband](cfa_forward_drizzle_pipeline_en.md)
+Full guide: [User Guide](../ui_user_guide_en.md) · Old interface (v3), at `/v3/`: [GUI3 User Guide](../gui3_user_guide_en.md) · Method: [CFA Forward Drizzle + Multiband](cfa_forward_drizzle_pipeline_en.md)
 
 ## Pipeline Phases
 
@@ -95,7 +96,7 @@ Development start from repository root (requires [building from source](../getti
 Then open:
 
 ```text
-http://127.0.0.1:8080/ui/
+http://127.0.0.1:8080/
 ```
 
 Release bundle start:

@@ -127,7 +127,7 @@ assemble_bundle() {
   if [[ -f "${PROJECT_ROOT}/web_frontend_v4/index.html" ]]; then cp -a "${PROJECT_ROOT}/web_frontend_v4" "${PAYLOAD}/"; fi
   # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
   mkdir -p "${PAYLOAD}/web_backend_cpp/docs"
-  cp "${PROJECT_ROOT}/docs/"web_v4_user_guide_*.md "${PROJECT_ROOT}/docs/"gui3_user_guide_*.md "${PROJECT_ROOT}/docs/"configuration_reference*.md "${PROJECT_ROOT}/docs/"configuration_examples_practical_*.md "${PROJECT_ROOT}/docs/"raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
+  cp "${PROJECT_ROOT}/docs/"ui_user_guide_*.md "${PROJECT_ROOT}/docs/"gui3_user_guide_*.md "${PROJECT_ROOT}/docs/"configuration_reference*.md "${PROJECT_ROOT}/docs/"configuration_examples_practical_*.md "${PROJECT_ROOT}/docs/"raw_stack_gui_*.md "${PAYLOAD}/web_backend_cpp/docs/"
   cp -a "${PROJECT_ROOT}/tile_compile_cpp/examples" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.yaml" "${PAYLOAD}/tile_compile_cpp/"
   cp "${PROJECT_ROOT}/tile_compile_cpp/tile_compile.schema.yaml" "${PAYLOAD}/tile_compile_cpp/"
@@ -178,10 +178,10 @@ smoke_test() {
       if (-not \$ok) {
         throw 'backend smoke test failed'
       }
-      # As check_web_pages.py, without Python: the start page is web v4, the old interface is at /ui/.
-      \$pages = @('', 'v4/', 'ui/') | ForEach-Object { (Invoke-WebRequest -Uri \"http://127.0.0.1:${PORT}/\$_\" -UseBasicParsing -TimeoutSec 10).Content }
+      # As check_web_pages.py, without Python: the start page is the web interface at /ui/, the old one is at /v3/.
+      \$pages = @('', 'ui/', 'v3/') | ForEach-Object { (Invoke-WebRequest -Uri \"http://127.0.0.1:${PORT}/\$_\" -UseBasicParsing -TimeoutSec 10).Content }
       if (\$pages[0] -ne \$pages[1] -or \$pages[0] -eq \$pages[2]) {
-        throw 'web page check failed: / does not lead to web v4'
+        throw 'web page check failed: / does not lead to the web interface'
       }
     } finally {
       if (\$launcher -and -not \$launcher.HasExited) {

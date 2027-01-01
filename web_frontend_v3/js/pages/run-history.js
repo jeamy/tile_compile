@@ -262,7 +262,7 @@ async function selectRun(runId, runDirHint = "") {
         class: "tc-btn tc-btn-sm",
         onclick: () => {
           const rd = status?.run_dir ? `&run_dir=${encodeURIComponent(status.run_dir)}` : "";
-          window.open(`/ui/run_dashboard.html?run=${encodeURIComponent(runId)}${rd}`, "_blank");
+          window.open(`/v3/run_dashboard.html?run=${encodeURIComponent(runId)}${rd}`, "_blank");
         },
       }, t("ui.button.open_dashboard", "Live-Dashboard"));
       actions.appendChild(dashboardBtn);

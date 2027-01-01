@@ -85,7 +85,7 @@ void check_routes(char** argv) {
     // All else goes from the phone, without any setting.
     backend.make_file("lights/a.fit");
     const std::string lights = (backend.fixture_root() / "lights").string();
-    for (const std::string& path : std::vector<std::string>{"/ui/", "/api/runs", "/api/runs/m31/status", "/api/config/current", "/api/fs/roots", "/api/fs/list?path=" + lights, "/api/orders", "/api/ki/gespraeche", "/api/ki/einstellungen"})
+    for (const std::string& path : std::vector<std::string>{"/v3/", "/api/runs", "/api/runs/m31/status", "/api/config/current", "/api/fs/roots", "/api/fs/list?path=" + lights, "/api/orders", "/api/ki/gespraeche", "/api/ki/einstellungen"})
         expect_equal(ask(backend, phone, "GET", path).status, 200L, "phone: " + path);
     expect_equal(ask(backend, phone, "POST", "/api/config/save", json{{"yaml", "a: 1\n"}}).status, 200L, "phone: saves the config");
     expect_equal(ask(backend, phone, "POST", "/api/runs/start", json{{"input_dir", lights}, {"run_name", "phone"}}).status, 202L, "phone: starts a run");
@@ -101,8 +101,8 @@ void check_routes(char** argv) {
     expect_true(!ki_test::WsClient(backend.port(), "http://evil.example", "/ws/ki", phone).offen() && !ki_test::WsClient(backend.port(), "http://evil.example", "/ws/ki", "evil.example").offen(), "nor by /ws/ki");
 
     const std::string log = slurp_file(backend.log_path());
-    expect_true(log.find("  http://127.0.0.1:" + port + "/ui/  (this computer)") != std::string::npos, "the start tells the address");
-    for (const auto& one : network_addresses()) expect_true(log.find("  http://" + one.address + ":" + port + "/ui/") != std::string::npos, "and each other: " + one.address);
+    expect_true(log.find("  http://127.0.0.1:" + port + "/v3/  (this computer)") != std::string::npos, "the start tells the address");
+    for (const auto& one : network_addresses()) expect_true(log.find("  http://" + one.address + ":" + port + "/v3/") != std::string::npos, "and each other: " + one.address);
 }
 
 void check_content(char** argv) {

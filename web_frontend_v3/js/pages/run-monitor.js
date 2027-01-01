@@ -38,7 +38,7 @@ export function createRunMonitorPage() {
       const { currentRunId, currentRunDir } = getRunState();
       if (!currentRunId && !currentRunDir) return;
       const rd = currentRunDir ? `&run_dir=${encodeURIComponent(currentRunDir)}` : "";
-      window.open(`/ui/run_dashboard.html?run=${encodeURIComponent(currentRunId || "")}${rd}`, "_blank");
+      window.open(`/v3/run_dashboard.html?run=${encodeURIComponent(currentRunId || "")}${rd}`, "_blank");
     },
   }, t("ui.button.open_dashboard", "Live-Dashboard"));
   const control = el("div", { class: "tc-card" },

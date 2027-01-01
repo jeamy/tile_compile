@@ -1,4 +1,4 @@
-# Vertrag: gemeinsame Werte, Aufträge und Auslieferung für Web v4
+# Vertrag: gemeinsame Werte, Aufträge und Auslieferung der Oberfläche
 
 Grundlage: `docs/web_v4_plan_2027-01-01_de.md`, Abschnitt 5. Gilt für das Backend in `web_backend_cpp`.
 Alle Fehler dieses Vertrags haben die Form `{"error":{"code","message","details":{}}}`. Die vorhandenen Routen behalten
@@ -203,8 +203,21 @@ Dieselben Meldungen kommen über den System-WebSocket, wenn man sie bestellt:
 
 ## 4. Auslieferung
 
-`/v4/` liefert `web_frontend_v4`, ein anderer Ordner geht mit `TILE_COMPILE_UI_V4_DIR`. `/v4` leitet auf `/v4/`. Der Ordner
-wird bei jeder Anfrage gesucht, ein Neustart ist nicht nötig. Fehlt er, kommt 404 `UI_V4_NOT_INSTALLED`.
+| Adresse | Inhalt |
+|---|---|
+| `/` | leitet auf `/ui/`, ohne die Oberfläche auf `/v3/` |
+| `/ui/` | die Oberfläche aus `web_frontend_v4`; ein anderer Ordner geht mit `TILE_COMPILE_UI_V4_DIR` |
+| `/ui/i18n/<sprache>.json` | immer aus `web_frontend_v3/i18n`, siehe unten |
+| `/v3/` | alte Oberfläche (v3) aus `web_frontend_v3` (`TILE_COMPILE_UI_DIR`) |
+| `/v4`, `/v4/…` | die Adresse aus v0.7.0; leitet samt Abfrage auf dieselbe Stelle unter `/ui/` |
+
+Der Ordner der Oberfläche wird bei jeder Anfrage gesucht, ein Neustart ist nicht nötig. Fehlt er, antwortet `/ui/` mit 404
+`UI_V4_NOT_INSTALLED`.
+
+**`/ui/i18n/` ist eine feste Adresse.** Die Oberfläche und jede Version des Pi-Roam-Plugins lesen dort Beschriftungen und
+Hilfen der Parameter. Sie bleibt, auch wenn die alte Oberfläche einmal entfällt.
+
+Für die Dateien unter `/ui/` gilt:
 
 | Datei | `Cache-Control` |
 |---|---|
@@ -213,4 +226,3 @@ wird bei jeder Anfrage gesucht, ein Neustart ist nicht nötig. Fehlt er, kommt 4
 | alles andere, auch `sw.js` | `no-cache` |
 
 Eine fehlende Datei mit Endung ergibt 404, nie `index.html`. Die Seite darf nur von derselben Herkunft eingebettet werden.
-`/ui/` bleibt unverändert.

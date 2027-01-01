@@ -158,8 +158,8 @@ int main(int argc, char** argv) {
             expect_true(section["ok"].get<bool>(), "doc section ok");
             // Das Handbuch der Startseite, in beiden Sprachen, neben dem der alten Oberflaeche.
             for (const char* sprache : {"de", "en"}) {
-                const auto v4 = werkzeug(harness, "tc_doku", {{"abschnitt", "web_v4#0"}, {"sprache", sprache}});
-                expect_true(v4["ok"].get<bool>() && v4["ergebnis"]["titel"].get<std::string>().find("Web v4") == 0, std::string("guide of web v4: ") + v4.dump().substr(0, 200));
+                const auto v4 = werkzeug(harness, "tc_doku", {{"abschnitt", "ui#0"}, {"sprache", sprache}});
+                expect_true(v4["ok"].get<bool>() && v4["ergebnis"]["text"].get<std::string>().size() > 20, std::string("guide of the web interface: ") + v4.dump().substr(0, 200));
             }
             erwarte_fehler(werkzeug(harness, "tc_doku", {{"abschnitt", "benutzer#99999"}}), "NOT_FOUND", "missing doc section");
             for (const auto& name : {"tc_doku", "tc_laeufe", "tc_status"}) {

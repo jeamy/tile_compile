@@ -28,7 +28,7 @@ services:
       - "${SIRIL_CATALOG_DIR:-./tmp/docker-siril}:/data/siril"
       # Settings, keys and conversations of the KI survive `docker rm` here.
       - "${KI_DIR:-./tmp/docker-ki}:/data/ki"
-      # The shared config and its versions, values and orders of web v4, granted folders.
+      # The shared config and its versions, values and orders of the web interface, granted folders.
       - "${DATA_DIR:-./tmp/docker-data}:/data/app"
     extra_hosts:
       # A model server on the host (Ollama, LM Studio) is reachable under this name.

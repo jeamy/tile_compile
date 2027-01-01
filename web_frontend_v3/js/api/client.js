@@ -116,11 +116,11 @@ class ApiClient {
 
 export const api = new ApiClient();
 
-// The backend serves this page below /ui/, on whatever port (--port, HOST_PORT of Docker): then it is the same
+// The backend serves this page below /v3/, on whatever port (--port, HOST_PORT of Docker): then it is the same
 // origin. Elsewhere, from a local dev server over plain HTTP, the backend is taken to be on 8080; it lets that
 // page in only with TILE_COMPILE_ALLOWED_ORIGINS. HTTPS pages (workspace gateway) must stay same-origin, since
 // an http:// API call is blocked as mixed content.
-const servedByBackend = /^\/ui(\/|$)/.test(window.location.pathname || "");
+const servedByBackend = /^\/v3(\/|$)/.test(window.location.pathname || "");
 if (!servedByBackend && window.location.protocol === "http:" && window.location.port && window.location.port !== "8080") {
   api.setBase(`http://${window.location.hostname}:8080`);
 }

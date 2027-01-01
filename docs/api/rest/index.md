@@ -39,7 +39,12 @@ downloads, and for a request that names a program path (`astap_bin`, `astap_cli`
 config's, a `run_dir` that is no run, or a config file that isn't YAML (`details.field`). `GET /api/app/constants` tells with
 `own_machine` whether the asking browser is the computer's own. Requests from public addresses: `403 PUBLIC_ADDRESS`.
 
-### Web v4: shared values, orders, events
+### Pages
+
+`/ui/` is the web interface, `/v3/` the old interface (v3); `/` leads to `/ui/`, and so does `/v4/`, the address of v0.7.0.
+`/ui/i18n/<language>.json` is a fixed address for the labels and help of the parameters, read by the Pi Roam plugin too.
+
+### Shared values, orders, events
 
 `order_id` in the JSON body of any request with an effect makes it an order that is carried out only once, also after a
 lost answer or a crash. Values with a version: `/api/app/state/v4`; orders: `/api/orders`; events over

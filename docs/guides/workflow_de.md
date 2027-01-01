@@ -1,14 +1,15 @@
-# Typischer Workflow (GUI3)
+# Typischer Ablauf
 
-Der Standard-Workflow mit GUI3 umfasst drei Schritte:
+Die ganze Arbeit geschieht in der Oberfläche unter `http://127.0.0.1:8080/ui/`, an Rechner, Tablet oder Telefon:
 
-1. **Input scannen** — Tab *Processing → Input & Scan*: Input-Ordner mit FITS-Lights auswählen, optional Kalibrierungsframes (Bias/Dark/Flat) angeben, Scan starten. Der Scan erkennt Frames, Auflösung und Farbmodus.
-2. **Parameter anpassen** — Tab *Processing → Parameter*: Beispiel-Konfiguration laden oder Werte anpassen. Wichtige Parameter: Registration (Rotation, Transformationsmodell), Rekonstruktion (`internal_scale`/`output_scale`, `pixfrac`, Coverage-Gate, Multiband), Cache-Retention, Bayer-Pattern. Es gibt keine Rekonstruktions-Methodenauswahl — jeder Lauf verwendet CFA-Forward-Drizzle + Multiband. Konfiguration validieren und speichern.
-3. **Run starten und überwachen** — Tab *Processing → Run Monitor*: Run starten, Phasenfortschritt in Echtzeit verfolgen, bei Bedarf abbrechen oder ab einer bestimmten Phase fortsetzen.
+1. **Lights** — Ordner mit FITS-Lights wählen und **Scannen** drücken. Der Scan erkennt Frames, Auflösung und Farbmodus.
+2. **Kalibrierung** und **Parameter** — freiwillig: Dark, Bias und Flat angeben, eine Situation wählen oder ein Preset laden. Wichtige Parameter: Registration (Rotation, Transformationsmodell), Rekonstruktion (`internal_scale`/`output_scale`, `pixfrac`, Coverage-Gate, Multiband), Cache-Retention, Bayer-Pattern. Es gibt keine Auswahl der Rekonstruktionsmethode — jeder Lauf verwendet CFA-Forward-Drizzle + Multiband.
+3. **Run-Monitor** — **Neuer Lauf** drücken, Prüfung lesen, **Jetzt starten** und die Phasen verfolgen. Ein Lauf lässt sich stoppen und ab einer Phase fortsetzen.
+4. **Statistik** und **Live-Editor** — Ergebnis und Prüfpunkte ansehen, Bild bearbeiten und exportieren.
 
-Nach Abschluss: Ergebnisse liegen in `runs/<run_id>/outputs/`. Diagnosebericht über *Generate Stats* im Run Monitor oder über die Run-History erzeugen.
+Nach Abschluss: Ergebnisse liegen in `runs/<run_id>/outputs/`. Diagnosebericht in der **Statistik** erzeugen.
 
-Vollständige Anleitung: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md) · Methode: [CFA-Forward-Drizzle + Multiband](cfa_forward_drizzle_pipeline_de.md)
+Vollständige Anleitung: [Benutzerhandbuch](../ui_user_guide_de.md) · Alte Oberfläche (v3), unter `/v3/`: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md) · Methode: [CFA-Forward-Drizzle + Multiband](cfa_forward_drizzle_pipeline_de.md)
 
 ## Pipeline-Phasen
 
@@ -97,7 +98,7 @@ Entwicklungsstart vom Repository-Root (erfordert [Bau aus dem Quellcode](../gett
 Dann öffnen:
 
 ```text
-http://127.0.0.1:8080/ui/
+http://127.0.0.1:8080/
 ```
 
 Release-Bundle-Start:

@@ -25,7 +25,7 @@ EXTRA_ALLOWED_ROOTS="${EXTRA_ALLOWED_ROOTS:-}"
 # and /mcp. 0.0.0.0 opens it to the LAN and switches both off.
 DOCKER_BIND="${TILE_COMPILE_DOCKER_BIND:-127.0.0.1}"
 KI_DIR="${KI_DIR:-${PROJECT_ROOT}/tmp/docker-ki}"
-# The shared config and its versions, values and orders of web v4, granted folders:
+# The shared config and its versions, values and orders of the web interface, granted folders:
 # all that has to survive `docker rm`.
 DATA_DIR="${DATA_DIR:-${PROJECT_ROOT}/tmp/docker-data}"
 MCP_TOKEN_FILE="${MCP_TOKEN_FILE:-${PROJECT_ROOT}/.tile_compile_mcp_token}"
@@ -173,4 +173,4 @@ if [[ "${DRY_RUN}" == "1" ]]; then exit 0; fi
 echo "[docker] Container logs:"
 docker logs --tail 30 "${CONTAINER_NAME}" || true
 echo "[docker] Open: http://127.0.0.1:${HOST_PORT}/"
-echo "[docker] The old interface: http://127.0.0.1:${HOST_PORT}/ui/"
+echo "[docker] The old interface (v3): http://127.0.0.1:${HOST_PORT}/v3/"

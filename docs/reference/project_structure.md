@@ -2,7 +2,8 @@
 
 ```text
 tile_compile/
-├── web_frontend_v3/        # GUI3 HTML/CSS/JS frontend
+├── web_frontend_v4/        # the web interface at /ui/, a finished bundle
+├── web_frontend_v3/        # the old interface (v3) at /v3/, and the parameters' labels and help
 ├── web_backend_cpp/        # GUI3 Crow/C++ backend
 ├── tile_compile_cpp/
 │   ├── apps/                # runner/cli entry points
@@ -30,4 +31,5 @@ tile_compile/
 |-----------|-----------|--------|-------|
 | Core pipeline | `tile_compile_cpp/` | Active | C++20 + Eigen + OpenCV + cfitsio + yaml-cpp |
 | GUI3 backend | `web_backend_cpp/` | Active | Crow + C++20 |
-| GUI3 frontend | `web_frontend_v3/` | Active | HTML + CSS + JavaScript (ESM) |
+| Web interface (`/ui/`) | `web_frontend_v4/` | Active | built from [pi-roam-tile-compile](https://github.com/jeamy/pi-roam-tile-compile) |
+| Old interface, v3 (`/v3/`) | `web_frontend_v3/` | Kept | HTML + CSS + JavaScript (ESM) |

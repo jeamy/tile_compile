@@ -1,6 +1,6 @@
 # tile_compile GUI3 Release-Bundle
 
-Dieses Verzeichnis enthält die Starter-Skripte und Paketierungshilfen für das GUI3-Release-Bundle. GUI3 besteht aus dem Web-Frontend v3, dem Crow/C++-Backend und dem nativen C++-Runner/CLI.
+Dieses Verzeichnis enthält die Starter-Skripte und Paketierungshilfen für das GUI3-Release-Bundle. Es besteht aus der Oberfläche (`web_frontend_v4/`), der alten Oberfläche (`web_frontend_v3/`), dem Crow/C++-Backend und dem nativen C++-Runner/CLI.
 
 ## Bundle-Layout
 
@@ -35,7 +35,7 @@ Anschließend:
 1. kopiert er die gebündelte Payload in das Benutzerverzeichnis
 2. verwendet die gebündelten nativen Bibliotheken weiter
 3. startet das Crow-Backend im Vordergrund
-4. öffnet den Browser auf der Startseite, Web v4; die alte Oberfläche v3 liegt unter `/ui/`
+4. öffnet den Browser auf der Oberfläche (`/ui/`); die alte Oberfläche (v3) liegt unter `/v3/`
 
 Es wird keine Python-Runtime, keine virtuelle Umgebung und keine pip-Installation im produktiven Release-Pfad benötigt.
 

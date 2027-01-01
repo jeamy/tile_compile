@@ -417,7 +417,7 @@ mit `ab` und `anzahl` geblättert.
 | `tc_bild` | **`lauf`**, **`pfad`**, `kante` (64 bis 1600, Vorgabe 1024) | JPEG und `pfad`, `breite`, `hoehe`, `quelle_breite`, `quelle_hoehe`, `medientyp`; nur FITS-Artefakte | `RUN_NOT_FOUND`, `ARTIFACT_PATH_INVALID`, `ARTIFACT_NOT_FILE`, `ARTIFACT_TOO_LARGE`, `UNSUPPORTED_PREVIEW_FORMAT`, `RENDER_FAILED` | `image-preview` |
 | `tc_vorschau_plan` | **`art`** (`bge`, `hms`, `resume`), **`lauf`**, `yaml`, `ab_phase` (bei `resume` Pflicht) | der Plan der jeweiligen Vorschau; nichts wird gespeichert oder gerechnet | `RUN_NOT_FOUND`, `RUN_CONTEXT_UNAVAILABLE`, `RESUME_PHASE_NOT_FEASIBLE`, `VALIDATION_ERROR` | `preview.*.plan` |
 | `tc_lernhistorie` | `lauf`, `ab`, `anzahl` (≤ 50) | `lernarchiv[]` und `memories[]` | | `run-learning`, `memories` |
-| `tc_doku` | `thema` (Suche) oder `abschnitt` (Kennung), `sprache`, `ab` | `abschnitte[{kennung, titel, zeichen}]` bzw. `kennung`, `titel`, `text`; Kennungen haben die Form `<dokument>#<n>` | `NOT_FOUND` | feste Liste von Dateien in `docs/`: `web_v4` (Handbuch der Startseite), `benutzer` (alte Oberfläche), `parameter`, `beispiele`, `rohstapel` |
+| `tc_doku` | `thema` (Suche) oder `abschnitt` (Kennung), `sprache`, `ab` | `abschnitte[{kennung, titel, zeichen}]` bzw. `kennung`, `titel`, `text`; Kennungen haben die Form `<dokument>#<n>` | `NOT_FOUND` | feste Liste von Dateien in `docs/`: `ui` (Handbuch der Oberfläche), `benutzer` (alte Oberfläche, v3), `parameter`, `beispiele`, `rohstapel` |
 
 ### 4.5 Schreibwerkzeuge (`art: schreiben`)
 

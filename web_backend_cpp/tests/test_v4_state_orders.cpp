@@ -1,4 +1,4 @@
-// Shared values, orders, events and files of web v4 (docs/api/v4_state_orders_de.md).
+// Shared values, orders, events and files of the web interface (docs/api/v4_state_orders_de.md).
 #include "backend_test_harness.hpp"
 #include "ki_test_support.hpp"
 #include "v4_store.hpp"
@@ -801,8 +801,8 @@ void check_events(char** argv) {
 void check_files(char** argv) {
     BackendHarness backend(argv[1], argv[2], argv[3], argv[4]);
     backend.start();
-    expect_reply(ask(backend, "GET", "/v4/"), 404, "UI_V4_NOT_INSTALLED", "no folder");
-    const std::string old_page = backend.get("/ui/").body;
+    expect_reply(ask(backend, "GET", "/ui/"), 404, "UI_V4_NOT_INSTALLED", "no folder");
+    const std::string old_page = backend.get("/v3/").body;
     expect_true(old_page.size() > 100 && backend.get("/").body == old_page, "then the old interface is the start page");
     backend.make_file("web_frontend_v4/index.html", "V4_INDEX");
     backend.make_file("web_frontend_v4_secret.txt", "SECRET");
@@ -813,7 +813,7 @@ void check_files(char** argv) {
         expect_true(answer.headers.find("Cache-Control: " + cache + "\r\n") != std::string::npos, path + " cache: " + answer.headers);
         return answer.body;
     };
-    for (const char* path : {"/v4", "/v4/", "/v4/index.html", "/v4/runs/m31"})
+    for (const char* path : {"/ui", "/ui/", "/ui/index.html", "/ui/runs/m31"})
         expect_equal(expect_file(path, "text/html", "no-store"), "V4_INDEX", path);
     const std::string forever = "public, max-age=31536000, immutable";
     for (const auto& [name, type, cache] : std::vector<std::tuple<std::string, std::string, std::string>>{
@@ -821,14 +821,44 @@ void check_files(char** argv) {
              {"core-22AA33BB.wasm", "application/wasm", forever}, {"icon.svg", "image/svg+xml", "no-cache"}, {"sw.js", "text/javascript", "no-cache"},
              {"run-overview.js", "text/javascript", "no-cache"}, {"log-20270101.json", "application/json", "no-cache"}}) {
         backend.make_file("web_frontend_v4/" + name, name);
-        expect_equal(expect_file("/v4/" + name, type, cache), name, name);
+        expect_equal(expect_file("/ui/" + name, type, cache), name, name);
     }
-    expect_equal(backend.get("/").body, "V4_INDEX", "web v4 is the start page once it is there");
-    expect_true(backend.get("/ui/").body == old_page, "the old interface stays");
-    expect_reply(ask(backend, "GET", "/v4/app-GONE2345.js"), 404, "NOT_FOUND", "a missing file is not the page");
-    for (const char* path : {"/v4/../web_frontend_v4_secret.txt", "/v4//etc/passwd.txt", "/v4/%2e%2e/web_frontend_v4_secret.txt"})
+    expect_equal(backend.get("/").body, "V4_INDEX", "the web interface is the start page once it is there");
+    expect_true(backend.get("/v3/").body == old_page && backend.get("/v3").body == old_page && backend.get("/v3/index.html").body == old_page, "the old interface is at /v3/");
+    expect_reply(ask(backend, "GET", "/ui/app-GONE2345.js"), 404, "NOT_FOUND", "a missing file is not the page");
+    for (const char* path : {"/ui/../web_frontend_v4_secret.txt", "/ui//etc/passwd.txt", "/ui/%2e%2e/web_frontend_v4_secret.txt"})
         expect_equal(backend.get(path).status_code, 404L, path);
-    expect_true(backend.get("/ui/").body.find("V4_INDEX") == std::string::npos && backend.get("/ui/").status_code == 200, "/ui/ stays what it is");
+
+    // The address of v0.7.0, as on a home screen: to the same place at /ui/, with its query.
+    const auto led_to = [&](const std::string& path) {
+        const int fd = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(static_cast<uint16_t>(backend.port()));
+        if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) throw TestFailure("connect failed");
+        const std::string text = "GET " + path + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+        send(fd, text.data(), text.size(), MSG_NOSIGNAL);
+        std::string got;
+        char buffer[4096];
+        for (ssize_t n; (n = recv(fd, buffer, sizeof(buffer), 0)) > 0;) got.append(buffer, static_cast<std::size_t>(n));
+        close(fd);
+        const auto at = got.find("ocation: ");
+        return at == std::string::npos ? got : got.substr(at + 9, got.find("\r\n", at) - at - 9);
+    };
+    for (const auto& [from, to] : std::vector<std::pair<std::string, std::string>>{
+             {"/v4", "/ui/"}, {"/v4/", "/ui/"}, {"/v4?step=lights", "/ui/?step=lights"}, {"/v4/?step=lights&x=%2F", "/ui/?step=lights&x=%2F"}, {"/v4/runs/m31?a=1", "/ui/runs/m31?a=1"}, {"/v4/icons/a.png", "/ui/icons/a.png"}})
+        expect_equal(led_to(from), "http://127.0.0.1" + to, from);
+    expect_equal(backend.get("/v4/").body, "V4_INDEX", "and it opens there");
+
+    // A fixed address: also published plugins read labels and help here, whatever lies at /ui/.
+    backend.make_file("web_frontend_v4/i18n/de.json", "{\"wrong\": 1}");
+    for (const std::string language : {"de", "en"}) {
+        const auto texts = backend.get("/ui/i18n/" + language + ".json");
+        expect_true(texts.status_code == 200 && texts.headers.find("Content-Type: application/json") != std::string::npos, "texts: " + language);
+        expect_true(texts.body == slurp_file(fs::path(argv[4]) / "web_frontend_v3" / "i18n" / (language + ".json")) && json::parse(texts.body).contains("param.data.color_mode.label"), "those of the parameters: " + language);
+    }
+    for (const char* path : {"/ui/i18n/none.json", "/ui/i18n/../index.html", "/ui/i18n/%2e%2e/index.html"}) expect_equal(backend.get(path).status_code, 404L, path);
 }
 
 }  // namespace

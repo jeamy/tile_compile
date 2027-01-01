@@ -114,12 +114,12 @@ int main(int argc, char** argv) {
         expect_equal(missing["error"]["code"].get<std::string>(), "NOT_FOUND", "missing run error code");
         expect_true(missing["error"]["details"].is_object(), "missing run error details");
 
-        const auto ui = harness.get("/ui");
+        const auto ui = harness.get("/v3");
         expect_equal(ui.status_code, 200L, "ui status");
         expect_true(ui.body.find("<html") != std::string::npos || ui.body.find("<HTML") != std::string::npos, "ui html body");
         // web_frontend_v3 is a SPA: raw-stack is a tab inside index.html, not a
         // standalone page. Assert the page module is served instead.
-        const auto raw_stack_ui = harness.get("/ui/js/pages/raw-stack.js");
+        const auto raw_stack_ui = harness.get("/v3/js/pages/raw-stack.js");
         expect_equal(raw_stack_ui.status_code, 200L, "raw stack ui status");
         expect_true(raw_stack_ui.body.find("raw-stack-status") != std::string::npos, "raw stack ui body");
 

@@ -228,7 +228,7 @@ run_backend_foreground() {
   log ""
   log "==================================================================="
   log "  Oeffne im Browser: ${URL}"
-  log "  Alte Oberflaeche:  ${URL}ui/"
+  log "  Alte Oberflaeche (v3): ${URL}v3/"
   log "==================================================================="
   log ""
   log "Installationsverzeichnis: ${INSTALL_ROOT}"

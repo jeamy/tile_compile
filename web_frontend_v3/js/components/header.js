@@ -69,9 +69,9 @@ export function createHeader(onTabChange) {
   return header;
 }
 
-/** The way to web v4, shown once it is known to be installed. */
+/** The way to the new interface, shown once it is known to be installed. */
 function createNewUiLink() {
-  const href = api.httpUrl("/v4/");
+  const href = api.httpUrl("/ui/");
   const link = el("a", { class: "tc-header-new-ui", href, hidden: true }, t("ui.header.new_ui", "Neue Oberfläche"));
   fetch(href, { method: "HEAD" }).then((response) => { link.hidden = !response.ok; }, () => {});
   return link;

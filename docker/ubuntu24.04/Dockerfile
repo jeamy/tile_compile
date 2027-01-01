@@ -23,7 +23,7 @@ RUN apt-get update \
 WORKDIR /src
 COPY . /src
 
-# Web v4 comes as a finished bundle; without it the image has an empty folder.
+# The web interface comes as a finished bundle; without it the image has an empty folder.
 RUN mkdir -p web_frontend_v4
 
 RUN cmake -S tile_compile_cpp -B tile_compile_cpp/build-release -G Ninja \
@@ -62,7 +62,7 @@ COPY web_frontend_v3 /opt/tile_compile/web_frontend_v3
 COPY --from=builder /src/web_frontend_v4 /opt/tile_compile/web_frontend_v4
 
 # Doku fuer das KI-Werkzeug tc_doku und die MCP-Ressource tc://doku/<kennung>
-COPY docs/web_v4_user_guide_*.md docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md /opt/tile_compile/docs/
+COPY docs/ui_user_guide_*.md docs/gui3_user_guide_*.md docs/configuration_reference*.md docs/configuration_examples_practical_*.md docs/raw_stack_gui_*.md /opt/tile_compile/docs/
 
 # Runtime config/examples
 COPY tile_compile_cpp/examples /opt/tile_compile/tile_compile_cpp/examples

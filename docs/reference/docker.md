@@ -1,6 +1,6 @@
 # Docker
 
-The Docker image bundles the C++ backend, runner, CLI and the web interfaces: v4, the start page, and the old v3. The KI layer and the
+The Docker image bundles the C++ backend, runner, CLI and the web interface (`/ui/`) with the old interface (v3, `/v3/`). The KI layer and the
 MCP server are part of the backend; the image contains no Node.js.
 The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 
@@ -10,7 +10,7 @@ The entrypoint script (`docker/ubuntu24.04/entrypoint.sh`) starts the backend.
 ```bash
 ./start_gui_docker.sh
 ```
-Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)
+Open: http://127.0.0.1:8080/ (the old interface (v3): http://127.0.0.1:8080/v3/)
 
 **Windows:**
 ```cmd
@@ -93,7 +93,7 @@ data folder (`DATA_DIR`):
 
 - `config/tile_compile.yaml`: the shared config. It is taken from the image at the first start and follows the image's until
   you change it; `tile_compile.yaml.from_image` tells which one that was.
-- `runtime/`: versions of the config, values and orders of web v4, granted folders, previews.
+- `runtime/`: versions of the config, values and orders of the web interface, granted folders, previews.
 
 Before this folder existed, all of that was lost with the container. To keep a config you have changed in a container of an
 older version, copy it before you start the new one:

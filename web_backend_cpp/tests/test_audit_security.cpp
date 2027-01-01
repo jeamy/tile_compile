@@ -105,7 +105,7 @@ void check_foreign_pages(char** argv) {
     // v3 as the browser opens it, by either name; then the live channel.
     for (const std::string host : {"127.0.0.1:" + port, "localhost:" + port, "[::1]:" + port}) {
         const std::string origin = "http://" + host;
-        expect_equal(harness.get_with_headers("/ui/", {"Host: " + host, "Sec-Fetch-Site: none"}).status_code, 200L, "v3 page: " + host);
+        expect_equal(harness.get_with_headers("/v3/", {"Host: " + host, "Sec-Fetch-Site: none"}).status_code, 200L, "v3 page: " + host);
         expect_equal(harness.get_with_headers("/api/runs", {"Host: " + host, "Sec-Fetch-Site: same-origin"}).status_code, 200L, "v3 reads: " + host);
         expect_equal(harness.post_raw("/api/runs/precious/set-current", "{}", {"Host: " + host, "Origin: " + origin, "Content-Type: application/json"}).status_code, 200L, "v3 writes: " + host);
         expect_true(ki_test::WsClient(harness.port(), origin, "/api/ws/system", host).offen(), "v3 live channel: " + host);
@@ -388,12 +388,13 @@ int main(int argc, char** argv) {
 
         // The static UI serves only files below its directory: neither the
         // sibling ui_evil/, nor a ".." path, nor an absolute one.
-        expect_true(harness.get_with_headers("/ui/index.html", {}).body.find("UI_INDEX") != std::string::npos,
+        expect_true(harness.get_with_headers("/v3/index.html", {}).body.find("UI_INDEX") != std::string::npos,
                     "static UI serves its own files");
         const fs::path marker = scratch / "ui_evil" / "outside_ui_marker.txt";
-        for (const std::string& probe : {std::string("/ui/../ui_evil/outside_ui_marker.txt"),
-                                         std::string("/ui/%2e%2e/ui_evil/outside_ui_marker.txt"),
-                                         "/ui/" + marker.generic_string()}) {
+        for (const std::string& probe : {std::string("/v3/../ui_evil/outside_ui_marker.txt"),
+                                         std::string("/v3/%2e%2e/ui_evil/outside_ui_marker.txt"),
+                                         std::string("/ui/i18n/../../ui_evil/outside_ui_marker.txt"), "/ui/i18n/" + marker.generic_string(),
+                                         "/v3/" + marker.generic_string()}) {
             const auto leaked = harness.get_with_headers(probe, {});
             expect_true(leaked.body.find("OUTSIDE_UI_MARKER") == std::string::npos,
                         "static UI does not serve " + probe);

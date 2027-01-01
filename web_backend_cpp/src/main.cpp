@@ -304,29 +304,28 @@ int main(int argc, char* argv[]) {
             return res;
         };
 
-        // Static file serving — frontend SPA
+        // The old interface (v3). The web interface at /ui/ is in routes/v4_routes.cpp.
         if (fs::is_directory(state->runtime.ui_dir)) {
-            CROW_ROUTE(app, "/ui/<path>")
+            CROW_ROUTE(app, "/v3/<path>")
             ([&serve_ui_file](const crow::request&, std::string path) {
                 return serve_ui_file(path);
             });
 
-            CROW_ROUTE(app, "/ui")
+            CROW_ROUTE(app, "/v3")
             ([](const crow::request& req) {
                 crow::response res;
-                redirect_here(req, res, "/ui/");
+                redirect_here(req, res, "/v3/");
                 return res;
             });
         }
 
         const bool ui_there = fs::is_directory(state->runtime.ui_dir);
         CROW_ROUTE(app, "/<path>")
-        ([&serve_ui_file, &state, ui_there](const crow::request&, std::string path) {
-            if (path == "v4/") return serve_v4_page(*state);
+        ([&serve_ui_file, &state, ui_there](const crow::request& req, std::string path) {
+            if (path == "ui/") return serve_ui_page(*state);
+            if (path == "v4/") return redirect_v4_to_ui(req);
             if (!ui_there) return crow::response(404);
-            if (path == "ui" || path == "ui/") {
-                return serve_ui_file("index.html");
-            }
+            if (path == "v3/") return serve_ui_file("index.html");
             return serve_ui_file(path, false);
         });
 
@@ -343,11 +342,11 @@ int main(int argc, char* argv[]) {
             return res;
         });
 
-        // Web v4 is the start page where it is installed; the old interface stays at /ui/.
+        // The web interface is the start page where it is installed, else the old one.
         CROW_ROUTE(app, "/")
         ([&state](const crow::request& req) {
             crow::response res;
-            redirect_here(req, res, is_v4_installed(*state) ? "/v4/" : "/ui/");
+            redirect_here(req, res, is_ui_installed(*state) ? "/ui/" : "/v3/");
             return res;
         });
 
@@ -356,9 +355,9 @@ int main(int argc, char* argv[]) {
                   << state->runtime.host << ":" << port << "/" << std::endl;
         // One line for each address, to be opened on a phone.
         const std::string& bound = state->runtime.host;
-        const bool v4_there = is_v4_installed(*state);
+        const bool new_there = is_ui_installed(*state);
         const auto tell = [&](const std::string& address, const std::string& where) {
-            std::cout << "  http://" << address << ":" << port << (v4_there ? "/v4/" : "/ui/") << "  (" << where << ")" << std::endl;
+            std::cout << "  http://" << address << ":" << port << (new_there ? "/ui/" : "/v3/") << "  (" << where << ")" << std::endl;
         };
         if (!own.container && !tile_compile::ki::lauscht_auf_loopback(bound)) {
             std::cout << "[tile_compile_web_backend] Open:" << std::endl;
@@ -366,7 +365,7 @@ int main(int argc, char* argv[]) {
             for (const auto& one : network_addresses())
                 if (bound == "0.0.0.0" || bound == "::" || bound == one.address)
                     tell(one.address, one.kind == "vpn" ? "VPN, at home and away" : one.kind == "wifi" ? "Wi-Fi" : one.kind == "lan" ? "home network" : one.interface);
-            if (v4_there) std::cout << "[tile_compile_web_backend] The old interface: the same addresses with /ui/ instead of /v4/" << std::endl;
+            if (new_there) std::cout << "[tile_compile_web_backend] The old interface (v3): the same addresses with /v3/ instead of /ui/" << std::endl;
             std::cout << "[tile_compile_web_backend] Everyone in these networks can use it, without a login. Only this computer: --host 127.0.0.1" << std::endl;
         }
 

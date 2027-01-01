@@ -2,7 +2,7 @@
 
 German version: [README_de.md](README_de.md)
 
-This directory contains the launcher scripts and packaging helpers for the GUI3 release bundle. GUI3 consists of the web frontend v3, the Crow/C++ backend, and the native C++ runner/CLI.
+This directory contains the launcher scripts and packaging helpers for the GUI3 release bundle. It consists of the web interface (`web_frontend_v4/`), the old interface (`web_frontend_v3/`), the Crow/C++ backend, and the native C++ runner/CLI.
 
 ## Bundle Layout
 
@@ -37,7 +37,7 @@ After that it:
 1. copies the bundled payload into the user install directory
 2. reuses the bundled native libraries
 3. starts the Crow backend in the foreground
-4. opens the browser on the start page, web v4; the old interface v3 is at `/ui/`
+4. opens the browser on the web interface (`/ui/`); the old interface (v3) is at `/v3/`
 
 No Python runtime, virtual environment, or pip installation is required in the productive release path.
 

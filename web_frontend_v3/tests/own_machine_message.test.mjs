@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-globalThis.window = { location: { protocol: "http:", host: "192.168.1.5:8080", hostname: "192.168.1.5", port: "8080", pathname: "/ui/" } };
+globalThis.window = { location: { protocol: "http:", host: "192.168.1.5:8080", hostname: "192.168.1.5", port: "8080", pathname: "/v3/" } };
 const { ownMachineMessage, api } = await import("../js/api/client.js");
 const answer = (code, details = {}) => ({ error: { code, message: "raw text", details } });
 

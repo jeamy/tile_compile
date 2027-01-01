@@ -1,5 +1,5 @@
 #pragma once
-// Shared values and orders of web v4, kept on disk (docs/api/v4_state_orders_de.md).
+// Shared values and orders of the web interface, kept on disk (docs/api/v4_state_orders_de.md).
 //
 // An order is one attempt to have an effect, known by a number the client has chosen. It is on disk before
 // its route runs: whoever sends the number again gets the first answer, and after a crash the truth, that

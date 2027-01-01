@@ -137,7 +137,7 @@ if errorlevel 1 (
 echo [docker] Container logs:
 docker logs --tail 30 "%CONTAINER_NAME%" 2>&1
 echo [docker] Open: http://127.0.0.1:%HOST_PORT%/
-echo [docker] The old interface: http://127.0.0.1:%HOST_PORT%/ui/
+echo [docker] The old interface ^(v3^): http://127.0.0.1:%HOST_PORT%/v3/
 exit /b 0
 
 :usage

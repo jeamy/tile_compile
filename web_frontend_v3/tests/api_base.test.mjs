@@ -12,11 +12,11 @@ async function urls(href) {
 
 test("the page of the backend stays on its own origin", async () => {
   for (const host of ["127.0.0.1:8080", "localhost:8080", "localhost:18123", "192.168.1.5:9000"]) {
-    const [http, ws] = await urls(`http://${host}/ui/`);
-    assert.equal(new URL(http, `http://${host}/ui/`).href, `http://${host}/api/runs`);
+    const [http, ws] = await urls(`http://${host}/v3/`);
+    assert.equal(new URL(http, `http://${host}/v3/`).href, `http://${host}/api/runs`);
     assert.equal(ws, `ws://${host}/api/ws/system`);
   }
-  const [, ws] = await urls("https://nas.example/ui/index.html");
+  const [, ws] = await urls("https://nas.example/v3/index.html");
   assert.equal(ws, "wss://nas.example/api/ws/system");
 });
 

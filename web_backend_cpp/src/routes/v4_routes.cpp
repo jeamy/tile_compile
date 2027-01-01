@@ -58,15 +58,12 @@ std::string content_type(const std::string& extension) {
     return it == types.end() ? "application/octet-stream" : it->second;
 }
 
-crow::response serve_v4(const fs::path& root, std::string path) {
+/// A file below `root`, by its type and with how long a browser may keep it.
+crow::response serve_file(const fs::path& root, const fs::path& asked) {
     std::error_code ec;
-    if (!fs::is_regular_file(root / "index.html", ec))
-        return refuse(404, "UI_V4_NOT_INSTALLED", "web v4 is not installed here: the folder web_frontend_v4 (or TILE_COMPILE_UI_V4_DIR) is missing");
-    const fs::path asked(path);
     const auto not_found = [] { return refuse(404, "NOT_FOUND", "no such file"); };
     if (asked.is_absolute() || asked.has_root_name()) return not_found();
-    // A place within the page has no extension; a missing file must not come back as the page.
-    const fs::path file = (root / (asked.extension().empty() ? fs::path("index.html") : asked)).lexically_normal();
+    const fs::path file = (root / asked).lexically_normal();
     if (!BackendRuntime::is_within_root(file, root) || !fs::is_regular_file(file, ec)) return not_found();
     std::ifstream in(file, std::ios::binary);
     if (!in) return not_found();
@@ -84,14 +81,30 @@ crow::response serve_v4(const fs::path& root, std::string path) {
     return res;
 }
 
+crow::response serve_ui(const fs::path& root, const std::string& path) {
+    std::error_code ec;
+    if (!fs::is_regular_file(root / "index.html", ec))
+        return refuse(404, "UI_V4_NOT_INSTALLED", "the web interface is not installed here: the folder web_frontend_v4 (or TILE_COMPILE_UI_V4_DIR) is missing; the old one is at /v3/");
+    // A place within the page has no extension; a missing file must not come back as the page.
+    return serve_file(root, fs::path(path).extension().empty() ? fs::path("index.html") : fs::path(path));
+}
+
 }  // namespace
 
-bool is_v4_installed(const AppState& state) {
+bool is_ui_installed(const AppState& state) {
     std::error_code ec;
     return fs::is_regular_file(state.runtime.ui_v4_dir / "index.html", ec);
 }
 
-crow::response serve_v4_page(const AppState& state) { return serve_v4(state.runtime.ui_v4_dir, ""); }
+crow::response serve_ui_page(const AppState& state) { return serve_ui(state.runtime.ui_v4_dir, ""); }
+
+crow::response redirect_v4_to_ui(const crow::request& req) {
+    std::string rest = req.raw_url.substr(std::string("/v4").size());
+    if (rest.empty() || rest.front() != '/') rest.insert(0, "/");
+    crow::response res;
+    redirect_here(req, res, "/ui" + rest);
+    return res;
+}
 
 void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     CROW_ROUTE(app, "/api/app/state/v4").methods("GET"_method)
@@ -135,12 +148,20 @@ void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
         return respond(state->v4_store.release(id, by, body.value("force", false)));
     });
 
-    CROW_ROUTE(app, "/v4")
+    // A fixed address, whatever lies at /ui/: the web interface and every version of the Pi Roam plugin read labels and
+    // help of the parameters here. It stands before /ui/<path>, as Crow takes the first route that fits.
+    CROW_ROUTE(app, "/ui/i18n/<path>")
+    ([state](const std::string& path) { return serve_file(state->runtime.ui_dir / "i18n", path); });
+    CROW_ROUTE(app, "/ui")
     ([](const crow::request& req) {
         crow::response res;
-        redirect_here(req, res, "/v4/");
+        redirect_here(req, res, "/ui/");
         return res;
     });
+    CROW_ROUTE(app, "/ui/<path>")
+    ([state](const std::string& path) { return serve_ui(state->runtime.ui_v4_dir, path); });
+    CROW_ROUTE(app, "/v4")
+    ([](const crow::request& req) { return redirect_v4_to_ui(req); });
     CROW_ROUTE(app, "/v4/<path>")
-    ([state](const std::string& path) { return serve_v4(state->runtime.ui_v4_dir, path); });
+    ([](const crow::request& req, const std::string&) { return redirect_v4_to_ui(req); });
 }

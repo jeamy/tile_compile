@@ -38,7 +38,8 @@ subdirectories may add or override rules for their subtree.
 ## Running Services
 
 - Assume `tile_compile_web_backend` is always running and available at
-  `http://127.0.0.1:8080/ui` (Crow server: `http://127.0.0.1:8080`).
+  `http://127.0.0.1:8080/ui/`; the old interface (v3) is at `/v3/`
+  (Crow server: `http://127.0.0.1:8080`).
 - The backend contains the KI layer and the MCP server (`/mcp`,
   `docs/api/ki_mcp_contract_de.md`); there is no separate AI process.
 - Use the existing service when needed; do not start additional backend
@@ -75,9 +76,12 @@ running when finishing a task.
 - `tile_compile_cpp/`: C++20 image-processing library, CLI, runner, schemas,
   examples, and Catch2 tests.
 - `web_backend_cpp/`: separate C++ HTTP backend and backend contract tests.
-- `web_frontend_v3/`: active static frontend (`index.html`, CSS, JavaScript,
-  i18n JSON). It has no npm build step.
-- `web_frontend_v4/`: built web v4, served under `/v4/`. Never edit it here: its
+- `web_frontend_v3/`: old interface (v3), served under `/v3/` (`index.html`, CSS,
+  JavaScript, i18n JSON). It has no npm build step. Its `i18n/` is also served as
+  `/ui/i18n/`, a fixed address that the web interface and every version of the
+  Pi Roam plugin read: never move or remove it.
+- `web_frontend_v4/`: the web interface, a finished bundle, served under `/ui/`
+  (`/v4/` leads there). Never edit it here: its
   source is the repository `pi-roam-tile-compile` (MIT), `npm run build:web`.
   No code or text may be taken from this repository (GPL) into that one.
 - `web_frontend/`: legacy/static frontend. Do not update it automatically when

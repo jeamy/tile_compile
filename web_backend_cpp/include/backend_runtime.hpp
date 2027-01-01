@@ -68,7 +68,7 @@ struct BackendRuntime {
     fs::path schema_path;
     fs::path presets_dir;
     fs::path ui_dir;
-    fs::path ui_v4_dir;  ///< of web v4; may be missing
+    fs::path ui_v4_dir;  ///< of the web interface at /ui/; may be missing. ui_dir is the old one, at /v3/
     fs::path runtime_dir;
     fs::path ui_events_path;
     /// Granted roots persisted across restarts (TILE_COMPILE_ALLOWED_ROOTS_FILE,

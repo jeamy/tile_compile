@@ -24,10 +24,10 @@ following in the same change, so everything has the same state:
    - GUI guide parameter categories: `docs/gui3_user_guide_en.md` / `docs/gui3_user_guide_de.md`.
    - GUI texts of the parameter: `web_frontend_v3/i18n/en.json` and `web_frontend_v3/i18n/de.json`
      (`param.<key>.label` / description).
-     These files also feed web v4 (`/v4/`) and the Pi Roam plugin: both read labels and help from
+     These files also feed the web interface (`/ui/`) and the Pi Roam plugin: both read labels and help from
      `/ui/i18n/<language>.json`, and types, ranges and defaults from the backend's schema. A new or
-     changed parameter therefore needs no build of v4. Keep these files even if v3 is retired.
-   - Web v4 and the plugin (source: repository `pi-roam-tile-compile`, MIT; never copy text or code
+     changed parameter therefore needs no build of the web interface. Keep these files even if v3 is retired.
+   - The web interface and the plugin (source: repository `pi-roam-tile-compile`, MIT; never copy text or code
      from here into it) need a change there only when a parameter is renamed or removed that they
      name themselves (`git grep '<key>'` in that repository: main parameters, situations, checks,
      previews, calibration, programs), or when it needs a view of its own. Then
