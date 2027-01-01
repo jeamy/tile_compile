@@ -1459,6 +1459,7 @@ int run_rgb_downstream(const fs::path &run_dir, const std::string &run_id,
       hms_rgb_path = run_dir / "outputs" / hms_rgb_path;
     }
     write_atomic_rgb(hms_rgb_path, rgb.R, rgb.G, rgb.B, hms_hdr);
+    if (outcome) outcome->hms_output_written = true;
     if (hms_cfg.write_channels) {
       io::write_fits_float(run_dir / "outputs" / "hms_R.fit", rgb.R, hms_hdr);
       io::write_fits_float(run_dir / "outputs" / "hms_G.fit", rgb.G, hms_hdr);

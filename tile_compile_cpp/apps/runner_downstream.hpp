@@ -34,6 +34,9 @@ struct DownstreamOutcome {
   // outputs/stacked_rgb_pcc.fits was rewritten. False when PCC was disabled,
   // skipped or failed: an older file may then still be there.
   bool pcc_output_written = false;
+  // hypermetric_stretch.output_rgb was rewritten. False when HMS was disabled
+  // or skipped, as without a successful PCC: likewise for an older file.
+  bool hms_output_written = false;
 };
 // Shared RGB postprocessing. Forward runs supply newly committed linear
 // inputs and never reuse a WCS or Classic tile metrics from a previous image.

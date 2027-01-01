@@ -218,6 +218,26 @@ const char *downstream_phase_of_rank(int rank) {
   return names[std::clamp(rank,0,3)];
 }
 
+// The checkpoint's final_output of a downstream pass that ended well with HMS
+// on. An HMS that was skipped wrote nothing: then it is the last image before
+// it, and a warning says so. BGE removes its image when it changes nothing.
+json final_output_of(const fs::path &dir, const config::Config &cfg,
+                     bool hms_written, const std::string &run_id,
+                     core::EventEmitter &emitter, std::ostream &log) {
+  const fs::path outputs=dir/"outputs";
+  fs::path image(cfg.hypermetric_stretch.output_rgb);
+  if (image.is_relative()) image=outputs/image;
+  if (!hms_written) {
+    image=outputs/"stacked_rgb_bge.fits";
+    if (!fs::exists(image)) image=outputs/"stacked_rgb.fits";
+    if (!fs::exists(image)) image=outputs/"stacked_rgb_solve.fits";
+    emitter.warning(run_id,
+        "HYPERMETRIC_STRETCH was skipped and wrote no image; the final image is outputs/"+
+            image.filename().string(), log);
+  }
+  return {{"path",image.string()},{"bytes",fs::file_size(image)}};
+}
+
 fs::path downstream_state_path(const fs::path &dir) {
   return dir/"artifacts/downstream_state.json";
 }
@@ -1609,13 +1629,13 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
            {"photometry_applied_once",true},{"output_scale",drizzle.output_scale}});
       checkpoint["downstream_status"]="running";
       core::write_text_atomic(checkpoint_path,checkpoint.dump(2));
+      DownstreamOutcome outcome;
       if (sampling.color_mode == ColorMode::OSC) {
         const auto started=std::chrono::steady_clock::now();
         const auto abort_downstream=[&](const std::string &) {
           return std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()
               > cfg.runtime_limits.hard_abort_hours*3600.0;
         };
-        DownstreamOutcome outcome;
         if (run_rgb_downstream(dir,run_id,cfg,"ASTROMETRY",log,abort_downstream,&outcome)!=0)
           throw std::runtime_error("FORWARD_DOWNSTREAM_FAILED");
         if (track_downstream) {
@@ -1631,14 +1651,11 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         }
       }
       reconstruction::write_post_run_star_shape_artifact(
-          dir, cfg.hypermetric_stretch.output_rgb, cfg.hypermetric_stretch.enabled);
+          dir, cfg.hypermetric_stretch.output_rgb, outcome.hms_output_written);
       checkpoint["downstream_status"]="complete";
-      if (sampling.color_mode == ColorMode::OSC && cfg.hypermetric_stretch.enabled) {
-        fs::path hms_path(cfg.hypermetric_stretch.output_rgb);
-        if (hms_path.is_relative()) hms_path=dir/"outputs"/hms_path;
-        checkpoint["final_output"]={{"path",hms_path.string()},
-            {"bytes",fs::file_size(hms_path)}};
-      }
+      if (sampling.color_mode == ColorMode::OSC && cfg.hypermetric_stretch.enabled)
+        checkpoint["final_output"]=final_output_of(
+            dir,cfg,outcome.hms_output_written,run_id,emitter,log);
       core::write_text_atomic(checkpoint_path,checkpoint.dump(2));
     }
 
@@ -1801,7 +1818,7 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
             ? "HYPERMETRIC_STRETCH" : "PCC";
     runner::save_downstream_state(dir,state,entry);
     tile_compile::reconstruction::write_post_run_star_shape_artifact(
-        dir, cfg.hypermetric_stretch.output_rgb, cfg.hypermetric_stretch.enabled);
+        dir, cfg.hypermetric_stretch.output_rgb, outcome.hms_output_written);
     // Refresh the checkpoint's downstream markers (same contract as the
     // full-run tail).
     const auto ckpt = dir/"artifacts/forward_drizzle_checkpoint.json";
@@ -1810,13 +1827,9 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
       try {
         auto cp = json::parse(core::read_text(ckpt));
         cp["downstream_status"]="complete";
-        if (cfg.hypermetric_stretch.enabled) {
-          fs::path hms_path(cfg.hypermetric_stretch.output_rgb);
-          if (hms_path.is_relative()) hms_path=dir/"outputs"/hms_path;
-          if (fs::exists(hms_path,ec))
-            cp["final_output"]={{"path",hms_path.string()},
-                                {"bytes",fs::file_size(hms_path,ec)}};
-        }
+        if (cfg.hypermetric_stretch.enabled)
+          cp["final_output"]=runner::final_output_of(
+              dir,cfg,outcome.hms_output_written,run_id,emitter,log);
         core::write_text_atomic(ckpt,cp.dump(2));
       } catch (...) {
       }

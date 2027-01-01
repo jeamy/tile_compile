@@ -1,5 +1,9 @@
 ## Changelog
 
+### Unreleased
+
+- **Fixed, OSC run without PCC:** with `pcc.enabled: false` and HMS on (`require_successful_pcc: true`, the default) a run computed everything and then ended as failed (`filesystem error: cannot get file size … stacked_rgb_hms.fits`), because the runner measured the image the skipped HMS had not written. It ends well now, as the configuration reference says; `final_output` in the checkpoint names the last image there is (`stacked_rgb_bge.fits`, else `stacked_rgb.fits`), and a warning in the log says so. A stretched image of an earlier pass is no longer taken for this pass's result. Nothing computed changes.
+
 ### (2027-01-01)
 
 **v0.7.1 — the web interface at `/ui/`, the old one at `/v3/`:**

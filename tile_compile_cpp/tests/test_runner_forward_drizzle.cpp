@@ -959,6 +959,83 @@ TEST_CASE("forward run made without downstream phases can be resumed with them",
   REQUIRE(astrometry_ran);
 }
 
+// pcc.enabled=false with HMS on and hypermetric_stretch.require_successful_pcc
+// left at its default: HMS is skipped and writes no file. The run still ends
+// well, with the last image there is, and says so.
+TEST_CASE("forward run with HMS on but PCC off ends with the last image",
+          "[forward-runner][forward-downstream][without-pcc]") {
+  Fixture f;
+  f.cache.reset();
+  auto yaml=core::read_text(f.dir/"config.yaml");
+  yaml.replace(yaml.find("color_mode: MONO"),16,"color_mode: OSC");
+  const auto hms=yaml.find("hypermetric_stretch:\n  enabled: false");
+  yaml.replace(hms,std::string("hypermetric_stretch:\n  enabled: false").size(),
+               "hypermetric_stretch:\n  enabled: true");
+  core::write_text_atomic(f.dir/"config.yaml",yaml);
+  f.cfg=config::Config::from_yaml_text(yaml);
+  REQUIRE(f.cfg.hypermetric_stretch.require_successful_pcc);
+  const auto config_hash=core::sha256_file(f.dir/"config.yaml");
+  const std::string identity="synthetic-input:"+config_hash;
+  f.plan.source_identity_hash=core::sha256_bytes(std::vector<uint8_t>(identity.begin(),identity.end()));
+  f.plan.color_mode=ColorMode::OSC;
+  f.plan.bayer_pattern=BayerPattern::RGGB;
+  // Shifted by a pixel each way, so that every colour reaches every pixel.
+  constexpr size_t frames=8;
+  const auto base=f.plan.frames.front();
+  f.plan.frames.clear();
+  for (size_t i=0;i<frames;++i) {
+    auto frame=base;
+    const float tx=static_cast<float>(i%2), ty=static_cast<float>((i/2)%2);
+    frame.frame_id=f.plan.source_identity_hash+":"+std::to_string(i);
+    frame.source_index=i;
+    frame.source_to_canvas(0,2)=tx; frame.source_to_canvas(1,2)=ty;
+    frame.canvas_to_source(0,2)=-tx; frame.canvas_to_source(1,2)=-ty;
+    f.plan.frames.push_back(frame);
+  }
+  f.plan.plan_hash=registration::compute_plan_hash(f.plan);
+  core::write_text_atomic(f.dir/"artifacts/registration_sampling.json",
+                          registration::serialize_to_json_string(f.plan));
+  core::write_text_atomic(f.dir/"artifacts/run_provenance.json",core::json({
+      {"execution_scope","forward_drizzle_m1_m3"},{"config",{{"sha256",config_hash}}},
+      {"input_manifest",{{"sha256","synthetic-input"},{"entries",core::json::array()}}}}).dump());
+  core::write_text_atomic(f.dir/"artifacts/normalization.json",
+      core::json({{"P_r",std::vector<double>(frames,1.0)},{"P_g",std::vector<double>(frames,1.0)},
+                  {"P_b",std::vector<double>(frames,1.0)},{"B_r",std::vector<double>(frames,0.0)},
+                  {"B_g",std::vector<double>(frames,0.0)},{"B_b",std::vector<double>(frames,0.0)}}).dump());
+  f.cache=std::make_unique<runner::RunnerFrameCache>(f.dir/"cache/normalized_frames",frames,32,32);
+  for (size_t i=0;i<frames;++i) f.cache->store_normalized(i,Matrix2Df::Constant(32,32,10.0f+i));
+
+  const auto final_output=[&f] {
+    return fs::path(core::json::parse(core::read_text(
+        f.dir/"artifacts/forward_drizzle_checkpoint.json"))
+        .at("final_output").at("path").get<std::string>());
+  };
+  const auto check=[&](const std::string &log) {
+    bool skipped=false, warned=false, ended=false;
+    for (const auto &e:events(log)) {
+      if (e["type"]=="phase_end" && e["phase_name"]=="HYPERMETRIC_STRETCH")
+        skipped=e["status"]=="skipped" && e["reason"]=="pcc_not_successful";
+      if (e["type"]=="warning" &&
+          e["message"].get<std::string>().find("final image is outputs/stacked_rgb.fits")!=std::string::npos)
+        warned=true;
+      if (e["type"]=="run_end") ended=e["success"].get<bool>();
+    }
+    REQUIRE(skipped); REQUIRE(warned); REQUIRE(ended);
+    REQUIRE(final_output()==f.dir/"outputs/stacked_rgb.fits");
+  };
+  std::ostringstream log;
+  const bool ok=f.execute(log);
+  INFO(log.str());
+  REQUIRE(ok);
+  check(log.str());
+
+  // A stretched image of an earlier pass is not this pass's result.
+  core::write_text_atomic(f.dir/"outputs/stacked_rgb_hms.fits","older");
+  std::ostringstream resumed;
+  REQUIRE(f.execute(resumed,"FORWARD_DRIZZLE"));
+  check(resumed.str());
+}
+
 TEST_CASE("forward runner uses the banded v2 path and MULTIBAND v2 store "
           "unconditionally",
           "[forward-runner][gate10]") {
