@@ -3,7 +3,8 @@
 //
 // An order is one attempt to have an effect, known by a number the client has chosen. It is on disk before
 // its route runs: whoever sends the number again gets the first answer, and after a crash the truth, that
-// nobody knows how it ended. A number is never forgotten, so no attempt is ever made twice in silence.
+// nobody knows how it ended. A number is never forgotten, so no attempt is ever made twice in silence. When the file is
+// damaged, that is told, and what may be lost counts as unclear.
 #include "ui_event_store.hpp"
 
 #include <cstdint>
@@ -41,8 +42,17 @@ public:
     V4Store(const V4Store&) = delete;
     V4Store& operator=(const V4Store&) = delete;
 
+    struct Limits {
+        std::size_t results = 2000;                  ///< answers kept
+        double result_seconds = 30.0 * 24 * 3600;    ///< and for how long
+        double hung_seconds = 3600.0;                ///< no route works as long as this
+        std::size_t tidy_every = 100;                ///< ends between two looks for old answers
+        double idle_hold_seconds = 24.0 * 3600;      ///< a value "hold.*" no order has used
+    };
+
     /// @brief Names the folder and reads what is there. Orders that were running become unclear.
-    void configure(const std::filesystem::path& dir);
+    void configure(const std::filesystem::path& dir, const Limits& limits);
+    void configure(const std::filesystem::path& dir) { configure(dir, Limits{}); }
 
     /// @brief Differs with every start of the backend.
     const std::string& backend_id() const { return _backend_id; }
@@ -51,17 +61,20 @@ public:
     static bool valid_order_id(const std::string& id);
     static constexpr std::size_t max_by = 80;
 
-    nlohmann::json values() const;
-    nlohmann::json value(const std::string& name) const;
+    V4Answer values();
+    V4Answer value(const std::string& name);
     V4Answer put(const std::string& name, std::uint64_t base_version, const nlohmann::json& value, const std::string& by);
 
     /// @brief Writes the order down. Empty: the route may run, and finish() has to follow. Else the answer.
     std::optional<V4Answer> accept(const OrderRequest& request);
-    /// @brief Notes how the route answered. `body` is what is sent again for the same number.
-    void finish(const std::string& id, int status, const std::string& body);
+    /// @brief What a route has done. by_status: 2xx done, 5xx unknown, all others none.
+    enum class Effect { by_status, none, done, unknown };
+    /// @brief Notes how the route answered. `body` is what is sent again for the same number. Returns the order's state.
+    std::string finish(const std::string& id, int status, const std::string& body, Effect effect = Effect::by_status);
     V4Answer orders(bool open_only, std::size_t limit);
     V4Answer order(const std::string& id);
-    V4Answer release(const std::string& id, const std::string& by);
+    /// @brief Frees an unclear order, with `force` also one whose route has hung for long.
+    V4Answer release(const std::string& id, const std::string& by, bool force = false);
 
 private:
     struct Value {
@@ -72,10 +85,16 @@ private:
     };
 
     bool open_locked();
-    void load_state_locked();
-    void load_orders_locked();
-    void forget_old_results_locked();
-    void rewrite_orders_locked();
+    bool load_state_locked();
+    bool load_orders_locked();
+    bool forget_old_results_locked();
+    bool rewrite_orders_locked();
+    void tidy_locked();
+    std::vector<std::string> sweep_holds_locked(const std::string& except);
+    std::string header_locked() const;
+    const nlohmann::json* unknown_orders_locked() const;
+    static V4Answer history_damaged(const nlohmann::json& order);
+    nlohmann::json shown_now_locked(const nlohmann::json& order, bool with_body) const;
     bool save_state_locked();
     bool append_locked(const std::string& line);
     bool flush_pending_locked();
@@ -93,7 +112,12 @@ private:
     std::map<std::string, Value> _values;
     bool _state_unsaved{false};
     std::map<std::string, nlohmann::json> _orders;  ///< as on disk, by number
-    std::uint64_t _order_count{0};
+    std::uint64_t _order_count{0};  ///< the last `n` given
+    std::uint64_t _lost{0};         ///< how many `n` no order has, after damage that was told
+    Limits _limits;
+    std::size_t _lines{0};
+    std::size_t _since_tidy{0};
+    std::int64_t _tidied_at{0};
     std::vector<std::string> _pending;  ///< how orders ended, still to be written
     bool _torn_line{false};
 };

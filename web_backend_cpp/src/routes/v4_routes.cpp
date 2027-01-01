@@ -94,12 +94,12 @@ crow::response serve_v4_page(const AppState& state) { return serve_v4(state.runt
 
 void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     CROW_ROUTE(app, "/api/app/state/v4").methods("GET"_method)
-    ([state]() { return json_resp(state->v4_store.values()); });
+    ([state]() { return respond(state->v4_store.values()); });
 
     CROW_ROUTE(app, "/api/app/state/v4/<string>").methods("GET"_method)
     ([state](const std::string& name) {
         if (!V4Store::valid_name(name)) return bad_name();
-        return json_resp(state->v4_store.value(name));
+        return respond(state->v4_store.value(name));
     });
 
     CROW_ROUTE(app, "/api/app/state/v4/<string>").methods("PUT"_method)
@@ -130,7 +130,8 @@ void register_v4_routes(CrowApp& app, std::shared_ptr<AppState> state) {
         const auto body = req.body.empty() ? nlohmann::json::object() : nlohmann::json::parse(req.body, nullptr, false);
         std::string by;
         if (!body.is_object() || !read_by(*state, req, body, by)) return bad_request("by must be a short text");
-        return respond(state->v4_store.release(id, by));
+        if (body.contains("force") && !body["force"].is_boolean()) return bad_request("force must be true or false");
+        return respond(state->v4_store.release(id, by, body.value("force", false)));
     });
 
     CROW_ROUTE(app, "/v4")

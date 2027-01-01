@@ -1428,7 +1428,7 @@ static crow::response nothing_stopped_resp(const std::string& run_id, int status
     nlohmann::json body = {{"ok", false}, {"run_id", run_id}, {"cancelled_jobs", nlohmann::json::array()},
                            {"killed_pids", nlohmann::json::array()}, {"reason", code}, {"message", message}};
     if (status >= 400) body["error"] = {{"code", code}, {"message", message}, {"details", details}};
-    return json_resp(body, status);
+    return had_no_effect(json_resp(body, status));
 }
 
 static std::vector<std::string> runner_run_args(const std::shared_ptr<AppState>& state,
@@ -2489,6 +2489,7 @@ void register_runs_routes(CrowApp& app,
         if (!body) return err_resp("Invalid JSON", 400);
         if (body->contains("allow_incomplete_snapshot") && !(*body)["allow_incomplete_snapshot"].is_boolean())
             return err_resp("allow_incomplete_snapshot must be boolean", 400);
+        bool deleting_began = false;
         try {
             fs::path run_dir;
             if (auto error = resolve_request_run_dir(state, run_id, body->value("run_dir", std::string()), run_dir))
@@ -2543,7 +2544,7 @@ void register_runs_routes(CrowApp& app,
             } catch (const tile_compile::pi::PiRunIdentityConflict&) {
                 return err_resp("RUN_IDENTITY_CONFLICT", "Run must be relinked before deletion", 409, nlohmann::json::object());
             } catch (const std::exception& e) {
-                return err_resp("LEARNING_SNAPSHOT_FAILED", "Run files were not deleted: " + std::string(e.what()), 503, nlohmann::json::object());
+                return had_no_effect(err_resp("LEARNING_SNAPSHOT_FAILED", "Run files were not deleted: " + std::string(e.what()), 503, nlohmann::json::object()));
             }
             if (raw_sources_inside_run(snapshot, run_dir))
                 return err_resp("RAW_SOURCE_INSIDE_RUN", "Original lights or calibration sources are inside the run directory; move them before deleting run files", 409, nlohmann::json::object());
@@ -2552,11 +2553,12 @@ void register_runs_routes(CrowApp& app,
                                 {{"capture_issues", snapshot["capture_issues"]}, {"run_uid", snapshot["run_uid"]}});
             const std::string run_uid = snapshot["run_uid"];
             learning.mark_artifacts_state(run_uid, "deletion_pending");
+            deleting_began = true;
             try { remove_tree_here(run_dir); }
             catch (const MountFound& e) {
                 learning.mark_artifacts_state(run_uid, "delete_failed");
-                return err_resp("MOUNT_INSIDE_RUN", "Deleting was broken off: a drive or folder was mounted in the run directory meanwhile. It was not touched; other files of the run are gone: " + e.mount_point.string(),
-                                409, {{"run_dir", run_dir.string()}, {"mount_points", nlohmann::json::array({e.mount_point.string()})}});
+                return may_have_had_effect(err_resp("MOUNT_INSIDE_RUN", "Deleting was broken off: a drive or folder was mounted in the run directory meanwhile. It was not touched; other files of the run are gone: " + e.mount_point.string(),
+                                409, {{"run_dir", run_dir.string()}, {"mount_points", nlohmann::json::array({e.mount_point.string()})}}));
             }
             catch (const std::exception&) { learning.mark_artifacts_state(run_uid, "delete_failed"); throw; }
             learning.mark_artifacts_deleted(run_uid);
@@ -2581,7 +2583,7 @@ void register_runs_routes(CrowApp& app,
             return json_resp({{"ok", true}, {"run_id", run_id}, {"run_uid", run_uid}, {"learning_retained", true},
                               {"snapshot_id", snapshot["snapshot_id"]}, {"capture_issues", snapshot["capture_issues"]}});
         } catch (const std::exception& e) {
-            return err_resp(e.what(), 404);
+            return deleting_began ? may_have_had_effect(err_resp(e.what(), 404)) : err_resp(e.what(), 404);
         }
     });
 

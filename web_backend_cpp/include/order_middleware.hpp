@@ -1,8 +1,10 @@
 #pragma once
 // Orders on every route that has an effect: a request whose JSON body names an order_id is written down
 // before its route runs, and carried out only once (docs/api/v4_state_orders_de.md, section 2).
-// Requests without order_id pass untouched.
+// Requests without order_id pass untouched, unless their JSON nests so deep that it would end the backend.
 #include "access_middleware.hpp"
+#include "json_guard.hpp"
+#include "order_effect.hpp"
 #include "sha256_hex.hpp"
 #include "v4_store.hpp"
 
@@ -23,11 +25,21 @@ struct OrderMiddleware {
     void before_handle(crow::request& req, crow::response& res, context& ctx) {
         ctx.order_id.clear();
         if (!store || !may_have_effect(req.method) || req.url.rfind("/api/", 0) != 0) return;
-        if (req.body.find("\"order_id\"") == std::string::npos) return;
+        const auto start = req.body.find_first_not_of(" \t\r\n");
+        if (start == std::string::npos) return;
+        if ((req.body[start] == '{' || req.body[start] == '[') && json_nested_too_deep(req.body))
+            return answer(res, refusal("JSON_TOO_DEEP", "the JSON nests too deep"));
+        // The key may be written with escapes, as "order\u005fid".
+        const bool named = req.body.find("order_id") != std::string::npos;
+        if (!named && req.body.find('\\') == std::string::npos) return;
         try {
             auto body = nlohmann::json::parse(req.body, nullptr, false);
+            const bool no_orders = takes_no_orders(req.url);
+            // Meant as an order, and not readable as one: without its protection nothing is done.
+            if (!body.is_object() && named && !no_orders)
+                return answer(res, refusal("ORDER_INVALID", "the body names an order_id, but is no JSON object"));
             if (!body.is_object() || !body.contains("order_id")) return;
-            if (takes_no_orders(req.url))
+            if (no_orders)
                 return answer(res, refusal("ORDER_NOT_SUPPORTED", "this route takes no orders"));
             OrderRequest order;
             if (const std::string wrong = read_order(body, order); !wrong.empty())
@@ -53,14 +65,23 @@ struct OrderMiddleware {
     }
 
     void after_handle(crow::request&, crow::response& res, context& ctx) {
+        const std::string mark = res.get_header_value(kOrderEffectHeader);
+        if (!mark.empty()) res.headers.erase(kOrderEffectHeader);
         if (ctx.order_id.empty()) return;
         std::string id;
         id.swap(ctx.order_id);
         try {
-            store->finish(id, res.code, res.body);
+            const auto effect = mark == "none" ? V4Store::Effect::none : mark == "unknown" ? V4Store::Effect::unknown : V4Store::Effect::by_status;
+            const std::string state = store->finish(id, res.code, res.body, effect);
             auto body = nlohmann::json::parse(res.body, nullptr, false);
-            if (!body.is_object()) return;
+            if (!body.is_object()) {
+                if (state != "unclear") return;
+                // A route that threw answers without words.
+                body = {{"error", {{"code", "INTERNAL_ERROR"}, {"message", "the route failed; whether it had its effect is unknown"}, {"details", nlohmann::json::object()}}}};
+                res.set_header("Content-Type", "application/json");
+            }
             body["order_id"] = id;
+            body["order_state"] = state;
             body["replayed"] = false;
             res.body = body.dump();
         } catch (const std::exception& e) {

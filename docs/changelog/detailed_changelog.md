@@ -2,6 +2,12 @@
 
 ### (unreleased)
 
+**Orders of web v4 hold after damage and errors:**
+
+- A damaged `orders.jsonl` is kept aside and told. Orders whose number can still be read count as `unclear`; while others may be missing, no unknown number is carried out or called unknown (`ORDER_HISTORY_DAMAGED`). A plan used up stays used up when only the orders got to the disk, whatever the numbers are.
+- A 5xx of a route makes its order `unclear` instead of `refused`; a stop that ended nothing is `refused` and uses no plan up. Every answer to an order names its `order_state`. An order whose route hangs for more than an hour can be released by hand with `force`.
+- A body that names an `order_id` and is no JSON object is refused, the key is found with escapes as well. Folders that can't be read, or belong to a second backend, answer 503 instead of looking empty. Old answers go while the backend runs, short-lived values `hold.*` are swept, and the files are readable by their owner alone.
+
 **Versions of the shared config are kept:**
 
 - The list behind `GET /api/config/revisions` was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and `GET /api/config/revisions/:id` answers a version's text. Ids are `cfg_<time>_<n>`.

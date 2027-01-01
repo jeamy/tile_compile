@@ -50,7 +50,7 @@ crow::response err_resp(const std::string& code, const std::string& msg, int sta
 std::optional<crow::response> validate_path(const std::shared_ptr<AppState>& state,
                                            const std::string& path) {
     if (!state) {
-        return err_resp("internal_error", "Application state not available", 500);
+        return had_no_effect(err_resp("internal_error", "Application state not available", 500));
     }
     
     if (path.empty()) {
@@ -72,7 +72,7 @@ std::optional<crow::response> validate_path(const std::shared_ptr<AppState>& sta
                                            fs::path& path,
                                            bool must_exist) {
     if (!state) {
-        return err_resp("internal_error", "Application state not available", 500);
+        return had_no_effect(err_resp("internal_error", "Application state not available", 500));
     }
     auto resolved = state->runtime.resolve_input_path(path, must_exist);
     path = resolved.path;
@@ -90,7 +90,7 @@ std::optional<crow::response> validate_path(const std::shared_ptr<AppState>& sta
                                            const std::string& label,
                                            bool must_exist) {
     if (!state) {
-        return err_resp("internal_error", "Application state not available", 500);
+        return had_no_effect(err_resp("internal_error", "Application state not available", 500));
     }
     auto resolved = state->runtime.resolve_input_path(path, must_exist);
     path = resolved.path;
@@ -108,7 +108,7 @@ std::optional<crow::response> resolve_hinted_run_dir(const std::shared_ptr<AppSt
                                                    const std::string& run_dir_hint,
                                                    std::filesystem::path& run_dir) {
     if (!state) {
-        return err_resp("internal_error", "Application state not available", 500);
+        return had_no_effect(err_resp("internal_error", "Application state not available", 500));
     }
     if (run_dir_hint.empty()) {
         try {

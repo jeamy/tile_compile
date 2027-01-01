@@ -265,7 +265,7 @@ void register_preprocessing_routes(CrowApp& app,
         }
         std::string error;
         const auto issues = preprocessing_path_issues(*state, config, error);
-        if (!error.empty()) return err_resp("CHECK_FAILED", error, 502);
+        if (!error.empty()) return had_no_effect(err_resp("CHECK_FAILED", error, 502));
         const bool blocked = std::any_of(issues.begin(), issues.end(),
                                          [](const nlohmann::json& one) { return one.value("blocking", false); });
         return json_resp({{"ok", !blocked}, {"path_issues", issues}});

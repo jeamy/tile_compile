@@ -9,6 +9,7 @@
 #include <functional>
 #include <iostream>
 #include <set>
+#include <sstream>
 #include <sys/wait.h>
 #include <thread>
 
@@ -182,12 +183,363 @@ void check_kept_results(char** argv) {
     std::string text = slurp_file(dir / "orders.jsonl");
     const auto cut = text.find("\"finished_at\":\"") + 15;
     text.replace(cut, 4, "2001");
-    std::ofstream(dir / "orders.jsonl") << text;
+    // As the version before wrote it, without sums.
+    std::string plain;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        auto order = json::parse(line);
+        order.erase("sum");
+        order.erase("order_id_sum");
+        if (order.contains("order_id")) plain += order.dump() + "\n";
+    }
+    std::ofstream(dir / "orders.jsonl") << plain;
     V4Store store(events);
     store.configure(dir);
     const auto old = store.accept(at("large"));
     expect_true(old && old->status == 409 && old->body["error"]["code"] == "ORDER_EXPIRED", "the number stays known");
     expect_true(slurp_file(dir / "orders.jsonl").find("session_id") == std::string::npos, "the result doesn't");
+}
+
+/// The store alone, on a folder of its own.
+struct Folder {
+    explicit Folder(char** argv, const std::string& name) : backend(argv[1], argv[2], argv[3], argv[4]) {
+        backend.start();
+        backend.halt();
+        dir = backend.fixture_root() / name;
+    }
+    fs::path orders() const { return dir / "orders.jsonl"; }
+    std::vector<std::string> lines() const {
+        std::vector<std::string> out;
+        std::istringstream text(slurp_file(orders()));
+        for (std::string line; std::getline(text, line);) out.push_back(line);
+        return out;
+    }
+    void write(const std::vector<std::string>& lines) const {
+        std::ofstream out(orders(), std::ios::binary | std::ios::trunc);
+        for (const auto& line : lines) out << line << "\n";
+    }
+    std::size_t kept_copies() const {
+        std::size_t count = 0;
+        for (const auto& entry : fs::directory_iterator(dir)) count += entry.path().filename().string().rfind("orders.jsonl.damaged-", 0) == 0 ? 1 : 0;
+        return count;
+    }
+    BackendHarness backend;
+    fs::path dir;
+    UiEventStore events;
+};
+
+OrderRequest request_of(const std::string& name, const std::map<std::string, std::uint64_t>& plan = {}) {
+    OrderRequest order;
+    order.id = id_of(name);
+    order.method = "POST";
+    order.path = "/api/runs/start";
+    order.checksum = "sum of " + name;
+    order.expected = plan;
+    for (const auto& [value, version] : plan) order.claims.push_back(value);
+    return order;
+}
+
+std::string code_of(const std::optional<V4Answer>& answer) {
+    return answer && answer->body.contains("error") ? answer->body["error"]["code"].get<std::string>() : std::string();
+}
+
+void check_damage(char** argv) {
+    Folder folder(argv, "store");
+    const auto fresh = [&] {
+        fs::remove_all(folder.dir);
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        for (const char* name : {"one", "two", "three"}) {
+            expect_true(!store.accept(request_of(name)), "taken");
+            store.finish(id_of(name), 202, R"({"run_id":"r"})");
+        }
+    };
+    const auto line_with = [&](const std::vector<std::string>& lines, const std::string& text) {
+        for (std::size_t i = lines.size(); i-- > 0;)
+            if (lines[i].find(text) != std::string::npos) return i;
+        throw TestFailure("no line with " + text);
+    };
+    const auto compact = [&] { V4Store store(folder.events); store.configure(folder.dir); };
+    // One character of a finished order, wherever it is: never again in silence.
+    fresh();
+    compact();
+    const auto good = folder.lines();
+    const auto hit = line_with(good, id_of("two"));
+    for (std::size_t at = 0; at < good[hit].size(); at += 3) {
+        auto lines = good;
+        lines[hit][at] = lines[hit][at] == 'x' ? 'y' : 'x';
+        fs::remove_all(folder.dir);
+        fs::create_directories(folder.dir);
+        folder.write(lines);
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        const std::string code = code_of(store.accept(request_of("two")));
+        expect_true(code == "ORDER_UNCLEAR" || code == "ORDER_MISMATCH" || code == "ORDER_HISTORY_DAMAGED", "changed at " + std::to_string(at) + ": " + code);
+        expect_true(store.order(id_of("two")).status != 404, "not called unknown, changed at " + std::to_string(at));
+        expect_equal(store.accept(request_of("one"))->status, 202L, "the others are as they were");
+        expect_equal(static_cast<long>(folder.kept_copies()), 1L, "the damaged file is kept");
+    }
+    // The same in the lines of a file that was never written anew.
+    fresh();
+    auto lines = folder.lines();
+    lines[line_with(lines, id_of("two"))][5] = '#';
+    folder.write(lines);
+    {
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_equal(code_of(store.accept(request_of("two"))), "ORDER_UNCLEAR", "what is left of it says that it was taken");
+    }
+
+    // A line is gone altogether, in the middle or at the end: the numbering tells.
+    for (const std::string gone : {"two", "three"}) {
+        lines = good;
+        lines.erase(lines.begin() + static_cast<long>(line_with(lines, id_of(gone))));
+        fs::remove_all(folder.dir);
+        fs::create_directories(folder.dir);
+        folder.write(lines);
+        json lost;
+        {
+            V4Store store(folder.events);
+            store.configure(folder.dir);
+            expect_equal(code_of(store.accept(request_of(gone))), "ORDER_HISTORY_DAMAGED", "a lost number is not carried out");
+            expect_equal(store.order(id_of(gone)).status, 503L, "nor called unknown");
+            const auto open = store.orders(true, 10).body;
+            expect_true(open["open"] == 1 && open["items"][0]["damaged"] == true && open["items"][0]["unknown_orders"] == 1, "everyone sees it: " + open.dump());
+            lost = open["items"][0]["order_id"];
+        }
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_equal(code_of(store.accept(request_of("new"))), "ORDER_HISTORY_DAMAGED", "also after a restart");
+        expect_equal(static_cast<long>(folder.kept_copies()), 1L, "damage is told once");
+        expect_equal(store.release(lost, "test").status, 200L, "somebody has looked");
+        expect_true(!store.accept(request_of("new")), "then it goes on");
+        expect_equal(store.order(id_of("none")).status, 404L, "and unknown is unknown again");
+    }
+    {
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_equal(static_cast<long>(store.orders(true, 10).body["open"]), 1L, "only the one that ran: no new damage");
+    }
+
+    // Written by the version before: lines without sums. Only damage is damage.
+    const json old = {{"order_id", id_of("old")}, {"n", 1}, {"state", "done"}, {"checksum", "sum of old"}, {"result", {{"status", 202}, {"body", {{"run_id", "r"}}}}},
+                      {"claims", json::array()}, {"expected", json::object()}, {"created_at", "2027-01-01T00:00:00Z"}, {"finished_at", "2099-01-01T00:00:00Z"}};
+    fs::remove_all(folder.dir);
+    fs::create_directories(folder.dir);
+    folder.write({old.dump()});
+    std::ofstream(folder.orders(), std::ios::app) << "{\"order_id\":\"torn";
+    {
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_equal(store.accept(request_of("old"))->status, 202L, "an old line is read");
+        expect_equal(store.order(id_of("torn")).status, 404L, "a cut off end is no damage");
+        expect_equal(static_cast<long>(folder.kept_copies()), 0L, "and no copy is kept for it");
+    }
+    fs::remove_all(folder.dir);
+    fs::create_directories(folder.dir);
+    std::string broken = old.dump();
+    broken[broken.find("done")] = '"';
+    folder.write({broken});
+    {
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_equal(code_of(store.accept(request_of("old"))), "ORDER_HISTORY_DAMAGED", "a broken old line");
+    }
+
+    // The orders are there, and can't be read: nothing is done, and nothing is called empty.
+    fresh();
+    const fs::path aside = folder.dir / "aside";
+    fs::rename(folder.orders(), aside);
+    fs::create_directory(folder.orders());
+    V4Store store(folder.events);
+    store.configure(folder.dir);
+    expect_equal(store.accept(request_of("one"))->status, 503L, "not carried out");
+    for (const int status : {store.order(id_of("one")).status, store.orders(false, 10).status, store.values().status, store.value("plan").status})
+        expect_equal(static_cast<long>(status), 503L, "not readable is not empty");
+    fs::remove(folder.orders());
+    fs::rename(aside, folder.orders());
+    expect_equal(store.accept(request_of("one"))->status, 202L, "readable again, all is there");
+
+    V4Store second(folder.events);
+    second.configure(folder.dir);
+    expect_true(second.values().status == 503 && second.orders(false, 10).status == 503, "a folder of another backend doesn't look empty");
+}
+
+/// The plan an order used up stays used up when only the orders got to the disk, whatever the numbers are called.
+void check_used_plans(char** argv) {
+    for (const bool sorted : {true, false}) {
+        Folder folder(argv, "store");
+        const std::string first = sorted ? "a" : "b", second = sorted ? "b" : "a";
+        std::uint64_t v1 = 0, v2 = 0, v3 = 0;
+        {
+            V4Store store(folder.events);
+            store.configure(folder.dir);
+            v1 = store.put("plan", 0, "x", "").body["version"];
+            // From now on state.json can't be written, orders.jsonl can.
+            fs::create_directories(folder.dir / "state.json.tmp" / "in the way");
+            expect_true(!store.accept(request_of(first, {{"plan", v1}})), "first");
+            store.finish(id_of(first), 202, "{}");
+            v2 = store.value("plan").body["version"];
+            expect_true(!store.accept(request_of(second, {{"plan", v2}})), "second");
+            store.finish(id_of(second), 202, "{}");
+            v3 = store.value("plan").body["version"];
+            expect_true(json::parse(slurp_file(folder.dir / "state.json"))["values"]["plan"]["version"] == v1, "only the orders are on the disk");
+        }
+        fs::remove_all(folder.dir / "state.json.tmp");
+        V4Store store(folder.events);
+        store.configure(folder.dir);
+        expect_true(store.value("plan").body["version"] == v3, std::string("the last version holds, sorted ") + (sorted ? "alike" : "the other way"));
+        for (const auto used : {v1, v2}) expect_equal(code_of(store.accept(request_of("c", {{"plan", used}}))), "PLAN_CHANGED", "a used plan");
+    }
+}
+
+void check_ends(char** argv) {
+    Folder folder(argv, "store");
+    V4Store::Limits limits;
+    limits.results = 5;
+    limits.tidy_every = 10;
+    limits.hung_seconds = 0;
+    V4Store store(folder.events);
+    store.configure(folder.dir, limits);
+    const auto plan = store.put("plan", 0, "x", "").body["version"].get<std::uint64_t>();
+
+    // An error of the backend says nothing of the effect.
+    expect_true(!store.accept(request_of("error", {{"plan", plan}})), "taken");
+    expect_equal(store.finish(id_of("error"), 500, R"({"error":true})"), "unclear", "5xx");
+    expect_equal(code_of(store.accept(request_of("error", {{"plan", plan}}))), "ORDER_UNCLEAR", "not again");
+    expect_equal(code_of(store.accept(request_of("other", {{"plan", plan}}))), "ORDER_CLAIMED", "its plan is held");
+    expect_true(store.order(id_of("error")).body["result"]["status"] == 500, "its answer is kept for who looks");
+    expect_equal(store.release(id_of("error"), "").status, 200L, "released");
+    expect_true(!store.accept(request_of("none", {{"plan", plan}})), "the plan is free");
+    expect_equal(store.finish(id_of("none"), 503, "{}", V4Store::Effect::none), "refused", "the route knows that nothing was done");
+    expect_true(!store.accept(request_of("idle", {{"plan", plan}})), "the plan is still free");
+    expect_equal(store.finish(id_of("idle"), 200, R"({"ok":false})", V4Store::Effect::none), "refused", "200 without an effect");
+
+    // A route that hangs: by hand, and only on purpose. It may come to an end all the same.
+    expect_true(!store.accept(request_of("hung", {{"plan", plan}})), "taken");
+    expect_true(store.order(id_of("hung")).body["hung"] == true, "told");
+    expect_equal(code_of(store.release(id_of("hung"), "")), "ORDER_HUNG", "not by mistake");
+    expect_true(store.release(id_of("hung"), "", true).body["state"] == "released", "on purpose");
+    expect_equal(store.finish(id_of("hung"), 202, R"({"run_id":"late"})"), "released", "its end doesn't undo that");
+    const auto late = store.order(id_of("hung")).body;
+    expect_true(late["late"] == true && late["result"]["body"]["run_id"] == "late", "but is kept: " + late.dump());
+    expect_equal(code_of(store.accept(request_of("next", {{"plan", plan}}))), "PLAN_CHANGED", "and its plan is used up after all");
+    {
+        Folder patient(argv, "patient");
+        V4Store strict(patient.events);
+        strict.configure(patient.dir);
+        expect_true(!strict.accept(request_of("runs")), "taken");
+        expect_equal(code_of(strict.release(id_of("runs"), "", true)), "ORDER_NOT_UNCLEAR", "a route at work is not released");
+    }
+
+    // Old answers go while the backend runs, and the file doesn't grow with every change.
+    for (int i = 0; i < 60; ++i) {
+        const std::string name = "n" + std::to_string(i) + "-";
+        const auto taken = store.accept(request_of(name));
+        expect_true(!taken, name + " taken: " + (taken ? taken->body.dump() : ""));
+        store.finish(id_of(name), 200, R"({"big":")" + std::string(1000, 'x') + "\"}");
+    }
+    expect_equal(code_of(store.accept(request_of("n0-"))), "ORDER_EXPIRED", "the number stays, the answer goes");
+    expect_equal(store.accept(request_of("n59-"))->status, 200L, "a new one stays");
+    expect_true(fs::file_size(folder.orders()) < 60 * 1000, "the file is tidied: " + std::to_string(fs::file_size(folder.orders())));
+    for (const char* name : {"orders.jsonl", "state.json"}) {
+        const auto rights = fs::status(folder.dir / name).permissions() & fs::perms::all;
+        expect_true(rights == (fs::perms::owner_read | fs::perms::owner_write), std::string(name) + " is the owner's alone");
+    }
+}
+
+/// Values that live for one start: made, claimed, used up, deleted.
+void check_holds(char** argv) {
+    Folder folder(argv, "store");
+    V4Store::Limits limits;
+    V4Store store(folder.events);
+    store.configure(folder.dir, limits);
+    const auto make = [&](const std::string& name) { return store.put(name, 0, 1, "").body["version"].get<std::uint64_t>(); };
+    const auto v1 = make("hold.a");
+    expect_true(!store.accept(request_of("first", {{"hold.a", v1}})), "taken");
+    store.finish(id_of("first"), 202, "{}");
+    const auto used = store.value("hold.a").body["version"].get<std::uint64_t>();
+    expect_equal(store.put("hold.a", used, nullptr, "").status, 200L, "used up, it may go at once");
+    const auto late = store.accept(request_of("late", {{"hold.a", v1}}));
+    expect_true(code_of(late) == "PLAN_CHANGED" && late->body["error"]["details"]["changed"][0]["current"] == 0, "a deleted value counts as version 0");
+    expect_equal(store.accept(request_of("first", {{"hold.a", v1}}))->status, 202L, "the order still tells its answer");
+    const auto v2 = make("hold.a");
+    expect_true(v2 > used && code_of(store.accept(request_of("late", {{"hold.a", v1}}))) == "PLAN_CHANGED", "made anew it is another one");
+
+    // Forgotten ones don't fill the store: far more than there may be values.
+    for (int i = 0; i < 450; ++i) {
+        const std::string name = "hold.n" + std::to_string(i);
+        const auto put = store.put(name, 0, i, "");
+        expect_equal(put.status, 200L, "room for " + name);
+        expect_true(!store.accept(request_of("h" + std::to_string(i) + "-", {{name, put.body["version"].get<std::uint64_t>()}})), "taken");
+        store.finish(id_of("h" + std::to_string(i) + "-"), 202, "{}");
+    }
+    expect_true(store.value("hold.a").body["version"] == v2, "one that nobody has used yet stays");
+    // One an open order holds stays, however old; an idle one goes.
+    fs::remove_all(folder.dir);
+    limits.idle_hold_seconds = -1;
+    Folder other(argv, "other");
+    V4Store quick(other.events);
+    quick.configure(other.dir, limits);
+    const auto held = quick.put("hold.held", 0, 1, "").body["version"].get<std::uint64_t>();
+    expect_true(!quick.accept(request_of("open", {{"hold.held", held}})), "taken");
+    quick.put("hold.idle", 0, 1, "");
+    quick.put("holding", 0, 1, "");
+    quick.put("plan", 0, 1, "");
+    expect_true(quick.value("hold.held").body["version"] == held, "held by an open order");
+    expect_true(quick.value("hold.idle").body["version"] == 0, "idle");
+    expect_true(quick.value("holding").body["version"] > 0, "only hold.*");
+}
+
+void check_odd_bodies(char** argv) {
+    BackendHarness backend(argv[1], argv[2], argv[3], argv[4]);
+    backend.start();
+    backend.make_file("lights/a.fit");
+    const std::string lights = (backend.fixture_root() / "lights").string();
+    const auto send = [&](const std::string& method, const std::string& path, const std::string& body) {
+        const auto answer = backend.request(method, path, body);
+        return Reply{answer.status_code, json::parse(answer.body, nullptr, false)};
+    };
+    const std::string deep = std::string(150000, '[') + std::string(150000, ']');
+    expect_reply(send("POST", "/api/scan", "{\"order_id\":\"" + id_of("deep") + "\",\"x\":" + deep + "}"), 400, "JSON_TOO_DEEP", "a deep order");
+    expect_reply(send("PUT", "/api/app/state/v4/deep", "{\"base_version\":0,\"value\":" + deep + "}"), 400, "JSON_TOO_DEEP", "a deep value");
+    expect_equal(send("PUT", "/api/app/state/v4/flat", R"({"base_version":0,"value":")" + std::string(1000, '[') + "\"}").status, 200L, "brackets in a text are text");
+    expect_equal(send("GET", "/api/health", "").status, 200L, "the backend is still there");
+
+    // The key with an escape in it is the same key.
+    const std::string start = "{\"order\\u005fid\":\"" + id_of("escaped") + "\",\"input_dir\":\"" + lights + "\",\"run_name\":\"escaped\"}";
+    expect_true(send("POST", "/api/runs/start", start).body["replayed"] == false, "taken as an order");
+    expect_true(send("POST", "/api/runs/start", start).body["replayed"] == true, "once");
+    expect_equal(static_cast<long>(run_count(backend)), 1L, "one run");
+    for (const std::string body : {"{\"order_id\":\"" + id_of("broken") + "\",", "[{\"order_id\":\"" + id_of("broken") + "\"}]", std::string("{order_id: 1}")})
+        expect_reply(send("POST", "/api/runs/none/stop", body), 400, "ORDER_INVALID", "not carried out without its protection: " + body);
+
+    // A stop that ended nothing is no success, and uses nothing up.
+    const json version = put(backend, "plan", 0, "x").body["version"];
+    const std::string run_id = send("POST", "/api/runs/start", start).body["run_id"];
+    wait_until([&] { return ask(backend, "POST", "/api/runs/" + run_id + "/stop", json::object()).body["ok"] == false; }, "the run is over");
+    const auto stop = ask(backend, "POST", "/api/runs/" + run_id + "/stop", json{{"order_id", id_of("stop")}, {"expected", {{"plan", version}}}, {"claims", {"plan"}}});
+    expect_true(stop.status == 200 && stop.body["ok"] == false && stop.body["order_state"] == "refused", "nothing was stopped: " + stop.body.dump());
+    expect_true(ask(backend, "GET", "/api/app/state/v4/plan").body["version"] == version, "the plan is not used up");
+
+    // A route that fails in the backend: nobody knows.
+    const json save = {{"order_id", id_of("save")}, {"yaml", "x: 1\n"}, {"path", (backend.fixture_root() / "lights").string()}};
+    const fs::path script = backend.fixture_root() / "failing_cli.sh";
+    std::ofstream(script) << "#!/bin/sh\n[ \"$1\" = save-config ] && exit 1\nexec '" << argv[2] << "' \"$@\"\n";
+    fs::permissions(script, fs::perms::owner_all);
+    backend.set_env("TILE_COMPILE_CLI", script.string());
+    backend.restart();
+    json failing = save;
+    failing.erase("path");
+    const auto failed = ask(backend, "POST", "/api/config/save", failing);
+    expect_true(failed.status == 502 && failed.body["order_state"] == "unclear", "its effect is unknown: " + failed.body.dump());
+    expect_reply(ask(backend, "POST", "/api/config/save", failing), 409, "ORDER_UNCLEAR", "never again in silence");
+    for (const auto& path : {"/api/orders", "/api/config/save"}) {
+        const auto answer = backend.request("POST", path, json{{"yaml", "x: 1\n"}}.dump());
+        expect_true(answer.headers.find("Order-Effect") == std::string::npos, "the mark of a route stays inside");
+    }
+    const auto nothing = backend.request("POST", "/api/runs/" + run_id + "/stop", std::string("{}"));
+    expect_true(nothing.headers.find("Order-Effect") == std::string::npos, "also without an order");
 }
 
 void check_orders(char** argv) {
@@ -463,7 +815,7 @@ void check_files(char** argv) {
         expect_equal(expect_file(path, "text/html", "no-store"), "V4_INDEX", path);
     const std::string forever = "public, max-age=31536000, immutable";
     for (const auto& [name, type, cache] : std::vector<std::tuple<std::string, std::string, std::string>>{
-             {"app-K3J7QWER.js", "text/javascript", forever}, {"assets/app.0a1b2c3d4e.css", "text/css", forever}, {"inter-ABCDEFGH.woff2", "font/woff2", forever},
+             {"app-K3J7QWER.js", "text/javascript", forever}, {"assets/app.0a1b2c3d4e.css", "text/css", forever}, {"inter-ABCDEFGH.woff2", "font/woff2", forever}, {"app-KXJTQWER.js", "text/javascript", forever}, {"app-abcdefab.js", "text/javascript", "no-cache"},
              {"core-22AA33BB.wasm", "application/wasm", forever}, {"icon.svg", "image/svg+xml", "no-cache"}, {"sw.js", "text/javascript", "no-cache"},
              {"run-overview.js", "text/javascript", "no-cache"}, {"log-20270101.json", "application/json", "no-cache"}}) {
         backend.make_file("web_frontend_v4/" + name, name);
@@ -484,7 +836,7 @@ int main(int argc, char** argv) {
     }
     int failed = 0;
     for (const auto& [name, check] : std::vector<std::pair<std::string, void (*)(char**)>>{
-             {"values", check_values}, {"kept results", check_kept_results}, {"orders", check_orders}, {"two devices", check_two_devices}, {"crash", check_crash}, {"events", check_events}, {"files", check_files}}) {
+             {"values", check_values}, {"kept results", check_kept_results}, {"damage", check_damage}, {"used plans", check_used_plans}, {"ends", check_ends}, {"holds", check_holds}, {"odd bodies", check_odd_bodies}, {"orders", check_orders}, {"two devices", check_two_devices}, {"crash", check_crash}, {"events", check_events}, {"files", check_files}}) {
         try {
             check(argv);
         } catch (const std::exception& e) {
