@@ -23,7 +23,8 @@ struct BezugErgebnis {
 /// steht in der Antwort). Antwort: `{bezug_id, gespraech_id, form, aufgeloest}`.
 BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_id,
                             const std::string& form, const nlohmann::json& entwurf, const std::string& auswahl,
-                            const std::string& sprache = "de");
+                            const std::string& sprache = "de", const std::string& lauf = "",
+                            const nlohmann::json& element = nullptr);
 
 /// Liest einen Bezug des Gespraechs neu aufgeloest. `bezug_id` leer = der juengste des Gespraechs.
 /// Eine geaenderte Datei hinter `log:` oder `artefakt:` ergibt BEZUG_VERALTET.

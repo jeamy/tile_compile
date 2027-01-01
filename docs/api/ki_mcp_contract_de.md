@@ -741,6 +741,10 @@ Stand M3:
 - Ein Parameter trägt außerdem `in_config_gesetzt` und, wenn ein Entwurf
   mitkam, `entwurf_weicht_ab`.
 
+Die Arten und Felder des Klickmodus (Kennwerte, Frame-Kurven, Scan und Kalibrierung,
+Vergleich, Bildausschnitt, Vorschau, Elemente, Vorschlagskarten) stehen in
+`ki_klick_v1_de.md`.
+
 ### 7.2 Regeln
 
 - Das Frontend sendet nur die Form (und bei `config:` den Entwurf); das

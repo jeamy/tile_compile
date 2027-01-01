@@ -21,6 +21,7 @@ struct KiFrage {
     std::string sprache = "de";
     std::string bezug_id;       // "" = ohne Bezug (Vertrag Abschnitt 7)
     std::string sitzung;        // bereich live_editor: die Sitzung, auf die sich das Gespraech bezieht
+    std::string stil;           // "klick" = Klickmodus (docs/api/ki_klick_v1_de.md)
 };
 
 /// Nachricht `bereit` fuer eine neue Verbindung.

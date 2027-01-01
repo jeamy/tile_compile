@@ -3135,7 +3135,12 @@ void tile_compile::routes::register_pi_routes(CrowApp& app, std::shared_ptr<AppS
         if (session_id.empty()) return err_resp("BAD_REQUEST", "session_id is required", 400);
         if (!live_store->with_session(session_id, [&](tile_compile::pi::LiveImageSession& s) { current = s.current_fits; }))
             return live_session_not_found();
-        auto result = tile_compile::pi::apply_image_op_fits(current, operation);
+        // Mehrere Schritte nacheinander: die Vorschau eines Vorschlags.
+        const auto operations = body->value("operations", nlohmann::json::array());
+        const bool several = operations.is_array() && !operations.empty();
+        auto result = tile_compile::pi::apply_image_op_fits(current, several ? operations.front() : operation);
+        for (std::size_t i = 1; several && result.success && i < operations.size(); ++i)
+            result = tile_compile::pi::apply_image_op_fits(result.image.clone(), operations[i]);
         if (!result.success) return err_resp("PREVIEW_FAILED", result.error, 400);
         return json_resp({{"ok", true}, {"image_base64", mat_to_jpeg_base64(result.image, 85, wish->edge)},
                           {"image_mime", "image/jpeg"}});

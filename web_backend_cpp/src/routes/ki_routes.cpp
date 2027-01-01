@@ -201,7 +201,8 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         try {
             const auto ergebnis = ki::lege_bezug_an(state, app, text("gespraech_id"), text("form"),
                                                     eingabe.contains("entwurf") ? eingabe["entwurf"] : json(nullptr), text("auswahl"),
-                                                    text("sprache") == "en" ? "en" : "de");
+                                                    text("sprache") == "en" ? "en" : "de", text("lauf"),
+                                                    eingabe.contains("element") ? eingabe["element"] : json(nullptr));
             if (!ergebnis.ok()) return fehler(bezug_status(ergebnis.code), ergebnis.code, ergebnis.meldung);
             return json_resp(ergebnis.daten);
         } catch (const std::exception& e) {
@@ -248,6 +249,11 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         if (aktion.empty()) {
             if (!get) return methode_falsch("GET");
             return antwort(wz::karte_lesen(state, karte_id));
+        }
+        if (aktion == "vorschau") {
+            if (!get) return methode_falsch("GET");
+            const char* edge = req.url_params.get("edge");
+            return antwort(wz::karte_vorschau(state, app, karte_id, edge ? std::atoi(edge) : 0));
         }
         if (aktion != "anwenden" && aktion != "verwerfen") return fehler(404, "NOT_FOUND", "Not Found");
         if (!post) return methode_falsch("POST");
@@ -308,6 +314,7 @@ void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_co
         frage.bezug_id = text("bezug_id");
         if (!text("bereich").empty()) frage.bereich = text("bereich");
         frage.sitzung = text("sitzung");
+        frage.stil = text("stil");
         if (text("sprache") == "en") frage.sprache = "en";
         ctx->abbruch.store(false);
         ctx->worker = std::thread([state, &app, ctx, frage]() {

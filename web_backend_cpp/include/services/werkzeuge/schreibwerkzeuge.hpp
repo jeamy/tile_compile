@@ -30,6 +30,9 @@ KartenAntwort karte_verwerfen(const std::shared_ptr<AppState>& state, CrowApp& a
 /// Die Karte mit ihrem Zustand (`wartet`, `angewendet`, `verworfen`, `abgelaufen`, `laeuft`).
 KartenAntwort karte_lesen(const std::shared_ptr<AppState>& state, const std::string& karte_id);
 
+/// Das Bild mit den vorgeschlagenen Schritten einer Karte, ohne etwas zu aendern: `{image_base64, image_mime}`.
+KartenAntwort karte_vorschau(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& karte_id, int edge);
+
 /// Notizen des Programms fuer die naechste Nachricht eines Gespraechs (Ergebnis einer Karte).
 /// Liefert sie und leert den Vorrat.
 std::vector<std::string> nimm_notizen(const std::shared_ptr<AppState>& state, const std::string& gespraech_id);

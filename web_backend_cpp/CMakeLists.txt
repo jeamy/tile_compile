@@ -210,6 +210,7 @@ set(BACKEND_SOURCES
     src/services/ki/ki_anbieter.cpp
     src/services/ki/ki_gespraech.cpp
     src/services/ki/ki_bezug.cpp
+    src/services/ki/ki_bezug_klick.cpp
     src/services/ki/ki_ereignis_speicher.cpp
     src/services/werkzeuge/werkzeug_register.cpp
     src/services/werkzeuge/lesewerkzeuge.cpp
@@ -438,6 +439,9 @@ if(BUILD_TESTS)
     add_backend_cpp_test(web_backend_cpp_ki_preise tests/test_ki_preise.cpp)
     target_sources(web_backend_cpp_ki_preise PRIVATE src/services/ki/ki_verbrauch.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_bezug tests/test_ki_bezug.cpp)
+    add_backend_cpp_test(web_backend_cpp_ki_klick tests/test_ki_klick.cpp)
+    target_include_directories(web_backend_cpp_ki_klick PRIVATE ${CFITSIO_INCLUDE_DIRS})
+    target_link_libraries(web_backend_cpp_ki_klick PRIVATE ${CFITSIO_LINK_LIBRARIES})
     add_backend_cpp_test(web_backend_cpp_ki_altbestand tests/test_ki_altbestand.cpp)
     target_link_libraries(web_backend_cpp_ki_altbestand PRIVATE ${PI_SQLITE_TARGET})
     add_backend_cpp_test(web_backend_cpp_ki_schreiben tests/test_ki_schreiben.cpp)

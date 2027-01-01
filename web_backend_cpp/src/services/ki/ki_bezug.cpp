@@ -1,6 +1,7 @@
 #include "services/ki/ki_bezug.hpp"
 
 #include "run_event_file.hpp"
+#include "services/ki/ki_bezug_klick.hpp"
 #include "services/ki/ki_einstellungen.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_run_index.hpp"
@@ -350,7 +351,7 @@ Aufloesung loese_live(CrowApp& app, const std::string& sitzung, const std::strin
 
 /// Loest eine Form auf. Die Form ist `<art>:<rest>`.
 Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& form, const json& entwurf, const std::string& auswahl,
-                 const std::string& sprache) {
+                 const std::string& sprache, const std::string& lauf, const json& element) {
     const auto dp = form.find(':');
     if (dp == std::string::npos) return {"INVALID_ARGUMENTS", "Die Form des Bezugs ist <art>:<ziel>.", json::object(), nullptr};
     const std::string art = form.substr(0, dp), rest = form.substr(dp + 1);
@@ -371,8 +372,21 @@ Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std
         const auto letzter = rest.rfind(':');
         if (letzter == std::string::npos) return {"INVALID_ARGUMENTS", "Die Form ist live:<sitzung>:<index>.", json::object(), nullptr};
         out = loese_live(app, rest.substr(0, letzter), rest.substr(letzter + 1));
-    } else if (art == "scan") out = loese_scan(app, rest);
-    else return {"INVALID_ARGUMENTS", "Diese Art von Bezug gibt es nicht: " + art, json::object(), nullptr};
+    } else if (art == "scan" && rest != "lights") out = loese_scan(app, rest);
+    else if (art == "scan" || ist_klick_art(art)) {
+        const KlickAufloesung k = loese_klick(state, app, art, rest, element);
+        out = {k.code, k.meldung, k.inhalt, nullptr};
+    } else return {"INVALID_ARGUMENTS", "Diese Art von Bezug gibt es nicht: " + art, json::object(), nullptr};
+    // Beigaben des Klickmodus: der gezeigte Lauf, und bei einem Parameter die Daten, nach denen sich ein
+    // sinnvoller Wert richtet.
+    if (out.code.empty() && !lauf.empty()) {
+        const json kontext = lauf_kontext(state, app, lauf);
+        if (!kontext.is_null()) out.inhalt["lauf_kontext"] = kontext;
+    }
+    if (out.code.empty() && art == "config") {
+        const json daten = scan_daten(app);
+        if (!daten.is_null()) out.inhalt["daten"] = daten;
+    }
     if (out.code.empty() && !auswahl.empty() && (art == "log" || art == "artefakt" || art == "live")) out.inhalt["auswahl"] = auswahl;
     return out;
 }
@@ -382,7 +396,8 @@ BezugErgebnis fehler(const std::string& code, const std::string& meldung) { retu
 /// Loest einen gespeicherten Bezug neu auf und prueft, ob seine Datei noch dieselbe ist.
 BezugErgebnis frisch(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_id, const json& eintrag) {
     const Aufloesung a = loese(state, app, eintrag.value("form", std::string()), eintrag.contains("entwurf") ? eintrag["entwurf"] : json(nullptr),
-                               eintrag.value("auswahl", std::string()), eintrag.value("sprache", std::string("de")));
+                               eintrag.value("auswahl", std::string()), eintrag.value("sprache", std::string("de")),
+                               eintrag.value("lauf", std::string()), eintrag.contains("element") ? eintrag["element"] : json(nullptr));
     // Eine geaenderte Datei wird gemeldet, statt eine andere Stelle als dieselbe auszugeben.
     if (eintrag.contains("datei") && eintrag["datei"].is_object() && a.datei != eintrag["datei"])
         return fehler("BEZUG_VERALTET", eintrag.value("form", std::string()).rfind("live:", 0) == 0
@@ -410,7 +425,7 @@ bool hat_bezuege(const std::shared_ptr<AppState>& state, const std::string& gesp
 
 BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& gespraech_eingabe,
                             const std::string& form, const json& entwurf, const std::string& auswahl_eingabe,
-                            const std::string& sprache) {
+                            const std::string& sprache, const std::string& lauf, const json& element) {
     if (form.empty() || form.size() > 2000) return fehler("INVALID_ARGUMENTS", "Die Form des Bezugs fehlt oder ist zu lang.");
     if (!gespraech_eingabe.empty() && !gespraech_gueltig(gespraech_eingabe)) return fehler("GESPRAECH_UNBEKANNT", "Dieses Gespräch gibt es nicht.");
     std::string auswahl = auswahl_eingabe;
@@ -419,7 +434,9 @@ BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app
         while (cut > 0 && (static_cast<unsigned char>(auswahl[cut]) & 0xC0) == 0x80) --cut;
         auswahl = auswahl.substr(0, cut);
     }
-    const Aufloesung a = loese(state, app, form, entwurf, auswahl, sprache);
+    if (lauf.size() > 500 || (element.is_object() && element.dump().size() > 20000))
+        return fehler("INVALID_ARGUMENTS", "lauf oder element ist zu lang.");
+    const Aufloesung a = loese(state, app, form, entwurf, auswahl, sprache, lauf, element);
     if (!a.code.empty()) return fehler(a.code, a.meldung);
 
     std::lock_guard<std::mutex> lock(schloss());
@@ -431,6 +448,8 @@ BezugErgebnis lege_bezug_an(const std::shared_ptr<AppState>& state, CrowApp& app
     if (!entwurf.is_null()) eintrag["entwurf"] = entwurf;
     if (sprache == "en") eintrag["sprache"] = "en";
     if (!auswahl.empty()) eintrag["auswahl"] = auswahl;
+    if (!lauf.empty()) eintrag["lauf"] = lauf;
+    if (element.is_object() && form.rfind("element:", 0) == 0) eintrag["element"] = element;
     if (a.datei.is_object()) eintrag["datei"] = a.datei;
     liste.push_back(eintrag);
     if (!speichere(state, gespraech_id, liste)) return fehler("INTERNAL", "Der Bezug lässt sich nicht speichern.");
@@ -535,6 +554,21 @@ std::string bezug_als_text(const json& bezug, const std::string& sprache) {
             text += "\nMedian " + wert(v.value("median", json(nullptr))) + w(", Minimum ", ", minimum ") + wert(v.value("min", json(nullptr))) +
                     w(", Maximum ", ", maximum ") + wert(v.value("max", json(nullptr)));
         }
+    } else if (art == "element") {
+        text = a.value("titel", std::string());
+        if (!a.value("angezeigt", std::string()).empty()) text += ": " + a.value("angezeigt", std::string());
+        if (!a.value("hilfe", std::string()).empty()) text += "\n" + a.value("hilfe", std::string());
+    } else if (a.contains("werte") && a["werte"].is_array()) {
+        text = w("Kennwerte im Lauf ", "Measures of run ") + a.value("lauf", std::string());
+        for (const auto& v : a["werte"])
+            text += "\n" + v.value("name", std::string()) + ": " + wert(v.value("wert", json(nullptr))) +
+                    (v.contains("grenzwert") ? w(" (Grenze ", " (limit ") + wert(v["grenzwert"]) + ")" : std::string());
+    } else {
+        // Die uebrigen Arten des Klickmodus: was das Programm weiss, als Werte.
+        json kurz = a;
+        kurz.erase("art");
+        text = kurz.dump(2, ' ', false, json::error_handler_t::replace);
+        if (text.size() > 2000) text.resize(2000);
     }
     return text;
 }

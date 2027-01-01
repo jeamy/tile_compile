@@ -7,6 +7,7 @@
 // ohne `preview_id` gerufen.
 
 #include "services/werkzeuge/schreibwerkzeuge.hpp"
+#include "services/pi/pi_yaml_json.hpp"
 
 #include "routes/route_utils.hpp"
 #include "services/ki/ki_einstellungen.hpp"
@@ -182,7 +183,7 @@ struct Beschreibung {
     WerkzeugErgebnis fehler;        // !ok = die Aktion ist so nicht moeglich
     std::string ziel_sha256;
     std::string titel;
-    std::string ziel_art;           // "config" | "lauf" | "export"
+    std::string ziel_art;           // "config" | "lauf" | "export" | "editor"
     std::string ziel_name;
     std::string diff;
     std::string zusammenfassung;
@@ -460,6 +461,50 @@ WerkzeugErgebnis fuehre_export(const std::shared_ptr<AppState>&, CrowApp& app, c
     return out;
 }
 
+// tc_live_editor, Operation vorschlagen ----------------------------------------------------------
+
+constexpr std::size_t kMaxSchritte = 8;
+
+Beschreibung beschreibe_schritte(const std::shared_ptr<AppState>&, CrowApp& app, const json& a) {
+    const std::string sitzung = a.value("sitzung", std::string());
+    const json zustand = live_zustand(app, sitzung);
+    if (zustand.is_null()) return nicht_moeglich(WerkzeugErgebnis::fehler("SESSION_NOT_FOUND", "Diese Live-Editor-Sitzung gibt es nicht."));
+    const json schritte = a.value("schritte", json::array());
+    if (!schritte.is_array() || schritte.empty() || schritte.size() > kMaxSchritte)
+        return nicht_moeglich(WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: 'schritte' braucht 1 bis 8 Operationen {type, params}"));
+    Beschreibung b;
+    for (const auto& s : schritte) {
+        if (!s.is_object() || !s.contains("type"))
+            return nicht_moeglich(WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: Jeder Schritt braucht {type, params}"));
+        const json pruefung = tile_compile::pi::validate_op({{"type", s["type"]}, {"params", s.value("params", json::object())}});
+        if (!pruefung.empty())
+            return nicht_moeglich(WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "Eingabe: Ein Schritt passt nicht: " +
+                                                                                    pruefung.value("error", std::string("ungültige Operation"))));
+        b.diff += "+ " + s["type"].get<std::string>() + " " + s.value("params", json::object()).dump() + "\n";
+    }
+    b.ziel_sha256 = hash_von({{"sitzung", sitzung}, {"schritt_liste", sha256_hex(zustand.value("operations", json::array()).dump())},
+                              {"schritte", schritte}});
+    b.ziel_art = "editor";
+    b.ziel_name = "Live Editor";
+    b.titel = schritte.size() == 1 ? "Bild bearbeiten: " + schritte[0]["type"].get<std::string>()
+                                   : "Bild bearbeiten: " + std::to_string(schritte.size()) + " Schritte";
+    b.zusammenfassung = "Wendet diese Schritte im Live-Editor an; sie lassen sich zurücknehmen:\n" + b.diff;
+    return b;
+}
+
+WerkzeugErgebnis fuehre_schritte(const std::shared_ptr<AppState>&, CrowApp& app, const json& a, const json&) {
+    json operationen = json::array();
+    for (const auto& s : a.value("schritte", json::array()))
+        operationen.push_back({{"type", s["type"]}, {"params", s.value("params", json::object())}});
+    auto out = aus_route(rufe_route(app, "POST", "/api/pi/live-image-chat/reapply", {},
+                                    json({{"session_id", a.value("sitzung", std::string())}, {"operations", operationen},
+                                          {"origin", "dialog"}, {"image", false}}).dump()),
+                         "SESSION_NOT_FOUND");
+    if (!out.ok) return out;
+    out.ergebnis = {{"angewendet", operationen.size()}};
+    return out;
+}
+
 const Aktion* aktion_von(const std::string& werkzeug, const json& argumente) {
     static const Aktion start{beschreibe_start, fuehre_start};
     static const Aktion resume{beschreibe_resume, fuehre_resume};
@@ -468,7 +513,9 @@ const Aktion* aktion_von(const std::string& werkzeug, const json& argumente) {
     if (werkzeug == "tc_lauf_starten") return &start;
     if (werkzeug == "tc_lauf_fortsetzen") return &resume;
     if (werkzeug == "tc_lauf_stoppen") return &stop;
+    static const Aktion schritte{beschreibe_schritte, fuehre_schritte};
     if (werkzeug == "tc_live_editor" && argumente.value("operation", std::string()) == "export") return &exportieren;
+    if (werkzeug == "tc_live_editor" && argumente.value("operation", std::string()) == "vorschlagen") return &schritte;
     return nullptr;
 }
 
@@ -489,12 +536,16 @@ json ki_feld(const WerkzeugKontext& k, const std::string& werkzeug, const json& 
 json karte_aus(const json& vorschau) {
     const json& ki = vorschau["ki"];
     const std::string preview_id = vorschau.value("preview_id", std::string());
-    return {{"typ", "karte"}, {"karte_id", karte_von_vorschau(preview_id)}, {"preview_id", preview_id},
+    json karte = {{"typ", "karte"}, {"karte_id", karte_von_vorschau(preview_id)}, {"preview_id", preview_id},
             {"werkzeug", ki.value("werkzeug", std::string())}, {"titel", ki.value("titel", std::string())},
             {"ziel", ki.value("ziel", json::object())}, {"argumente", ki.value("argumente", json::object())},
             {"diff", ki.value("diff", std::string())}, {"ziel_sha256", ki.value("ziel_sha256", std::string())},
             {"laeuft_ab", iso_von(vorschau.value("expires_at_epoch", static_cast<std::int64_t>(0)))},
             {"aufruf_id", ki.value("aufruf_id", std::string())}};
+    // Klickmodus: was die Oberflaeche zum Zeigen braucht, ohne den Unterschied zu lesen.
+    if (ki.contains("aenderungen")) karte["aenderungen"] = ki["aenderungen"];
+    if (karte["argumente"].value("operation", std::string()) == "vorschlagen") karte["schritte"] = karte["argumente"].value("schritte", json::array());
+    return karte;
 }
 
 /// Antwort eines Vorschau-Werkzeugs, nachdem die Vorschau angelegt ist: Karte (ki) oder
@@ -697,6 +748,26 @@ WerkzeugErgebnis tc_config_vorschlag(const WerkzeugKontext& k, const json& einga
     b.zusammenfassung = "Ändert " + std::to_string(aktionen.size()) + " Parameter in " + b.ziel_name + ":\n" + b.diff;
     json feld = ki_feld(k, kConfigWerkzeug, nur_argumente(eingabe), b);
     feld["quelle_sha256"] = quelle;
+    json vorher = json::object();
+    try {
+        vorher = tile_compile::pi::yaml_text_to_json(preview.value("base_yaml", std::string()));
+    } catch (const std::exception&) {
+    }
+    json aenderungen = json::array();
+    for (const auto& aktion : aktionen) {
+        const std::string pfad = aktion.value("path", std::string());
+        const json* alt = &vorher;
+        std::size_t ab = 0;
+        while (alt && ab <= pfad.size()) {
+            const std::size_t punkt = std::min(pfad.find('.', ab), pfad.size());
+            const std::string name = pfad.substr(ab, punkt - ab);
+            alt = alt->is_object() && alt->contains(name) ? &(*alt)[name] : nullptr;
+            ab = punkt + 1;
+        }
+        aenderungen.push_back({{"pfad", pfad}, {"alt", alt ? *alt : json(nullptr)}, {"neu", aktion["value"]},
+                               {"grund", aktion.value("rationale", std::string())}});
+    }
+    feld["aenderungen"] = aenderungen;
     store.annotate(preview_id, "ki", feld);
     const auto vorschau = store.get(preview_id, jetzt());
     if (!vorschau) return WerkzeugErgebnis::fehler("INTERNAL", "Die Vorschau lässt sich nicht lesen.");
@@ -804,6 +875,10 @@ WerkzeugErgebnis tc_live_editor(const WerkzeugKontext& k, const json& eingabe) {
                                     "Dialog (etwa blackLevel, levels, colorBalance, curves, crop) öffnet seinen Dialog mit Live-Vorschau; die "
                                     "Person stellt ein und klickt Anwenden. Das Ergebnis siehst du erst mit zustand in einer späteren Runde."}};
         return out;
+    }
+    if (operation == "vorschlagen") {
+        if (k.weg != "ki") return WerkzeugErgebnis::fehler("INVALID_ARGUMENTS", "vorschlagen gibt es nur in der eingebauten KI.");
+        return mit_vorschau(k, "tc_live_editor", eingabe);
     }
     if (operation == "export") {
         const std::string format = eingabe.value("ziel", std::string("png"));
@@ -931,7 +1006,8 @@ std::vector<Werkzeug> schreibwerkzeuge() {
                   "export schreibt eine Datei (ziel: png oder fits) in den Ordner outputs des Laufs und braucht die Bestätigung der Person "
                   "(Karte, über MCP REVIEW_REQUIRED und ein zweiter Aufruf).",
                   objekt_schema(mit_bestaetigung({{"sitzung", text_feld("Kennung der Live-Editor-Sitzung", 200)},
-                                                  {"operation", wahl_feld("Was geschehen soll", {"setzen", "undo", "redo", "zustand", "befehl", "export"})},
+                                                  {"operation", wahl_feld("Was geschehen soll", {"setzen", "undo", "redo", "zustand", "befehl", "export", "vorschlagen"})},
+                                                  {"schritte", {{"type", "array"}, {"description", "Bei vorschlagen: 1 bis 8 Operationen [{type, params}]; die Person sieht eine Karte mit Vorschau und wendet sie an"}, {"items", {{"type", "object"}}}}},
                                                   {"befehl", text_feld(std::string("Bei befehl: die Kennung, eine von: ") + kLiveBefehle, 40)},
                                                   {"werte", {{"type", "object"}, {"description", "Bei setzen: die Operation als {type, params}. Bei befehl (freiwillig): die Werte, mit denen der Dialog öffnet"}}},
                                                   {"ziel", wahl_feld("Bei export: das Dateiformat", {"png", "fits"})}}),
@@ -1022,6 +1098,23 @@ KartenAntwort karte_anwenden(const std::shared_ptr<AppState>& state, CrowApp& ap
     else if (werkzeug == "tc_lauf_stoppen") meldung = ergebnis.ergebnis.value("gestoppt", false) ? "Lauf gestoppt." : "Es lief nichts mehr, das zu stoppen war.";
     else if (werkzeug == "tc_live_editor") meldung = "Exportiert: " + ergebnis.ergebnis.value("pfad", std::string());
     return {200, "", "", {{"ok", true}, {"meldung", meldung}, {"ergebnis", ergebnis.ergebnis}, {"zustand", "angewendet"}}};
+}
+
+KartenAntwort karte_vorschau(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& karte_id, int edge) {
+    const KartenAntwort karte = karte_lesen(state, karte_id);
+    if (!karte.code.empty()) return karte;
+    const json argumente = karte.daten.value("argumente", json::object());
+    if (argumente.value("operation", std::string()) != "vorschlagen") return {404, "NOT_FOUND", "Diese Karte hat keine Vorschau.", {}};
+    const Beschreibung jetzt_b = beschreibe_schritte(state, app, argumente);
+    if (!jetzt_b.fehler.ok || jetzt_b.ziel_sha256 != karte.daten.value("ziel_sha256", std::string()))
+        return {409, "PREVIEW_STATE_CHANGED", "Das Bild hat inzwischen andere Schritte.", {}};
+    json body = {{"session_id", argumente.value("sitzung", std::string())}, {"operations", argumente.value("schritte", json::array())}};
+    if (edge > 0) body["edge"] = edge;
+    const auto antwort = rufe_route(app, "POST", "/api/pi/live-image-chat/preview-operation", {}, body.dump());
+    const json bild = antwort.json();
+    if (antwort.status != 200 || !bild.is_object() || !bild.contains("image_base64"))
+        return {409, "PREVIEW_FAILED", "Die Vorschau lässt sich nicht rechnen.", {}};
+    return {200, "", "", {{"image_base64", bild["image_base64"]}, {"image_mime", bild.value("image_mime", std::string("image/jpeg"))}}};
 }
 
 KartenAntwort karte_verwerfen(const std::shared_ptr<AppState>& state, CrowApp& app, const std::string& karte_id) {
