@@ -33,6 +33,7 @@ calibration:
   bias_dir: "" # Verzeichnis mit Bias-Frames
   darks_dir: "" # Verzeichnis mit Dark-Frames
   flats_dir: "" # Verzeichnis mit Flat-Frames
+  flat_pattern: "" # Flats dieses Filters, wenn alle in einem Ordner liegen, z. B. "*Ha*.fits"; leer = pattern
   bias_master: "" # Pfad zu Master-Bias
   dark_master: "" # Pfad zu Master-Dark
   flat_master: "" # Pfad zu Master-Flat

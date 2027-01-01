@@ -24,6 +24,14 @@ following in the same change, so everything has the same state:
    - GUI guide parameter categories: `docs/gui3_user_guide_en.md` / `docs/gui3_user_guide_de.md`.
    - GUI texts of the parameter: `web_frontend_v3/i18n/en.json` and `web_frontend_v3/i18n/de.json`
      (`param.<key>.label` / description).
+     These files also feed web v4 (`/v4/`) and the Pi Roam plugin: both read labels and help from
+     `/ui/i18n/<language>.json`, and types, ranges and defaults from the backend's schema. A new or
+     changed parameter therefore needs no build of v4. Keep these files even if v3 is retired.
+   - Web v4 and the plugin (source: repository `pi-roam-tile-compile`, MIT; never copy text or code
+     from here into it) need a change there only when a parameter is renamed or removed that they
+     name themselves (`git grep '<key>'` in that repository: main parameters, situations, checks,
+     previews, calibration, programs), or when it needs a view of its own. Then
+     `npm run build:web` there and its `dist/web/` into `web_frontend_v4/` here.
 
 4. **Examples**
    - `tile_compile_cpp/tile_compile.yaml` and every `tile_compile_cpp/examples/*.yaml` that sets or
@@ -31,6 +39,8 @@ following in the same change, so everything has the same state:
    - Check that every example still loads: `tile_compile_cli validate-config --path <file>`.
 
 5. **CLI, phases, subcommands** (when those change)
+   - A new, renamed or removed phase also needs its German and English name in
+     `pi-roam-tile-compile` (`git grep HYPERMETRIC_STRETCH` shows the places), then a build of v4.
    - `docs/reference/cli.md` (full) and `docs/getting_started/cli_reference.md` (short),
      `docs/getting_started/quickstart*.md`, `installation*.md`, `docs/guides/workflow*.md`.
 
