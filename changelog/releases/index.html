@@ -519,6 +519,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -685,6 +689,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../gui3_user_guide_en/" class="md-nav__link">
         
   
@@ -692,7 +752,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 User Guide (EN)
+    Old interface, GUI3 (EN)
   
 
     
@@ -720,7 +780,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 Benutzerhandbuch (DE)
+    Alte Oberfläche, GUI3 (DE)
   
 
     
@@ -2591,6 +2651,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v070-2027-01-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.7.0 (2027-01-01)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v063-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3866,6 +3937,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v070-2027-01-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.7.0 (2027-01-01)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v063-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4686,6 +4768,30 @@
 
 
 <h1 id="release-notes">Release Notes<a class="headerlink" href="#release-notes" title="Permanent link">&para;</a></h1>
+<h2 id="v070-2027-01-01">v0.7.0 (2027-01-01)<a class="headerlink" href="#v070-2027-01-01" title="Permanent link">&para;</a></h2>
+<p><strong>A new interface for computer, tablet and phone, open in your own network:</strong></p>
+<ul>
+<li><strong>Web v4 is the start page.</strong> All steps of the work stand on one table: lights, calibration, parameters, start, run monitor, statistics, comparison, live editor and the AI. Open <code>http://127.0.0.1:8080/</code>. User guide: <a href="../../web_v4_user_guide_en/">English</a>, <a href="../../web_v4_user_guide_de/">German</a>.</li>
+<li><strong>The table arranges itself:</strong> on the first start all tiles are in sight, fitted to your window. Once you move one, your arrangement stays.</li>
+<li><strong>Made for the phone too:</strong> there it opens on the flow of the work, step by step, and every step can be done by finger. On a tablet the open step stands beside the table. Put it on the home screen if you like.</li>
+<li><strong>Live editor:</strong> before and after always one press away, steps taken back one by one, and the same picture on computer and phone without one overwriting the other.</li>
+<li><strong>Draw on the preview</strong> of the background extraction: exclusion areas and sample points, by mouse or finger.</li>
+<li><strong>The old interface stays</strong> at <code>http://127.0.0.1:8080/ui/</code>, with a link to the new one.</li>
+<li><strong>Nothing starts twice:</strong> in web v4 a start, resume or deletion is carried out once, also when the connection breaks, you press again or two devices press at the same time.</li>
+<li><strong>Older versions of the config are kept</strong> over a restart and can be taken back in web v4.</li>
+<li>Fixed in the old interface: <em>Reset</em> on the parameter page could save a broken config file; <em>Frames Minimum</em> had no effect; the plate solver's position and scale were not shown; the checks in the header showed fixed texts.</li>
+</ul>
+<p><strong>What changes when you update:</strong></p>
+<ul>
+<li><strong><code>start_backend.sh</code> and <code>start_backend.bat</code> are open to your network now</strong> and print the addresses to open on a phone, for Wi-Fi and VPN. There is no login: everyone in these networks can start and delete runs and see the allowed folders. <code>--host 127.0.0.1</code> keeps it to this computer.</li>
+<li><strong>The release packages still answer this computer only.</strong> Start them with <code>--host 0.0.0.0</code> to use your phone.</li>
+<li>Keys and budget of the AI, MCP, granting folders, program paths and installations are done at the computer itself. Requests from the internet are refused; never forward the port on your router, use a VPN.</li>
+<li><strong>Other web pages can no longer call the backend.</strong> If you have a page or a reverse proxy of your own, name it in <code>TILE_COMPILE_ALLOWED_ORIGINS</code> or <code>TILE_COMPILE_ALLOWED_HOSTS</code>. Programs such as <code>curl</code>, MCP clients and the Pi Roam plugin need no setting.</li>
+<li><strong>Docker:</strong> config, values and granted folders are kept in <code>tmp/docker-data</code> (<code>DATA_DIR</code>). If you changed the config inside an older container, copy it out before the first start (<a href="../../reference/docker/#what-survives-a-new-container">how</a>).</li>
+<li>New settings: <code>TILE_COMPILE_ALLOWED_HOSTS</code>, <code>TILE_COMPILE_ALLOWED_ORIGINS</code>, <code>TILE_COMPILE_UI_V4_DIR</code>, <code>TILE_COMPILE_PREVIEW_CACHE_MB</code> and, for Docker, <code>DATA_DIR</code> (see <code>docs/env.example</code>).</li>
+</ul>
+<p>The reconstruction itself is the one of v0.6.3: the same lights and config give the same picture.</p>
+<p>All changes: <a href="../detailed_changelog/">detailed changelog</a>.</p>
 <h2 id="v063-2026-12-31">v0.6.3 (2026-12-31)<a class="headerlink" href="#v063-2026-12-31" title="Permanent link">&para;</a></h2>
 <p><strong>The Apple Silicon package works again, Metal on Apple Silicon, safer handling of running runs, Live Image Editor keeps steps and picture together:</strong></p>
 <ul>

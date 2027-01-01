@@ -521,6 +521,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -675,10 +679,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#gui3-workflow" class="md-nav__link">
+  <a href="#workflow-in-the-browser" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GUI3 Workflow
+        Workflow in the browser
       
     </span>
   </a>
@@ -807,6 +811,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../gui3_user_guide_en/" class="md-nav__link">
         
   
@@ -814,7 +874,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 User Guide (EN)
+    Old interface, GUI3 (EN)
   
 
     
@@ -842,7 +902,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 Benutzerhandbuch (DE)
+    Alte Oberfläche, GUI3 (DE)
   
 
     
@@ -3168,10 +3228,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#gui3-workflow" class="md-nav__link">
+  <a href="#workflow-in-the-browser" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GUI3 Workflow
+        Workflow in the browser
       
     </span>
   </a>
@@ -3223,9 +3283,9 @@
 <p>Download from <a href="https://github.com/jeamy/tile_compile/releases">GitHub Releases</a>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Linux (GUI3 with web interface)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>curl<span class="w"> </span>-L<span class="w"> </span>-o<span class="w"> </span>tile_compile.zip<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.6.3.zip
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.7.0.zip
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>unzip<span class="w"> </span>tile_compile.zip
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">cd</span><span class="w"> </span>tile_compile_gui3-linux-v0.6.3
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">cd</span><span class="w"> </span>tile_compile_gui3-linux-v0.7.0
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># Start GUI3 (browser opens automatically)</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>./start_gui3.sh<span class="w">  </span><span class="c1"># http://127.0.0.1:8080/</span>
@@ -3247,14 +3307,14 @@
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>cmake<span class="w"> </span>..<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>cmake<span class="w"> </span>--build<span class="w"> </span>.<span class="w"> </span>-j<span class="k">$(</span>nproc<span class="k">)</span>
 </span></code></pre></div>
-<h2 id="gui3-workflow">GUI3 Workflow<a class="headerlink" href="#gui3-workflow" title="Permanent link">&para;</a></h2>
+<h2 id="workflow-in-the-browser">Workflow in the browser<a class="headerlink" href="#workflow-in-the-browser" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Scan Input</strong> — Tab <em>Processing → Input &amp; Scan</em>: Select FITS lights folder, optional calibration frames, click <em>Start Scan</em></li>
-<li><strong>Adjust Parameters</strong> — Tab <em>Processing → Parameter</em>: Load example config or customize, validate and save</li>
-<li><strong>Start &amp; Monitor</strong> — Tab <em>Processing → Run Monitor</em>: Start run, track phase progress in real time</li>
-<li><strong>View Results</strong> — Results in <code>runs/&lt;run_id&gt;/outputs/</code>, generate diagnostic report via <em>Generate Stats</em></li>
+<li><strong>Lights</strong> — choose the folder of FITS lights and press <strong>Scan</strong></li>
+<li><strong>Calibration</strong> and <strong>Parameters</strong> — optional: add dark, bias and flat, choose a situation or load a preset</li>
+<li><strong>Run monitor</strong> — press <strong>New run</strong>, read the check, <strong>Start now</strong>, follow the phases</li>
+<li><strong>Statistics</strong> and <strong>Live editor</strong> — look at the result and its checks, edit and export the picture; all files are in <code>runs/&lt;run_id&gt;/outputs/</code></li>
 </ol>
-<p>Full guide: <a href="../../gui3_user_guide_en/">GUI3 User Guide</a></p>
+<p>Full guide, also for phone and tablet: <a href="../../web_v4_user_guide_en/">Web v4 User Guide</a>. The old interface: <a href="../../gui3_user_guide_en/">GUI3 User Guide</a></p>
 <p>When <code>runtime_limits.acceleration_backend: auto</code> is used, live progress entries
 show the effective execution resources, for example:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>PREWARP | progress (50%) | cpu_workers=8 gpu=yes backend=opencv_cuda

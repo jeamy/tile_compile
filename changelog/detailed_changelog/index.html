@@ -519,6 +519,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -685,6 +689,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../web_v4_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web v4 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../gui3_user_guide_en/" class="md-nav__link">
         
   
@@ -692,7 +752,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 User Guide (EN)
+    Old interface, GUI3 (EN)
   
 
     
@@ -720,7 +780,7 @@
   <span class="md-ellipsis">
     
   
-    GUI3 Benutzerhandbuch (DE)
+    Alte Oberfläche, GUI3 (DE)
   
 
     
@@ -2627,10 +2687,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#2027-01-01" class="md-nav__link">
     <span class="md-ellipsis">
       
-        (unreleased)
+        (2027-01-01)
       
     </span>
   </a>
@@ -3812,10 +3872,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#2027-01-01" class="md-nav__link">
     <span class="md-ellipsis">
       
-        (unreleased)
+        (2027-01-01)
       
     </span>
   </a>
@@ -4562,26 +4622,57 @@
   <h1>Detailed Changelog</h1>
 
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
-<h3 id="unreleased">(unreleased)<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h3>
-<p><strong>Orders of web v4 hold after damage and errors:</strong></p>
+<h3 id="2027-01-01">(2027-01-01)<a class="headerlink" href="#2027-01-01" title="Permanent link">&para;</a></h3>
+<p><strong>v0.7.0 — web v4, a page for computer, tablet and phone:</strong></p>
 <ul>
+<li><strong>New, web v4 at <code>/v4/</code>:</strong> the table of the <a href="https://github.com/jeamy/pi-roam-tile-compile">Pi Roam plugin</a> as a web page of its own, served by the backend and without Pi Roam (<code>web_frontend_v4/</code>, built there, MIT; the licenses of its packages are in <code>LICENSES.txt</code>). It is the start page: <code>/</code> leads to <code>/v4/</code> where the bundle is installed and to <code>/ui/</code> otherwise. The old interface v3 stays at <code>/ui/</code> and has a link <em>New interface</em>. Scripts, launchers and the addresses the backend prints lead to the start page.</li>
+<li><strong>Phone and tablet:</strong> a phone opens on the flow of the work, all steps in one line, with the table one switch away; on a tablet the open step stands beside the table. Light or dark and German or English are kept on the device, and the page can be put on the home screen. It reads anew when the device wakes.</li>
+<li><strong>The table arranges itself:</strong> as long as nobody has moved a tile, it opens tidied up, with all tiles in sight and in the columns that fit the window, and follows when the window changes. Arranged by hand, the tiles stay where they are. <em>Tidy</em> uses the shape of the window.</li>
+<li><strong>Live editor of v4:</strong> <em>Before / after</em> beside the picture, also after a crop, a reload and on another device; holding the picture shows it unedited. Steps of the AI are marked and taken back one by one. Of two devices one edits at a time, the other looks on and can take over without losing a step.</li>
+<li><strong>BGE and HMS previews of v4:</strong> exclusion areas and sample points are drawn by mouse, finger or keys; histogram per colour channel.</li>
+<li><strong>More in v4:</strong> several light folders computed one after the other without filters, queue rows switched off without removing them, a run's files and log, older versions of the config as changes, a draft saved as a preset, a resume with a config text that is checked and shown as what it changes, and the AI beside every view.</li>
+<li>User guide of v4: <a href="../../web_v4_user_guide_en/">English</a>, <a href="../../web_v4_user_guide_de/">German</a>; the AI reads it too (<code>tc_doku</code>, <code>tc://doku/web_v4</code>). Plan, list of functions and findings: <code>docs/web_v4_*_2027-01-01_de.md</code>.</li>
+</ul>
+<p><strong>Open in the own network, closed to other web pages:</strong></p>
+<ul>
+<li><strong>Changed, <code>start_backend.sh</code> and <code>start_backend.bat</code> listen on all interfaces</strong> (before: <code>127.0.0.1</code>) and print one address for each network, Wi-Fi and VPN told apart. There is no login: everyone in these networks can start and delete runs and see the allowed folders. <code>--host 127.0.0.1</code> keeps it to the computer. The launchers of the release packages still listen on <code>127.0.0.1</code> and take <code>--host 0.0.0.0</code> now; Docker publishes on <code>127.0.0.1</code> as before.</li>
+<li><strong>At the computer itself only</strong> (<code>403 OWN_MACHINE_ONLY</code>), by <code>127.0.0.1</code> or by its own Wi-Fi or VPN address: keys, provider, models and budget of the AI, <code>/mcp</code>, granting folders, opening a folder, program paths (<code>astap_bin</code>, <code>astap_cli</code>, <code>astap_data_dir</code>), installations and catalog downloads. From other devices a <code>run_dir</code> has to be a run, and a config file YAML. Through a proxy, or in a container published beyond <code>127.0.0.1</code>, nobody counts as the computer itself. <code>own_machine</code> in <code>GET /api/app/constants</code> tells which it is. The AI's stored keys are read out by no route.</li>
+<li><strong>Requests from public addresses are refused</strong> (<code>403 PUBLIC_ADDRESS</code>).</li>
+<li><strong>Other web pages are shut out</strong> on every route, WebSockets, <code>GET</code> and forms included: <code>403 ORIGIN_NOT_ALLOWED</code>, and <code>403 HOST_NOT_ALLOWED</code> for a host name that isn't the computer's (DNS rebinding). No answer carries <code>Access-Control-Allow-Origin: *</code> any more, and a page on another port of the same computer is foreign too. Addresses, <code>localhost</code> and the name of the computer work by themselves; <code>TILE_COMPILE_ALLOWED_HOSTS</code> and <code>TILE_COMPILE_ALLOWED_ORIGINS</code> let others in, and the log names the setting when it refuses. v3 calls the backend that served it on any port; before, it went to 8080.</li>
+<li>The AI answers other devices at home as well, from the backend's own page only.</li>
+</ul>
+<p><strong>Orders, values and events for web v4</strong> (contract: <code>docs/api/v4_state_orders_de.md</code>):</p>
+<ul>
+<li>An <code>order_id</code> in the JSON body makes a request an order that is written to the disk before it is carried out, and carried out once: also after a lost answer, a crash or a second press. <code>expected</code> and <code>claims</code> keep two devices from starting the same plan twice. <code>GET /api/orders</code>, <code>GET /api/orders/:id</code>, <code>POST /api/orders/:id/release</code>. Requests without <code>order_id</code> are handled as before.</li>
+<li>Shared values with a version: <code>GET /api/app/state/v4</code>, <code>PUT /api/app/state/v4/:name</code> (<code>409 STATE_CONFLICT</code> with the present value). Changes come as events, also over <code>/api/ws/system?events=1</code>. <code>api_features</code> in <code>GET /api/app/constants</code> names what the backend can do.</li>
 <li>A damaged <code>orders.jsonl</code> is kept aside and told. Orders whose number can still be read count as <code>unclear</code>; while others may be missing, no unknown number is carried out or called unknown (<code>ORDER_HISTORY_DAMAGED</code>). A plan used up stays used up when only the orders got to the disk, whatever the numbers are.</li>
 <li>A 5xx of a route makes its order <code>unclear</code> instead of <code>refused</code>; a stop that ended nothing is <code>refused</code> and uses no plan up. Every answer to an order names its <code>order_state</code>. An order whose route hangs for more than an hour can be released by hand with <code>force</code>.</li>
 <li>A body that names an <code>order_id</code> and is no JSON object is refused, the key is found with escapes as well. Folders that can't be read, or belong to a second backend, answer 503 instead of looking empty. Old answers go while the backend runs, short-lived values <code>hold.*</code> are swept, and the files are readable by their owner alone.</li>
+<li>JSON nested without end is refused (<code>JSON_TOO_DEEP</code>) instead of ending the backend.</li>
 </ul>
-<p><strong>Versions of the shared config are kept:</strong></p>
+<p><strong>Pictures in the size of the screen</strong> (<code>docs/api/v4_previews_de.md</code>):</p>
 <ul>
-<li>
-<p>The list behind <code>GET /api/config/revisions</code> was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and <code>GET /api/config/revisions/:id</code> answers a version's text. Ids are <code>cfg_&lt;time&gt;_&lt;n&gt;</code>.</p>
-</li>
-<li>
-<p><strong>Fixed, Reset on the parameter page:</strong> it took the backend's whole answer (<code>config</code>, <code>ok</code>, <code>yaml</code>) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.</p>
-</li>
+<li><code>edge=480|960|1600|2400</code> for results, artifacts, the BGE and HMS previews and the live editor: JPEG with an <code>ETag</code>, made once, kept in memory (64 MB) and in the runtime folder (512 MB, <code>TILE_COMPILE_PREVIEW_CACHE_MB</code>), never in a run. <code>GET /api/pi/live-image-chat/image</code> is new; the editing routes take <code>edge</code> and <code>image: false</code>. Raw artifacts carry an <code>ETag</code> too.</li>
+</ul>
+<p><strong>Config, updates and Docker:</strong></p>
+<ul>
+<li>The list behind <code>GET /api/config/revisions</code> was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and <code>GET /api/config/revisions/:id</code> answers a version's text. Ids are <code>cfg_&lt;time&gt;_&lt;n&gt;</code>.</li>
+<li><strong>Docker:</strong> a data folder (<code>DATA_DIR</code>, default <code>tmp/docker-data</code>) holds the shared config, its versions, values, orders and granted folders over a new container. The config comes from the image at the first start and follows the image's until it is changed. A config changed inside an older container has to be copied out before the first start of the new one (<a href="../../reference/docker/">Docker</a>).</li>
+<li><strong>Release packages:</strong> an update keeps the backend's runtime folder; it lay among the app files and was deleted with them. All packages and the image hold <code>web_frontend_v4</code>, and the smoke tests open <code>/</code>, <code>/v4/</code> and <code>/ui/</code>.</li>
+<li>New variables: <code>TILE_COMPILE_ALLOWED_HOSTS</code>, <code>TILE_COMPILE_ALLOWED_ORIGINS</code>, <code>TILE_COMPILE_UI_V4_DIR</code>, <code>TILE_COMPILE_PREVIEW_CACHE_MB</code>, and for the Docker scripts <code>DATA_DIR</code>.</li>
+</ul>
+<p><strong>Old interface (v3) and command line:</strong></p>
+<ul>
+<li><strong>Fixed, Reset on the parameter page:</strong> it took the backend's whole answer (<code>config</code>, <code>ok</code>, <code>yaml</code>) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.</li>
 <li><strong><code>save-config</code>, <code>POST /api/config/save</code>:</strong> a text no run could read a setting from is refused (<code>CONFIG_NOT_A_CONFIG</code>, 400; exit code 3): no YAML, no mapping, a config wrapped in a key <code>config</code>, no known section. The old file stays. Unfinished drafts are saved as before.</li>
 <li><strong>Input &amp; Scan:</strong> <em>Frames Minimum</em> takes effect (default 1; it was sent under a wrong name). <em>Max. frames in the run</em> goes to the runner (<code>max_frames</code> of <code>POST /api/runs/start</code>, <code>--max-frames</code>). File pattern and sort order had no counterpart and are gone; a pattern belongs to a row of the queue. So are bit depth and filter in the scan result and <em>Downsample</em> of the plate solve.</li>
 <li><strong>Header:</strong> the fixed texts <em>Run ready</em> and <em>Guardrails OK</em> are replaced by the state of the backend's checks. The calibration check reads the saved config; it was always pending.</li>
 <li><strong>Plate solve page:</strong> right ascension, declination and scale of a solution are shown; they were read under wrong names.</li>
 <li><strong>AI tool <code>tc_scan</code>, part <code>metriken</code>:</strong> without computed figures per frame it answers <code>NO_SCAN_METRICS</code> and names the way to have them (<code>POST /api/scan/metrics</code>) instead of denying the scan; figures of another folder than the last scan say so.</li>
+</ul>
+<p><strong>Documentation:</strong></p>
+<ul>
+<li>Warnings about the Apple Silicon packages of v0.6.0 to v0.6.2; Metal, flats per filter and the PCC saturation rule named where they were missing; <code>mono.example.yaml</code> shows <code>flat_pattern</code>; the READMEs point to the Pi Roam plugin.</li>
 </ul>
 <h3 id="2026-12-31">(2026-12-31)<a class="headerlink" href="#2026-12-31" title="Permanent link">&para;</a></h3>
 <p><strong>v0.6.3 — runs, their directories and the backend:</strong></p>
