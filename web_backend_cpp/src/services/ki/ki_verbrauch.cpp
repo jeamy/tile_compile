@@ -91,6 +91,7 @@ std::optional<double> kosten_in_stufe(const json& einstellungen, const KiVerbrau
 }  // namespace
 
 std::optional<double> kosten_von(const json& einstellungen, const KiVerbrauchsPosten& p) {
+    if (p.abo) return std::nullopt;
     return kosten_in_stufe(einstellungen, p, p.eingabe_tokens + p.cache_schreiben_tokens + p.cache_lesen_tokens);
 }
 
@@ -164,7 +165,9 @@ std::optional<double> KiVerbrauch::buche(const json& einstellungen, const KiVerb
                             {"cache_schreiben_tokens", p.cache_schreiben_tokens}, {"cache_lesen_tokens", p.cache_lesen_tokens},
                             {"geschaetzt", p.geschaetzt}, {"dauer_ms", p.dauer_ms},
                             {"kosten", kosten ? json(*kosten) : json(nullptr)}, {"waehrung", "USD"}, {"grund", p.grund}};
-        out << zeile.dump(-1, ' ', false, json::error_handler_t::replace) << "\n";
+        json mit = zeile;
+        if (p.abo) mit["abo"] = true;
+        out << mit.dump(-1, ' ', false, json::error_handler_t::replace) << "\n";
     }
     // Erst buchen, dann freigeben: Dazwischen sieht kein anderes Gespraech das Budget zu gross.
     reservierungen().erase(reservierung);
@@ -192,10 +195,11 @@ json KiVerbrauch::uebersicht(const json& einstellungen, const std::string& monat
         for (const char* feld : {"eingabe_tokens", "ausgabe_tokens", "cache_schreiben_tokens", "cache_lesen_tokens"})
             eintrag[feld] = eintrag[feld].get<std::int64_t>() + posten.value(feld, static_cast<std::int64_t>(0));
         if (posten.value("geschaetzt", false)) eintrag["geschaetzte_runden"] = eintrag["geschaetzte_runden"].get<int>() + 1;
+        if (posten.value("abo", false)) eintrag["abo"] = true;
         if (const auto kosten = zahl(posten, "kosten")) {
             eintrag["kosten"] = eintrag["kosten"].get<double>() + *kosten;
             summe += *kosten;
-        } else {
+        } else if (!posten.value("abo", false)) {
             eintrag["runden_ohne_preis"] = eintrag["runden_ohne_preis"].get<int>() + 1;
             ohne_preis = true;
         }

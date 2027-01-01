@@ -1,5 +1,7 @@
 #include "services/ki/ki_einstellungen.hpp"
 
+#include "services/ki/ki_konto.hpp"
+
 #include "services/ki/ki_modus.hpp"
 #include "time_utils.hpp"
 
@@ -93,10 +95,13 @@ std::string pruefe_angebot(const json& roh, json& out) {
     if (!roh.is_object()) return "angebote: Eintrag ist kein Objekt";
     const std::string kennung = roh.value("kennung", std::string());
     if (!kennung_gueltig(kennung)) return "angebote: kennung besteht aus a-z, 0-9 und _";
-    const std::string umsetzung = roh.value("umsetzung", std::string());
-    if (umsetzung != "anthropic" && umsetzung != "openai_kompatibel")
+    // Das Angebot der Anmeldung ist an seiner Kennung zu erkennen: Aeltere Oberflaechen, die seine Umsetzung
+    // nicht kennen, machen daraus nichts anderes, und sein Token geht nie an eine andere Adresse.
+    const bool abo = kennung == "chatgpt";
+    const std::string umsetzung = abo ? std::string("chatgpt") : roh.value("umsetzung", std::string());
+    if (!abo && umsetzung != "anthropic" && umsetzung != "openai_kompatibel")
         return "angebote." + kennung + ": umsetzung ist anthropic oder openai_kompatibel";
-    const std::string adresse = roh.value("adresse", std::string());
+    const std::string adresse = abo ? chatgpt_api_url() : roh.value("adresse", std::string());
     if (ziel_von(adresse).empty()) return "angebote." + kennung + ": adresse beginnt mit http:// oder https://";
     json modelle = json::array();
     if (roh.contains("modelle")) {
@@ -118,8 +123,8 @@ std::string pruefe_angebot(const json& roh, json& out) {
     out = {{"kennung", kennung}, {"umsetzung", umsetzung}, {"name", name}, {"adresse", adresse},
            {"modelle", modelle},
            // Anthropic braucht immer einen Key.
-           {"key_noetig", umsetzung == "anthropic" ? true : wahr("key_noetig", false)},
-           {"bilder", wahr("bilder", umsetzung == "anthropic")},
+           {"key_noetig", umsetzung != "openai_kompatibel" ? true : wahr("key_noetig", false)},
+           {"bilder", abo || wahr("bilder", umsetzung == "anthropic")},
            {"effort_feld", effort_feld},
            {"eager_input_streaming", wahr("eager_input_streaming", true)}};
     return "";
@@ -435,12 +440,14 @@ std::string key_variable(const std::string& kennung) {
 }
 
 std::string key_zustand(const KiAngebot& angebot) {
+    if (angebot.umsetzung == "chatgpt") return chatgpt_nutzbar() ? "gespeichert" : "fehlt";
     if (!key_aus_umgebung(angebot).empty()) return "umgebung";
     std::lock_guard<std::mutex> lock(datei_mutex());
     return key_aus_datei(angebot).empty() ? "fehlt" : "gespeichert";
 }
 
 std::string key_fuer(const KiAngebot& angebot) {
+    if (angebot.umsetzung == "chatgpt") return chatgpt_zugang();
     const std::string umgebung = key_aus_umgebung(angebot);
     if (!umgebung.empty()) return umgebung;
     std::lock_guard<std::mutex> lock(datei_mutex());
@@ -448,6 +455,7 @@ std::string key_fuer(const KiAngebot& angebot) {
 }
 
 std::string setze_key(const KiAngebot& angebot, const std::string& key) {
+    if (angebot.umsetzung == "chatgpt") return "Dieses Angebot nutzt die Anmeldung, keinen Key.";
     if (key.empty() || key.size() > 4096) return "Der Key ist leer oder zu lang.";
     for (unsigned char ch : key)
         if (ch < 0x21 || ch > 0x7E) return "Der Key enthaelt Leerzeichen oder Sonderzeichen.";
@@ -469,6 +477,20 @@ void entferne_key(const std::string& kennung) {
     schreibe_atomar(keys_pfad().string(), datei.dump(2) + "\n", true);
 }
 
+json lies_konto(const std::string& name) {
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    const json datei = lade_keys();
+    if (!datei.contains("konten") || !datei["konten"].contains(name) || !datei["konten"][name].is_object()) return json::object();
+    return datei["konten"][name];
+}
+
+bool schreibe_konto(const std::string& name, const json& konto) {
+    std::lock_guard<std::mutex> lock(datei_mutex());
+    json datei = lade_keys();
+    datei["konten"][name] = konto;
+    return schreibe_atomar(keys_pfad().string(), datei.dump(2) + "\n", true);
+}
+
 std::string entferne_keys(std::string text) {
     std::vector<std::string> werte;
     {
@@ -476,6 +498,10 @@ std::string entferne_keys(std::string text) {
         const json datei = lade_keys();
         for (auto it = datei["keys"].begin(); it != datei["keys"].end(); ++it)
             if (it.value().is_object()) werte.push_back(it.value().value("key", std::string()));
+        if (datei.contains("konten") && datei["konten"].is_object())
+            for (const auto& konto : datei["konten"])
+                for (const char* feld : {"access_token", "refresh_token", "id_token"})
+                    if (konto.is_object() && konto.contains(feld) && konto[feld].is_string()) werte.push_back(konto[feld].get<std::string>());
         const json einstellungen = lies_json(einstellungen_pfad());
         if (einstellungen.is_object() && einstellungen.contains("angebote") && einstellungen["angebote"].is_array())
             for (const auto& a : einstellungen["angebote"])

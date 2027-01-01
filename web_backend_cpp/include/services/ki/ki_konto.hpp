@@ -24,4 +24,17 @@ KontoAntwort openrouter_code(const std::string& code);
 /// Der Ruecksprung; `state` muss zum offenen Vorgang passen.
 KontoAntwort openrouter_rueckkehr(const std::string& code, const std::string& state);
 
+// --- ChatGPT ------------------------------------------------------------------------------
+
+/// Die Adresse der Responses API fuer Anfragen ueber das Abo.
+std::string chatgpt_api_url();
+/// `neu`: ein anderes Konto statt des gemerkten.
+KontoAntwort chatgpt_anmelden(int port, bool neu);
+KontoAntwort chatgpt_rueckkehr(const std::string& code, const std::string& state, const std::string& client_id, const std::string& error);
+KontoAntwort chatgpt_abmelden();
+/// Der gueltige Zugangs-Token, bei Bedarf erneuert; "" ohne Anmeldung oder ohne Abo-Erlaubnis.
+std::string chatgpt_zugang();
+/// Wie `chatgpt_zugang`, aber ohne Netz: gibt es eine Anmeldung mit Abo-Erlaubnis?
+bool chatgpt_nutzbar();
+
 }  // namespace tile_compile::ki

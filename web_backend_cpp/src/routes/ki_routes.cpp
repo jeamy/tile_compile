@@ -228,6 +228,8 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         auto wahr = [&](const char* feld) { return eingabe.contains(feld) && eingabe[feld] == json(true); };
         auto antwort = [&](const ki::KontoAntwort& a) { return a.code.empty() ? json_resp(a.daten) : fehler(a.status, a.code, a.meldung); };
         try {
+            if (rest == "chatgpt/anmelden") return antwort(ki::chatgpt_anmelden(port_of(req), wahr("neu")));
+            if (rest == "chatgpt/abmelden") return antwort(ki::chatgpt_abmelden());
             if (rest == "openrouter/anmelden") return antwort(ki::openrouter_anmelden(port_of(req), wahr("ohne_ruecksprung")));
             if (rest == "openrouter/code")
                 return antwort(ki::openrouter_code(eingabe.contains("code") && eingabe["code"].is_string() ? eingabe["code"].get<std::string>() : std::string()));
@@ -320,6 +322,13 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
 void register_ki_auth(CrowApp& app, std::shared_ptr<AppState> state) {
     // Nicht unter /api: Der Browser kommt hierher von der Seite des Anbieters. Geschuetzt durch `state`
     // und den eigenen Rechner.
+    CROW_ROUTE(app, "/auth/callback").methods("GET"_method)
+    ([state](const crow::request& req) {
+        if (!own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host)))
+            return crow::response(403, "application/json", own_machine::refusal());
+        auto wert = [&](const char* name) { return std::string(req.url_params.get(name) ? req.url_params.get(name) : ""); };
+        return konto_seite(tile_compile::ki::chatgpt_rueckkehr(wert("code"), wert("state"), wert("client_id"), wert("error")));
+    });
     CROW_ROUTE(app, "/auth/openrouter").methods("GET"_method)
     ([state](const crow::request& req) {
         if (!own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host)))

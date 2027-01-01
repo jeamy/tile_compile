@@ -11,7 +11,7 @@ namespace tile_compile::ki {
 
 struct KiAngebot {
     std::string kennung;
-    std::string umsetzung;      // "anthropic" | "openai_kompatibel"
+    std::string umsetzung;      // "anthropic" | "openai_kompatibel" | "chatgpt" (Abo, Anmeldung per Konto)
     std::string name;
     std::string adresse;
     std::vector<std::string> modelle;
@@ -58,7 +58,11 @@ std::string key_fuer(const KiAngebot& angebot);
 std::string setze_key(const KiAngebot& angebot, const std::string& key);
 void entferne_key(const std::string& kennung);
 
-/// Ersetzt jeden bekannten Key-Wert (Umgebung und Datei) durch "[entfernt]".
+/// Der Eintrag einer Anmeldung per Konto in `ki_keys.json` (0600); leeres Objekt, wenn keiner da ist.
+nlohmann::json lies_konto(const std::string& name);
+bool schreibe_konto(const std::string& name, const nlohmann::json& konto);
+
+/// Ersetzt jeden bekannten Key- und Token-Wert (Umgebung und Datei) durch "[entfernt]".
 std::string entferne_keys(std::string text);
 
 /// Schreibt `inhalt` atomar; `privat` setzt unter POSIX die Rechte 0600.

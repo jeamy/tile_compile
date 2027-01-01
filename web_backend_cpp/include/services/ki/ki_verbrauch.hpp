@@ -19,6 +19,7 @@ struct KiVerbrauchsPosten {
     std::int64_t cache_schreiben_tokens{0};
     std::int64_t cache_lesen_tokens{0};
     bool geschaetzt{false};
+    bool abo{false};          // ueber ein Abo: ohne Preis und ohne Budget
     std::int64_t dauer_ms{0};
     std::string grund;
 };

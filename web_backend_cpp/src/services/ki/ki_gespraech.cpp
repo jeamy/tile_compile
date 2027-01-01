@@ -312,8 +312,10 @@ json bereit_nachricht() {
     const auto angebot = angebot_aus(einstellungen, kennung);
     const KiModus modus = aktueller_modus();
     const bool nutzbar = modus != KiModus::aus && angebot && (!angebot->key_noetig || key_zustand(*angebot) != "fehlt");
-    return {{"typ", "bereit"}, {"modus", modus_name(modus)}, {"angebot", kennung},
-            {"modell", einstellungen["wahl"].value("modell", std::string())}, {"nutzbar", nutzbar}};
+    json out = {{"typ", "bereit"}, {"modus", modus_name(modus)}, {"angebot", kennung},
+                {"modell", einstellungen["wahl"].value("modell", std::string())}, {"nutzbar", nutzbar}};
+    if (angebot && angebot->umsetzung == "chatgpt") out["abo"] = true;
+    return out;
 }
 
 void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFrage& frage,
@@ -362,6 +364,8 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
     const auto angebot = angebot_aus(einstellungen, angebot_kennung);
     const std::string key = angebot ? key_fuer(*angebot) : std::string();
     const bool nutzbar = angebot && !modell.empty() && (!angebot->key_noetig || !key.empty());
+    // Ueber ein Abo: keine Preise, kein Budget.
+    const bool abo = angebot && angebot->umsetzung == "chatgpt";
 
     // Der Stil gilt fuer das ganze Gespraech: Die Systemregeln aendern sich danach nicht mehr.
     if (frage.stil == "klick") gespraech["stil"] = "klick";
@@ -427,11 +431,13 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
             text += !angebot
                 ? "No AI offering is chosen. Choose an offering and a model under Tools → AI & MCP."
                 : modell.empty() ? "No model is chosen for the selected offering."
+                : abo ? "Not signed in to ChatGPT. Sign in under Tools → AI & MCP."
                 : "No key is stored for the offering \"" + angebot->name + "\". Enter it under Tools → AI & MCP.";
         else
             text += !angebot
                 ? "Es ist kein KI-Angebot gewählt. Wähle unter Tools → KI & MCP ein Angebot und ein Modell."
                 : modell.empty() ? "Für das gewählte Angebot ist kein Modell gewählt."
+                : abo ? "Nicht bei ChatGPT angemeldet. Melde dich unter Tools → KI & MCP an."
                 : "Für das Angebot „" + angebot->name + "“ ist kein Key hinterlegt. Trage ihn unter Tools → KI & MCP ein.";
         text = entferne_keys(text);
         sende({{"typ", "text"}, {"text", text}});
@@ -484,14 +490,14 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
         const std::int64_t eingabe_schaetzung = vorige_tokens < 0
             ? schaetze_eingabe(anfrage)
             : vorige_tokens + schaetze_tokens(neu_bytes) + neu_bild_tokens;
-        const auto hoechst = hoechstbetrag(einstellungen, modell, eingabe_schaetzung, grenzen.max_ausgabe_tokens);
-        if (budget_aktiv && !hoechst)
+        const auto hoechst = abo ? std::nullopt : hoechstbetrag(einstellungen, modell, eingabe_schaetzung, grenzen.max_ausgabe_tokens);
+        if (!abo && budget_aktiv && !hoechst)
             return fehler("PREIS_FEHLT", "Für das Modell „" + modell + "“ fehlt ein Preis. Mit einem Monatsbudget braucht es Eingabe- und Ausgabepreis.");
 
         RundenErgebnis r;
         for (int versuch = 1; versuch <= 2; ++versuch) {
-            const std::uint64_t reservierung = verbrauch.reserviere(einstellungen, hoechst.value_or(0.0));
-            if (reservierung == 0) return fehler("BUDGET_ERREICHT", "Das Monatsbudget ist erreicht.");
+            const std::uint64_t reservierung = abo ? 0 : verbrauch.reserviere(einstellungen, hoechst.value_or(0.0));
+            if (!abo && reservierung == 0) return fehler("BUDGET_ERREICHT", "Das Monatsbudget ist erreicht.");
             r = RundenErgebnis{};
             const auto start = std::chrono::steady_clock::now();
             try {
@@ -516,6 +522,7 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
             posten.gespraech_id = gespraech_id;
             posten.angebot = angebot_kennung;
             posten.modell = modell;
+            posten.abo = abo;
             if (r.verbrauch.is_object()) {
                 posten.eingabe_tokens = r.verbrauch.value("eingabe_tokens", static_cast<std::int64_t>(0));
                 posten.ausgabe_tokens = r.verbrauch.value("ausgabe_tokens", static_cast<std::int64_t>(0));
@@ -530,6 +537,7 @@ void beantworte(const std::shared_ptr<AppState>& state, CrowApp& app, const KiFr
             json meldung = r.verbrauch.is_object() ? r.verbrauch : json({{"typ", "verbrauch"}});
             meldung["kosten"] = kosten ? json(*kosten) : json(nullptr);
             meldung["waehrung"] = "USD";
+            if (abo) meldung["abo"] = true;
             sende(meldung);
             json eintrag = meldung;
             eintrag.erase("typ");
@@ -682,6 +690,7 @@ json pruefe_verbindung(const std::shared_ptr<AppState>& state, const std::string
     posten.modell = modell;
     posten.dauer_ms = dauer;
     posten.grund = "probe";
+    posten.abo = angebot->umsetzung == "chatgpt";
     if (verbrauch_e.is_object()) {
         posten.eingabe_tokens = verbrauch_e.value("eingabe_tokens", static_cast<std::int64_t>(0));
         posten.ausgabe_tokens = verbrauch_e.value("ausgabe_tokens", static_cast<std::int64_t>(0));

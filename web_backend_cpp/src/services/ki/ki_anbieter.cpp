@@ -188,6 +188,9 @@ const char* meldung_fuer(const std::string& code) {
         {"UMLEITUNG", "Der Anbieter leitet auf eine andere Adresse um; Umleitungen werden nicht verfolgt."},
         {"ZIEL_UNSICHER", "Ein Key wird unverschlüsselt nur an diesen Rechner gesendet. Die Adresse braucht https."},
         {"ZEITLIMIT", "Das Zeitlimit der Nachricht ist erreicht."},
+        {"ABO_LIMIT", "Die Nutzungsgrenze deines ChatGPT-Abos ist erreicht (chatgpt.com/settings/usage)."},
+        {"ABO_NICHT_VERFUEGBAR", "Dieses ChatGPT-Konto kann das Abo hier nicht nutzen."},
+        {"KONTO_ABGEMELDET", "Die Anmeldung bei ChatGPT gilt nicht mehr. Bitte neu anmelden."},
         {"ANTWORT_UNLESBAR", "Die Antwort des Anbieters ließ sich nicht lesen."}};
     const auto it = texte.find(code);
     return it == texte.end() ? "Unbekannter Fehler." : it->second;
@@ -222,6 +225,7 @@ struct Runde {
     std::string strom_meldung;
     std::string grund;              // gesetzt, wenn der Strom regulaer endete
     bool abgeschlossen{false};      // message_stop bzw. [DONE] gesehen
+    std::string status_code_genau;  // Fehlercode statt des aus dem HTTP-Status abgeleiteten
 
     std::string sauber(std::string text) const {
         // Der Key dieser Anfrage und jeder andere bekannte Key verschwinden vor dem Kuerzen.
@@ -284,7 +288,7 @@ struct Runde {
                 else if (rumpf["error"].is_string()) zusatz = rumpf["error"].get<std::string>();
             }
             sende_verbrauch();
-            sende_fehler(code_fuer_status(t.status), zusatz);
+            sende_fehler(status_code_genau.empty() ? code_fuer_status(t.status) : status_code_genau, zusatz);
             return;
         }
         if (t.netzfehler) { sende_verbrauch(); sende_fehler("NETZ"); return; }
@@ -622,6 +626,169 @@ private:
     std::string _key;
 };
 
+// --- chatgpt: Responses API ueber das Abo --------------------------------------------------------
+
+/// Die Fehlercodes des Abos (errors-and-recovery) auf die eigenen.
+std::string abo_code(const std::string& code) {
+    if (code == "subscription_sharing_usage_limit_exceeded") return "ABO_LIMIT";
+    if (code == "subscription_sharing_user_not_eligible") return "ABO_NICHT_VERFUEGBAR";
+    if (code == "subscription_sharing_invalid_user") return "KONTO_ABGEMELDET";
+    if (code == "subscription_sharing_usage_unavailable" || code == "subscription_sharing_user_unavailable") return "ANBIETER_UEBERLASTET";
+    if (code == "subscription_sharing_unsupported_capability") return "ANFRAGE_UNGUELTIG";
+    return "";
+}
+
+const char* const kNamensraum = "tc";
+
+class ChatGptAnbieter : public KiAnbieter {
+public:
+    ChatGptAnbieter(KiAngebot angebot, std::string token) : _angebot(std::move(angebot)), _token(std::move(token)) {}
+
+    void fuehre(const KiAnfrage& anfrage, const std::atomic<bool>& abbruch, const KiEreignisSenke& ereignis) override {
+        Runde runde{_angebot, _token, anfrage, ereignis};
+        const std::string vor = _token.empty() ? std::string("KONTO_ABGEMELDET") : vorpruefung(_angebot, _token);
+        if (!vor.empty()) {
+            runde.eingabe = 0;
+            runde.ausgabe = 0;
+            runde.sende_verbrauch();
+            runde.sende_fehler(vor);
+            return;
+        }
+        const std::string rumpf = baue_rumpf(anfrage).dump(-1, ' ', false, json::error_handler_t::replace);
+        runde.rumpf_bytes = rumpf.size();
+        bool aufruf = false, abgelehnt = false;
+
+        auto verbrauch = [&](const json& antwort) {
+            const json u = antwort.value("usage", json::object());
+            if (!u.is_object()) return;
+            const json details = u.value("input_tokens_details", json::object());
+            if (details.is_object()) runde.cache_lesen = details.value("cached_tokens", static_cast<std::int64_t>(0));
+            if (u.contains("input_tokens") && u["input_tokens"].is_number_integer())
+                runde.eingabe = u["input_tokens"].get<std::int64_t>() - runde.cache_lesen;
+            if (u.contains("output_tokens") && u["output_tokens"].is_number_integer()) runde.ausgabe = u["output_tokens"].get<std::int64_t>();
+        };
+        auto gescheitert = [&](const json& fehler) {
+            const std::string code = abo_code(fehler.value("code", std::string()));
+            runde.strom_fehler = code.empty() ? "ANTWORT_UNLESBAR" : code;
+            runde.strom_meldung = fehler.value("message", std::string());
+        };
+        SseLeser leser([&](const std::string& name, const std::string& daten) {
+            if (daten == "[DONE]") return;
+            const json e = json::parse(daten, nullptr, false);
+            if (!e.is_object()) { if (runde.strom_fehler.empty()) runde.strom_fehler = "ANTWORT_UNLESBAR"; return; }
+            const std::string typ = e.value("type", name);
+            if (typ == "response.output_text.delta") {
+                runde.text(e.value("delta", std::string()));
+            } else if (typ == "response.refusal.delta") {
+                abgelehnt = true;
+                runde.text(e.value("delta", std::string()));
+            } else if (typ == "response.output_item.done") {
+                const json item = e.value("item", json::object());
+                const std::string art = item.value("type", std::string());
+                if (art == "function_call") {
+                    aufruf = true;
+                    fuege_aufruf_an(runde, item.value("call_id", std::string()), item.value("name", std::string()), item.value("arguments", std::string()));
+                } else if (art == "reasoning") {
+                    // Ohne Speicherung beim Anbieter gehen die Denkschritte mit dem Verlauf zurueck.
+                    runde.teile.push_back({{"typ", "anbieter_roh"}, {"umsetzung", "chatgpt"}, {"modell", anfrage.modell}, {"block", item}});
+                }
+            } else if (typ == "response.completed") {
+                verbrauch(e.value("response", json::object()));
+                runde.grund = aufruf ? "werkzeuge" : abgelehnt ? "abgelehnt" : "ende";
+                runde.abgeschlossen = true;
+            } else if (typ == "response.incomplete") {
+                const json antwort = e.value("response", json::object());
+                verbrauch(antwort);
+                const json warum = antwort.value("incomplete_details", json::object());
+                runde.grund = warum.is_object() && warum.value("reason", std::string()) == "content_filter" ? "abgelehnt" : "abgeschnitten";
+                runde.abgeschlossen = true;
+            } else if (typ == "response.failed") {
+                const json antwort = e.value("response", json::object());
+                verbrauch(antwort);
+                const json fehler = antwort.value("error", json::object());
+                gescheitert(fehler.is_object() ? fehler : json::object());
+            } else if (typ == "error") {
+                gescheitert(e.contains("error") && e["error"].is_object() ? e["error"] : e);
+            }
+        });
+
+        const std::vector<std::string> kopf = {"content-type: application/json", "accept: text/event-stream", "authorization: Bearer " + _token};
+        Transport t = sende(ohne_schraegstrich(_angebot.adresse) + "/responses", kopf, rumpf, abbruch, anfrage.frist,
+                            [&](const char* daten, std::size_t n) { leser.fuettere(daten, n); });
+        if (t.status != 0 && (t.status < 200 || t.status >= 300)) {
+            // Vor dem Strom: { error: { code } } oder nur { detail }.
+            const json fehler = json::parse(t.fehler_rumpf, nullptr, false);
+            if (fehler.is_object() && fehler.contains("error") && fehler["error"].is_object())
+                runde.status_code_genau = abo_code(fehler["error"].value("code", std::string()));
+            else if (fehler.is_object() && fehler.contains("detail") && fehler["detail"].is_string())
+                t.fehler_rumpf = json({{"error", {{"message", fehler["detail"]}}}}).dump();
+            if (runde.status_code_genau.empty() && t.status == 401) runde.status_code_genau = "KONTO_ABGEMELDET";
+            if (runde.status_code_genau.empty() && t.status == 403) runde.status_code_genau = "ABO_NICHT_VERFUEGBAR";
+        }
+        runde.schliesse(t);
+    }
+
+private:
+    json baue_rumpf(const KiAnfrage& a) const {
+        json input = json::array();
+        auto bild_teil = [&](const json& teil) -> json {
+            const std::string daten = bild_daten(a, teil);
+            if (daten.empty()) return nullptr;
+            return {{"type", "input_image"}, {"image_url", "data:" + teil.value("medientyp", std::string("image/jpeg")) + ";base64," + base64_kodiert(daten)}};
+        };
+        for (const auto& nachricht : a.verlauf) {
+            const std::string rolle = nachricht.value("rolle", std::string());
+            const json teile = nachricht.value("teile", json::array());
+            if (rolle == "person") {
+                json content = json::array();
+                for (const auto& teil : teile) {
+                    if (teil.value("typ", std::string()) == "text") content.push_back({{"type", "input_text"}, {"text", teil.value("text", std::string())}});
+                    else if (teil.value("typ", std::string()) == "bild") { json b = bild_teil(teil); if (!b.is_null()) content.push_back(std::move(b)); }
+                }
+                if (!content.empty()) input.push_back({{"role", "user"}, {"content", std::move(content)}});
+            } else if (rolle == "modell") {
+                for (const auto& teil : teile) {
+                    const std::string typ = teil.value("typ", std::string());
+                    if (typ == "text" && !teil.value("text", std::string()).empty())
+                        input.push_back({{"role", "assistant"}, {"content", json::array({{{"type", "output_text"}, {"text", teil["text"]}}})}});
+                    else if (typ == "werkzeug_aufruf")
+                        input.push_back({{"type", "function_call"}, {"call_id", teil.value("aufruf_id", std::string())}, {"namespace", kNamensraum},
+                                         {"name", teil.value("werkzeug", std::string())}, {"arguments", teil.value("eingabe", json::object()).dump()}});
+                    else if (typ == "anbieter_roh" && teil.value("umsetzung", std::string()) == "chatgpt" && teil.value("modell", std::string()) == a.modell)
+                        input.push_back(teil.value("block", json::object()));
+                }
+            } else if (rolle == "werkzeug") {
+                json bilder = json::array();
+                for (const auto& teil : teile) {
+                    if (teil.value("typ", std::string()) != "werkzeug_ergebnis") continue;
+                    input.push_back({{"type", "function_call_output"}, {"call_id", teil.value("aufruf_id", std::string())},
+                                     {"output", text_aus_inhalt(teil.value("inhalt", json::array()))}});
+                    for (const auto& stueck : teil.value("inhalt", json::array()))
+                        if (stueck.value("typ", std::string()) == "bild") { json b = bild_teil(stueck); if (!b.is_null()) bilder.push_back(std::move(b)); }
+                }
+                if (!bilder.empty()) input.push_back({{"role", "user"}, {"content", std::move(bilder)}});
+            }
+        }
+        // Kein max_output_tokens, temperature und Aehnliches: Dieser Weg lehnt sie ab (preview-limitations).
+        json rumpf = {{"model", a.modell}, {"input", std::move(input)}, {"store", false}, {"stream", true}};
+        if (!a.systemregeln.empty()) rumpf["instructions"] = a.systemregeln;
+        if (!a.effort.empty()) rumpf["reasoning"] = {{"effort", a.effort == "max" ? std::string("xhigh") : a.effort}};
+        if (a.werkzeuge.is_array() && !a.werkzeuge.empty()) {
+            // Werkzeuge stehen in einem Namensraum.
+            json tools = json::array();
+            for (const auto& w : a.werkzeuge)
+                tools.push_back({{"type", "function"}, {"name", w.value("name", std::string())}, {"description", w.value("beschreibung", std::string())},
+                                 {"parameters", w.value("eingabe_schema", json::object())}, {"strict", false}});
+            rumpf["tools"] = json::array({{{"type", "namespace"}, {"name", kNamensraum}, {"description", "Werkzeuge von tile_compile."},
+                                           {"tools", std::move(tools)}}});
+        }
+        return rumpf;
+    }
+
+    KiAngebot _angebot;
+    std::string _token;
+};
+
 }  // namespace
 
 HttpAntwort http_anfrage(const std::string& methode, const std::string& url, const std::vector<std::string>& kopf,
@@ -699,6 +866,15 @@ json hole_modelle(const KiAngebot& angebot, const std::string& key) {
     if (t.status < 200 || t.status >= 300) return fehler(t.status == 404 ? "ANTWORT_UNLESBAR" : code_fuer_status(t.status),
                                                          t.status == 404 ? "Der Anbieter nennt keine Modell-Liste." : "");
     const json antwort = json::parse(rumpf, nullptr, false);
+    if (angebot.umsetzung == "chatgpt") {
+        // Das Konto nennt `models` mit `slug`; angezeigt werden die fuer die Liste bestimmten, in seiner Reihenfolge.
+        if (!antwort.is_object() || !antwort.contains("models") || !antwort["models"].is_array()) return fehler("ANTWORT_UNLESBAR");
+        json modelle = json::array();
+        for (const auto& m : antwort["models"])
+            if (m.is_object() && m.value("visibility", std::string()) == "list" && m.contains("slug") && m["slug"].is_string())
+                modelle.push_back({{"id", m["slug"]}, {"name", m.value("display_name", std::string())}});
+        return {{"ok", true}, {"code", "OK"}, {"meldung", ""}, {"modelle", modelle}};
+    }
     const json* daten = antwort.is_object() && antwort.contains("data") && antwort["data"].is_array() ? &antwort["data"]
                       : antwort.is_array() ? &antwort : nullptr;
     if (!daten) return fehler("ANTWORT_UNLESBAR");
@@ -718,6 +894,7 @@ json hole_modelle(const KiAngebot& angebot, const std::string& key) {
 
 std::unique_ptr<KiAnbieter> erzeuge_anbieter(const KiAngebot& angebot, std::string key) {
     if (angebot.umsetzung == "anthropic") return std::make_unique<AnthropicAnbieter>(angebot, std::move(key));
+    if (angebot.umsetzung == "chatgpt") return std::make_unique<ChatGptAnbieter>(angebot, std::move(key));
     return std::make_unique<OpenAiAnbieter>(angebot, std::move(key));
 }
 

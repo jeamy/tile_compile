@@ -207,6 +207,7 @@ set(BACKEND_SOURCES
     src/services/ki/ki_altbestand.cpp
     src/services/ki/ki_einstellungen.cpp
     src/services/ki/ki_konto.cpp
+    src/services/ki/ki_konto_chatgpt.cpp
     src/services/ki/ki_verbrauch.cpp
     src/services/ki/ki_anbieter.cpp
     src/services/ki/ki_gespraech.cpp
@@ -441,6 +442,7 @@ if(BUILD_TESTS)
     target_sources(web_backend_cpp_ki_preise PRIVATE src/services/ki/ki_verbrauch.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_bezug tests/test_ki_bezug.cpp)
     add_backend_cpp_test(web_backend_cpp_ki_konto tests/test_ki_konto.cpp)
+    target_link_libraries(web_backend_cpp_ki_konto PRIVATE OpenSSL::Crypto)
     add_backend_cpp_test(web_backend_cpp_ki_klick tests/test_ki_klick.cpp)
     target_include_directories(web_backend_cpp_ki_klick PRIVATE ${CFITSIO_INCLUDE_DIRS})
     target_link_libraries(web_backend_cpp_ki_klick PRIVATE ${CFITSIO_LINK_LIBRARIES})

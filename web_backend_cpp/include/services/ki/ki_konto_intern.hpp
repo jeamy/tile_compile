@@ -15,6 +15,7 @@
 namespace tile_compile::ki {
 
 nlohmann::json openrouter_status();
+nlohmann::json chatgpt_status(bool eigener_rechner);
 
 namespace konto {
 

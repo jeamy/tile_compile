@@ -44,6 +44,7 @@ Programmen ausdruecklich erlauben:
 | `POST /api/ki/konto/chatgpt/abmelden` | -> `{ok, bestaetigt}`; `bestaetigt: false`, wenn der Anbieter das Widerrufen nicht bestaetigt hat (die Tokens sind trotzdem geloescht; die Person kann die App in den ChatGPT-Einstellungen trennen). |
 
 - Nur am eigenen Rechner: Der Ruecksprung geht an `127.0.0.1` des Browsers.
+- Gemerkt wird ein ChatGPT-Konto; `neu` ersetzt es.
 - Nach der Anmeldung gibt es das Angebot `chatgpt` (`umsetzung: "chatgpt"`,
   Adresse fest). Seine Modelle kommen aus `POST /api/ki/modelle` wie bisher und
   werden beim Anmelden eingetragen. Ob es gewaehlt ist, entscheidet die Person.

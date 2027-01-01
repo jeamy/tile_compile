@@ -198,11 +198,10 @@ json openrouter_status() {
 }
 
 json konto_status(bool eigener_rechner) {
-    (void)eigener_rechner;
     json router = openrouter_status();
     const auto angebot = openrouter_angebot();
     router["angemeldet"] = angebot && key_zustand(*angebot) != "fehlt";
-    return {{"openrouter", router}};
+    return {{"chatgpt", chatgpt_status(eigener_rechner)}, {"openrouter", router}};
 }
 
 }  // namespace tile_compile::ki
