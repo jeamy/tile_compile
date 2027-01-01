@@ -10,7 +10,7 @@ There is exactly one method. AQMH and Classic Tile-Compile have been removed; a 
 
 ## Quick Start
 
-### GUI3
+### In the browser
 
 Download a pre-built bundle from [GitHub Releases](https://github.com/jeamy/tile_compile/releases), or build from source (see [Installation](docs/getting_started/installation.md)) and start from repository root:
 
@@ -18,9 +18,9 @@ Download a pre-built bundle from [GitHub Releases](https://github.com/jeamy/tile
 ./start_backend.sh
 ```
 
-Then open: http://127.0.0.1:8080/
+Then open: http://127.0.0.1:8080/ui/
 
-The start page is web v4, also made for phones and tablets: the backend prints the addresses for them. The old interface (v3) stays at http://127.0.0.1:8080/ui/.
+The page is also made for phones and tablets: the backend prints the addresses for them. The old interface is at http://127.0.0.1:8080/v3/.
 
 Release bundle start:
 
@@ -44,11 +44,11 @@ Release bundle start:
 ./start_gui_docker.sh
 ```
 
-Open: http://127.0.0.1:8080/
+Open: http://127.0.0.1:8080/ui/
 
 ## Pi Roam Plugin
 
-[**Tile Compile for Pi Roam**](https://github.com/jeamy/pi-roam-tile-compile) is a plugin that puts tile_compile on a canvas of connected tiles: choose and scan lights, edit the config, start and follow runs, evaluate and compare them, and edit results. It works over a running tile_compile backend, which you start yourself, beside the web page of GUI3.
+[**Tile Compile for Pi Roam**](https://github.com/jeamy/pi-roam-tile-compile) is a plugin that puts tile_compile on a canvas of connected tiles: choose and scan lights, edit the config, start and follow runs, evaluate and compare them, and edit results. It works over a running tile_compile backend, which you start yourself, beside its web page.
 
 ```bash
 pi-roam plugin install git:github.com/jeamy/pi-roam-tile-compile
@@ -77,13 +77,13 @@ Full documentation site: **[https://jeamy.github.io/tile_compile/](https://jeamy
 
 ### User Guides
 
-- [Web v4 User Guide (EN)](docs/web_v4_user_guide_en.md) — The whole work step by step, on computer, tablet and phone
-- [Web v4 Benutzerhandbuch (DE)](docs/web_v4_user_guide_de.md) — Deutsche Schritt-für-Schritt-Anleitung
-- Old interface: [GUI3 User Guide (EN)](docs/gui3_user_guide_en.md), [GUI3 Benutzerhandbuch (DE)](docs/gui3_user_guide_de.md)
-- [Workflow & Pipeline Phases](docs/guides/workflow.md) — Typical GUI3 workflow, phase table, registration cascade
+- [User Guide (EN)](docs/ui_user_guide_en.md) — The whole work step by step, on computer, tablet and phone
+- [Benutzerhandbuch (DE)](docs/ui_user_guide_de.md) — Deutsche Schritt-für-Schritt-Anleitung
+- [Workflow & Pipeline Phases](docs/guides/workflow.md) — Typical workflow, phase table, registration cascade
 - [Raw Stack GUI](docs/raw_stack_gui_en.md) — Standalone preprocessing pipeline (not optimized, retained for legacy reasons)
 - [AI & MCP](docs/guides/pi_ai.md) — Built-in AI layer (chat window, pointing tool, confirmed write actions) and MCP server
 - [Live Image Editor (EN)](docs/guides/live_image_editor_en.md) — Non-destructive FITS editing, previews, undo/redo, repeat, and how free text is handled by the AI or the built-in text parser
+- Old interface (v3): [EN](docs/gui3_user_guide_en.md), [DE](docs/gui3_user_guide_de.md)
 
 ### Forward Drizzle Pipeline
 

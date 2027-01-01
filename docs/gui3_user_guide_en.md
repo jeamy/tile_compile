@@ -1,8 +1,8 @@
-# GUI3 User Guide (English)
+# Old interface (v3)
 
-This guide describes the practical workflow with the GUI3 web interface: from installation through scanning input data, adjusting parameters, to starting and monitoring a run.
+This guide describes the practical workflow with the old web interface, called GUI3 in the text: from installation through scanning input data, adjusting parameters, to starting and monitoring a run.
 
-> **Note:** This guide describes the old interface (v3). It is at `http://127.0.0.1:8080/ui/`. The start page `http://127.0.0.1:8080/` is web v4 where it is installed; “New interface” at the top right leads there. Its guide: [Web v4 User Guide](web_v4_user_guide_en.md).
+> **Note:** The old interface is at `http://127.0.0.1:8080/v3/`. The current one is at `http://127.0.0.1:8080/ui/` and has its own [User Guide](ui_user_guide_en.md). If you use both side by side: when the old one saves the config, it does not check whether it was changed elsewhere in the meantime, and can write over that.
 
 ## Overview
 
@@ -26,7 +26,7 @@ GUI3 consists of three main areas:
    - **macOS**: Double-click `start_gui.command` (or run `./start_gui.command` in Terminal)
    - **Windows**: Double-click `start_gui.bat`
 3. On first launch, all application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows).
-4. The browser opens automatically at `http://127.0.0.1:8080/`. For the interface of this guide open `http://127.0.0.1:8080/ui/`.
+4. The browser opens automatically at `http://127.0.0.1:8080/ui/`. For the interface of this guide open `http://127.0.0.1:8080/v3/`.
 
 > **macOS note:** If Gatekeeper blocks the launcher: open `System Settings → Privacy & Security`, scroll down, and explicitly allow the blocked entry.
 

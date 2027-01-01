@@ -67,10 +67,12 @@ Siehe `tile_compile_cpp/examples/` für szenariospezifische Konfigurationen:
 
 Das [Beispiel-README](https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md) beschreibt jede Datei.
 
-## Parameter Studio (GUI3)
+## Parameter im Browser
 
-Das Web-Frontend bietet einen geführten Parameter-Editor mit:
+Der Schritt **Parameter** der Oberfläche bietet:
 
-- Szenario-Presets (Alt/Az, Rotation, helle Sterne, wenige Frames, Gradient)
-- Situations-Assistent — automatische Parametervorschläge
-- Echtzeit-Validierung gegen das Schema
+- Presets und eigene Vorlagen
+- Situationen (Alt/Az, Rotation, helle Sterne, wenige Frames, Gradient und mehr) mit vorgeschlagenen Werten
+- Prüfung durch das Backend vor dem Speichern
+
+Mehr dazu: [Benutzerhandbuch](../ui_user_guide_de.md#schritt-3-parameter-und-situationen).

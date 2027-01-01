@@ -1,8 +1,8 @@
-# GUI3 Benutzerhandbuch (Deutsch)
+# Alte Oberfläche (v3)
 
-Dieses Handbuch beschreibt den praktischen Workflow mit der GUI3-Weboberfläche: von der Installation über den Scan der Eingabedaten, die Parametereinstellung bis zum Start und Monitoring eines Runs.
+Dieses Handbuch beschreibt den praktischen Workflow mit der alten Weboberfläche, im Text GUI3 genannt: von der Installation über den Scan der Eingabedaten, die Parametereinstellung bis zum Start und Monitoring eines Runs.
 
-> **Hinweis:** Dieses Handbuch beschreibt die alte Oberfläche (v3). Sie liegt unter `http://127.0.0.1:8080/ui/`. Die Startseite `http://127.0.0.1:8080/` ist Web v4, wenn es installiert ist; oben rechts führt „Neue Oberfläche“ dorthin. Ihr Handbuch: [Web v4 Benutzerhandbuch](web_v4_user_guide_de.md).
+> **Hinweis:** Die alte Oberfläche liegt unter `http://127.0.0.1:8080/v3/`. Die jetzige liegt unter `http://127.0.0.1:8080/ui/` und hat ein eigenes [Benutzerhandbuch](ui_user_guide_de.md). Wer beide nebeneinander benutzt: Die alte prüft beim Speichern der Config nicht, ob sie inzwischen an anderer Stelle geändert wurde, und kann das überschreiben.
 
 ## Übersicht
 
@@ -26,7 +26,7 @@ GUI3 besteht aus drei Hauptbereichen:
    - **macOS**: Doppelklick auf `start_gui.command` (oder `./start_gui.command` im Terminal)
    - **Windows**: Doppelklick auf `start_gui.bat`
 3. Beim ersten Start werden alle Anwendungsdateien nach `~/tilecompile/` (bzw. `%USERPROFILE%\tilecompile\`) kopiert.
-4. Der Browser öffnet sich automatisch auf `http://127.0.0.1:8080/`. Für die Oberfläche dieses Handbuchs `http://127.0.0.1:8080/ui/` öffnen.
+4. Der Browser öffnet sich automatisch auf `http://127.0.0.1:8080/ui/`. Für die Oberfläche dieses Handbuchs `http://127.0.0.1:8080/v3/` öffnen.
 
 > **macOS-Hinweis:** Falls Gatekeeper den Starter blockiert: `Systemeinstellungen → Datenschutz & Sicherheit` öffnen und den blockierten Eintrag explizit erlauben.
 

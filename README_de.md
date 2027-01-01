@@ -10,7 +10,7 @@ Es gibt genau eine Methode. AQMH und Classic Tile-Compile wurden entfernt; ein `
 
 ## Schnellstart
 
-### GUI3
+### Im Browser
 
 Pre-built Bundle von [GitHub Releases](https://github.com/jeamy/tile_compile/releases) herunterladen, oder aus dem Quellcode bauen (siehe [Installation](docs/getting_started/installation_de.md)) und aus dem Repository starten:
 
@@ -18,9 +18,9 @@ Pre-built Bundle von [GitHub Releases](https://github.com/jeamy/tile_compile/rel
 ./start_backend.sh
 ```
 
-Dann öffnen: http://127.0.0.1:8080/
+Dann öffnen: http://127.0.0.1:8080/ui/
 
-Die Startseite ist Web v4, auch für Telefon und Tablet gemacht: Die Adressen dafür nennt das Backend beim Start. Die alte Oberfläche (v3) bleibt unter http://127.0.0.1:8080/ui/.
+Die Seite ist auch für Telefon und Tablet gemacht: Die Adressen dafür nennt das Backend beim Start. Die alte Oberfläche liegt unter http://127.0.0.1:8080/v3/.
 
 Release-Bundle starten:
 
@@ -44,11 +44,11 @@ Release-Bundle starten:
 ./start_gui_docker.sh
 ```
 
-Öffnen: http://127.0.0.1:8080/
+Öffnen: http://127.0.0.1:8080/ui/
 
 ## Pi-Roam-Plugin
 
-[**Tile Compile für Pi Roam**](https://github.com/jeamy/pi-roam-tile-compile) ist ein Plugin, das tile_compile auf eine Fläche verbundener Kacheln bringt: Lights wählen und scannen, Config bearbeiten, Läufe starten und verfolgen, auswerten und vergleichen, Ergebnisse bearbeiten. Es arbeitet über ein laufendes tile_compile-Backend, das du selbst startest, neben der Web-Oberfläche der GUI3.
+[**Tile Compile für Pi Roam**](https://github.com/jeamy/pi-roam-tile-compile) ist ein Plugin, das tile_compile auf eine Fläche verbundener Kacheln bringt: Lights wählen und scannen, Config bearbeiten, Läufe starten und verfolgen, auswerten und vergleichen, Ergebnisse bearbeiten. Es arbeitet über ein laufendes tile_compile-Backend, das du selbst startest, neben dessen Weboberfläche.
 
 ```bash
 pi-roam plugin install git:github.com/jeamy/pi-roam-tile-compile
@@ -77,13 +77,13 @@ Vollständige Dokumentation: **[https://jeamy.github.io/tile_compile/](https://j
 
 ### Benutzerhandbücher
 
-- [Web v4 Benutzerhandbuch (DE)](docs/web_v4_user_guide_de.md) — Die ganze Arbeit Schritt für Schritt, an Rechner, Tablet und Telefon
-- [Web v4 User Guide (EN)](docs/web_v4_user_guide_en.md)
-- Alte Oberfläche: [GUI3 Benutzerhandbuch (DE)](docs/gui3_user_guide_de.md), [GUI3 User Guide (EN)](docs/gui3_user_guide_en.md)
-- [Workflow & Pipeline-Phasen](docs/guides/workflow.md) — Typischer GUI3-Workflow, Phasentabelle, Registrierungskaskade
+- [Benutzerhandbuch (DE)](docs/ui_user_guide_de.md) — Die ganze Arbeit Schritt für Schritt, an Rechner, Tablet und Telefon
+- [User Guide (EN)](docs/ui_user_guide_en.md)
+- [Workflow & Pipeline-Phasen](docs/guides/workflow.md) — Typischer Workflow, Phasentabelle, Registrierungskaskade
 - [Raw Stack GUI](docs/raw_stack_gui_de.md) — Eigenständige Vorverarbeitungs-Pipeline (nicht optimiert, nur aus historischen Gründen vorhanden)
 - [KI & MCP](docs/guides/pi_ai_de.md) — Eingebaute KI-Schicht (Chatfenster, Zeige-Werkzeug, bestätigte Schreibaktionen) und MCP-Server
 - [Live Image Editor (DE)](docs/guides/live_image_editor_de.md) — Nicht-destruktive FITS-Bearbeitung, Preview, Undo/Redo, Wiederholen und wie Freitext von der KI oder dem eingebauten Textparser gedeutet wird
+- Alte Oberfläche (v3): [DE](docs/gui3_user_guide_de.md), [EN](docs/gui3_user_guide_en.md)
 
 ### Forward-Drizzle-Pipeline
 

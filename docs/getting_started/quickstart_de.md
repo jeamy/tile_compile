@@ -7,14 +7,14 @@
 Von [GitHub Releases](https://github.com/jeamy/tile_compile/releases) herunterladen:
 
 ```bash
-# Linux (GUI3 mit Web-Oberfläche)
+# Linux (mit Oberfläche im Browser)
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.7.0.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
 unzip tile_compile.zip
-cd tile_compile_gui3-linux-v0.7.0
+cd tile_compile_gui-linux-v0.7.1
 
-# GUI3 starten (Browser öffnet sich automatisch)
-./start_gui.sh  # http://127.0.0.1:8080/
+# Starten (Browser öffnet sich automatisch)
+./start_gui.sh  # http://127.0.0.1:8080/ui/
 ```
 
 ### Option 2: Aus dem Quellcode bauen
@@ -44,7 +44,7 @@ cmake --build . -j$(nproc)
 3. **Run-Monitor** — **Neuer Lauf** drücken, Prüfung lesen, **Jetzt starten**, Phasen verfolgen
 4. **Statistik** und **Live-Editor** — Ergebnis und Prüfpunkte ansehen, Bild bearbeiten und exportieren; alle Dateien liegen in `runs/<run_id>/outputs/`
 
-Vollständige Anleitung, auch für Telefon und Tablet: [Web v4 Benutzerhandbuch](../web_v4_user_guide_de.md). Die alte Oberfläche: [GUI3 Benutzerhandbuch](../gui3_user_guide_de.md)
+Vollständige Anleitung, auch für Telefon und Tablet: [Benutzerhandbuch](../ui_user_guide_de.md)
 
 Wenn `runtime_limits.acceleration_backend: auto` verwendet wird, zeigen die
 Live-Fortschrittsmeldungen die effektiv genutzten Ausführungsressourcen, z.B.:

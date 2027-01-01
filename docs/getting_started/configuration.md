@@ -66,10 +66,12 @@ See `tile_compile_cpp/examples/` for scenario-specific configs:
 
 The [examples README](https://github.com/jeamy/tile_compile/blob/master/tile_compile_cpp/examples/README.md) describes each file.
 
-## Parameter Studio (GUI3)
+## Parameters in the browser
 
-The web frontend provides a guided parameter editor with:
+The step **Parameters** of the interface offers:
 
-- Scenario presets (altaz, rotation, bright stars, few frames, gradient)
-- Situation Assistant — automated parameter suggestions
-- Real-time validation against schema
+- Presets and templates of your own
+- Situations (Alt/Az, rotation, bright stars, few frames, gradient and more) with suggested values
+- A check by the backend before saving
+
+More: [User Guide](../ui_user_guide_en.md#step-3-parameters-and-situations).

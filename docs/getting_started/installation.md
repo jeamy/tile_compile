@@ -4,7 +4,7 @@
 
 Download ready-to-use binaries from [GitHub Releases](https://github.com/jeamy/tile_compile/releases):
 
-### GUI3 (Browser Interface — Recommended)
+### With the browser interface (recommended)
 
 | Platform | Download |
 |----------|----------|
@@ -20,14 +20,14 @@ Up to v0.7.0 the names begin with `tile_compile_gui3-`.
 ```bash
 # Download latest release
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.7.0.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
 
 # Extract
 unzip tile_compile.zip
-cd tile_compile_gui3-linux-v0.7.0
+cd tile_compile_gui-linux-v0.7.1
 
-# Start GUI3 (browser opens automatically)
-./start_gui.sh  # http://127.0.0.1:8080/
+# Start (browser opens automatically)
+./start_gui.sh  # http://127.0.0.1:8080/ui/
 ```
 
 ### macOS
@@ -35,14 +35,14 @@ cd tile_compile_gui3-linux-v0.7.0
 ```bash
 # Apple Silicon
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-apple-v0.7.0.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-apple-v0.7.1.zip
 
 # Or Intel
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-macos-intel-v0.7.0.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-intel-v0.7.1.zip
 
 unzip tile_compile.zip
-cd tile_compile_gui3-macos-*/
+cd tile_compile_gui-macos-*/
 ./start_gui.command  # Browser opens automatically
 ```
 
@@ -50,17 +50,17 @@ cd tile_compile_gui3-macos-*/
 
 ### Windows
 
-1. Download `tile_compile_gui3-windows-v0.7.0.zip`
+1. Download `tile_compile_gui-windows-v0.7.1.zip`
 2. Extract to desired location
 3. Run:
    ```cmd
    start_gui.bat
-   :: Browser opens automatically at http://127.0.0.1:8080/
+   :: Browser opens automatically at http://127.0.0.1:8080/ui/
    ```
 
 > **First launch:** All application files are copied to `~/tilecompile/` (or `%USERPROFILE%\tilecompile\` on Windows). The downloaded archive can be deleted afterwards. On updates, only application files are replaced — user data (runs, catalogs) is preserved.
 
-> Step-by-step guide: [Web v4 User Guide](../web_v4_user_guide_en.md). Old interface: [GUI3 User Guide](../gui3_user_guide_en.md)
+> Step-by-step guide: [User Guide](../ui_user_guide_en.md)
 
 ---
 
@@ -223,7 +223,7 @@ Inside the container:
 
 ## Web Backend (Optional, for development)
 
-The GUI3 release bundle includes a pre-built backend. To build the backend manually:
+The release bundle includes a pre-built backend. To build the backend manually:
 
 ```bash
 cd web_backend_cpp
@@ -235,7 +235,7 @@ cmake --build . -j$(nproc)
 ../../start_backend.sh
 ```
 
-Open http://127.0.0.1:8080/
+Open http://127.0.0.1:8080/ui/
 
 ---
 
@@ -288,4 +288,4 @@ mkdocs build    # output: site/
 ./tile_compile_cli scan /path/to/lights --frames-min 30
 ```
 
-For the full workflow (scan, parameters, run, results), see the [Web v4 User Guide](../web_v4_user_guide_en.md).
+For the full workflow (scan, parameters, run, results), see the [User Guide](../ui_user_guide_en.md).

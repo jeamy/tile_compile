@@ -16,7 +16,7 @@ Tile-Compile is a scientific-grade image stacking pipeline designed for astropho
 - **Background Gradient Extraction (BGE)** — Remove light pollution gradients
 - **Photometric Color Calibration (PCC)** — Accurate color using reference stars
 - **HyperMetric Stretch (HMS)** — VeraLux-based post-PCC stretch
-- **Web interface** — The whole workflow in the browser, on computer, tablet and phone (web v4); the old interface stays at `/ui/`
+- **Web interface** — The whole workflow in the browser, on computer, tablet and phone
 - **Built-in AI and MCP server** — A chat window and a pointing tool answer questions about parameters, runs, logs and scan values; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See [AI & MCP](guides/pi_ai.md).
 - **Live Image Editor** — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and a chat for free-text commands
 
@@ -24,40 +24,40 @@ Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works 
 
 ## Quick Start
 
-### Download GUI3
+### Download
 
 ```bash
-# Linux GUI3 (Browser Interface)
-curl -L -o tile_compile_gui3.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui3-linux-v0.7.0.zip
-unzip tile_compile_gui3.zip && cd tile_compile_gui3-linux-v0.7.0
+# Linux (with the browser interface)
+curl -L -o tile_compile.zip \
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
+unzip tile_compile.zip && cd tile_compile_gui-linux-v0.7.1
 
-# Start GUI3 (browser opens automatically)
-./start_gui.sh  # http://127.0.0.1:8080/
+# Start (browser opens automatically)
+./start_gui.sh  # http://127.0.0.1:8080/ui/
 ```
 
 Also available: [macOS](getting_started/installation.md), [Windows](getting_started/installation.md), or [build from source](reference/build.md).
 
-### Typical GUI3 Workflow
+### Typical Workflow
 
-1. **Scan Input** — Select FITS lights folder, optional calibration frames
-2. **Adjust Parameters** — Load example config or customize settings
-3. **Start & Monitor** — Run with real-time phase progress tracking
-4. **View Results** — Stacked images, diagnostic reports, quality metrics
+1. **Lights** — Choose the folder of FITS lights and scan it; calibration frames are optional
+2. **Parameters** — Keep the defaults, choose a situation or load a preset
+3. **Run monitor** — Start the run and follow its phases
+4. **Statistics** and **Live editor** — Look at the result and its checks, edit and export the picture
 
 ## Find the right documentation
 
 ### New users
 
-Start with the [Quick Start](getting_started/quickstart.md) (English) or [Schnellstart](getting_started/quickstart_de.md) (German). The [Web v4 User Guide](web_v4_user_guide_en.md) walks through scanning, parameters, running a stack, and viewing and editing results step by step, on computer and phone. If you prefer German, use the [Web v4 Benutzerhandbuch](web_v4_user_guide_de.md).
+Start with the [Quick Start](getting_started/quickstart.md) (English) or [Schnellstart](getting_started/quickstart_de.md) (German). The [User Guide](ui_user_guide_en.md) walks through scanning, parameters, running a stack, and viewing and editing results step by step, on computer and phone. If you prefer German, use the [Benutzerhandbuch](ui_user_guide_de.md).
 
 Recommended path:
 
-1. Install or download GUI3.
+1. Download or install tile_compile.
 2. Scan a folder of FITS light frames.
 3. Keep the example configuration for the first run.
 4. Start and monitor the run.
-5. Open the result in the [Live Image Editor](guides/live_image_editor_en.md) or inspect the report.
+5. Look at the result in **Statistics** and edit it in the **Live editor**.
 
 ### Experienced users
 
@@ -81,16 +81,15 @@ The online help is intentionally split into four levels:
 
 ### User Guides
 
-- [Web v4 User Guide (EN)](web_v4_user_guide_en.md)
-- [Web v4 Benutzerhandbuch (DE)](web_v4_user_guide_de.md)
-- Old interface: [GUI3 User Guide (EN)](gui3_user_guide_en.md) / [GUI3 Benutzerhandbuch (DE)](gui3_user_guide_de.md)
+- [User Guide (EN)](ui_user_guide_en.md)
+- [Benutzerhandbuch (DE)](ui_user_guide_de.md)
 - [Workflow & Pipeline Phases](guides/workflow.md)
 - [CFA Forward Drizzle + Multiband](guides/cfa_forward_drizzle_pipeline_en.md)
 - [Raw Stack GUI](raw_stack_gui_en.md) — not optimized, retained for legacy reasons
 - [AI & MCP (EN)](guides/pi_ai.md) / [KI & MCP (DE)](guides/pi_ai_de.md)
-- [PI Workflow in GUI3 (EN)](PI/pi_workflow_gui3_en.md) / [DE](PI/pi_workflow_gui3.md)
 - [Live Image Editor (EN)](guides/live_image_editor_en.md)
 - [Live Image Editor (DE)](guides/live_image_editor_de.md)
+- Old interface (v3): [user guide (EN)](gui3_user_guide_en.md) / [(DE)](gui3_user_guide_de.md), [PI workflow (EN)](PI/pi_workflow_gui3_en.md) / [(DE)](PI/pi_workflow_gui3.md)
 
 ### Configuration
 
