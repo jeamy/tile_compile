@@ -214,6 +214,18 @@ Entschieden am 01.01.2027:
 | Telefon startet mit Ablauf oder Tisch? | Ablauf, umschaltbar |
 | Womit anfangen? | klickbarer Entwurf (Phase 0) |
 
+Zum Funktionsumfang, ebenfalls entschieden:
+
+| Frage | Entscheidung | Bedingung für den Bau |
+|---|---|---|
+| Mehrere Ordner nacheinander ohne Filter (etwa mehrere OSC-Nächte) | ja | je Ordner ein eigener Lauf, eigene Kalibrierung möglich |
+| Freier Config-Text beim Fortsetzen | bleibt | vor dem Senden geprüft und als Unterschied zum Lauf gezeigt; Programmpfade nur mit Bestätigung des Besitzers. KI-Karten mit eigener Config lassen sich damit über denselben Weg ansehen und freigeben |
+| KI im Live-Editor | führt Schritte selbst aus | nur auf eine gesendete Frage hin; jeder Schritt ist als KI-Schritt erkennbar und einzeln rücknehmbar; kein Export, kein Löschen, kein Überschreiben fremder Schritte |
+| Dateien eines Laufs | Dateiliste überall, am eigenen Rechner zusätzlich „Ordner öffnen“ | „Ordner öffnen“ nur, wenn Browser und Backend auf demselben Rechner sind |
+| Stelle für MCP freigeben | bleibt | wie in v3, zeitlich begrenzt und sichtbar |
+
+Diese Punkte gehören in den gemeinsamen Kern und kommen damit auch ins Plugin.
+
 Noch offen, mit Empfehlung:
 
 | Frage | Empfehlung |
