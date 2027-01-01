@@ -30,6 +30,12 @@ nlohmann::json config_revision_to_json(const ConfigRevision& r);
 /// through the backend before or while a run is created.
 class ConfigRevisionStore {
 public:
+    /// @brief Keeps the list in `file` and loads what is there. A file that can't be read is put aside (never overwritten)
+    /// and the list begins anew. At most `kept` revisions stay, the oldest fall away.
+    void configure(const fs::path& file, std::size_t kept = 200);
+    /// @brief Takes in what stands in the config `path` now, before it is written over: someone may have changed it
+    /// outside the backend.
+    void keep_current(const fs::path& path);
     /// @brief Adds a revision snapshot and returns the generated revision id.
     std::string add(const fs::path& path,
                     const std::string& yaml_text,
@@ -48,9 +54,14 @@ public:
     /// @brief Returns the newest revision id, or an empty string when the store is empty.
 
 private:
+    /// Writes the list beside the file, syncs it and takes its place. The caller holds `_mutex`.
+    void persist_locked() const;
+
     mutable std::mutex _mutex;
     std::vector<ConfigRevision> _revisions;
-    int _counter{0};
+    long long _counter{0};
+    fs::path _file;
+    std::size_t _kept{200};
 };
 
 /// @brief Returns the directory used for on-disk revisions inside a run directory.

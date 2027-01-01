@@ -265,6 +265,7 @@ void register_config_routes(CrowApp& app,
                 return err_resp("CONFIG_SOURCE_CHANGED", "config changed since it was loaded", 409);
         }
 
+        state->revision_store.keep_current(target);
         SubprocessResult res = run_subprocess({state->runtime.cli_exe, "save-config", target.string(), "--stdin"},
                                               state->runtime.project_root.string(),
                                               yaml_text);
@@ -368,6 +369,7 @@ void register_config_routes(CrowApp& app,
         std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
 
         if (!target.parent_path().empty()) fs::create_directories(target.parent_path());
+        state->revision_store.keep_current(target);
         if (!rev->yaml_text.empty()) {
             std::ofstream out(target);
             if (!out) return err_resp("BACKEND_COMMAND_FAILED", "failed to restore revision", 502, {{"path", target.string()}});
@@ -442,6 +444,7 @@ void register_config_routes(CrowApp& app,
             std::unique_lock<std::mutex> activity_lock;
             if (auto err = refuse_write_into_active_run(state, target, activity_lock)) return std::move(*err);
             std::lock_guard<std::mutex> config_lock(state->config_write_mutex);
+            state->revision_store.keep_current(target);
             SubprocessResult res = run_subprocess({state->runtime.cli_exe, "save-config", target.string(), "--stdin"},
                                                   state->runtime.project_root.string(),
                                                   merged_yaml);

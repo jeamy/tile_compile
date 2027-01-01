@@ -2,6 +2,10 @@
 
 ### (unreleased)
 
+**Versions of the shared config are kept:**
+
+- The list behind `GET /api/config/revisions` was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and `GET /api/config/revisions/:id` answers a version's text. Ids are `cfg_<time>_<n>`.
+
 - **Fixed, Reset on the parameter page:** it took the backend's whole answer (`config`, `ok`, `yaml`) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.
 - **`save-config`, `POST /api/config/save`:** a text no run could read a setting from is refused (`CONFIG_NOT_A_CONFIG`, 400; exit code 3): no YAML, no mapping, a config wrapped in a key `config`, no known section. The old file stays. Unfinished drafts are saved as before.
 - **Input & Scan:** *Frames Minimum* takes effect (default 1; it was sent under a wrong name). *Max. frames in the run* goes to the runner (`max_frames` of `POST /api/runs/start`, `--max-frames`). File pattern and sort order had no counterpart and are gone; a pattern belongs to a row of the queue. So are bit depth and filter in the scan result and *Downsample* of the plate solve.

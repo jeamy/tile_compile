@@ -1485,6 +1485,7 @@ nlohmann::json apply_validated_preview(const nlohmann::json& preview,
     const std::string patched_yaml = preview.value("patched_yaml", std::string());
     fs::path target = state->runtime.default_config_path;
     // Caller holds config_write_mutex across revalidation and save.
+    state->revision_store.keep_current(target);
     SubprocessResult save_res = run_subprocess({state->runtime.cli_exe, "save-config", target.string(), "--stdin"},
                                                state->runtime.project_root.string(),
                                                patched_yaml);

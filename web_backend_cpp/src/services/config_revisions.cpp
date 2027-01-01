@@ -2,8 +2,13 @@
 #include "time_utils.hpp"
 #include <algorithm>
 #include <fstream>
+#include <iostream>
 #include <nlohmann/json.hpp>
 #include <sstream>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -115,15 +120,123 @@ std::string ConfigRevisionStore::add(const fs::path& path,
                                      const std::string& source,
                                      const std::optional<std::string>& run_id) {
     std::lock_guard<std::mutex> lk(_mutex);
+    // The same text for the same place right after itself is no new version.
+    for (auto it = _revisions.rbegin(); it != _revisions.rend(); ++it) {
+        if (it->path != path.string()) continue;
+        if (it->yaml_text == yaml_text && it->run_id == run_id) return it->revision_id;
+        break;
+    }
     ConfigRevision r;
-    r.revision_id = "cfg_" + std::to_string(++_counter);
+    // With the time, so that no id equals one a run's provenance holds from before the list was kept (cfg_<n>).
+    r.revision_id = "cfg_" + now_compact_utc() + "_" + std::to_string(++_counter);
     r.path = path.string();
     r.source = source;
     r.created_at = utc_now_iso();
     r.run_id = run_id;
     r.yaml_text = yaml_text;
     _revisions.push_back(r);
+    if (_revisions.size() > _kept) _revisions.erase(_revisions.begin(), _revisions.end() - _kept);
+    persist_locked();
     return r.revision_id;
+}
+
+void ConfigRevisionStore::keep_current(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return;
+    std::ostringstream text;
+    text << in.rdbuf();
+    if (text.str().empty()) return;
+    {
+        std::lock_guard<std::mutex> lk(_mutex);
+        for (auto it = _revisions.rbegin(); it != _revisions.rend(); ++it) {
+            if (it->path != path.string()) continue;
+            if (it->yaml_text == text.str()) return;
+            break;
+        }
+    }
+    add(path, text.str(), "found_on_disk");
+}
+
+void ConfigRevisionStore::configure(const fs::path& file, std::size_t kept) {
+    std::lock_guard<std::mutex> lk(_mutex);
+    _file = file;
+    _kept = std::max<std::size_t>(1, kept);
+    _revisions.clear();
+    std::error_code ec;
+    if (!fs::exists(_file, ec)) return;
+    try {
+        std::ifstream in(_file, std::ios::binary);
+        const json stored = json::parse(in);
+        _counter = stored.at("counter").get<long long>();
+        for (const auto& item : stored.at("revisions")) {
+            ConfigRevision r;
+            r.revision_id = item.at("revision_id").get<std::string>();
+            r.path = item.at("path").get<std::string>();
+            r.source = item.at("source").get<std::string>();
+            r.created_at = item.at("created_at").get<std::string>();
+            if (item.at("run_id").is_string()) r.run_id = item["run_id"].get<std::string>();
+            r.yaml_text = item.at("config").get<std::string>();
+            r.preview_id = item.value("preview_id", std::string());
+            r.gespraech_id = item.value("gespraech_id", std::string());
+            _revisions.push_back(std::move(r));
+        }
+    } catch (const std::exception& e) {
+        _revisions.clear();
+        const fs::path aside = _file.string() + ".damaged-" + now_compact_utc();
+        fs::rename(_file, aside, ec);
+        std::cerr << "[tile_compile_web_backend] Warning: the list of config versions can't be read (" << e.what()
+                  << "); put aside as " << aside.string() << std::endl;
+        // Not to be written over where it couldn't be moved.
+        if (ec) _file.clear();
+    }
+    if (_revisions.size() > _kept) _revisions.erase(_revisions.begin(), _revisions.end() - _kept);
+}
+
+void ConfigRevisionStore::persist_locked() const {
+    if (_file.empty()) return;
+    json items = json::array();
+    for (const auto& r : _revisions) {
+        json item = config_revision_to_json(r);
+        item["config"] = r.yaml_text;
+        items.push_back(std::move(item));
+    }
+    const std::string text = json{{"counter", _counter}, {"revisions", std::move(items)}}.dump();
+    const fs::path beside = _file.string() + ".new";
+    std::error_code ec;
+    fs::create_directories(_file.parent_path(), ec);
+    bool written = false;
+#ifdef _WIN32
+    {
+        std::ofstream out(beside, std::ios::binary | std::ios::trunc);
+        written = static_cast<bool>(out << text << std::flush);
+    }
+#else
+    // The texts may name paths of this machine: for its user alone.
+    const int fd = ::open(beside.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd >= 0) {
+        std::size_t done = 0;
+        while (done < text.size()) {
+            const ssize_t n = ::write(fd, text.data() + done, text.size() - done);
+            if (n <= 0) break;
+            done += static_cast<std::size_t>(n);
+        }
+        written = done == text.size() && ::fsync(fd) == 0;
+        written = ::close(fd) == 0 && written;
+    }
+#endif
+    if (written) fs::rename(beside, _file, ec);
+    if (!written || ec) {
+        std::cerr << "[tile_compile_web_backend] Warning: the list of config versions could not be written to "
+                  << _file.string() << std::endl;
+        return;
+    }
+#ifndef _WIN32
+    const int folder = ::open(_file.parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (folder >= 0) {
+        ::fsync(folder);
+        ::close(folder);
+    }
+#endif
 }
 
 bool ConfigRevisionStore::set_source(const std::string& revision_id, const std::string& source,
@@ -134,6 +247,7 @@ bool ConfigRevisionStore::set_source(const std::string& revision_id, const std::
         r.source = source;
         r.preview_id = preview_id;
         r.gespraech_id = gespraech_id;
+        persist_locked();
         return true;
     }
     return false;

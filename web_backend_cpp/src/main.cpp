@@ -227,6 +227,7 @@ int main(int argc, char* argv[]) {
         state->subprocess_manager.configure_limits(state->runtime.guard_limits);
         state->subprocess_manager.configure_output_dir(state->runtime.runtime_dir / "run_output");
         state->ui_event_store.configure(state->runtime.ui_events_path);
+        state->revision_store.configure(state->runtime.runtime_dir / "config_revisions.json");
 #ifdef __linux__
         cleanup_orphan_backend_processes(state->runtime);
 #endif
