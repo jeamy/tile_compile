@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+source "${SCRIPT_DIR}/end_tree.sh"
 
 TAG="${TAG:-local}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"
@@ -115,7 +116,7 @@ smoke_test() {
   mkdir -p "${HOME}"
   bash "${root}/start_gui.sh" >/tmp/out_gui3_smoke_linux.txt 2>&1 &
   local start_pid=$!
-  trap 'kill "${start_pid}" 2>/dev/null || true; wait "${start_pid}" 2>/dev/null || true' EXIT
+  trap "end_tree ${start_pid}" EXIT
   python3 - <<'PY'
 import json
 import os
@@ -143,8 +144,7 @@ else:
     raise SystemExit("backend smoke test failed")
 PY
   python3 "${PROJECT_ROOT}/packaging/gui3/check_web_pages.py" "${PORT}"
-  kill "${start_pid}" 2>/dev/null || true
-  wait "${start_pid}" 2>/dev/null || true
+  end_tree "${start_pid}"
   trap - EXIT
 }
 

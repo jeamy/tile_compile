@@ -34,6 +34,7 @@ dependencies:
     - python3
     - gh
     - util-linux
+    - procps
 
 environment:
   CCACHE_DIR: "/tmp/ccache"
@@ -216,9 +217,7 @@ steps:
           assert "ok" in result
       PY
       python3 packaging/gui3/check_web_pages.py 8080
-      kill -- -"${START_PID}" 2>/dev/null || kill "${START_PID}" 2>/dev/null || true
-      wait "${START_PID}" 2>/dev/null || true
-      pkill -f tile_compile_web_backend 2>/dev/null || true
+      bash packaging/gui3/end_tree.sh "${START_PID}"
 
   - name: "Smoke test AppImage"
     command: |
@@ -255,9 +254,7 @@ steps:
           raise SystemExit("appimage smoke test failed")
       PY
       python3 packaging/gui3/check_web_pages.py 8080
-      kill -- -"${START_PID}" 2>/dev/null || kill "${START_PID}" 2>/dev/null || true
-      wait "${START_PID}" 2>/dev/null || true
-      pkill -f tile_compile_web_backend 2>/dev/null || true
+      bash packaging/gui3/end_tree.sh "${START_PID}"
 
   - name: "Generate checksums"
     command: |

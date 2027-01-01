@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+source "${SCRIPT_DIR}/end_tree.sh"
 
 TAG="${TAG:-local}"
 ARTIFACT_PREFIX="${ARTIFACT_PREFIX:-tile_compile_gui-macos}"
@@ -514,8 +515,7 @@ smoke_test() {
   sleep 3
   if kill -0 "${bin_pid}" 2>/dev/null; then
     echo "[gui3-package] Binary started OK (pid=${bin_pid}), stopping..."
-    kill "${bin_pid}" 2>/dev/null || true
-    wait "${bin_pid}" 2>/dev/null || true
+    end_tree "${bin_pid}"
   else
     wait "${bin_pid}" 2>/dev/null || true
     local bin_exit=$?
@@ -523,7 +523,6 @@ smoke_test() {
   fi
   cat /tmp/out_gui3_bincheck.txt 2>/dev/null || true
   echo "[gui3-package] Smoke test: direct binary load check done"
-  pkill -f tile_compile_web_backend 2>/dev/null || true
 
   export HOME="${PROJECT_ROOT}/smoke-home-macos"
   export TILE_COMPILE_GUI3_NO_BROWSER=1
@@ -533,7 +532,7 @@ smoke_test() {
   export SMOKE_START_SCRIPT="${root}/start_gui.sh"
   bash "${root}/start_gui.sh" >/tmp/out_gui3_smoke_macos.txt 2>&1 &
   local start_pid=$!
-  trap 'kill "${start_pid}" 2>/dev/null || true; pkill -f tile_compile_web_backend 2>/dev/null || true' EXIT
+  trap "end_tree ${start_pid}" EXIT
 
   # Early-exit diagnostic: check if start_gui.sh crashed within 15s
   sleep 15
@@ -610,9 +609,7 @@ with urlopen(req, timeout=10) as resp:
     assert "ok" in result
 PY
   python3 "${PROJECT_ROOT}/packaging/gui3/check_web_pages.py" "${PORT}"
-  kill "${start_pid}" 2>/dev/null || true
-  wait "${start_pid}" 2>/dev/null || true
-  pkill -f tile_compile_web_backend 2>/dev/null || true
+  end_tree "${start_pid}"
   trap - EXIT
 }
 
