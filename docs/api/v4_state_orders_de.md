@@ -1,0 +1,184 @@
+# Vertrag: gemeinsame Werte, Aufträge und Auslieferung für Web v4
+
+Grundlage: `docs/web_v4_plan_2027-01-01_de.md`, Abschnitt 5. Gilt für das Backend in `web_backend_cpp`.
+Fehler haben immer die Form `{"error":{"code","message","details":{}}}`. Programme entscheiden nach `code`, nie nach
+`message`.
+
+Was vorhanden ist, sagt `GET /api/app/constants` in `api_features`. Fehlt ein Eintrag, kann das Backend es nicht:
+
+| Eintrag | Bedeutung |
+|---|---|
+| `state_v4` | Abschnitt 1 |
+| `orders` | Abschnitt 2, samt `expected`, `claims` und `release` |
+| `ws_ui_events` | Abschnitt 3 |
+| `ui_v4` | Abschnitt 4: Auslieferung; auch dann, wenn der Ordner noch fehlt |
+
+## 1. Gemeinsame Werte
+
+Ein Wert hat einen Namen (`[a-z][a-z0-9_.-]{0,63}`), beliebiges JSON und eine **Version**. Die Werte liegen in
+`<runtime>/v4/state.json`, getrennt von `ui-state`.
+
+- Versionen werden nur größer, auch über Löschen und einen Verlust der Datei hinweg. Sie sind nicht fortlaufend: nur auf
+  Gleichheit vergleichen, nie rechnen. `0` heißt: den Wert gibt es nicht.
+- Geschrieben wird ganz oder gar nicht. Ist die Platte voll, bleibt der alte Wert gültig.
+
+| Route | Antwort |
+|---|---|
+| `GET /api/app/state/v4` | `{"values":{"plan":{…}},"latest_seq":412,"backend_id":"…"}` |
+| `GET /api/app/state/v4/<name>` | ein Wert; gibt es ihn nicht: 200 mit `version: 0`, `value: null` |
+| `PUT /api/app/state/v4/<name>` | der neue Stand |
+
+```json
+PUT /api/app/state/v4/plan
+{"base_version": 1798800007, "value": {"input_dir": "/data/m31"}, "by": "Telefon"}
+
+200 {"name":"plan","version":1798800008,"value":{"input_dir":"/data/m31"},"by":"Telefon","updated_at":"2027-01-01T20:00:00Z","unchanged":false}
+
+409 {"error":{"code":"STATE_CONFLICT","message":"…","details":{"current":{"name":"plan","version":1798800011,"value":{…},"by":"Rechner","updated_at":"…"}}}}
+```
+
+- `base_version` ist Pflicht, `0` zum Anlegen. `value: null` löscht. `by` ist freier Text bis 80 Zeichen, für die Anzeige.
+- Steht der gesendete Inhalt schon da, kommt 200 mit `unchanged: true` und der vorhandenen Version, auch bei veralteter
+  `base_version`. Ein PUT darf nach einem Abbruch deshalb einfach wiederholt werden.
+- Grenzen: 256 KiB je Wert, 4 MiB und 200 Werte zusammen.
+- Keine Schlüssel oder Kennwörter ablegen: Jede Oberfläche liest alles.
+
+| Status | `code` | Wann |
+|---|---|---|
+| 400 | `BAD_REQUEST` | kein JSON-Objekt, `base_version` oder `value` fehlt oder hat den falschen Typ |
+| 400 | `STATE_NAME_INVALID` | Name passt nicht zum Muster |
+| 409 | `STATE_CONFLICT` | `base_version` ist veraltet; `details.current` ist der jetzige Stand |
+| 413 | `STATE_TOO_LARGE` | eine Grenze ist überschritten; `details.limit` |
+| 503 | `STATE_NOT_SAVED` | nicht auf die Platte gebracht; der alte Stand gilt weiter |
+
+## 2. Aufträge
+
+Ein Auftrag ist **ein Versuch, etwas zu bewirken**. Er entsteht, wenn eine Anfrage `order_id` im JSON-Körper trägt. Das
+geht bei jeder Route unter `/api/`, die mit `POST`, `PUT`, `PATCH` oder `DELETE` etwas bewirkt: Start und Warteschlange,
+Fortsetzen, Stoppen, Löschen, Scan, Ordnerfreigabe, Config, Werkzeuge, Live-Editor. Ausgenommen sind `/api/ki/*` (eigene
+Karten), `/api/orders/*` und `/api/app/state/v4/*`. Ohne `order_id` verhält sich jede Route wie bisher.
+
+```json
+POST /api/runs/start
+{"order_id":"k3J9_q0vT1mZx8Rb2LwYfA", "order_by":"Telefon",
+ "expected":{"plan":1798800008}, "claims":["plan"],
+ "input_dir":"/data/m31", "run_name":"m31"}
+
+202 {"job_id":"…","run_id":"m31_…","run_dir":"…","order_id":"k3J9_q0vT1mZx8Rb2LwYfA","replayed":false}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `order_id` | 16 bis 64 Zeichen aus `A-Za-z0-9_-`, zufällig. Je Versuch eine neue; `crypto.getRandomValues` geht auch ohne HTTPS, `randomUUID` nicht |
+| `order_by` | freier Text bis 80 Zeichen, für die Anzeige |
+| `expected` | Versionen gemeinsamer Werte, die der Mensch vor sich hatte |
+| `claims` | Namen aus `expected`, die dieser Auftrag verbraucht |
+
+Die vier Felder nimmt das Backend heraus; die Route sieht sie nie.
+
+**Ablauf.** Das Backend prüft Nummer, `expected` und `claims`, schreibt den Auftrag auf die Platte und führt ihn erst dann
+aus. Gelingt das Schreiben nicht, geschieht nichts. Eine Anfrage, die nicht vollständig ankam, wird nie ausgeführt.
+
+**Wiederholen.** Dieselbe Nummer mit demselben Inhalt liefert das erste Ergebnis, mit demselben Status und
+`"replayed": true`. Das gilt auch für Ablehnungen der Route: Wer es nach `RUN_ACTIVE` erneut versuchen will, nimmt eine
+neue Nummer. Der Inhalt wird über Methode, Pfad mit Abfrage und Körper (ohne `order_id` und `order_by`, Reihenfolge der
+Felder egal) mit einer Prüfsumme verglichen.
+
+**Zwei Geräte.** `expected` stellt sicher, dass beide vom selben Stand reden; `claims`, dass nur einer ihn verwendet.
+Solange ein Auftrag läuft oder ungeklärt ist, hält er seine `claims`. Nach einem Erfolg bekommt jeder verbrauchte Wert
+eine neue Version bei gleichem Inhalt, der zweite scheitert also mit `PLAN_CHANGED`. Nach einer Ablehnung bleibt alles,
+wie es war. Starts sollen `claims` immer nutzen: Zwei Starts mit Zeitstempel im Namen ergäben sonst zwei Läufe. Davon
+unabhängig prüfen und belegen die Routen den Laufordner unter einer Sperre (`RUN_ACTIVE`, `RUN_TARGET_EXISTS`). Die
+Config sichert `expected_source_sha256` bei `/api/config/save` (`CONFIG_SOURCE_CHANGED`).
+
+**Zustände**
+
+| `state` | Bedeutung |
+|---|---|
+| `running` | angenommen, die Route arbeitet noch. Gemeint ist die Anfrage, nicht der Lauf |
+| `done` | die Route hat mit 2xx geantwortet |
+| `refused` | die Route hat mit 4xx oder 5xx geantwortet |
+| `unclear` | das Backend endete mittendrin. Ob etwas geschah, muss ein Mensch nachsehen. Wird nie von selbst wiederholt |
+| `released` | war `unclear`, ein Mensch hat nachgesehen; die `claims` sind frei, die Nummer bleibt verbraucht |
+
+`job_id` in einem alten Ergebnis kann nach einem Neustart unbekannt sein; `run_id` und `run_dir` gelten weiter.
+
+**Abfragen und freigeben**
+
+| Route | Antwort |
+|---|---|
+| `GET /api/orders` | `{"items":[…],"open":1}`, neueste zuerst. `?state=open` nur `running` und `unclear`; `?limit=` 1 bis 500, sonst 100 |
+| `GET /api/orders/<id>` | der Auftrag, samt `result` |
+| `POST /api/orders/<id>/release` | `unclear` wird `released`; `{"by":"Telefon"}` möglich. Wiederholen schadet nicht |
+
+```json
+{"order_id":"k3J9_q0vT1mZx8Rb2LwYfA","state":"done","method":"POST","path":"/api/runs/start","by":"Telefon",
+ "subject":{"input_dir":"/data/m31","run_name":"m31"},"claims":["plan"],
+ "created_at":"2027-01-01T20:00:01Z","finished_at":"2027-01-01T20:00:02Z",
+ "result":{"status":202,"body":{"job_id":"…","run_id":"m31_…"}}}
+```
+
+- `subject` nennt nur, was zum Nachsehen nötig ist: `run_id`, `run_name`, `run_dir`, `runs_dir`, `input_dir`, `path`,
+  `from_phase`. Der Körper der Anfrage wird nicht gespeichert.
+- In der Liste fehlt `result.body`. Ist eine Antwort größer als 256 KiB, steht statt ihrer `"omitted": true`; die
+  Wiederholung antwortet dann mit `{"order_id","replayed":true,"omitted":true}`.
+- Nach 30 Tagen entfällt das Ergebnis, die Nummer bleibt bekannt (`ORDER_EXPIRED`). Offene Aufträge altern nicht.
+
+**Nach einem Abbruch:** `GET /api/orders/<id>` fragen. 404: nie angekommen, dieselbe Anfrage mit derselben Nummer noch
+einmal senden. `running`: warten. Sonst steht das Ergebnis da. Einfach noch einmal senden ist ebenso sicher.
+
+| Status | `code` | Wann | Geschehen ist |
+|---|---|---|---|
+| 400 | `ORDER_INVALID` | `order_id`, `order_by`, `expected` oder `claims` haben die falsche Form | nichts |
+| 400 | `ORDER_NOT_SUPPORTED` | die Route nimmt keine Aufträge (`/api/ki/*` u. a., siehe oben) | nichts |
+| 404 | `ORDER_NOT_FOUND` | unbekannte Nummer (`GET`, `release`) | nichts |
+| 409 | `PLAN_CHANGED` | `expected` passt nicht; `details.changed: [{"name","expected","current"}]` | nichts, die Nummer ist nicht verbraucht |
+| 409 | `ORDER_CLAIMED` | ein anderer offener Auftrag hält einen der `claims`; `details.order` | nichts, die Nummer ist nicht verbraucht |
+| 409 | `ORDER_MISMATCH` | die Nummer gehört zu anderem Inhalt; `details.order` | durch diese Anfrage nichts |
+| 409 | `ORDER_RUNNING` | dieselbe Anfrage wird gerade ausgeführt; `details.order` | noch offen |
+| 409 | `ORDER_UNCLEAR` | Ausgang unbekannt; `details.order` | durch diese Anfrage nichts |
+| 409 | `ORDER_RELEASED` | wurde nachgesehen und freigegeben; für einen neuen Versuch neue Nummer | durch diese Anfrage nichts |
+| 409 | `ORDER_EXPIRED` | Ergebnis nicht mehr vorhanden, Nummer verbraucht | durch diese Anfrage nichts |
+| 409 | `ORDER_NOT_UNCLEAR` | `release` auf einen Auftrag, der nicht `unclear` ist | nichts |
+| 503 | `ORDER_NOT_RECORDED` | konnte nicht auf die Platte geschrieben werden | nichts, die Nummer ist nicht verbraucht |
+
+Ist die Platte erst nach der Ausführung voll, kommt das Ergebnis trotzdem an. Das Backend trägt es nach, sobald es geht;
+endet es vorher, ist der Auftrag danach `unclear`.
+
+## 3. Meldungen
+
+Jede Änderung steht in `GET /api/app/ui-events?after_seq=<n>`, ohne den Inhalt:
+
+| `event` | `source` | `payload` |
+|---|---|---|
+| `app.state_v4.changed` | `app.state_v4` | `{"name","version","by"}`; `version: 0` nach dem Löschen |
+| `order.changed` | `orders` | `{"order_id","state","path","by"}` |
+
+Dieselben Meldungen kommen über den System-WebSocket, wenn man sie bestellt:
+`/api/ws/system?events=1&after_seq=<n>`. Ohne `events=1` bleibt er wie bisher.
+
+```json
+{"type":"system_heartbeat","ts":"…","status":"ok","latest_seq":412,"backend_id":"…","payload":{…}}
+{"type":"ui_event","seq":413,"ts":"…","event":"order.changed","source":"orders","run_id":null,"job_id":null,"payload":{…}}
+{"type":"ui_events_gap","latest_seq":900}
+```
+
+- Das Lebenszeichen kommt sofort und dann alle 5 Sekunden. Bleibt es 15 Sekunden aus, neu verbinden, mit der letzten
+  gesehenen `seq`. Ohne `after_seq` beginnt der Strom beim jetzigen Stand.
+- Nach `ui_events_gap` fehlen Meldungen: Werte und offene Aufträge neu laden, ab `latest_seq` weiter.
+- `backend_id` wechselt mit jedem Start des Backends, auch in der Antwort von `ui-events`. Bei einem Wechsel neu laden.
+- Ziehen und Tippen nicht einzeln speichern, sondern erst das Ergebnis: Jeder PUT erzeugt eine Meldung für alle.
+
+## 4. Auslieferung
+
+`/v4/` liefert `web_frontend_v4`, ein anderer Ordner geht mit `TILE_COMPILE_UI_V4_DIR`. `/v4` leitet auf `/v4/`. Der Ordner
+wird bei jeder Anfrage gesucht, ein Neustart ist nicht nötig. Fehlt er, kommt 404 `UI_V4_NOT_INSTALLED`.
+
+| Datei | `Cache-Control` |
+|---|---|
+| `*.html`, und jeder Pfad ohne Dateiendung (liefert `index.html`) | `no-store` |
+| mit Prüfsumme im Namen: `-` oder `.`, dann 8 oder mehr Zeichen nur aus `A-Z2-7` oder nur aus `0-9a-f` mit mindestens einer Ziffer und einem Buchstaben, dann die Endung, etwa `app-K3J7QWER.js` | `public, max-age=31536000, immutable` |
+| alles andere, auch `sw.js` | `no-cache` |
+
+Eine fehlende Datei mit Endung ergibt 404, nie `index.html`. Die Seite darf nur von derselben Herkunft eingebettet werden.
+`/ui/` bleibt unverändert.
