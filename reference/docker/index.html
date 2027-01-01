@@ -3403,11 +3403,11 @@ MCP server are part of the backend; the image contains no Node.js.
 The entrypoint script (<code>docker/ubuntu24.04/entrypoint.sh</code>) starts the backend.</p>
 <h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p><strong>Linux / macOS:</strong>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./start_gui3_docker.sh
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./start_gui_docker.sh
 </span></code></pre></div>
 Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)</p>
 <p><strong>Windows:</strong>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>start_gui3_docker.bat
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>start_gui_docker.bat
 </span></code></pre></div></p>
 <h2 id="input-data-and-run-output">Input data and run output<a class="headerlink" href="#input-data-and-run-output" title="Permanent link">&para;</a></h2>
 <p>Host directories are mounted into the container:</p>
@@ -3444,10 +3444,10 @@ Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)</p>
 <p>Place your FITS files in <code>./tmp/docker-input/</code> (or specify a custom path with <code>--input-dir</code>).
 In the GUI, enter <code>/data/input</code> as the input directory and <code>/data/runs</code> as the runs directory.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Custom input directory</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>./start_gui3_docker.sh<span class="w"> </span>--input-dir<span class="w"> </span>/path/to/my/fits<span class="w"> </span>--runs-dir<span class="w"> </span>/path/to/runs
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>./start_gui_docker.sh<span class="w"> </span>--input-dir<span class="w"> </span>/path/to/my/fits<span class="w"> </span>--runs-dir<span class="w"> </span>/path/to/runs
 </span></code></pre></div>
 <h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>./start_gui3_docker.sh<span class="w"> </span>--help
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>./start_gui_docker.sh<span class="w"> </span>--help
 </span></code></pre></div>
 <table>
 <thead>
@@ -3500,7 +3500,7 @@ In the GUI, enter <code>/data/input</code> as the input directory and <code>/dat
 </tr>
 <tr>
 <td><code>--dry-run</code></td>
-<td>Print the <code>docker run</code> command and start nothing (<code>start_gui3_docker.sh</code> only)</td>
+<td>Print the <code>docker run</code> command and start nothing (<code>start_gui_docker.sh</code> only)</td>
 <td>—</td>
 </tr>
 </tbody>
@@ -3588,7 +3588,7 @@ older version, copy it before you start the new one:</p>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>docker<span class="w"> </span>cp<span class="w"> </span>tile-compile-web-backend:/opt/tile_compile/tile_compile_cpp/tile_compile.yaml<span class="w"> </span>tmp/docker-data/config/
 </span></code></pre></div>
 <p>With a <code>docker run</code> of your own nothing changes unless you mount <code>/data/app</code> and set <code>TILE_COMPILE_RUNTIME_DIR</code>,
-<code>TILE_COMPILE_ALLOWED_ROOTS_FILE</code> and <code>TILE_COMPILE_CONFIG</code> as <code>start_gui3_docker.sh --dry-run</code> shows them.</p>
+<code>TILE_COMPILE_ALLOWED_ROOTS_FILE</code> and <code>TILE_COMPILE_CONFIG</code> as <code>start_gui_docker.sh --dry-run</code> shows them.</p>
 <h2 id="docker-compose-alternative">Docker Compose (alternative)<a class="headerlink" href="#docker-compose-alternative" title="Permanent link">&para;</a></h2>
 <p>Instead of the start scripts, you can use <code>docker compose</code>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Run from project root – --env-file is required for volume interpolation</span>
@@ -3661,8 +3661,8 @@ and <code>/ws/ki</code> answer 404:</p>
 <code>./tmp/docker-ki</code> (<code>KI_DIR</code>), mounted at <code>/data/ki</code>, so they survive <code>docker rm</code>. Inside the container
 <code>TILE_COMPILE_KI_CONFIG_DIR=/data/ki/config</code> and <code>TILE_COMPILE_KI_DATA_DIR=/data/ki/data</code> point there.</p>
 <p><strong>Keys.</strong> Enter a key on the page <strong>AI &amp; MCP</strong> (it is stored in the volume), or set <code>ANTHROPIC_API_KEY</code> or
-<code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code> in <code>.env</code> or in the environment. <code>start_gui3_docker.sh</code> and
-<code>start_gui3_docker.bat</code> pass every such variable that is set; the compose file passes <code>ANTHROPIC_API_KEY</code> (for
+<code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code> in <code>.env</code> or in the environment. <code>start_gui_docker.sh</code> and
+<code>start_gui_docker.bat</code> pass every such variable that is set; the compose file passes <code>ANTHROPIC_API_KEY</code> (for
 further offerings add a line to <code>docker-compose.yml</code>).</p>
 <p><strong>Connecting an MCP client on the host.</strong> Over HTTP, with the token in the header:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TILE_COMPILE_MCP_TOKEN</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>cat<span class="w"> </span>.tile_compile_mcp_token<span class="k">)</span><span class="s2">&quot;</span>

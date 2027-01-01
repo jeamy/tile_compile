@@ -4358,7 +4358,7 @@
 <tbody>
 <tr>
 <td>Fertiges Paket</td>
-<td><code>start_gui3.sh</code> (Linux), <code>start_gui3.command</code> (macOS), <code>start_gui3.bat</code> (Windows)</td>
+<td><code>start_gui.sh</code> (Linux), <code>start_gui.command</code> (macOS), <code>start_gui.bat</code> (Windows)</td>
 <td>nur am eigenen Rechner</td>
 </tr>
 <tr>
@@ -4368,7 +4368,7 @@
 </tr>
 <tr>
 <td>Docker</td>
-<td><code>./start_gui3_docker.sh</code></td>
+<td><code>./start_gui_docker.sh</code></td>
 <td>nur am eigenen Rechner</td>
 </tr>
 </tbody>
@@ -4378,9 +4378,9 @@
 <ol>
 <li>
 <p>Das Backend muss im Netz erreichbar sein. Beim Quelltext ist es das von Anfang an. Beim fertigen Paket so starten:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./start_gui3.sh<span class="w"> </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./start_gui.sh<span class="w"> </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0
 </span></code></pre></div>
-<p>Unter macOS <code>./start_gui3.command --host 0.0.0.0</code>, unter Windows <code>start_gui3.bat --host 0.0.0.0</code>.</p>
+<p>Unter macOS <code>./start_gui.command --host 0.0.0.0</code>, unter Windows <code>start_gui.bat --host 0.0.0.0</code>.</p>
 </li>
 <li>
 <p>Beim Start nennt das Backend unter „Open:“ alle Adressen, unter denen es erreichbar ist, zum Beispiel <code>http://192.168.1.20:8080/</code>.</p>
@@ -4392,7 +4392,7 @@
 <li><strong>Unterwegs:</strong> über ein VPN ins eigene Netz. Dann gilt die VPN-Adresse aus derselben Liste.</li>
 <li><strong>Keine Anmeldung:</strong> Wer im Netz die Adresse kennt, kann Läufe starten und löschen. Das Backend deshalb nur in einem Netz öffnen, dem du vertraust, und den Port nie am Router ins Internet weiterleiten. Anfragen von öffentlichen Adressen lehnt das Backend ab.</li>
 <li><strong>Nur für den eigenen Rechner</strong> startet es der Quelltext mit <code>./start_backend.sh --host 127.0.0.1</code>.</li>
-<li><strong>Docker:</strong> <code>./start_gui3_docker.sh --bind 0.0.0.0</code> öffnet den Port im Netz. Die KI ist dann abgeschaltet.</li>
+<li><strong>Docker:</strong> <code>./start_gui_docker.sh --bind 0.0.0.0</code> öffnet den Port im Netz. Die KI ist dann abgeschaltet.</li>
 <li>Lädt die Seite nicht, sperrt oft die Firewall des Rechners den Port 8080.</li>
 </ul>
 <h3 id="symbol-auf-dem-startbildschirm">Symbol auf dem Startbildschirm<a class="headerlink" href="#symbol-auf-dem-startbildschirm" title="Permanent link">&para;</a></h3>
