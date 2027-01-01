@@ -4273,6 +4273,9 @@
 
 <h1 id="gui3-user-guide-english">GUI3 User Guide (English)<a class="headerlink" href="#gui3-user-guide-english" title="Permanent link">&para;</a></h1>
 <p>This guide describes the practical workflow with the GUI3 web interface: from installation through scanning input data, adjusting parameters, to starting and monitoring a run.</p>
+<blockquote>
+<p><strong>Note:</strong> This guide describes the old interface (v3). It is at <code>http://127.0.0.1:8080/ui/</code>. The start page <code>http://127.0.0.1:8080/</code> is web v4 where it is installed; “New interface” at the top right leads there.</p>
+</blockquote>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>GUI3 consists of three main areas:</p>
 <table>
@@ -4311,7 +4314,7 @@
 <li><strong>macOS</strong>: Double-click <code>start_gui3.command</code> (or run <code>./start_gui3.command</code> in Terminal)</li>
 <li><strong>Windows</strong>: Double-click <code>start_gui3.bat</code></li>
 <li>On first launch, all application files are copied to <code>~/tilecompile/</code> (or <code>%USERPROFILE%\tilecompile\</code> on Windows).</li>
-<li>The browser opens automatically at <code>http://127.0.0.1:8080/ui/</code>.</li>
+<li>The browser opens automatically at <code>http://127.0.0.1:8080/</code>. For the interface of this guide open <code>http://127.0.0.1:8080/ui/</code>.</li>
 </ol>
 <blockquote>
 <p><strong>macOS note:</strong> If Gatekeeper blocks the launcher: open <code>System Settings → Privacy &amp; Security</code>, scroll down, and explicitly allow the blocked entry.</p>
@@ -4324,13 +4327,11 @@
 <ol>
 <li>Select <strong>Tab Processing → Sub-Tab Input &amp; Scan</strong>.</li>
 <li><strong>Input folder</strong>: Enter the path to the directory containing FITS light frames (e.g., <code>/data/M31/lights</code>).</li>
-<li><strong>File pattern</strong>: Default is <code>*.fits</code>. Alternatively <code>*.fit</code> or <code>light_*.fits</code>.</li>
 <li><strong>Output folder (Runs-Dir)</strong>: Target directory for run outputs. A directory under <code>~/tilecompile/runs/</code> is suggested by default.</li>
 <li><strong>Run name</strong>: Optional name for the run folder (e.g., <code>M31_altaz_test</code>).</li>
 <li><strong>Parameters</strong>:</li>
-<li><strong>Frames Minimum</strong>: Minimum number of frames, otherwise abort (default: 50).</li>
-<li><strong>Max. Frames</strong>: 0 = use all frames.</li>
-<li><strong>Sort order</strong>: <code>numeric</code>, <code>alphabetic</code>, or <code>timestamp</code>.</li>
+<li><strong>Frames Minimum</strong>: Minimum number of frames, otherwise the scan reports an error (default: 1).</li>
+<li><strong>Max. frames in the run</strong>: the run takes only the first frames by file name, for each filter of a queue; 0 = all. The scan always counts all of them.</li>
 <li><strong>Color mode</strong>: <code>OSC</code> (One-Shot-Color / Bayer) or <code>MONO</code>.</li>
 <li><strong>Compute checksums</strong>: Optional, for integrity verification.</li>
 <li><strong>Calibration</strong> (optional): Specify bias, dark, and flat folders and enable the respective checkboxes.</li>

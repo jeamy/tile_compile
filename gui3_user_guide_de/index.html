@@ -4273,6 +4273,9 @@
 
 <h1 id="gui3-benutzerhandbuch-deutsch">GUI3 Benutzerhandbuch (Deutsch)<a class="headerlink" href="#gui3-benutzerhandbuch-deutsch" title="Permanent link">&para;</a></h1>
 <p>Dieses Handbuch beschreibt den praktischen Workflow mit der GUI3-Weboberfläche: von der Installation über den Scan der Eingabedaten, die Parametereinstellung bis zum Start und Monitoring eines Runs.</p>
+<blockquote>
+<p><strong>Hinweis:</strong> Dieses Handbuch beschreibt die alte Oberfläche (v3). Sie liegt unter <code>http://127.0.0.1:8080/ui/</code>. Die Startseite <code>http://127.0.0.1:8080/</code> ist Web v4, wenn es installiert ist; oben rechts führt „Neue Oberfläche“ dorthin.</p>
+</blockquote>
 <h2 id="ubersicht">Übersicht<a class="headerlink" href="#ubersicht" title="Permanent link">&para;</a></h2>
 <p>GUI3 besteht aus drei Hauptbereichen:</p>
 <table>
@@ -4311,7 +4314,7 @@
 <li><strong>macOS</strong>: Doppelklick auf <code>start_gui3.command</code> (oder <code>./start_gui3.command</code> im Terminal)</li>
 <li><strong>Windows</strong>: Doppelklick auf <code>start_gui3.bat</code></li>
 <li>Beim ersten Start werden alle Anwendungsdateien nach <code>~/tilecompile/</code> (bzw. <code>%USERPROFILE%\tilecompile\</code>) kopiert.</li>
-<li>Der Browser öffnet sich automatisch auf <code>http://127.0.0.1:8080/ui/</code>.</li>
+<li>Der Browser öffnet sich automatisch auf <code>http://127.0.0.1:8080/</code>. Für die Oberfläche dieses Handbuchs <code>http://127.0.0.1:8080/ui/</code> öffnen.</li>
 </ol>
 <blockquote>
 <p><strong>macOS-Hinweis:</strong> Falls Gatekeeper den Starter blockiert: <code>Systemeinstellungen → Datenschutz &amp; Sicherheit</code> öffnen und den blockierten Eintrag explizit erlauben.</p>
@@ -4324,13 +4327,11 @@
 <ol>
 <li><strong>Tab Processing → Sub-Tab Input &amp; Scan</strong> auswählen.</li>
 <li><strong>Eingabeordner</strong> wählen: Pfad zum Verzeichnis mit den FITS-Light-Frames angeben (z.B. <code>/data/M31/lights</code>).</li>
-<li><strong>Dateimuster</strong> einstellen: Standard ist <code>*.fits</code>. Alternativ <code>*.fit</code> oder <code>light_*.fits</code>.</li>
 <li><strong>Ausgabeordner (Runs-Dir)</strong> wählen: Zielverzeichnis für Run-Outputs. Standardmäßig wird ein Verzeichnis unter <code>~/tilecompile/runs/</code> vorgeschlagen.</li>
 <li><strong>Run Name</strong> vergeben: Optionaler Name für den Run-Ordner (z.B. <code>M31_altaz_test</code>).</li>
 <li><strong>Parameter einstellen</strong>:</li>
-<li><strong>Frames Minimum</strong>: Mindestanzahl Frames, sonst Abbruch (Standard: 50).</li>
-<li><strong>Max. Frames</strong>: 0 = alle Frames verwenden.</li>
-<li><strong>Sortierung</strong>: <code>numeric</code>, <code>alphabetic</code> oder <code>timestamp</code>.</li>
+<li><strong>Frames Minimum</strong>: Mindestanzahl Frames, sonst meldet der Scan einen Fehler (Standard: 1).</li>
+<li><strong>Max. Frames im Lauf</strong>: Der Lauf nimmt nur die ersten Frames nach Dateiname, bei einer Warteschlange je Filter; 0 = alle. Der Scan zählt immer alle.</li>
 <li><strong>Farbmodus</strong>: <code>OSC</code> (One-Shot-Color / Bayer) oder <code>MONO</code>.</li>
 <li><strong>Checksummen berechnen</strong>: Optional, für Integritätsprüfung.</li>
 <li><strong>Kalibrierung</strong> (optional): Bias-, Dark- und Flat-Ordner angeben und die jeweiligen Checkboxen aktivieren.</li>

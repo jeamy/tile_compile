@@ -2627,6 +2627,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (unreleased)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3801,6 +3812,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        (unreleased)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4540,6 +4562,27 @@
   <h1>Detailed Changelog</h1>
 
 <h2 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h2>
+<h3 id="unreleased">(unreleased)<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h3>
+<p><strong>Orders of web v4 hold after damage and errors:</strong></p>
+<ul>
+<li>A damaged <code>orders.jsonl</code> is kept aside and told. Orders whose number can still be read count as <code>unclear</code>; while others may be missing, no unknown number is carried out or called unknown (<code>ORDER_HISTORY_DAMAGED</code>). A plan used up stays used up when only the orders got to the disk, whatever the numbers are.</li>
+<li>A 5xx of a route makes its order <code>unclear</code> instead of <code>refused</code>; a stop that ended nothing is <code>refused</code> and uses no plan up. Every answer to an order names its <code>order_state</code>. An order whose route hangs for more than an hour can be released by hand with <code>force</code>.</li>
+<li>A body that names an <code>order_id</code> and is no JSON object is refused, the key is found with escapes as well. Folders that can't be read, or belong to a second backend, answer 503 instead of looking empty. Old answers go while the backend runs, short-lived values <code>hold.*</code> are swept, and the files are readable by their owner alone.</li>
+</ul>
+<p><strong>Versions of the shared config are kept:</strong></p>
+<ul>
+<li>
+<p>The list behind <code>GET /api/config/revisions</code> was in memory and began empty with each start. It is kept in the runtime folder now (at most 200), with what stood in a file before the backend wrote over it, and <code>GET /api/config/revisions/:id</code> answers a version's text. Ids are <code>cfg_&lt;time&gt;_&lt;n&gt;</code>.</p>
+</li>
+<li>
+<p><strong>Fixed, Reset on the parameter page:</strong> it took the backend's whole answer (<code>config</code>, <code>ok</code>, <code>yaml</code>) for the config, and saving wrote that as the config file. It takes the config now, as an unsaved draft; a preset counts as unsaved as well, so that leaving the page keeps it.</p>
+</li>
+<li><strong><code>save-config</code>, <code>POST /api/config/save</code>:</strong> a text no run could read a setting from is refused (<code>CONFIG_NOT_A_CONFIG</code>, 400; exit code 3): no YAML, no mapping, a config wrapped in a key <code>config</code>, no known section. The old file stays. Unfinished drafts are saved as before.</li>
+<li><strong>Input &amp; Scan:</strong> <em>Frames Minimum</em> takes effect (default 1; it was sent under a wrong name). <em>Max. frames in the run</em> goes to the runner (<code>max_frames</code> of <code>POST /api/runs/start</code>, <code>--max-frames</code>). File pattern and sort order had no counterpart and are gone; a pattern belongs to a row of the queue. So are bit depth and filter in the scan result and <em>Downsample</em> of the plate solve.</li>
+<li><strong>Header:</strong> the fixed texts <em>Run ready</em> and <em>Guardrails OK</em> are replaced by the state of the backend's checks. The calibration check reads the saved config; it was always pending.</li>
+<li><strong>Plate solve page:</strong> right ascension, declination and scale of a solution are shown; they were read under wrong names.</li>
+<li><strong>AI tool <code>tc_scan</code>, part <code>metriken</code>:</strong> without computed figures per frame it answers <code>NO_SCAN_METRICS</code> and names the way to have them (<code>POST /api/scan/metrics</code>) instead of denying the scan; figures of another folder than the last scan say so.</li>
+</ul>
 <h3 id="2026-12-31">(2026-12-31)<a class="headerlink" href="#2026-12-31" title="Permanent link">&para;</a></h3>
 <p><strong>v0.6.3 — runs, their directories and the backend:</strong></p>
 <ul>

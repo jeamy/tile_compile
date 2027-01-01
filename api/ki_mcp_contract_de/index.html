@@ -4891,8 +4891,8 @@ mit <code>ab</code> und <code>anzahl</code> geblättert.</p>
 <tr>
 <td><code>tc_scan</code></td>
 <td><code>teil</code> (<code>uebersicht</code>, <code>qualitaet</code>, <code>metriken</code>; Vorgabe <code>uebersicht</code>), <code>ab</code>, <code>anzahl</code> (≤ 200)</td>
-<td>Antwort der jeweiligen Route; ihre Listen geblättert</td>
-<td><code>NO_SCAN</code></td>
+<td>Antwort der jeweiligen Route; ihre Listen geblättert. <code>metriken</code> gibt es nur nach <code>POST /api/scan/metrics</code>, ein Scan berechnet sie nicht; gehören sie zu einem anderen Ordner als der letzte Scan, sagt das <code>hinweis</code></td>
+<td><code>NO_SCAN</code>, <code>NO_SCAN_METRICS</code></td>
 <td><code>/api/scan/latest</code>, <code>/quality</code>, <code>/metrics/latest</code></td>
 </tr>
 <tr>
@@ -5504,13 +5504,13 @@ Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.</p>
 </thead>
 <tbody>
 <tr>
-<td>Loopback</td>
-<td>Backend lauscht auf <code>127.0.0.1</code> oder <code>::1</code></td>
-<td>aktiv; die Peer-Adresse muss Loopback sein, sonst 404</td>
+<td>Rechner</td>
+<td>Backend läuft nicht im Container</td>
+<td>aktiv, auch für Geräte im eigenen Netz. Nur am eigenen Rechner (<code>own_machine.hpp</code>, sonst 403 <code>OWN_MACHINE_ONLY</code>): <code>/mcp</code>, Einstellungen und Keys ändern, <code>modelle</code>, <code>pruefen</code>, Bezug für MCP freigeben, Karten mit Programmpfaden</td>
 </tr>
 <tr>
-<td>LAN</td>
-<td>Backend lauscht auf einer anderen Adresse, kein Container-Modus</td>
+<td>Container im LAN</td>
+<td>Docker veröffentlicht den Port nicht nur auf Loopback</td>
 <td>404, auch mit Token</td>
 </tr>
 <tr>
@@ -5542,12 +5542,12 @@ Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.</p>
 </tr>
 <tr>
 <td>2</td>
-<td><code>Host</code> ist <code>127.0.0.1:&lt;port&gt;</code>, <code>localhost:&lt;port&gt;</code> oder <code>[::1]:&lt;port&gt;</code></td>
+<td>Ein lokaler <code>Host</code> (<code>127.0.0.1</code>, <code>localhost</code>, <code>[::1]</code>) nennt den eigenen Port; im Container gibt es nur diese</td>
 <td>400</td>
 </tr>
 <tr>
 <td>3</td>
-<td><code>Origin</code> fehlt oder ist exakt die eigene GUI (Schema, Host, Port)</td>
+<td><code>Origin</code> fehlt oder ist exakt die eigene GUI, also die Seite unter diesem <code>Host</code></td>
 <td>403</td>
 </tr>
 <tr>
@@ -5558,6 +5558,9 @@ Ordner ohne Gespräch läuft nach seiner eigenen Änderungszeit ab.</p>
 </tbody>
 </table>
 <ul>
+<li>Davor gilt für <code>Host</code> und <code>Origin</code> die Regel aller Routen (<code>origin_guard.hpp</code>,
+  403 <code>HOST_NOT_ALLOWED</code> oder <code>ORIGIN_NOT_ALLOWED</code>). Die dort einstellbaren
+  Ursprünge (<code>TILE_COMPILE_ALLOWED_ORIGINS</code>) erweitern diese Grenze nicht.</li>
 <li>Der Vergleich des Tokens läuft in konstanter Zeit.</li>
 <li>Für diese Routen gibt es keine CORS-Freigabe. <code>OPTIONS</code> beantwortet Crow
   selbst mit 204; die Antwort trägt kein <code>Access-Control-Allow-Origin</code>, ein
@@ -6078,6 +6081,11 @@ Codes der Routen behalten ihre Bedeutung.</p>
 <tr>
 <td><code>NO_SCAN</code></td>
 <td>kein Scan vorhanden</td>
+<td>nein</td>
+</tr>
+<tr>
+<td><code>NO_SCAN_METRICS</code></td>
+<td>Scan vorhanden, Kennzahlen je Frame nicht oder noch nicht berechnet; die Meldung nennt den Weg</td>
 <td>nein</td>
 </tr>
 <tr>

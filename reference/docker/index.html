@@ -2284,10 +2284,43 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-survives-a-new-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What survives a new container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#docker-compose-alternative" class="md-nav__link">
     <span class="md-ellipsis">
       
         Docker Compose (alternative)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#phones-tablets-and-other-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phones, tablets and other computers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-names-reverse-proxy-other-web-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host names, reverse proxy, other web pages
       
     </span>
   </a>
@@ -3200,10 +3233,43 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-survives-a-new-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What survives a new container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#docker-compose-alternative" class="md-nav__link">
     <span class="md-ellipsis">
       
         Docker Compose (alternative)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#phones-tablets-and-other-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phones, tablets and other computers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-names-reverse-proxy-other-web-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host names, reverse proxy, other web pages
       
     </span>
   </a>
@@ -3272,14 +3338,14 @@
 
 
 <h1 id="docker">Docker<a class="headerlink" href="#docker" title="Permanent link">&para;</a></h1>
-<p>The Docker image bundles the C++ backend, runner, CLI and the web frontend (v3). The KI layer and the
+<p>The Docker image bundles the C++ backend, runner, CLI and the web interfaces: v4, the start page, and the old v3. The KI layer and the
 MCP server are part of the backend; the image contains no Node.js.
 The entrypoint script (<code>docker/ubuntu24.04/entrypoint.sh</code>) starts the backend.</p>
 <h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p><strong>Linux / macOS:</strong>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>./start_gui3_docker.sh
 </span></code></pre></div>
-Open: http://127.0.0.1:8080/ui/</p>
+Open: http://127.0.0.1:8080/ (the old interface: http://127.0.0.1:8080/ui/)</p>
 <p><strong>Windows:</strong>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>start_gui3_docker.bat
 </span></code></pre></div></p>
@@ -3421,6 +3487,11 @@ published on <code>127.0.0.1</code> (see <code>docs/api/ki_mcp_contract_de.md</c
 <td><code>./tmp/docker-siril</code></td>
 </tr>
 <tr>
+<td><code>DATA_DIR</code></td>
+<td>Host directory for what has to survive a new container, see below (mounted to <code>/data/app</code>)</td>
+<td><code>./tmp/docker-data</code></td>
+</tr>
+<tr>
 <td><code>HOST_PORT</code></td>
 <td>Host port mapped to container 8080</td>
 <td><code>8080</code></td>
@@ -3443,16 +3514,74 @@ published on <code>127.0.0.1</code> (see <code>docs/api/ki_mcp_contract_de.md</c
 </tbody>
 </table>
 <p>CLI arguments (<code>--input-dir</code>, <code>--runs-dir</code>, etc.) override <code>.env</code> values.</p>
+<h2 id="what-survives-a-new-container">What survives a new container<a class="headerlink" href="#what-survives-a-new-container" title="Permanent link">&para;</a></h2>
+<p>The start scripts remove the old container at each start. Kept on the host are the runs, the KI's folder (<code>KI_DIR</code>) and the
+data folder (<code>DATA_DIR</code>):</p>
+<ul>
+<li><code>config/tile_compile.yaml</code>: the shared config. It is taken from the image at the first start and follows the image's until
+  you change it; <code>tile_compile.yaml.from_image</code> tells which one that was.</li>
+<li><code>runtime/</code>: versions of the config, values and orders of web v4, granted folders, previews.</li>
+</ul>
+<p>Before this folder existed, all of that was lost with the container. To keep a config you have changed in a container of an
+older version, copy it before you start the new one:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>tmp/docker-data/config
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>docker<span class="w"> </span>cp<span class="w"> </span>tile-compile-web-backend:/opt/tile_compile/tile_compile_cpp/tile_compile.yaml<span class="w"> </span>tmp/docker-data/config/
+</span></code></pre></div>
+<p>With a <code>docker run</code> of your own nothing changes unless you mount <code>/data/app</code> and set <code>TILE_COMPILE_RUNTIME_DIR</code>,
+<code>TILE_COMPILE_ALLOWED_ROOTS_FILE</code> and <code>TILE_COMPILE_CONFIG</code> as <code>start_gui3_docker.sh --dry-run</code> shows them.</p>
 <h2 id="docker-compose-alternative">Docker Compose (alternative)<a class="headerlink" href="#docker-compose-alternative" title="Permanent link">&para;</a></h2>
 <p>Instead of the start scripts, you can use <code>docker compose</code>:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Run from project root – --env-file is required for volume interpolation</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>logs<span class="w"> </span>-f
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>down
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Run from project root – --env-file is required for volume interpolation</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>logs<span class="w"> </span>-f
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>--env-file<span class="w"> </span>.env<span class="w"> </span>-f<span class="w"> </span>docker/ubuntu24.04/docker-compose.yml<span class="w"> </span>down
 </span></code></pre></div>
 <p><code>--env-file .env</code> enables variable interpolation (<code>INPUT_DIR</code>, <code>RUNS_DIR</code>, <code>HOST_PORT</code>) from the root <code>.env</code>.
 The <code>env_file</code> directive in the compose file additionally hands the variables of <code>.env</code> to the backend in the container.
 Unlike the start scripts, compose does not generate an MCP token: KI and <code>/mcp</code> are enabled only when <code>TILE_COMPILE_MCP_TOKEN</code> is set in <code>.env</code>.</p>
+<h2 id="phones-tablets-and-other-computers">Phones, tablets and other computers<a class="headerlink" href="#phones-tablets-and-other-computers" title="Permanent link">&para;</a></h2>
+<p>Started with <code>start_backend.sh</code>, the backend listens on all addresses of the computer and prints them: open one on the phone,
+at home over Wi-Fi or anywhere over your VPN. There is no login: <strong>everyone in these networks can start and delete runs and
+see the allowed folders</strong>, and Wi-Fi doesn't encrypt http. <code>--host 127.0.0.1</code> keeps it to this computer. In Docker the port is
+published on <code>127.0.0.1</code> unless you use <code>--bind 0.0.0.0</code>.</p>
+<ul>
+<li>Requests from public addresses are refused (<code>403 PUBLIC_ADDRESS</code>). That is a safety net and may not see through Docker or a
+  proxy: never forward the port on your router.</li>
+<li>Done at the computer itself only, whether you open <code>http://127.0.0.1</code> there or one of its own addresses: keys, provider and budget of the KI, MCP,
+  granting folders, program paths and installations (<code>403 OWN_MACHINE_ONLY</code>). Through a proxy, or in a container published
+  beyond <code>127.0.0.1</code>, nobody counts as the computer itself. A proxy on the same computer that adds no <code>X-Forwarded-For</code> or
+  similar header can't be told from it.</li>
+</ul>
+<h2 id="host-names-reverse-proxy-other-web-pages">Host names, reverse proxy, other web pages<a class="headerlink" href="#host-names-reverse-proxy-other-web-pages" title="Permanent link">&para;</a></h2>
+<p>The backend refuses requests that other web sites send through your browser (<code>403</code>, code <code>HOST_NOT_ALLOWED</code> or
+<code>ORIGIN_NOT_ALLOWED</code>). Without any setting it answers under <code>localhost</code>, under every address and under the
+name of the computer (also as <code>name.local</code>, <code>name.fritz.box</code> or in Tailscale), on any published port, and to programs such as
+<code>curl</code>, the MCP bridge or the server of the Pi plugin.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Needed for</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TILE_COMPILE_ALLOWED_HOSTS</code></td>
+<td>another host name, as of a reverse proxy. Names without port, comma separated</td>
+<td><code>tile.example.org</code></td>
+</tr>
+<tr>
+<td><code>TILE_COMPILE_ALLOWED_ORIGINS</code></td>
+<td>a page served elsewhere that calls the backend: a dev server, a proxy that replaces the <code>Host</code> header. Full origins, comma separated</td>
+<td><code>http://localhost:5173</code></td>
+</tr>
+</tbody>
+</table>
+<p>Set them in <code>.env</code> (the start scripts and compose pass them on) or in the environment of <code>start_backend.sh</code>. A reverse
+proxy should hand on the original <code>Host</code> header; then only <code>TILE_COMPILE_ALLOWED_HOSTS</code> is needed. When a request is
+refused, the backend's log names the variable and the value that would allow it. <code>/api/ki/*</code> and
+<code>/ws/ki</code> answer the backend's own page only, whatever is listed here.</p>
 <h2 id="ki-and-mcp-in-the-container">KI and MCP in the container<a class="headerlink" href="#ki-and-mcp-in-the-container" title="Permanent link">&para;</a></h2>
 <p>The KI layer and the MCP server run inside the backend. In a container they are enabled only when all of
 the following hold (contract <code>docs/api/ki_mcp_contract_de.md</code>, section 8); otherwise <code>/mcp</code>, <code>/api/ki/*</code>
@@ -3460,7 +3589,7 @@ and <code>/ws/ki</code> answer 404:</p>
 <ul>
 <li><strong>Port published on <code>127.0.0.1</code>.</strong> This is the default of the start scripts and of the compose file
   (<code>TILE_COMPILE_DOCKER_BIND</code>). With <code>--bind 0.0.0.0</code> the GUI is reachable from the LAN and KI and MCP
-  are off. The backend has no login.</li>
+  are off.</li>
 <li><strong>Token.</strong> <code>/mcp</code> accepts a request only with <code>Authorization: Bearer &lt;token&gt;</code>. The token is
   <code>TILE_COMPILE_MCP_TOKEN</code>. If the variable is not set, the start scripts generate one once and store it
   in <code>.tile_compile_mcp_token</code> in the project root (Linux/macOS: mode 600). The token is handed to the
@@ -3476,9 +3605,9 @@ and <code>/ws/ki</code> answer 404:</p>
 <code>start_gui3_docker.bat</code> pass every such variable that is set; the compose file passes <code>ANTHROPIC_API_KEY</code> (for
 further offerings add a line to <code>docker-compose.yml</code>).</p>
 <p><strong>Connecting an MCP client on the host.</strong> Over HTTP, with the token in the header:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TILE_COMPILE_MCP_TOKEN</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>cat<span class="w"> </span>.tile_compile_mcp_token<span class="k">)</span><span class="s2">&quot;</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>tile-compile<span class="w"> </span>http://127.0.0.1:8080/mcp<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--header<span class="w"> </span><span class="s2">&quot;Authorization: Bearer </span><span class="nv">$TILE_COMPILE_MCP_TOKEN</span><span class="s2">&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TILE_COMPILE_MCP_TOKEN</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>cat<span class="w"> </span>.tile_compile_mcp_token<span class="k">)</span><span class="s2">&quot;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>tile-compile<span class="w"> </span>http://127.0.0.1:8080/mcp<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>--header<span class="w"> </span><span class="s2">&quot;Authorization: Bearer </span><span class="nv">$TILE_COMPILE_MCP_TOKEN</span><span class="s2">&quot;</span>
 </span></code></pre></div>
 <p>Without <code>--scope user</code> the entry applies only to the folder in which the command is run; add
 <code>--scope user</code> after <code>claude mcp add</code> to have the server in every folder. A Claude Code session that is
@@ -3487,7 +3616,7 @@ already running sees it after a restart or after <code>/mcp</code>.</p>
 not in the container. It comes with the release package and with a source build
 (<code>web_backend_cpp/build/tile_compile_mcp</code>); the Docker image does not provide it for the host. It reads
 the token from <code>TILE_COMPILE_MCP_TOKEN</code> and connects to loopback only:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">TILE_COMPILE_MCP_TOKEN</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>cat<span class="w"> </span>.tile_compile_mcp_token<span class="k">)</span><span class="s2">&quot;</span><span class="w"> </span>/path/to/tile_compile_mcp<span class="w"> </span>--port<span class="w"> </span><span class="m">8080</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nv">TILE_COMPILE_MCP_TOKEN</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>cat<span class="w"> </span>.tile_compile_mcp_token<span class="k">)</span><span class="s2">&quot;</span><span class="w"> </span>/path/to/tile_compile_mcp<span class="w"> </span>--port<span class="w"> </span><span class="m">8080</span>
 </span></code></pre></div>
 <p><strong>Local models.</strong> A model server on the host (Ollama, LM Studio) is reachable from the container as
 <code>host.docker.internal</code>; the start scripts and the compose file add this host name. Set up an
@@ -3517,17 +3646,17 @@ over <code>http://</code> only to loopback addresses, so such an offering must w
 </table>
 <p>The runs directory is auto-populated in the GUI. The input directory must be entered manually (<code>/data/input</code>).</p>
 <h2 id="container-architecture">Container architecture<a class="headerlink" href="#container-architecture" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>entrypoint.sh
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>  └── C++ backend (tile_compile_web_backend)  →  0.0.0.0:8080
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>        (web UI, REST API, KI layer and /mcp)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>entrypoint.sh
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>  └── C++ backend (tile_compile_web_backend)  →  0.0.0.0:8080
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>        (web UI, REST API, KI layer and /mcp)
 </span></code></pre></div>
 <h2 id="advanced-cli-only-docker-legacy">Advanced: CLI-only Docker (legacy)<a class="headerlink" href="#advanced-cli-only-docker-legacy" title="Permanent link">&para;</a></h2>
 <p>For running just the C++ runner inside a container (without backend/UI), the legacy script is still available:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>./tile_compile_cpp/scripts/docker_compile_and_run.sh<span class="w"> </span>build-image
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>./tile_compile_cpp/scripts/docker_compile_and_run.sh<span class="w"> </span>run-app<span class="w"> </span>--<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span>--config<span class="w"> </span>/mnt/config/tile_compile.yaml<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span>--input-dir<span class="w"> </span>/mnt/input<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/workspace/tile_compile_cpp/runs
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>./tile_compile_cpp/scripts/docker_compile_and_run.sh<span class="w"> </span>build-image
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>./tile_compile_cpp/scripts/docker_compile_and_run.sh<span class="w"> </span>run-app<span class="w"> </span>--<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>--config<span class="w"> </span>/mnt/config/tile_compile.yaml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span>--input-dir<span class="w"> </span>/mnt/input<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/workspace/tile_compile_cpp/runs
 </span></code></pre></div>
 
 

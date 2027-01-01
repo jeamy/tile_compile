@@ -2479,6 +2479,50 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#who-is-answered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is answered
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#only-at-the-computer-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Only at the computer itself
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#web-v4-shared-values-orders-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web v4: shared values, orders, events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#previews" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Previews
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3196,6 +3240,50 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#who-is-answered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is answered
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#only-at-the-computer-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Only at the computer itself
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#web-v4-shared-values-orders-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Web v4: shared values, orders, events
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#previews" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Previews
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3280,6 +3368,24 @@
 <li><code>GET /api/jobs/:id</code> — job status</li>
 <li><code>DELETE /api/jobs/:id</code> — cancel job</li>
 </ul>
+<h3 id="who-is-answered">Who is answered<a class="headerlink" href="#who-is-answered" title="Permanent link">&para;</a></h3>
+<p>Requests of other web sites are refused on every route, also WebSocket upgrades, <code>GET</code> and requests without a
+preflight: <code>403 HOST_NOT_ALLOWED</code> for a <code>Host</code> that is neither an address, <code>localhost</code>, the computer's name, the bound name nor listed in
+<code>TILE_COMPILE_ALLOWED_HOSTS</code>; <code>403 ORIGIN_NOT_ALLOWED</code> for an <code>Origin</code> other than the backend's own page or one of
+<code>TILE_COMPILE_ALLOWED_ORIGINS</code>, and for <code>Sec-Fetch-Site: cross-site</code> or <code>same-site</code> without one. Programs send neither
+header and need no setting. Only a listed origin gets CORS headers. See <code>docs/reference/docker.md</code>.</p>
+<h3 id="only-at-the-computer-itself">Only at the computer itself<a class="headerlink" href="#only-at-the-computer-itself" title="Permanent link">&para;</a></h3>
+<p>Other devices at home and in the VPN may use every route without a login, except what decides over the computer: <code>403
+OWN_MACHINE_ONLY</code> for keys, settings, models and checks of the KI, <code>/mcp</code>, <code>fs/grant-root</code>, <code>fs/open</code>, installations and catalog
+downloads, and for a request that names a program path (<code>astap_bin</code>, <code>astap_cli</code>, <code>astap_data_dir</code>) other than the saved
+config's, a <code>run_dir</code> that is no run, or a config file that isn't YAML (<code>details.field</code>). <code>GET /api/app/constants</code> tells with
+<code>own_machine</code> whether the asking browser is the computer's own. Requests from public addresses: <code>403 PUBLIC_ADDRESS</code>.</p>
+<h3 id="web-v4-shared-values-orders-events">Web v4: shared values, orders, events<a class="headerlink" href="#web-v4-shared-values-orders-events" title="Permanent link">&para;</a></h3>
+<p><code>order_id</code> in the JSON body of any request with an effect makes it an order that is carried out only once, also after a
+lost answer or a crash. Values with a version: <code>/api/app/state/v4</code>; orders: <code>/api/orders</code>; events over
+<code>/api/ws/system?events=1</code>. All of it: <code>docs/api/v4_state_orders_de.md</code>.</p>
+<h3 id="previews">Previews<a class="headerlink" href="#previews" title="Permanent link">&para;</a></h3>
+<p><code>edge=480|960|1600|2400</code> gives the longest edge of a picture, as JPEG with an <code>ETag</code>: <code>docs/api/v4_previews_de.md</code>.</p>
 <h3 id="runs">Runs<a class="headerlink" href="#runs" title="Permanent link">&para;</a></h3>
 <p><code>:id</code> is the whole id of a run, or its path. The beginning of an id stands for no run: <code>404 NOT_FOUND</code>. An id that names several directories (in the runs folder, started with a <code>runs_dir</code> of its own, or opened before by <code>run_dir</code>) is refused with <code>409 RUN_ID_AMBIGUOUS</code> and <code>details.run_dirs</code>; with <code>run_dir</code> the directory alone decides.</p>
 <ul>
@@ -3289,7 +3395,7 @@
 <li><code>GET /api/runs/:id/logs</code> — run logs</li>
 <li><code>GET /api/runs/:id/artifacts</code> — artifact list</li>
 <li><code>GET /api/runs/:id/report</code> — quality report</li>
-<li><code>POST /api/runs/start</code> — start a run or a queue; <code>409 RUN_ACTIVE</code> when something already works in one of the target directories. Answers <code>job_id</code>, <code>run_id</code> and <code>run_dir</code> (of a queue: its first run)</li>
+<li><code>POST /api/runs/start</code> — start a run or a queue; <code>max_frames</code> takes only the first frames by file name, of each run of a queue (0 or none: all); <code>409 RUN_ACTIVE</code> when something already works in one of the target directories. Answers <code>job_id</code>, <code>run_id</code> and <code>run_dir</code> (of a queue: its first run)</li>
 <li>Queue entry: <code>{filter, input_dir, pattern?, enabled?, flats_dir?, flat_master?, flat_pattern?}</code>. <code>enabled: false</code> leaves the entry out. The flat fields go into that run's config: <code>flat_master</code> alone, or <code>flats_dir</code> and/or <code>flat_pattern</code> (the pattern alone keeps the config's <code>flats_dir</code>).</li>
 <li>A single run is refused before anything is written where a run or folder of its name exists (<code>RUN_TARGET_EXISTS</code>, 409; with a start claim <code>RUN_CONFIG_SNAPSHOT_CONFLICT</code>), and with more than one input folder (<code>MULTIPLE_INPUT_DIRS</code>, 400, <code>details.input_dirs</code>)</li>
 <li>Refused before anything is written: <code>FLAT_PER_FILTER_REQUIRED</code> (400, <code>details.filters</code>; <code>use_flat</code> with several filters and an entry without flats), <code>FLAT_SPEC_INVALID</code> (400), <code>QUEUE_PATTERN_NO_MATCH</code> (400, <code>details.filter/pattern/input_dir</code>), <code>QUEUE_DUPLICATE_ID</code> (400, <code>details.run_id</code>), <code>QUEUE_ALL_DISABLED</code> (400), <code>QUEUE_TARGET_EXISTS</code> (409, <code>details.run_dir</code>; the queue's folder or a run of it exists and is not a queue's)</li>
@@ -3300,6 +3406,7 @@
 <h3 id="config">Config<a class="headerlink" href="#config" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>POST /api/config/validate</code> — validate config YAML; returns <code>ok</code>, <code>errors</code>, <code>warnings</code> and <code>path_issues</code> (configured paths missing on this machine, each with <code>key</code>, <code>status</code>, <code>fallback</code>, <code>blocking</code>, <code>message</code>)</li>
+<li><code>GET /api/config/revisions/:id</code> — one revision of the list with its text (<code>config</code>). The list of the shared config's versions is kept in <code>config_revisions.json</code> of the runtime folder, at most 200, the oldest fall away; the same text twice in a row is one version. What stands in a config file before the backend writes over it is kept too (<code>source: found_on_disk</code>), so a change made outside is not lost. A damaged list is put aside and begins anew. Ids have the form <code>cfg_&lt;time&gt;_&lt;n&gt;</code></li>
 <li><code>POST /api/config/save</code>, <code>POST /api/config/patch</code> with <code>persist</code>, <code>POST /api/config/revisions/:id/restore</code> and <code>POST /api/runs/:id/config-revisions/:revision/restore</code> write a config; <code>409 RUN_ACTIVE</code> when the file lies in the directory of a run that is being computed or resumed. The shared config stays writable: a run works on its own copy</li>
 <li><code>POST /api/config/suggest</code> — parameter suggestions</li>
 <li><code>GET /api/config/schema</code> — config schema</li>

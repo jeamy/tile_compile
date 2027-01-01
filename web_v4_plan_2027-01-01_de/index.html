@@ -1,0 +1,3707 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://jeamy.github.io/tile_compile/web_v4_plan_2027-01-01_de/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Web v4: die Oberfläche des Pi-Roam-Plugins als eigenständige Webseite - tile_compile</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <script defer src="https://su.w1system.at/script.js" data-website-id="e7d2f3e5-496b-4d4f-8fd4-faae1ab8f449" data-domains="jeamy.github.io"></script>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#web-v4-die-oberflache-des-pi-roam-plugins-als-eigenstandige-webseite" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="tile_compile" class="md-header__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            tile_compile
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Web v4: die Oberfläche des Pi-Roam-Plugins als eigenständige Webseite
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Website
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start Here
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Workflows & Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting_started/configuration/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Professional & Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/cli/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/cpp/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API & Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../changelog/releases/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  History & About
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="tile_compile" class="md-nav__button md-logo" aria-label="tile_compile" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    tile_compile
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://tile-compile.eibrain.org/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Website
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start Here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start Here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/quickstart_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schnellstart (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/installation_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 User Guide (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui3_user_guide_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI3 Benutzerhandbuch (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflows & Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Workflows & Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reconstruction Method (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/cfa_forward_drizzle_pipeline_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rekonstruktionsmethode (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/workflow_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow & Pipeline (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/live_image_editor_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live Image Editor (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raw_stack_gui_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raw Stack GUI (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI & MCP (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/pi_ai_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_workflow_gui3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Workflow in GUI3 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Basics (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/configuration_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Konfigurationsgrundlagen (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration_examples_practical_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Practical Examples (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Professional & Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Professional & Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/mcp_umstellung_plan_2026-12-19_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Migration Plan (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/pi_scan_pre_rules_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Pre-Rules (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PI Run Learning & Retention (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    PI Run Learning & Retention (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_run_learning_archive_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run Learning Archive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PI/DECISIONTRACE/pi_retention_policy_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retention Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forward_drizzle_v2_zielarchitektur_2026-09-12_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forward Drizzle v2 Target Architecture (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_0_overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process Flow Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/data_flow_user_description_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume Dependencies (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/resume_dependencies_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resume-Abhängigkeiten (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_1_scan_normalization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 – Scan & Normalization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_2_registration_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 – Registration & Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_3_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 – Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_4_forward_drizzle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 – Forward Drizzle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_5_multiband/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 – Multiband
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/phase_6_postprocessing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 – Post-Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process_flow/flow_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/outputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Outputs & Artifacts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration & External Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/project_structure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../api/cpp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & Development
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API & Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/rest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    REST API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/ki_mcp_contract_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KI & MCP Contract (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting_started/cli_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference (Getting Started)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History & About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History & About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/detailed_changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Detailed Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical Methods (superseded)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Historical Methods (superseded)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_de_v0.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.1 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AQMH/aqmh_methodik_en_v0.2.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AQMH v0.2.0 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_en/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (EN)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../v3/tile_basierte_qualitatsrekonstruktion_methodik_v_3.3.9_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TBQR v3.3.9 (DE)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_4" id="__nav_9_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working Analyses & Plans (DE)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working Analyses & Plans (DE)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analyse_fwhm_pcc_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FWHM-Messgrenze und PCC-Sterne
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pcc_saettigung_vergleich_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PCC-Sättigungsregel, Vergleich
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi_roam_plugin_plan_2026-12-30_de/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pi-Roam-Plugin, Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-ergebnis-in-kurze" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Ergebnis in Kürze
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-ausgangslage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Ausgangslage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-aufbau" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Aufbau
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-bedienung" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Bedienung
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Bedienung">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Menü
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-der-tisch-nach-gerat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Der Tisch nach Gerät
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-fingerbedienung-des-tisches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 Fingerbedienung des Tisches
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-einzelschritte-am-telefon" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Einzelschritte am Telefon
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-unterwegs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 Unterwegs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-anderungen-am-backend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Änderungen am Backend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-zugang-und-sicherheit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Zugang und Sicherheit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-phasen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Phasen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-risiken" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Risiken
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-entscheidungen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Entscheidungen
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="web-v4-die-oberflache-des-pi-roam-plugins-als-eigenstandige-webseite">Web v4: die Oberfläche des Pi-Roam-Plugins als eigenständige Webseite<a class="headerlink" href="#web-v4-die-oberflache-des-pi-roam-plugins-als-eigenstandige-webseite" title="Permanent link">&para;</a></h1>
+<p>Stand 01.01.2027. Umgesetzt bis auf Restpunkte, siehe <a href="../web_v4_befunde_2027-01-01_de/">Befunde</a>. Grundlage: Plugin <code>pi-roam-tile-compile</code> 0.6.2 und später, <code>web_frontend_v3</code>, Backend-Stand <code>2f91a644</code>.</p>
+<h2 id="1-ergebnis-in-kurze">1. Ergebnis in Kürze<a class="headerlink" href="#1-ergebnis-in-kurze" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Ziel:</strong> v4 zeigt denselben Tisch und dieselben Einzelschritte wie das Plugin, läuft aber ohne Pi Roam, direkt vom C++-Backend ausgeliefert.</li>
+<li><strong>Weg:</strong> nicht neu schreiben, sondern die Oberfläche des Plugins in einen gemeinsamen Kern und zwei dünne Hüllen teilen: eine für Pi Roam, eine für das Web.</li>
+<li><strong>Mobil:</strong> Jeder Einzelschritt ist auf dem Telefon vollständig bedienbar. Der Tisch selbst wird per Finger bedienbar: schieben, zoomen, antippen, umordnen.</li>
+<li><strong>Parallelbetrieb:</strong> v3 bleibt unter <code>/ui/</code>, v4 kommt unter <code>/v4/</code>. Abgelöst wird v3 erst auf ausdrückliche Entscheidung.</li>
+<li><strong>Telefon und Tablet:</strong> Die Seite ist im eigenen WLAN und VPN ohne Anmeldung da (Abschnitt 6).</li>
+</ul>
+<h2 id="2-ausgangslage">2. Ausgangslage<a class="headerlink" href="#2-ausgangslage" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>v3</th>
+<th>Plugin</th>
+<th>v4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Technik</td>
+<td>JavaScript ohne Bauschritt, rund 12 800 Zeilen</td>
+<td>TypeScript und React, rund 40 000 Zeilen</td>
+<td>TypeScript und React, Kern aus dem Plugin</td>
+</tr>
+<tr>
+<td>Aufbau</td>
+<td>Seiten mit Unterreitern</td>
+<td>Tisch mit 10 Kacheln und Großansichten</td>
+<td>wie Plugin</td>
+</tr>
+<tr>
+<td>Spricht mit dem Backend</td>
+<td>Browser direkt</td>
+<td>nur der Plugin-Server</td>
+<td>Browser direkt</td>
+</tr>
+<tr>
+<td>Zustand</td>
+<td>nur Browser</td>
+<td>Speicher von Pi</td>
+<td>Backend (gemeinsam) und Browser (Ansicht)</td>
+</tr>
+<tr>
+<td>Rechte</td>
+<td>keine</td>
+<td>Rollen von Pi</td>
+<td>keine; weniges nur am eigenen Rechner</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Was sich übernehmen lässt</strong> (gezählt am Quelltext, ohne Tests):</p>
+<ul>
+<li>102 Dateien mit rund 18 000 Zeilen haben keinerlei Bezug zu Pi: Auswertung, Config und Parameter, Prüfungen, Backend-Aufrufe, viele Ansichten.</li>
+<li>104 Dateien mit rund 22 000 Zeilen benutzen Pi-Bausteine. Davon braucht ein großer Teil nur Knöpfe, Dialoge und Texte; Knöpfe, Schriften und Symbole stammen aus frei lizenzierten Paketen (MIT, ISC, Apache-2.0, OFL) und laufen auch außerhalb von Pi. Drei kleine Teile aus Pi Roam selbst (Bestätigungsblatt, Aktionshilfe, Fehlerzeile) nennen keine Lizenz und werden für v4 neu geschrieben.</li>
+<li>Wirklich neu zu lösen sind die Stellen, an denen heute der Plugin-Server arbeitet: gespeicherte Werte des Tisches, laufende Beobachtung, „genau einmal senden“, Rechte.</li>
+</ul>
+<p><strong>Lizenz:</strong> Das Plugin steht unter MIT, tile_compile unter GPL-3. Code vom Plugin nach tile_compile zu übernehmen ist erlaubt, umgekehrt nicht. Gemeinsamer Code entsteht deshalb im MIT-Repo.</p>
+<h2 id="3-aufbau">3. Aufbau<a class="headerlink" href="#3-aufbau" title="Permanent link">&para;</a></h2>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gemeinsamer Kern (MIT)             Hülle Pi Roam           Hülle Web v4
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>--------------------------         ----------------        ------------------------
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Ansichten: Tisch, Kacheln,         Rollen von Pi           eigener Rechner ja/nein
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  Großansichten, Dialoge           Speicher von Pi         Speicher: Backend + Browser
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>Regeln: Config, Prüfungen,         Server sendet           Browser sendet
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  Startplan, Löschplan             ans Backend             ans Backend
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>Backend-Aufrufe
+</span></code></pre></div>
+<p>Die Hülle erfüllt eine kleine, feste Schnittstelle:</p>
+<table>
+<thead>
+<tr>
+<th>Aufgabe</th>
+<th>Pi Roam</th>
+<th>Web v4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Werte lesen, schreiben, beobachten</td>
+<td>gespeicherte Werte des Tisches</td>
+<td>gemeinsame Werte im Backend, mit Version</td>
+</tr>
+<tr>
+<td>Aktionen ausführen</td>
+<td>Methoden des Plugin-Servers</td>
+<td>Funktionen im Browser</td>
+</tr>
+<tr>
+<td>Genau einmal senden</td>
+<td>Sperre im Pi</td>
+<td>Sperre und Auftragsnummer <strong>im Backend</strong></td>
+</tr>
+<tr>
+<td>Wer darf was</td>
+<td>Rollen</td>
+<td>angemeldet oder nur lesend</td>
+</tr>
+<tr>
+<td>Knöpfe, Dialoge, Meldungen</td>
+<td>Pi</td>
+<td>dieselben Pakete, eigener Rahmen</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Probe vom 01.01.2027:</strong> Die Server-Objekte des Plugins laufen mit Chord (MIT) im Browser. Der ganze Tisch lief ohne Pi Roam gegen das Testbackend, 199 von 206 Dateien unverändert, mit einer Wegwerf-Hülle von rund 320 Zeilen. Daraus folgt:</p>
+<ul>
+<li>Die Server-Objekte werden nicht umgeschrieben. Je Tab läuft ein eigener Host.</li>
+<li>Speicher im Browser ersetzt den gemeinsamen Stand nicht: Aus zwei Fenstern gingen zwei Fortsetzungen hinaus. „Genau einmal“ und gemeinsame Werte gehören deshalb ins Backend, bevor v4 schreibt.</li>
+<li>Chord beschreibt den Betrieb im Browser nicht als Hauptweg. Die Version wird festgehalten.</li>
+<li>Größe des Pakets in der Probe: rund 670 kB komprimiert, dazu Schriften und Stile; ohne SQLite im Browser.</li>
+<li>Nicht geprüft: Firefox, Safari, ein echtes Telefon.</li>
+</ul>
+<p><strong>Ausliefern:</strong> v4 braucht einen Bauschritt (esbuild). Das fertige Ergebnis liegt als <code>web_frontend_v4/</code> in tile_compile, sodass zum Benutzen und für Docker weiterhin kein Node nötig ist. Das Backend bekommt einen zweiten Ordner für <code>/v4/</code>; der bisherige bleibt, weil Bericht und KI-Werkzeuge daraus Texte lesen.</p>
+<h2 id="4-bedienung">4. Bedienung<a class="headerlink" href="#4-bedienung" title="Permanent link">&para;</a></h2>
+<h3 id="41-menu">4.1 Menü<a class="headerlink" href="#41-menu" title="Permanent link">&para;</a></h3>
+<p>Am Rechner dieselbe Leiste wie im Plugin: Tisch, Lights, Kalibrierung, Parameter, Run-Monitor, Protokoll, Statistik, Läufe, Live-Editor, Werkzeuge, KI.</p>
+<p>Elf Einträge passen nicht auf ein Telefon. Dort gibt es unten eine feste Leiste mit fünf Gruppen, jede öffnet ihre Schritte:</p>
+<table>
+<thead>
+<tr>
+<th>Gruppe</th>
+<th>Schritte</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tisch</td>
+<td>Übersicht</td>
+</tr>
+<tr>
+<td>Vorbereiten</td>
+<td>Lights, Kalibrierung, Parameter</td>
+</tr>
+<tr>
+<td>Lauf</td>
+<td>Run-Monitor, Protokoll, Läufe</td>
+</tr>
+<tr>
+<td>Ergebnis</td>
+<td>Statistik, Live-Editor, Werkzeuge</td>
+</tr>
+<tr>
+<td>KI</td>
+<td>Gespräch, Kosten</td>
+</tr>
+</tbody>
+</table>
+<p>Jeder Schritt hat eine eigene Adresse. Zurück im Browser führt immer zum vorigen Schritt, auch aus Dialogen.</p>
+<h3 id="42-der-tisch-nach-gerat">4.2 Der Tisch nach Gerät<a class="headerlink" href="#42-der-tisch-nach-gerat" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Gerät</th>
+<th>Darstellung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rechner</td>
+<td>wie im Plugin: frei anordnen, Leitungen, Mausrad</td>
+</tr>
+<tr>
+<td>Tablet quer</td>
+<td>derselbe Tisch mit Fingerbedienung; antippen öffnet den Schritt in einer Seitenleiste daneben</td>
+</tr>
+<tr>
+<td>Tablet hoch</td>
+<td>Tisch oben, geöffneter Schritt als halbhohes Blatt unten</td>
+</tr>
+<tr>
+<td>Telefon</td>
+<td>zwei Ansichten zum Umschalten: <strong>Ablauf</strong> (Vorgabe) und <strong>Tisch</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Ablauf:</strong> die Kacheln untereinander in der Reihenfolge der Arbeit, eingeklappt auf Titel, Zustand und die nächste sinnvolle Aktion. Eine farbige Linie links zeigt Frames, Config, Lauf und Bild wie die Leitungen am Tisch.</li>
+<li><strong>Tisch am Telefon:</strong> dieselbe Anordnung als Karte. Weit herausgezoomt zeigen die Kacheln nur Name, Zustandspunkt und eine Kennzahl, näher heran ihren Inhalt. So bleibt alles lesbar.</li>
+</ul>
+<h3 id="43-fingerbedienung-des-tisches">4.3 Fingerbedienung des Tisches<a class="headerlink" href="#43-fingerbedienung-des-tisches" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Geste</th>
+<th>Wirkung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ein Finger auf freier Fläche</td>
+<td>Tisch verschieben</td>
+</tr>
+<tr>
+<td>zwei Finger</td>
+<td>zoomen und verschieben</td>
+</tr>
+<tr>
+<td>Kachel antippen</td>
+<td>Schritt öffnen</td>
+</tr>
+<tr>
+<td>Kachelkopf lange drücken, dann ziehen</td>
+<td>umordnen</td>
+</tr>
+<tr>
+<td>Leitung antippen</td>
+<td>zeigt, was fließt</td>
+</tr>
+<tr>
+<td>doppelt antippen auf freier Fläche</td>
+<td>alles zeigen</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Jede Geste hat einen sichtbaren Knopf als Ersatz. Treffflächen mindestens 44 × 44 Punkte.</li>
+<li>Ein Finger in einer Liste rollt die Liste, nie den Tisch.</li>
+<li>Die Anordnung wird je Geräteklasse gespeichert: Umordnen am Telefon verschiebt nichts am Rechner.</li>
+<li>Diese Gesten fehlen dem Plugin heute ebenfalls. Sie entstehen im Kern, das Plugin bekommt sie mit.</li>
+</ul>
+<h3 id="44-einzelschritte-am-telefon">4.4 Einzelschritte am Telefon<a class="headerlink" href="#44-einzelschritte-am-telefon" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Schritt</th>
+<th>Besonderheit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lights</td>
+<td>Ordnerwahl bildschirmfüllend mit Brotkrumen, zuletzt benutzten Ordnern; Filter als Karten</td>
+</tr>
+<tr>
+<td>Kalibrierung</td>
+<td>je Typ eine Karte: Schalter, Quelle, Passung</td>
+</tr>
+<tr>
+<td>Parameter</td>
+<td>Suche zuerst, dann Gruppen; Änderungen als feste Leiste unten („5 Änderungen, prüfen“)</td>
+</tr>
+<tr>
+<td>Run-Monitor</td>
+<td>Phase und Fortschritt groß, Phasenliste darunter; Stoppen mit Rückfrage</td>
+</tr>
+<tr>
+<td>Protokoll</td>
+<td>Fehler und Warnungen zuerst, Rohtext mit waagrechtem Rollen</td>
+</tr>
+<tr>
+<td>Statistik</td>
+<td>Kennzahlen als Karten, Kurven bildschirmbreit, Wert unter dem Finger</td>
+</tr>
+<tr>
+<td>Läufe</td>
+<td>wischen ist nur Abkürzung, Löschen nur mit Namenseingabe</td>
+</tr>
+<tr>
+<td>Live-Editor, Vorschau</td>
+<td>Bild oben fest, Regler unten; zwei Finger zoomen; Trennlinie ziehen</td>
+</tr>
+<tr>
+<td>Werkzeuge</td>
+<td>je Werkzeug ein Ablauf in Schritten mit Zusammenfassung vor dem Start</td>
+</tr>
+<tr>
+<td>KI</td>
+<td>Chat mit fester Eingabezeile, Kosten sichtbar, Karten öffnen den normalen Bogen</td>
+</tr>
+</tbody>
+</table>
+<h3 id="45-unterwegs">4.5 Unterwegs<a class="headerlink" href="#45-unterwegs" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Ein Telefon legt Seiten schlafen. Beim Zurückkehren liest v4 den Stand neu und sagt, von wann er ist.</li>
+<li>Ohne Verbindung bleibt das zuletzt Gesehene lesbar, Knöpfe mit Wirkung sind gesperrt.</li>
+<li>Vorschaubilder in passender Größe statt in voller Auflösung.</li>
+<li>Als Symbol auf dem Startbildschirm ablegbar. Meldungen bei Laufende erst später, sie brauchen eine gesicherte Verbindung.</li>
+</ul>
+<h2 id="5-anderungen-am-backend">5. Änderungen am Backend<a class="headerlink" href="#5-anderungen-am-backend" title="Permanent link">&para;</a></h2>
+<ol>
+<li><code>/v4/</code> ausliefern, <code>/ui/</code> unverändert lassen.</li>
+<li>Gemeinsame Werte mit Version in einer eigenen Datei (<code>GET /api/app/state/v4</code>, <code>PUT /api/app/state/v4/&lt;name&gt;</code> mit <code>base_version</code>). Wer veraltet schreibt, bekommt 409 samt aktuellem Wert. Nicht in <code>ui-state</code>: Diese Route ersetzt immer den ganzen Inhalt.</li>
+<li>Auftragsnummer (<code>order_id</code>) bei allem, was etwas bewirkt. Sie wird vor der Ausführung auf Platte vermerkt; dieselbe Nummer liefert das erste Ergebnis, nach einem Absturz „ungeklärt“, nie eine stille Wiederholung. Prüfen und Belegen eines Laufordners geschieht unter einer Sperre, damit auch zwei Geräte mit zwei Nummern nur einmal starten.</li>
+<li>Offene Aufträge abfragen und freigeben (<code>/api/orders</code>), damit jedes Gerät sieht, was unterwegs ist. Erkennbar über <code>api_features</code> in <code>/api/app/constants</code>.</li>
+<li>Zugang, siehe Abschnitt 6.</li>
+<li>Vorschaubilder mit wählbarer Breite überall dort, wo es sie noch nicht gibt.</li>
+<li>Text alter Config-Versionen liefern. Damit lassen sie sich in v4 und im Plugin zurückholen.</li>
+</ol>
+<h2 id="6-zugang-und-sicherheit">6. Zugang und Sicherheit<a class="headerlink" href="#6-zugang-und-sicherheit" title="Permanent link">&para;</a></h2>
+<p>Entschieden von Lux: Die Seite ist auf dem Rechner, im eigenen WLAN und im VPN einfach da. Keine Anmeldung, kein Koppeln, kein Schalter.</p>
+<ul>
+<li><code>start_backend.sh</code> lauscht auf allen Schnittstellen und nennt beim Start je Adresse eine Zeile zum Öffnen. <code>--host 127.0.0.1</code> beschränkt auf diesen Rechner. Docker veröffentlicht weiter nur auf <code>127.0.0.1</code>, solange nichts anderes eingestellt ist.</li>
+<li><strong>Folge, bewusst in Kauf genommen:</strong> Wer im selben Netz ist, kann Läufe starten und löschen und die freigegebenen Ordner sehen. Im WLAN ist http nicht verschlüsselt, im VPN schon.</li>
+<li>Nur am eigenen Rechner (auch wenn er dort über seine WLAN- oder VPN-Adresse geöffnet ist): Schlüssel, Anbieter und Budget der KI, MCP, Ordnerfreigabe, Programmpfade, Installationen. Alles andere geht vom Telefon, auch Löschen (mit Eingabe des Namens) und Fragen an die KI. <code>own_machine</code> in <code>/api/app/constants</code> sagt der Oberfläche, welche Knöpfe sie sperrt.</li>
+<li>Abgewiesen werden Anfragen fremder Webseiten und von öffentlichen Adressen. Keine Portfreigabe am Router.</li>
+</ul>
+<h2 id="7-phasen">7. Phasen<a class="headerlink" href="#7-phasen" title="Permanent link">&para;</a></h2>
+<p>Jede Phase endet mit etwas Benutzbarem und einer Prüfung durch einen Agenten, der nicht daran gebaut hat.</p>
+<p><strong>Phase 0: Entwurf und Proben</strong>
+- Klickbarer Entwurf für Rechner, Tablet und Telefon, zuerst Tisch, Lights, Parameter und Run-Monitor.
+- Probe, ob die Server-Objekte des Plugins im Browser laufen (Abschnitt 3).
+- Vollständige Funktionsliste v3 gegen Plugin. Was v3 kann und das Plugin nicht, wird dort entschieden.
+- <em>Abnahme:</em> Der Entwurf ist am echten Telefon bedient worden.</p>
+<p><strong>Phase 1: Kern herauslösen</strong>
+- Plugin in Kern und Pi-Hülle teilen, ohne sichtbare Änderung.
+- <em>Abnahme:</em> alle Plugin-Tests grün, bestehende Tische öffnen unverändert.</p>
+<p><strong>Phase 2: v4 nur lesend, am eigenen Rechner</strong>
+- Gerüst, Menü, Tisch, Läufe, Run-Monitor, Protokoll, Statistik, Vergleich.
+- Backend-Punkte 1 und 2.
+- <em>Abnahme:</em> ein laufender Lauf ist in v3, Plugin und v4 gleichzeitig mit denselben Werten zu sehen; v4 sendet dabei nur lesende Anfragen.</p>
+<p><strong>Phase 3: Fingerbedienung und Telefon</strong>
+- Gesten des Tisches, Ablaufansicht, Leiste unten, Blätter; zugleich fürs Plugin.
+- <em>Abnahme:</em> alle Ansichten bei 360, 390, 768 und 1280 Punkten Breite, hoch und quer, ohne seitliches Rollen; Bedienung mit echten Zeigereignissen geprüft, am Tisch und in der Großansicht.</p>
+<p><strong>Phase 4: Zugang aus dem Netz</strong>
+- Abschnitt 6 vollständig.
+- <em>Abnahme:</em> <code>http://&lt;Adresse&gt;:8080</code> öffnet am Telefon ohne Einstellung; fremde Webseiten und öffentliche Adressen werden abgewiesen; was dem eigenen Rechner vorbehalten ist, geht vom Telefon nicht.</p>
+<p><strong>Phase 5: Bedienen</strong>
+- Lights und Scan, Kalibrierung, Parameter und Speichern, dann Starten, Fortsetzen, Stoppen, Queue, zuletzt Löschen.
+- Backend-Punkte 3 und 4.
+- <em>Abnahme:</em> Verbindung bricht mitten im Senden ab, zwei Geräte drücken gleichzeitig, Seite wird neu geladen: je höchstens eine Ausführung und eine richtige Anzeige. Danach ein echter kleiner Lauf.</p>
+<p><strong>Phase 6: Bearbeiten und KI</strong>
+- Vorschauen, Live-Editor, Werkzeuge, Raw Stack, KI-Chat samt Karten.
+- Backend-Punkte 6 und 7.</p>
+<p><strong>Phase 7: Abschluss</strong>
+- Funktionsliste aus Phase 0 abgehakt, Handbuch, Docker- und Release-Pakete.
+- Entscheidung, ob v4 die Startseite wird und v3 als „alte Oberfläche“ bleibt.</p>
+<p><strong>Abhängigkeiten:</strong> 1 vor allem anderen, 2 vor 3 und 5, 4 vor jeder Nutzung am echten Telefon mit Schreibrechten. 3 und 4 sind voneinander unabhängig.</p>
+<h2 id="8-risiken">8. Risiken<a class="headerlink" href="#8-risiken" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Risiko</th>
+<th>Gegenmaßnahme</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aufteilen beschädigt das fertige Plugin</td>
+<td>Phase 1 ohne neue Funktionen, alle Tests, Migration mit echten alten Tischen</td>
+</tr>
+<tr>
+<td>Zwei Oberflächen laufen auseinander</td>
+<td>ein Kern, Hüllen ohne Fachlogik; ein Test prüft, dass der Kern keine Pi-Teile einbindet</td>
+</tr>
+<tr>
+<td>Schutz des Plugin-Servers fehlt im Browser</td>
+<td>Schutz gehört ins Backend (Punkte 2 bis 4), vor Phase 5</td>
+</tr>
+<tr>
+<td>v3, Plugin und v4 ändern dieselbe Config</td>
+<td>vorhandene Prüfung auf geänderte Config überall benutzen</td>
+</tr>
+<tr>
+<td>Tisch ruckelt am Telefon</td>
+<td>herausgezoomt nur Kurzfassung zeichnen, Bilder klein, Messung auf echtem Gerät</td>
+</tr>
+<tr>
+<td>Bauschritt verärgert Mitbenutzer</td>
+<td>fertiges Ergebnis im Repo; ein Test meldet, wenn es nicht zum Quelltext passt</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-entscheidungen">9. Entscheidungen<a class="headerlink" href="#9-entscheidungen" title="Permanent link">&para;</a></h2>
+<p>Entschieden am 01.01.2027:</p>
+<table>
+<thead>
+<tr>
+<th>Frage</th>
+<th>Entscheidung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gemeinsamer Kern oder eigener Code für v4?</td>
+<td>gemeinsamer Kern</td>
+</tr>
+<tr>
+<td>Zugriff vom Telefon</td>
+<td>im eigenen WLAN und im VPN einfach da: ohne Anmeldung, ohne Koppeln, ohne Schalter; nicht direkt über das Internet</td>
+</tr>
+<tr>
+<td>Telefon startet mit Ablauf oder Tisch?</td>
+<td>Ablauf, umschaltbar</td>
+</tr>
+<tr>
+<td>Womit anfangen?</td>
+<td>klickbarer Entwurf (Phase 0)</td>
+</tr>
+</tbody>
+</table>
+<p>Zum Funktionsumfang, ebenfalls entschieden:</p>
+<table>
+<thead>
+<tr>
+<th>Frage</th>
+<th>Entscheidung</th>
+<th>Bedingung für den Bau</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mehrere Ordner nacheinander ohne Filter (etwa mehrere OSC-Nächte)</td>
+<td>ja</td>
+<td>je Ordner ein eigener Lauf, eigene Kalibrierung möglich</td>
+</tr>
+<tr>
+<td>Freier Config-Text beim Fortsetzen</td>
+<td>bleibt</td>
+<td>vor dem Senden geprüft und als Unterschied zum Lauf gezeigt; Programmpfade nur mit Bestätigung des Besitzers. KI-Karten mit eigener Config lassen sich damit über denselben Weg ansehen und freigeben</td>
+</tr>
+<tr>
+<td>KI im Live-Editor</td>
+<td>führt Schritte selbst aus</td>
+<td>nur auf eine gesendete Frage hin; jeder Schritt ist als KI-Schritt erkennbar und einzeln rücknehmbar; kein Export, kein Löschen, kein Überschreiben fremder Schritte</td>
+</tr>
+<tr>
+<td>Dateien eines Laufs</td>
+<td>Dateiliste überall, am eigenen Rechner zusätzlich „Ordner öffnen“</td>
+<td>„Ordner öffnen“ nur, wenn Browser und Backend auf demselben Rechner sind</td>
+</tr>
+<tr>
+<td>Stelle für MCP freigeben</td>
+<td>bleibt</td>
+<td>wie in v3, zeitlich begrenzt und sichtbar</td>
+</tr>
+</tbody>
+</table>
+<p>Diese Punkte gehören in den gemeinsamen Kern und kommen damit auch ins Plugin.</p>
+<p>Noch offen, mit Empfehlung:</p>
+<table>
+<thead>
+<tr>
+<th>Frage</th>
+<th>Empfehlung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wo liegt der Quelltext von v4?</td>
+<td>im Plugin-Repo neben dem Kern (MIT); das fertige Ergebnis in tile_compile</td>
+</tr>
+<tr>
+<td>Was passiert mit v3?</td>
+<td>bleibt, bis v4 alles kann; keine neuen Funktionen mehr in v3</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/jeamy/tile_compile" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.indexes", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
