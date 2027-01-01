@@ -1,4 +1,4 @@
-Tile Compile, web interface 0.7.5
+Tile Compile, web interface 0.7.6
 
 MIT License
 
