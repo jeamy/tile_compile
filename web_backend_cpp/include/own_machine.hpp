@@ -59,7 +59,7 @@ inline bool is_reserved(const std::string& method, const std::string& url) {
     if (url == "/mcp") return true;
     if (method == "GET" || method == "HEAD") return false;
     return url == "/api/fs/grant-root" || url == "/api/fs/open" || url == "/api/ki/einstellungen" || url == "/api/ki/modelle" || url == "/api/ki/pruefen" ||
-           below("/api/ki/key/") || (below("/api/ki/bezug/") && ends("/freigabe")) || below("/api/tools/astrometry/install-cli") ||
+           below("/api/ki/key/") || below("/api/ki/konto/") || (below("/api/ki/bezug/") && ends("/freigabe")) || below("/api/tools/astrometry/install-cli") ||
            below("/api/tools/astrometry/catalog/download") || below("/api/tools/pcc/siril/download-missing");
 }
 

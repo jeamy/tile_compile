@@ -124,6 +124,7 @@ void register_mcp_routes(CrowApp& app, std::shared_ptr<AppState> state) {
     });
 
     register_ki_ws(app, state, grenze);
+    register_ki_auth(app, state);
 }
 
 }  // namespace tile_compile::routes

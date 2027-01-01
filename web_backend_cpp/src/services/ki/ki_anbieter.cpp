@@ -624,6 +624,21 @@ private:
 
 }  // namespace
 
+HttpAntwort http_anfrage(const std::string& methode, const std::string& url, const std::vector<std::string>& kopf,
+                         const std::string& rumpf) {
+    HttpAntwort out;
+    const std::string ziel = ziel_von(url);
+    if (ziel.empty() || (ziel.rfind("http://", 0) == 0 && !ist_loopback_host(host_von(url)))) return out;
+    std::string daten;
+    const std::atomic<bool> abbruch{false};
+    const Transport t = sende(url, kopf, rumpf, abbruch, std::chrono::steady_clock::now() + std::chrono::seconds(30),
+                              [&](const char* d, std::size_t n) { if (daten.size() < (4u << 20)) daten.append(d, n); }, methode == "GET");
+    if (t.netzfehler || t.zeitlimit) return out;
+    out.status = t.status;
+    out.rumpf = t.status >= 200 && t.status < 300 ? std::move(daten) : t.fehler_rumpf;
+    return out;
+}
+
 std::int64_t schaetze_tokens(std::size_t bytes) { return static_cast<std::int64_t>((bytes + 2) / 3); }
 
 std::int64_t schaetze_eingabe(const KiAnfrage& a) {

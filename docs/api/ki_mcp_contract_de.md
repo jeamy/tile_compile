@@ -531,6 +531,9 @@ Katalog-Downloads, Rechte-Modus, Keys, Angebote, Budget.
   `authorization` und `x-api-key` durch `[entfernt]` ersetzt, und zwar vor
   dem Kürzen. Dasselbe gilt für gespeicherte Gespräche (3.6).
 
+Statt eines Keys kann sich eine Person per Konto anmelden (OpenRouter, ChatGPT):
+`ki_konto_v1_de.md`.
+
 ### 5.3 Verbrauch und Budget
 
 - **Verbrauchsprotokoll:** `ki_verbrauch.jsonl` im Datenverzeichnis der KI,

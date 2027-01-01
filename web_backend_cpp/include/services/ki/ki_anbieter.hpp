@@ -14,6 +14,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 namespace tile_compile::ki {
 
@@ -54,5 +55,14 @@ std::int64_t schaetze_tokens(std::size_t bytes);
 std::int64_t schaetze_eingabe(const KiAnfrage& anfrage);
 
 std::string base64_kodiert(const std::string& bytes);
+
+struct HttpAntwort {
+    long status{0};          // 0: keine Antwort
+    std::string rumpf;       // hoechstens 4 MB
+};
+/// Eine kurze Anfrage (Anmeldung, Tokens). Umleitungen werden nie verfolgt; ohne Verschluesselung geht sie
+/// nur an diesen Rechner.
+HttpAntwort http_anfrage(const std::string& methode, const std::string& url, const std::vector<std::string>& kopf,
+                         const std::string& rumpf = "");
 
 }  // namespace tile_compile::ki

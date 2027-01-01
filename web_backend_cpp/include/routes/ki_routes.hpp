@@ -15,4 +15,7 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
 /// @brief Registriert den WebSocket /ws/ki.
 void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_compile::ki::GrenzKonfig& grenze);
 
+/// Die Ruecksprung-Adressen der Anmeldungen per Konto (docs/api/ki_konto_v1_de.md).
+void register_ki_auth(CrowApp& app, std::shared_ptr<AppState> state);
+
 }  // namespace tile_compile::routes

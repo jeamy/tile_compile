@@ -5,6 +5,7 @@
 #include "services/ki/ki_bezug.hpp"
 #include "services/ki/ki_einstellungen.hpp"
 #include "services/ki/ki_gespraech.hpp"
+#include "services/ki/ki_konto.hpp"
 #include "services/ki/ki_modus.hpp"
 #include "services/ki/ki_verbrauch.hpp"
 #include "services/pi/pi_storage_paths.hpp"
@@ -82,6 +83,29 @@ int bezug_status(const std::string& code) {
     if (code == "BEZUG_ABGELAUFEN") return 410;
     if (code == "INTERNAL") return 500;
     return 404;
+}
+
+/// Der Port, unter dem der Browser das Backend erreicht.
+int port_of(const crow::request& req) {
+    const std::string host = req.get_header_value("Host");
+    const auto colon = host.rfind(':');
+    if (colon == std::string::npos || host.find(']', colon) != std::string::npos) return 80;
+    return std::atoi(host.c_str() + colon + 1);
+}
+
+/// Die Seite nach dem Ruecksprung: nur feste Worte und die Meldung, entschaerft.
+crow::response konto_seite(const tile_compile::ki::KontoAntwort& a) {
+    std::string text = a.code.empty() ? "Angemeldet. Dieses Fenster kann geschlossen werden. / Signed in. You can close this window."
+                                      : a.meldung;
+    std::string sicher;
+    for (const char c : text)
+        sicher += c == '<' ? "&lt;" : c == '>' ? "&gt;" : c == '&' ? "&amp;" : std::string(1, c);
+    crow::response res(a.code.empty() ? 200 : a.status,
+                       "<!doctype html><meta charset=\"utf-8\"><title>tile_compile</title><p style=\"font: 1.1rem system-ui; margin: 3rem\">" + sicher + "</p>");
+    res.set_header("Content-Type", "text/html; charset=utf-8");
+    res.set_header("Cache-Control", "no-store");
+    res.set_header("Referrer-Policy", "no-referrer");
+    return res;
 }
 
 }  // namespace
@@ -188,6 +212,32 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         return crow::response(204);
     }
 
+    if (pfad == "konto") {
+        if (!get) return methode_falsch("GET");
+        return json_resp(ki::konto_status(own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host))));
+    }
+
+    if (pfad.rfind("konto/", 0) == 0) {
+        if (!post) return methode_falsch("POST");
+        // Anmelden und Abmelden nur am eigenen Rechner (auch hinter einem Proxy gilt: im Zweifel nicht).
+        if (!own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host)))
+            return crow::response(403, "application/json", own_machine::refusal());
+        const std::string rest = pfad.substr(6);
+        json eingabe = json::parse(req.body.empty() ? std::string("{}") : req.body, nullptr, false);
+        if (!eingabe.is_object()) return fehler(400, "INVALID_ARGUMENTS", "Der Rumpf ist kein JSON-Objekt.");
+        auto wahr = [&](const char* feld) { return eingabe.contains(feld) && eingabe[feld] == json(true); };
+        auto antwort = [&](const ki::KontoAntwort& a) { return a.code.empty() ? json_resp(a.daten) : fehler(a.status, a.code, a.meldung); };
+        try {
+            if (rest == "openrouter/anmelden") return antwort(ki::openrouter_anmelden(port_of(req), wahr("ohne_ruecksprung")));
+            if (rest == "openrouter/code")
+                return antwort(ki::openrouter_code(eingabe.contains("code") && eingabe["code"].is_string() ? eingabe["code"].get<std::string>() : std::string()));
+        } catch (const std::exception& e) {
+            std::cerr << "[ki] Anmeldung fehlgeschlagen: " << ki::entferne_keys(e.what()) << std::endl;
+            return fehler(500, "INTERNAL", "Die Anmeldung ist unerwartet fehlgeschlagen.");
+        }
+        return fehler(404, "NOT_FOUND", "Not Found");
+    }
+
     if (pfad == "bezug") {
         if (!post) return methode_falsch("POST");
         // Der Bezug braucht kein Modell, aber er gehoert zur KI: Im Modus `aus` gibt es ihn nicht.
@@ -265,6 +315,18 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
     }
 
     return fehler(404, "NOT_FOUND", "Not Found");
+}
+
+void register_ki_auth(CrowApp& app, std::shared_ptr<AppState> state) {
+    // Nicht unter /api: Der Browser kommt hierher von der Seite des Anbieters. Geschuetzt durch `state`
+    // und den eigenen Rechner.
+    CROW_ROUTE(app, "/auth/openrouter").methods("GET"_method)
+    ([state](const crow::request& req) {
+        if (!own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host)))
+            return crow::response(403, "application/json", own_machine::refusal());
+        auto wert = [&](const char* name) { return std::string(req.url_params.get(name) ? req.url_params.get(name) : ""); };
+        return konto_seite(tile_compile::ki::openrouter_rueckkehr(wert("code"), wert("state")));
+    });
 }
 
 void register_ki_ws(CrowApp& app, std::shared_ptr<AppState> state, const tile_compile::ki::GrenzKonfig& grenze) {
