@@ -59,6 +59,7 @@ int laeufe(char** argv) {
 
     const json ereignisse = json::array({{{"ts", "2026-03-10T14:00:00Z"}, {"type", "phase_start"}, {"phase_name", "PCC"}},
         {{"ts", "2026-03-10T14:00:01Z"}, {"type", "phase_end"}, {"phase_name", "PCC"}, {"status", "ok"}, {"residual_rms", 0.4}, {"stars_matched", 7}},
+        {{"ts", "2026-03-10T14:00:02Z"}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"}, {"status", "ok"}, {"target", "made-up"}},
         {{"ts", "2026-03-10T14:00:06Z"}, {"type", "run_end"}, {"success", true}}});
     for (const char* lauf : {"a", "b"}) {
         h.create_run(lauf, std::vector<json>(ereignisse.begin(), ereignisse.end()), "OSC");
@@ -134,6 +135,27 @@ int laeufe(char** argv) {
         for (const auto& teil : body["messages"][0]["content"]) bilder += teil.value("type", std::string()) == "image" ? 1 : 0;
         expect_equal(bilder, 2L, "whole picture and crop");
         expect_true(body["system"].dump().find("Klickmodus") != std::string::npos, "short rules: " + alles.substr(0, 300));
+    }
+
+    schritt("Ausschnitt des Live-Editors: beide Bilder, und veraltet nach einem Schritt");
+    {
+        fits(h.fixture_root() / "runs" / "b" / "outputs" / "stacked_rgb_hms.fits");
+        const auto sitzung = h.post_json("/api/pi/live-image-chat/create", {{"run_id", "b"}})["session_id"].get<std::string>();
+        const auto b = bezug(h, {{"form", "ausschnitt:live:" + sitzung + ":0.25,0.25,0.5,0.5"}});
+        fa.plane(AnthropicStrom(100).text({"Gut."}).ende("end_turn").antwort());
+        klick_frage(h, "Und hier?", b);
+        const auto body = fa.anfragen().back().body();
+        long bilder = 0;
+        for (const auto& teil : body["messages"][0]["content"]) bilder += teil.value("type", std::string()) == "image" ? 1 : 0;
+        expect_equal(bilder, 2L, "whole picture and crop of the editor: " + body["messages"][0]["content"].dump().substr(0, 400));
+        h.post_json("/api/pi/live-image-chat/reapply", {{"session_id", sitzung}, {"origin", "dialog"},
+            {"operations", json::array({{{"type", "contrast"}, {"params", {{"amount", 0.1}}}}})}});
+        const std::size_t vorher = fa.zahl();
+        const auto alt = klick_frage(h, "Noch?", b);
+        expect_equal(vom_typ(alt, "fehler").front().value("code", std::string()), "BEZUG_VERALTET", json(alt).dump().substr(0, 300));
+        expect_equal(static_cast<long>(fa.zahl()), static_cast<long>(vorher), "no model for a stale picture");
+        const auto hms = bezug(h, {{"form", "vorschau:hms:a"}})["aufgeloest"];
+        expect_equal(hms["diagnose"]["target"].get<std::string>(), "made-up", "the phase end stands in: " + hms.dump().substr(0, 400));
     }
 
     schritt("Vorschlaege als Karten");

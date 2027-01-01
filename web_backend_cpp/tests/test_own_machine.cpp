@@ -130,6 +130,7 @@ void check_content(char** argv) {
         {"/api/runs/m31/resume", {{"from_phase", "BGE"}, {"config_yaml", "astrometry: {astap_bin: " + evil + "}"}}},
         {"/api/config/save", {{"config", {{"astrometry", {{"astap_bin", evil}}}}}}},
         {"/api/config/patch", {{"persist", true}, {"updates", json::array({{{"path", "astrometry.astap_bin"}, {"value", evil}}})}}},
+        {"/api/config/patch", {{"persist", true}, {"updates", json::array({{{"path", "astrometry..astap_bin."}, {"value", evil}}})}}},
         {"/api/config/patch", {{"persist", true}, {"updates", json::array({{{"path", "astrometry"}, {"value", "{astap_bin: " + evil + "}"}}})}}},
         {"/api/tools/astrometry/detect", {{"astap_cli", evil}}},
         {"/api/tools/astrometry/solve", {{"astap_data_dir", evil}}},

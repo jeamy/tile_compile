@@ -18,6 +18,7 @@ struct KlickAufloesung {
     std::string code;       // "" = ok
     std::string meldung;
     nlohmann::json inhalt = nlohmann::json::object();
+    nlohmann::json datei = nullptr;   // Stand hinter einem Ausschnitt; weicht er spaeter ab, ist der Bezug veraltet
 };
 
 bool ist_klick_art(const std::string& art);

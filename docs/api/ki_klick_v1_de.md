@@ -62,6 +62,9 @@ Aufloesung (aus einer 2400er Wiedergabe, lange Kante hoechstens 1568). Beim
 ganzen Bild (`0,0,1,1`) nur eines. Nur wenn das Angebot Bilder annimmt; sonst
 steht `bild_nicht_gesendet` im Bezug. Die Bilder stehen nicht in `aufgeloest`.
 
+Aendert sich nach dem Klick das Bild (Datei des Laufs) bzw. die Schrittliste der
+Sitzung, ergibt die Frage `BEZUG_VERALTET`.
+
 Bei `config:<pfad>` steht zusaetzlich `daten` (Scan: Frames, Belichtung, Gain,
 Temperatur, Farbmodus) und mit `lauf` der `lauf_kontext` darin, damit die
 Antwort einen fuer diese Daten sinnvollen Bereich nennen kann.

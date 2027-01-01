@@ -13,8 +13,12 @@ constexpr int kMaxDepth = 100;     // and nesting can use up the stack
 
 /// The program field that `key` is, or a dotted path ends with; empty for any other.
 std::string program_field(const std::string& key) {
-    const auto dot = key.find_last_of('.');
-    const std::string last = dot == std::string::npos ? key : key.substr(dot + 1);
+    // Empty parts are left out where such a path is set (set_dotted), so they name nothing here either.
+    const auto end = key.find_last_not_of('.');
+    if (end == std::string::npos) return std::string();
+    const auto dot = key.find_last_of('.', end);
+    const std::size_t from = dot == std::string::npos ? 0 : dot + 1;
+    const std::string last = key.substr(from, end + 1 - from);
     return last == "astap_bin" || last == "astap_cli" || last == "astap_data_dir" ? last : std::string();
 }
 

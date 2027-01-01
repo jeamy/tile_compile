@@ -375,7 +375,7 @@ Aufloesung loese(const std::shared_ptr<AppState>& state, CrowApp& app, const std
     } else if (art == "scan" && rest != "lights") out = loese_scan(app, rest);
     else if (art == "scan" || ist_klick_art(art)) {
         const KlickAufloesung k = loese_klick(state, app, art, rest, element);
-        out = {k.code, k.meldung, k.inhalt, nullptr};
+        out = {k.code, k.meldung, k.inhalt, k.datei};
     } else return {"INVALID_ARGUMENTS", "Diese Art von Bezug gibt es nicht: " + art, json::object(), nullptr};
     // Beigaben des Klickmodus: der gezeigte Lauf, und bei einem Parameter die Daten, nach denen sich ein
     // sinnvoller Wert richtet.
@@ -400,7 +400,9 @@ BezugErgebnis frisch(const std::shared_ptr<AppState>& state, CrowApp& app, const
                                eintrag.value("lauf", std::string()), eintrag.contains("element") ? eintrag["element"] : json(nullptr));
     // Eine geaenderte Datei wird gemeldet, statt eine andere Stelle als dieselbe auszugeben.
     if (eintrag.contains("datei") && eintrag["datei"].is_object() && a.datei != eintrag["datei"])
-        return fehler("BEZUG_VERALTET", eintrag.value("form", std::string()).rfind("live:", 0) == 0
+        return fehler("BEZUG_VERALTET", eintrag.value("form", std::string()).rfind("ausschnitt:", 0) == 0
+                                            ? "Das Bild hat sich seit dem Klick geändert. Zeige die Stelle neu."
+                                            : eintrag.value("form", std::string()).rfind("live:", 0) == 0
                                             ? "An dieser Stelle der Sitzung steht inzwischen ein anderer Schritt. Zeige den Schritt neu."
                                             : "Die Datei hinter diesem Bezug hat sich geändert. Zeige die Stelle neu.");
     if (!a.code.empty()) return fehler(a.code == "INVALID_ARGUMENTS" ? "BEZUG_UNBEKANNT" : a.code, a.meldung);

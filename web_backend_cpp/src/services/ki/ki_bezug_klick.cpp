@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -665,6 +666,7 @@ KlickAufloesung loese_ausschnitt(const std::shared_ptr<AppState>& state, CrowApp
         json operationen = json::array();
         for (const auto& s : feld(zustand, "operations"))
             operationen.push_back(s.is_object() ? json({{"type", s.value("type", std::string())}, {"params", s.value("params", json::object())}}) : s);
+        out.datei = {{"schritte", operationen}};
         out.inhalt = {{"art", "ausschnitt"}, {"quelle", "live"}, {"sitzung", t[0]}, {"schritte", operationen},
                       {"bild", {{"breite", feld(zustand, "image_width")}, {"hoehe", feld(zustand, "image_height")}}},
                       {"hinweis", "Schritte schlägst du mit tc_live_editor, operation vorschlagen, dieser Sitzung vor."}};
@@ -679,6 +681,11 @@ KlickAufloesung loese_ausschnitt(const std::shared_ptr<AppState>& state, CrowApp
         const fs::path relativ = ziel.lexically_relative(wurzel);
         if (ec || relativ.empty() || *relativ.begin() == ".." || !fs::is_regular_file(ziel, ec))
             return fehlt("Dieses Bild gibt es im Lauf nicht.");
+        const auto groesse = fs::file_size(ziel, ec);
+        const auto zeit = fs::last_write_time(ziel, ec);
+        if (ec) return fehlt("Dieses Bild lässt sich nicht lesen.");
+        out.datei = {{"groesse", groesse},
+                     {"geaendert_ns", std::chrono::duration_cast<std::chrono::nanoseconds>(zeit.time_since_epoch()).count()}};
         out.inhalt = {{"art", "ausschnitt"}, {"quelle", "lauf"}, {"lauf", t[0]}, {"pfad", relativ.generic_string()}};
     } else {
         return falsch("Ein Ausschnitt ist von lauf oder live.");
@@ -695,6 +702,8 @@ KlickAufloesung loese_vorschau(const std::shared_ptr<AppState>& state, const std
     Artefakte a(dir);
     const std::string abschnitt = t[0] == "bge" ? "bge" : "hypermetric_stretch";
     json diagnose = a.lies(t[0] == "bge" ? "bge.json" : "hms_diagnostics.json");
+    // Diese Datei schreibt nur die eigenstaendige Vorverarbeitung; in einem Lauf steht es im Ende der Phase.
+    if (t[0] == "hms" && diagnose.is_null()) diagnose = a.phasen_ende("HYPERMETRIC_STRETCH");
     std::string text = diagnose.dump(-1, ' ', false, json::error_handler_t::replace);
     KlickAufloesung out;
     out.inhalt = {{"art", "vorschau"}, {"phase", t[0]}, {"lauf", t[1]}, {"config", feld(a.config(), abschnitt.c_str())},
@@ -776,7 +785,7 @@ std::vector<BezugBild> bezug_bilder(CrowApp& app, const json& aufgeloest) {
     cv::Mat bild;
     if (feld(aufgeloest, "quelle") == json("live")) {
         const json zustand = rufe_route(app, "GET", "/api/pi/live-image-chat/state",
-                                        {{"session_id", aufgeloest.value("sitzung", std::string())}, {"edge", kante}, {"image", "true"}}).json();
+                                        {{"session_id", aufgeloest.value("sitzung", std::string())}, {"edge", kante}, {"image", "1"}}).json();
         if (feld(zustand, "image_base64").is_string()) bild = cv::imdecode(von_base64(zustand["image_base64"].get<std::string>()), cv::IMREAD_COLOR);
     } else {
         const auto antwort = rufe_route(app, "GET", "/api/runs/" + url_kodiert(aufgeloest.value("lauf", std::string())) + "/image-preview",
