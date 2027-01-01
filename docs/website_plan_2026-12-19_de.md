@@ -16,7 +16,8 @@ erzeugen lesend aus den Läufen:
         --quality-run /media/tc_500/tc_ssd_2026-12-16/m42_web/20261219_205317_bea87a5c
     python3 -I website/www/make_m42.py /media/tc_500/tc_ssd_2026-12-16/m42_web/20261219_205317_bea87a5c   (BGE-Blöcke, -Modell)
     python3 -I website/www/make_gallery.py m31=<m31_sp-Lauf> ic434=<ic434_sp-Lauf>
-    node website/film/record.mjs video <de|en> <wide|tall> website/www/video/tc-m42[-de][-tall].mp4
+    node website/film/capture.mjs <Testbackend>/ui/ <de|en> <desktop|hand|phone> <clips>   (bedient die Oberfläche und nimmt sie Bild für Bild auf; startet dort einen Lauf, nie mit echten Daten)
+    node website/film/record.mjs video <de|en> <wide|tall> website/www/video/tc-ui[-de][-tall].mp4 <clips>
 
 `make_media.py` nimmt Ausschnitte und Stern aus `annotation.json` (`--object`, `--detail`, `--star`). Die HMS-Kurve
 (`hms_curve` in `media.json`) ist aus `hypermetric_stretch.cpp` nachgerechnet (Modus `ready_to_use`, eingefrorene
@@ -25,9 +26,9 @@ protokolliert: nachgemessen wie im Code (p20 des Referenzbilds `pcc_predenoise_*
 protokollierte Abstand) und um 1,1·10⁻⁴ auf den protokollierten Mittelton abgeglichen; danach weicht die Nachrechnung
 von `stacked_rgb_hms.fits` im Median um 0,001 ab (vorher 0,003). Die Vorschaubilder `hms-tbg-*.jpg` ändern nur den
 Mittelton, wie der Code (Böden und Skala hängen nicht von `target_bg` ab). Der Film (`website/film/film.html`) ist eine
-Zeitleiste aus den Bildern der Seite und GUI-Aufnahmen (HMS-Vorschau 0,08/0,12/0,16, Live Editor, Kurven-Dialog;
-gelesen, nichts übernommen, der Editor nicht geschlossen, damit nichts in den Lauf geschrieben wird); die Videos liegen
-nicht in git. Die Drizzle-Animation schneidet jede Probe als gedrehtes Quadrat exakt mit den Rasterzellen
+Zeitleiste aus den Bildern der Seite und Aufnahmen der Oberfläche an einem Testbackend mit
+erfundenen Läufen (`capture.mjs`, am Rechner mit der Maus, am Handy mit dem Finger); Videos und Aufnahmen liegen nicht
+in git. Die Drizzle-Animation schneidet jede Probe als gedrehtes Quadrat exakt mit den Rasterzellen
 (Sutherland-Hodgman wie `forward_drizzle.cpp`), weil das Feld bei M42 um ±11,8° dreht. Die CFA-Animation stellt die
 drei Kanäle unter 640 px untereinander.
 

@@ -132,8 +132,10 @@ ol.callouts li::before { content: counter(c); flex: none; width: 22px; height: 2
 .stackview { position: relative; aspect-ratio: 480 / 300; }
 .stackview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; image-rendering: auto; }
 .stackview img.on { opacity: 1; } .stackview .hud { position: absolute; left: 10px; top: 10px; font: 12px/1.5 var(--font-mono); color: #e8eaed; background: rgba(0,0,0,.55); padding: 6px 9px; }
-/* editing steps, gallery */
-img, canvas, svg { max-width: 100%; }
+/* film, editing steps, gallery */
+.film { background: #000; } .film video { display: block; width: 100%; max-height: 80vh; margin: 0 auto; background: #000; }
+.film.tall video { width: min(100%, calc(min(80vh, 900px) * 9 / 16)); height: auto; aspect-ratio: 9 / 16; }
+img, video, canvas, svg { max-width: 100%; }
 @media (max-width: 640px) { main { padding-left: 5px; padding-right: 5px; } html, body { overflow-x: clip; } .bar { padding: 6px 8px; gap: 8px; flex-wrap: wrap; } pre, code { overflow-wrap: anywhere; } }
 .editsteps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .editsteps figure { margin: 0; } .editsteps img { width: 100%; display: block; }
 .gallery { display: grid; grid-template-columns: 1fr; gap: 16px; }
@@ -206,6 +208,7 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
   <a href="#gui" data-step="1"><span class="n">4</span><span lang="de">Parameter</span><span lang="en">Parameters</span></a>
   <a href="#gui" data-step="2"><span class="n">5</span><span lang="de">Run-Monitor</span><span lang="en">Run monitor</span></a>
   <a href="#gui" data-step="3"><span class="n">6</span><span lang="de">Statistik</span><span lang="en">Statistics</span></a>
+  <a href="#film-h"><span class="n">▶</span><span lang="de">Der Film</span><span lang="en">The film</span><span class="tag"><span lang="de">NEU</span><span lang="en">NEW</span></span></a>
   <a href="#mobile"><span class="n">+</span><span lang="de">Handy und Tablet</span><span lang="en">Phone and tablet</span><span class="tag"><span lang="de">NEU</span><span lang="en">NEW</span></span></a>
   <a href="#plugin"><span class="n">+</span><span lang="de">Plugin für Pi Roam</span><span lang="en">Plugin for Pi Roam</span><span class="tag"><span lang="de">NEU</span><span lang="en">NEW</span></span></a>
   <h2><span lang="de">Die Phasen</span><span lang="en">The phases</span></h2>
@@ -311,6 +314,11 @@ footer { max-width: 1100px; border-top: 1px solid var(--line); margin-top: 40px;
       </figure>
     </div>
     <p class="note" id="shotnote"></p>
+
+    <h3 id="film-h"><span lang="de">Der ganze Ablauf als Film</span><span lang="en">The whole flow as a film</span></h3>
+    <figure><div class="fig__body film"><video id="film" controls playsinline preload="none"></video></div>
+      <div class="ctl"><span class="seg" id="filmFmt"><button data-f="wide" aria-pressed="true"><span lang="de">Querformat · Rechner</span><span lang="en">Landscape · computer</span></button><button data-f="tall" aria-pressed="false"><span lang="de">Hochformat · Handy</span><span lang="en">Portrait · phone</span></button></span><span class="grow"></span><a class="note" id="filmLink" href="#"><span lang="de">Video herunterladen</span><span lang="en">Download video</span></a></div>
+      <figcaption><span lang="de">Anderthalb Minuten, ohne Ton, mit Untertiteln im Bild: scannen, Werte wählen, starten, verfolgen, auswerten, bearbeiten. Ein Beispiellauf mit erfundenen Messwerten; die Rechenzeit ist gerafft.</span><span lang="en">One and a half minutes, without sound, captions in the picture: scan, choose values, start, follow, evaluate, edit. An example run with made-up measurements; the computing time is shortened.</span></figcaption></figure>
 
     <h3 id="mobile"><span lang="de">Am Handy und am Tablet</span><span lang="en">On a phone and a tablet</span></h3>
     <p><span lang="de">Am Handy öffnet die Oberfläche mit dem Ablauf: alle Schritte in ihrer Reihenfolge, jeder mit seinem Stand, und oben, was als Nächstes sinnvoll ist. Unten führen fünf Gruppen zu den Schritten. Ein Schalter zeigt stattdessen den Tisch, den man mit einem Finger schiebt und mit zweien vergrößert. Am Tablet bleibt der Tisch stehen; der offene Schritt liegt daneben oder als Blatt darüber. Alle Geräte zeigen denselben Stand.</span><span lang="en">On a phone the interface opens on the flow: all steps in their order, each with how it stands, and at the top what makes sense next. Five groups at the bottom lead to the steps. A switch shows the table instead, moved with one finger and enlarged with two. On a tablet the table stays; the open step lies beside it or as a sheet over it. All devices show the same state.</span></p>
@@ -655,7 +663,7 @@ const langImgs = () => document.querySelectorAll('img.langimg').forEach(i => { i
 // language and mode (kept in the address like the help site: ?lang=de|en)
 const q = new URLSearchParams(location.search);
 function setLang(l) { html.dataset.lang = l; html.lang = l; document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l)); renderSteps(); regDraw(); langImgs();
-  const qs = document.querySelector('#qTabs [aria-selected="true"]'); if (qs) qDraw(qs.dataset.v); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); if (window.cfaLayout) cfaLayout(); drawHist(); }
+  const qs = document.querySelector('#qTabs [aria-selected="true"]'); if (qs) qDraw(qs.dataset.v); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); if (window.cfaLayout) cfaLayout(); filmSet(); drawHist(); }
 function setMode(m) { html.dataset.mode = m; document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); drawCharts(); if (window.drizDraw) drizDraw(); if (window.hmsDraw) hmsDraw(false); }
 document.querySelectorAll('#lang button').forEach(b => b.onclick = () => { setLang(b.dataset.l); q.set('lang', b.dataset.l); history.replaceState(null, '', '?' + q + location.hash); });
 document.querySelectorAll('#mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
@@ -877,6 +885,13 @@ function drawHist() { const H = M.stretch_hist, de = L() === 'de';
     o += `<text x="${p.l}" y="16" style="fill:${c}">${title}</text>`;
     svg.innerHTML = o; } }
 drawHist();
+
+// film: the computer in landscape, the phone in portrait, German or English
+let filmFmt = matchMedia('(max-width: 700px)').matches ? 'tall' : 'wide';
+function filmSet() { const v = $('#film'), name = `video/tc-ui${L() === 'de' ? '-de' : ''}${filmFmt === 'tall' ? '-tall' : ''}`;
+  if (v.dataset.name === name) return; v.dataset.name = name; v.poster = name + '.jpg'; v.src = name + '.mp4'; $('#filmLink').href = name + '.mp4';
+  v.parentNode.classList.toggle('tall', filmFmt === 'tall'); document.querySelectorAll('#filmFmt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filmFmt)); }
+document.querySelectorAll('#filmFmt button').forEach(b => b.onclick = () => { filmFmt = b.dataset.f; filmSet(); });
 
 // HMS curve: the four steps of hypermetric_stretch.cpp with the run's logged values (media.json, make_media.py)
 (function () {
