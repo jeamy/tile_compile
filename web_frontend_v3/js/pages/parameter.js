@@ -3,7 +3,7 @@
 import { el, clear } from "../utils/dom.js";
 import { getUiState, setUiState } from "../state/ui-state.js";
 import { goToSubTab } from "../utils/navigation.js";
-import { getConfigState, loadSchema, loadConfig, validateConfig, saveConfig, getOutgoingConfig, humanizeCategory, setConfigState, setPendingDraftFlush, markDirty, deepClone } from "../state/config-state.js";
+import { getConfigState, loadSchema, loadConfig, validateConfig, saveConfig, getOutgoingConfig, humanizeCategory, setConfigState, setPendingDraftFlush, markDirty, deepClone, resetToDefaults } from "../state/config-state.js";
 import { t } from "../i18n/i18n.js";
 import { toast, toastSuccess, toastError } from "../components/toast.js";
 import { createExplainPanel, updateExplainPanel } from "../components/explain-panel.js";
@@ -891,19 +891,7 @@ function categoryItem(label, active = false) {
 async function doReset() {
   toast(t("ui.toast.resetting", "Reset..."), "", "info");
   try {
-    const defaults = await api.get(API_ENDPOINTS.config.defaults);
-    if (!defaults) {
-      toastError(t("ui.toast.reset_failed", "Reset fehlgeschlagen"), "Keine Defaults erhalten");
-      return;
-    }
-    const yamlText = stringifyYaml(defaults);
-    setConfigState({
-      config: deepClone(defaults),
-      configYaml: yamlText,
-      draft: deepClone(defaults),
-      draftYaml: yamlText,
-      dirty: false,
-    });
+    await resetToDefaults();
     renderCategories();
     resetSituationCheckboxes();
     const savedCat = getUiState().selectedCategory || "all";

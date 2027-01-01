@@ -197,6 +197,20 @@ export function getOutgoingConfig() {
   return { draft, yaml: draftYaml || (draft ? stringifyYaml(draft) : "") };
 }
 
+/**
+ * Puts the backend's default config into the draft. It counts as unsaved: leaving the page doesn't bring the file back.
+ * The answer holds the config beside other things; taken whole, saving would write a file that is no config.
+ */
+export async function resetToDefaults() {
+  const answer = await api.get(API_ENDPOINTS.config.defaults);
+  const config = answer?.config;
+  if (!isPlainObject(config) || Object.keys(config).length === 0) throw new Error("The backend told no default config.");
+  const yamlText = typeof answer.yaml === "string" && answer.yaml !== "" ? answer.yaml : stringifyYaml(config);
+  store.setState({
+    config: deepClone(config), configYaml: yamlText, draft: deepClone(config), draftYaml: yamlText, dirty: true,
+  });
+}
+
 export async function validateConfig() {
   const { draft, yaml: yamlText } = getOutgoingConfig();
   if (!draft && !yamlText) return null;

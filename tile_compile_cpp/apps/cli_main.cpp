@@ -721,6 +721,30 @@ int cmd_load_config(const std::string& path) {
 // ============================================================================
 // save-config <path> [--stdin | <yaml>]
 // ============================================================================
+/// @brief Why a text isn't saved as a config, empty when it may be.
+/// @details What a value is worth is validate-config's to say: a draft may be saved unfinished. Refused is only what no
+/// run could read a setting from, such as a whole answer of the backend ({config, ok, yaml}) in the config's place.
+static std::string why_no_config(const std::string& text) {
+    YAML::Node root;
+    try {
+        root = YAML::Load(text);
+    } catch (const std::exception& e) {
+        return std::string("not readable as YAML: ") + e.what();
+    }
+    if (root.IsNull()) return "";
+    if (!root.IsMap()) return "not a mapping of settings";
+    if (root["config"] && root["config"].IsMap()) return "the config is wrapped in a key 'config'";
+    if (root.size() == 0) return "";
+    const YAML::Node known = tile_compile::config::Config{}.to_yaml();
+    std::string keys;
+    for (const auto& item : root) {
+        const std::string key = item.first.IsScalar() ? item.first.as<std::string>() : std::string("?");
+        if (known[key]) return "";
+        keys += (keys.empty() ? "" : ", ") + key;
+    }
+    return "no section of a config among its keys: " + keys;
+}
+
 /// @brief Handles CLI command save config.
 /// @details Part of the GUI/CLI adapter that exposes configuration, FITS inspection, run listing, and artifact commands; this helper keeps the implementation
 /// localized in this translation unit and preserves the surrounding phase,
@@ -732,6 +756,11 @@ int cmd_save_config(const std::string& path, const std::string& yaml_text, bool 
         return 2;
     }
     
+    if (const std::string why = why_no_config(content); !why.empty()) {
+        std::cerr << "save-config: refused, " << why << "\n";
+        return 3;
+    }
+
     if (!write_file_text(path, content)) {
         std::cerr << "save-config: failed to write file: " << path << "\n";
         return 1;

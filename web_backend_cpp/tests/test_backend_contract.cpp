@@ -66,6 +66,11 @@ int main(int argc, char** argv) {
         expect_equal(matched_sha["_http_status"].get<long>(), 200L, "matching source fingerprint permits save");
         expect_equal(slurp_file(harness.config_path()), original_yaml, "matching save restores original config");
 
+        const auto wrapped = harness.post_json("/api/config/save", {{"yaml", "config:\n  data:\n    color_mode: RGB\nok: true\n"}});
+        expect_equal(wrapped["_http_status"].get<long>(), 400L, "a text that is no config is refused");
+        expect_equal(wrapped["code"].get<std::string>(), "CONFIG_NOT_A_CONFIG", "refused text error code");
+        expect_equal(slurp_file(harness.config_path()), original_yaml, "refused text leaves config unchanged");
+
         // "Save as" writes to a target that does not exist yet; the path
         // validation must not require pre-existing files.
         const std::filesystem::path preset_target = harness.fixture_root() / "presets" / "saved_preset.yaml";

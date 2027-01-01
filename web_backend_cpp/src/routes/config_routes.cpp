@@ -143,6 +143,14 @@ crow::response cached_cli_json(const std::shared_ptr<AppState>& state, const std
     return json_resp(*parsed);
 }
 
+/// The answer to a failed save-config. Its exit code 3 says that the text is no config: nothing was written.
+crow::response save_config_failed(const SubprocessResult& res) {
+    if (res.exit_code != 3) return backend_command_failed("save-config failed", res);
+    std::string why = res.stderr_str;
+    while (!why.empty() && std::isspace(static_cast<unsigned char>(why.back()))) why.pop_back();
+    return err_resp("CONFIG_NOT_A_CONFIG", why.empty() ? "the text is no config" : why, 400);
+}
+
 }  // namespace
 
 void register_config_routes(CrowApp& app,
@@ -261,7 +269,7 @@ void register_config_routes(CrowApp& app,
                                               state->runtime.project_root.string(),
                                               yaml_text);
         auto parsed = parse_json_string(res.stdout_str);
-        if (res.exit_code != 0 || !parsed || !parsed->is_object()) return backend_command_failed("save-config failed", res);
+        if (res.exit_code != 0 || !parsed || !parsed->is_object()) return save_config_failed(res);
 
         fs::path saved_path = parsed->contains("path") && (*parsed)["path"].is_string()
             ? fs::path((*parsed)["path"].get<std::string>())
@@ -428,7 +436,7 @@ void register_config_routes(CrowApp& app,
                                                   state->runtime.project_root.string(),
                                                   merged_yaml);
             auto parsed = parse_json_string(res.stdout_str);
-            if (res.exit_code != 0 || !parsed || !parsed->is_object()) return backend_command_failed("save-config failed", res);
+            if (res.exit_code != 0 || !parsed || !parsed->is_object()) return save_config_failed(res);
 
             fs::path saved_path = parsed->contains("path") && (*parsed)["path"].is_string()
                 ? fs::path((*parsed)["path"].get<std::string>())

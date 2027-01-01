@@ -155,9 +155,14 @@ int main(int argc, char** argv) {
 
     if (command == "save-config" && argc >= 3) {
         const fs::path path = argv[2];
+        const std::string text = read_stdin();
+        if (text.rfind("config:", 0) == 0) {
+            std::cerr << "save-config: refused, the config is wrapped in a key 'config'" << std::endl;
+            return 3;
+        }
         fs::create_directories(path.parent_path());
         std::ofstream out(path);
-        out << read_stdin();
+        out << text;
         std::cout << nlohmann::json{{"saved", true}, {"path", path.string()}}.dump() << std::endl;
         return 0;
     }
