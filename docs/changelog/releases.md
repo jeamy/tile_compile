@@ -1,5 +1,28 @@
 # Release Notes
 
+## v0.7.1 (2027-01-01)
+
+**The new web interface is at `/ui/` now, and the packages have a simpler name:**
+
+- **Web interface:** `http://127.0.0.1:8080/ui/`, or just `http://127.0.0.1:8080/`. User guide: [English](../ui_user_guide_en.md), [German](../ui_user_guide_de.md).
+- **Old interface (v3):** `http://127.0.0.1:8080/v3/`.
+
+**What changes when you update:**
+
+| Address | v0.7.0 | v0.7.1 |
+|---|---|---|
+| `/ui/` | old interface (v3) | **web interface** |
+| `/v3/` | – | **old interface (v3)** |
+| `/v4/` | web interface | leads to `/ui/` |
+
+- Bookmarks and home screen icons with `/v4/` go on working. An icon may open with the browser's address bar now; put the page on the home screen anew to have it without. A bookmark of the old interface has to be changed to `/v3/`.
+- **The packages are called `tile_compile_gui-…`** instead of `tile_compile_gui3-…`, as `tile_compile_gui-linux-v0.7.1.zip`. Scripts that download a fixed name have to be changed. Your installation in `~/tilecompile` stays and is updated.
+- The Pi Roam plugin works with both versions.
+
+The reconstruction itself is unchanged. What the web interface can do and how it is opened on a phone: see v0.7.0 below.
+
+All changes: [detailed changelog](detailed_changelog.md).
+
 ## v0.7.0 (2027-01-01)
 
 **A new interface for computer, tablet and phone, open in your own network:**

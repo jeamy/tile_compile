@@ -1,8 +1,14 @@
 ## Changelog
 
-### (unreleased)
+### (2027-01-01)
 
+**v0.7.1 — the web interface at `/ui/`, the old one at `/v3/`:**
+
+- **Changed, addresses of the pages:** the web interface that v0.7.0 brought at `/v4/` is at **`/ui/`** now, and the old interface (v3) moved from `/ui/` to **`/v3/`**. `/` leads to `/ui/`, and to `/v3/` where the web interface isn't installed. `/v4` and everything below it lead to the same place at `/ui/`, with their query, so bookmarks and home screen icons of v0.7.0 go on working. Bookmarks of the old interface at `/ui/` open the new one.
+- **Fixed address `/ui/i18n/<language>.json`:** labels and help of the parameters come from `web_frontend_v3/i18n` as before. The web interface and every version of the Pi Roam plugin read them there. The API, its paths with `v4`, the folders and the variables are unchanged.
+- Scripts, launchers, the printed addresses, the link *New interface* of the old interface and its dashboard links follow. The documentation calls the two *web interface* and *old interface (v3)*; the user guide is [here](../ui_user_guide_en.md), German [here](../ui_user_guide_de.md). The AI reads it as `ui` (`tc_doku`, `tc://doku/ui`; `web_v4` in v0.7.0).
 - **Changed, names of the release packages:** the files and the folder in them are called `tile_compile_gui-<platform>-v<version>` instead of `tile_compile_gui3-…`, as `tile_compile_gui-linux-v<version>.zip`, `tile_compile_gui-linux-x86_64-v<version>.AppImage`, `tile_compile_gui-macos-apple-v<version>.zip`, `tile_compile_gui-macos-intel-v<version>.zip` and `tile_compile_gui-windows-v<version>.zip`. Scripts that download a package under its fixed name, also by `releases/latest/download/`, have to be changed. The packages up to v0.7.0 keep their names; the install folder `~/tilecompile` and the variables `TILE_COMPILE_GUI3_*` are unchanged.
+- **Building packages:** the smoke tests end only the backend they started, by its process number with its children and with a time limit, no longer every backend on the computer by name. They check `/`, `/ui/`, `/v3/`, `/v4/` and the texts of the parameters.
 
 ### (2027-01-01)
 
