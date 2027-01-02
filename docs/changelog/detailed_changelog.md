@@ -1,5 +1,9 @@
 ## Changelog
 
+### Unreleased
+
+- **Changed, the config that comes along (`tile_compile_cpp/tile_compile.yaml`):** the folders of ASTAP and the Siril catalog are empty, so the standard folders count, instead of folders of the developer's computer. `pcc.source` is `auto`: the local Siril catalog first, online where there is none; with `siril` a run without the catalog couldn't start. `astrometry.search_radius` is 180, the whole sky. A config you have saved keeps its values.
+
 ### (2027-01-02)
 
 **v0.8.0 — stopped runs go on, sign in to the AI, help everywhere, a clearer report:**
