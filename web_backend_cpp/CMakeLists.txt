@@ -194,6 +194,7 @@ set(BACKEND_SOURCES
     src/routes/v4_routes.cpp
     src/routes/own_machine_check.cpp
     src/services/preview_images.cpp
+    src/services/fits_preview.cpp
     src/routes/scan_routes.cpp
     src/routes/pi_routes.cpp
     src/routes/config_routes.cpp

@@ -1,4 +1,10 @@
 #include "services/report_generator.hpp"
+#include "services/fits_preview.hpp"
+#include "services/ki/ki_anbieter.hpp"
+
+#include <opencv2/imgcodecs.hpp>
+#include <yaml-cpp/yaml.h>
+#include <set>
 #include "backend_runtime.hpp"
 #include "run_id.hpp"
 #include "services/run_inspector.hpp"
@@ -645,9 +651,6 @@ std::pair<double, double> plot_bounds(const std::vector<double>& vals, bool forc
     if (force_unit_range && s.min >= 0.0 && s.max <= 1.0) {
         lo = 0.0;
         hi = 1.0;
-    } else if (s.n >= 20 && s.p99 > s.p01) {
-        lo = s.p01;
-        hi = s.p99;
     }
     if (!(hi > lo)) {
         const double pad = std::fabs(lo) > 1e-9 ? std::fabs(lo) * 0.1 : 1.0;
@@ -658,6 +661,7 @@ std::pair<double, double> plot_bounds(const std::vector<double>& vals, bool forc
         lo -= pad;
         hi += pad;
     }
+    if (s.min >= 0.0) lo = std::max(lo, 0.0);
     return {lo, hi};
 }
 
@@ -1426,36 +1430,6 @@ std::string render_artifacts_list(const json& artifacts, size_t max_items = 40) 
     return html.str();
 }
 
-/// @brief Renders phase summary.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::string render_phase_summary(const json& status) {
-    if (!status.contains("phases") || !status["phases"].is_array()) {
-        return "<p class=\"muted\">No phase information available.</p>";
-    }
-    std::ostringstream html;
-    html << "<table class=\"phases\"><thead><tr><th>Phase</th><th>Status</th><th>Progress</th></tr></thead><tbody>";
-    for (const auto& phase : status["phases"]) {
-        html << "<tr><td>" << html_escape(json_string_or(phase, "phase", "")) << "</td>"
-             << "<td>" << html_escape(json_string_or(phase, "status", "")) << "</td>"
-             << "<td>" << html_escape(format_number(percent_value(json_number_or(phase, "pct", 0.0)), 1)) << "%</td></tr>";
-    }
-    html << "</tbody></table>";
-    return html.str();
-}
-
-/// @brief Renders event tail.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::string render_event_tail(const std::vector<json>& events, size_t max_lines = 24) {
-    std::ostringstream text;
-    const size_t start = events.size() > max_lines ? events.size() - max_lines : 0;
-    for (size_t i = start; i < events.size(); ++i) {
-        text << format_event_line(events[i]) << '\n';
-    }
-    return "<pre class=\"log-tail\">" + html_escape(text.str()) + "</pre>";
-}
-
 /// @brief Implements infer status.
 /// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
@@ -1552,46 +1526,6 @@ std::string make_plain_card_html(const std::string& title,
 
 #include "report_cards.inc"
 
-std::string human_phase_reason(const std::string& phase,
-                               const std::string& status,
-                               const std::string& reason) {
-    if (phase == "BGE" && reason == "surface_fit_failed") {
-        return "BGE wurde angefordert und gestartet, aber kein Kanal konnte einen belastbaren Hintergrund-Surface-Fit anwenden.";
-    }
-    if (phase == "ASTROMETRY" && reason == "disabled") {
-        return "Astrometrie war in der Konfiguration deaktiviert.";
-    }
-    if (phase == "ASTROMETRY" && reason == "existing_wcs") {
-        return "Astrometrie wurde übersprungen, weil bereits eine WCS-Lösung vorhanden war.";
-    }
-    if (!reason.empty()) {
-        return "Die Phase meldete als Grund: " + reason + ".";
-    }
-    if (status == "skipped") {
-        return "Die Phase wurde übersprungen; das Event enthält keinen spezifischeren Grund.";
-    }
-    if (status == "error" || status == "failed" || status == "aborted") {
-        return "Die Phase wurde abgebrochen oder fehlerhaft beendet; Details stehen in den Event-Feldern und Logs.";
-    }
-    return "Die Phase endete nicht mit Status ok.";
-}
-
-std::vector<std::pair<std::string, std::string>> scalar_event_details(const json& ev) {
-    static const std::vector<std::string> preferred = {
-        "reason", "error", "message", "artifact", "requested", "attempted", "success",
-        "have_tile_data",
-        "frames_usable", "reg_rejected_frames", "source",
-        "stars_used", "stars_matched", "residual_rms"
-    };
-    std::vector<std::pair<std::string, std::string>> rows;
-    for (const auto& key : preferred) {
-        if (!ev.contains(key) || ev.at(key).is_null()) continue;
-        const std::string value = json_string_or(ev, key.c_str(), "");
-        if (!value.empty()) rows.push_back({key, value});
-    }
-    return rows;
-}
-
 std::string render_bge_phase_details(const json& bge) {
     if (!bge.is_object() || bge.empty()) return "";
 
@@ -1609,28 +1543,18 @@ std::string render_bge_phase_details(const json& bge) {
         ? json_number_or(classic_cfg, "min_valid_samples_for_apply", 0.0)
         : json_number_or(cfg, "min_valid_samples_for_apply", 0.0));
     
-    const std::string tile_metrics_source = json_string_or(bge, "tile_metrics_source", "");
-    if (!tile_metrics_source.empty() && tile_metrics_source != "none") {
-        const std::string source_label = tile_metrics_source == "reconstruction_output"
-            ? "reconstruction output" : tile_metrics_source;
-        html << "<p class=\"muted\">BGE input source: <strong>" << html_escape(source_label) << "</strong>.</p>";
-    }
-
-    html << "<p class=\"muted\">BGE artifact summary: channels applied "
-         << html_escape(json_string_or(summary, "channels_applied", "0")) << "/"
-         << html_escape(json_string_or(summary, "channels_total", "0"))
-         << ", fit success " << html_escape(json_string_or(summary, "channels_fit_success", "0"))
-         << ", valid tile samples " << html_escape(json_string_or(summary, "tile_samples_valid", "0"))
-         << "/" << html_escape(json_string_or(summary, "tile_samples_total", "0")) << ".</p>";
-
+    auto count = [&](const char* key) { return tr_int(json_number_or(summary, key, NAN)); };
+    html << "<p class=\"muted\">"
+         << tr("pipe.bge.summary", {count("channels_applied"), count("channels_total"), count("channels_fit_success"),
+                                    count("tile_samples_valid"), count("tile_samples_total")})
+         << "</p>";
     if (min_fraction > 0.0 || min_samples > 0) {
-        html << "<p class=\"muted\">Apply guard: mindestens "
-             << min_samples << " valide Samples und "
-             << format_number(min_fraction * 100.0, 1) << "% valide Sample-Quote pro Kanal.</p>";
+        html << "<p class=\"muted\">" << tr("pipe.bge.guard", {tr_int(min_samples), tr_num(min_fraction * 100.0, 0)}) << "</p>";
     }
 
     if (bge.contains("channels") && bge["channels"].is_array() && !bge["channels"].empty()) {
-        html << "<table class=\"phases\"><thead><tr><th>Channel</th><th>Samples</th><th>Fit</th><th>Applied</th></tr></thead><tbody>";
+        html << "<table class=\"phases\"><thead><tr><th>" << tr("pipe.bge.channel") << "</th><th>" << tr("pipe.bge.samples") << "</th><th>" << tr("pipe.bge.fit")
+             << "</th><th>" << tr("pipe.bge.applied") << "</th></tr></thead><tbody>";
         for (const auto& ch : bge["channels"]) {
             const double total = json_number_or(ch, "tile_samples_total", 0.0);
             const double valid = json_number_or(ch, "tile_samples_valid", 0.0);
@@ -1639,88 +1563,12 @@ std::string render_bge_phase_details(const json& bge) {
                  << "<td>" << html_escape(format_number(valid, 0)) << "/"
                  << html_escape(format_number(total, 0)) << " ("
                  << html_escape(format_number(ratio * 100.0, 1)) << "%)</td>"
-                 << "<td>" << (json_bool_or(ch, "fit_success", false) ? "true" : "false") << "</td>"
-                 << "<td>" << (json_bool_or(ch, "applied", false) ? "true" : "false") << "</td></tr>";
+                 << "<td>" << tr(json_bool_or(ch, "fit_success", false) ? "pipe.yes" : "pipe.no") << "</td>"
+                 << "<td>" << tr(json_bool_or(ch, "applied", false) ? "pipe.yes" : "pipe.no") << "</td></tr>";
         }
         html << "</tbody></table>";
     }
     return html.str();
-}
-
-std::optional<ReportSection> gen_phase_issue_summary(const std::vector<json>& events,
-                                                     const json& status_now,
-                                                     const json& bge) {
-    struct Issue {
-        std::string phase;
-        std::string status;
-        std::string ts;
-        std::string reason;
-        std::string description;
-        std::vector<std::pair<std::string, std::string>> details;
-        std::string extra_html;
-    };
-
-    std::vector<Issue> issues;
-    for (const auto& ev : events) {
-        if (json_string_or(ev, "type", "") != "phase_end") continue;
-        const std::string status = json_string_or(ev, "status", "");
-        if (status.empty() || status == "ok") continue;
-        const std::string phase = phase_name_from_event(ev);
-        const std::string reason = json_string_or(ev, "reason", json_string_or(ev, "error", ""));
-        Issue item;
-        item.phase = phase.empty() ? "unknown" : phase;
-        item.status = status;
-        item.ts = json_string_or(ev, "ts", json_string_or(ev, "timestamp", ""));
-        item.reason = reason;
-        item.description = human_phase_reason(item.phase, status, reason);
-        item.details = scalar_event_details(ev);
-        if (item.phase == "BGE") item.extra_html = render_bge_phase_details(bge);
-        issues.push_back(std::move(item));
-    }
-
-    // The phase a run was broken off in has no end in the log.
-    if (status_now.contains("phases") && status_now["phases"].is_array()) {
-        for (const auto& phase : status_now["phases"]) {
-            if (json_string_or(phase, "status", "") != "aborted") continue;
-            Issue item;
-            item.phase = json_string_or(phase, "phase", "unknown");
-            item.status = "aborted";
-            item.description = human_phase_reason(item.phase, item.status, "");
-            issues.push_back(std::move(item));
-        }
-    }
-
-    if (issues.empty()) {
-        return ReportSection{
-            "Phase Issues Summary",
-            make_plain_card_html(
-                "Abgebrochene oder übersprungene Phasen",
-                "<p class=\"muted\">Keine Phase wurde abgebrochen oder übersprungen.</p>",
-                "ok")
-        };
-    }
-
-    std::ostringstream cards;
-    for (const auto& issue : issues) {
-        std::ostringstream body;
-        body << "<p><strong>Status:</strong> " << html_escape(issue.status);
-        if (!issue.reason.empty()) body << " · <strong>Reason:</strong> <code>" << html_escape(issue.reason) << "</code>";
-        if (!issue.ts.empty()) body << " · <span class=\"muted\">" << html_escape(issue.ts) << "</span>";
-        body << "</p>";
-        body << "<p>" << html_escape(issue.description) << "</p>";
-        if (!issue.details.empty()) {
-            body << "<table class=\"kv\"><tbody>";
-            for (const auto& [key, value] : issue.details) {
-                body << "<tr><th>" << html_escape(key) << "</th><td>" << html_escape(value) << "</td></tr>";
-            }
-            body << "</tbody></table>";
-        }
-        body << issue.extra_html;
-        const std::string severity = issue.status == "skipped" ? "warn" : "bad";
-        cards << make_plain_card_html(issue.phase, body.str(), severity);
-    }
-
-    return ReportSection{"Phase Issues Summary", cards.str()};
 }
 
 json build_report_summary_json(const fs::path& run_dir,
@@ -1772,699 +1620,6 @@ json build_report_summary_json(const fs::path& run_dir,
 bool has_ended(const json& status) {
     const std::string told = json_string_or(status, "status", "unknown");
     return told == "completed" || told == "failed";
-}
-
-std::optional<ReportSection> gen_overview(const fs::path& run_dir,
-                                          const json& status,
-                                          const json& artifacts,
-                                          const std::vector<json>& events) {
-    std::vector<std::pair<std::string, std::string>> rows = {
-        {"run_id", tile_compile::run_id_of_directory(run_dir)},
-        {"run_dir", run_dir.string()},
-        {"status", json_string_or(status, "status", "unknown")},
-        {"current_phase", json_string_or(status, "current_phase", "")},
-        {"progress", format_number(percent_value(json_number_or(status, "progress", 0.0)), 1) + "%"},
-    };
-    for (const auto& ev : events) {
-        const auto type = json_string_or(ev, "type", "");
-        if (type == "run_start") {
-            const auto input_dir = json_string_or(ev, "input_dir", "");
-            const auto discovered = json_string_or(ev, "frames_discovered", "");
-            const auto ts = json_string_or(ev, "ts", "");
-            if (!input_dir.empty()) rows.push_back({"input_dir", input_dir});
-            if (!discovered.empty()) rows.push_back({"frames_discovered", discovered});
-            if (!ts.empty()) rows.push_back({"started", ts});
-        }
-        if (type == "run_end" && has_ended(status)) {
-            const auto ts = json_string_or(ev, "ts", "");
-            const auto st = json_string_or(ev, "status", "");
-            if (!ts.empty()) rows.push_back({"finished", ts});
-            if (!st.empty()) rows.push_back({"final_status", st});
-        }
-    }
-
-    std::ostringstream cards;
-    cards << make_plain_card_html("Run Summary", render_kv_table(rows));
-    cards << make_plain_card_html("Pipeline Phases", render_phase_summary(status));
-    cards << make_plain_card_html("Artifacts", render_artifacts_list(artifacts));
-    if (!events.empty()) cards << make_plain_card_html("Recent Events", render_event_tail(events));
-
-    if (cards.str().empty()) return std::nullopt;
-    return ReportSection{"Overview", cards.str()};
-}
-
-/// @brief Generates timeline.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::optional<ReportSection> gen_timeline(const std::vector<json>& events) {
-    struct PhaseStart { std::string display_name; double secs; };
-    std::map<std::string, PhaseStart> phase_starts;
-    std::vector<std::string> labels;
-    std::vector<double> durations;
-    std::vector<std::string> evals;
-    for (const auto& ev : events) {
-        const auto type = json_string_or(ev, "type", "");
-        const auto display = phase_name_from_event(ev);
-        const auto key = phase_match_key(ev);
-        const auto ts = json_string_or(ev, "ts", json_string_or(ev, "timestamp", ""));
-        if (key.empty() || ts.empty()) continue;
-        const auto secs = parse_iso_utc_seconds(ts);
-        if (!secs) continue;
-        if (type == "phase_start") {
-            phase_starts[key] = {display, *secs};
-        } else if (type == "phase_end") {
-            auto it = phase_starts.find(key);
-            if (it == phase_starts.end()) continue;
-            const double dt = std::max(0.0, *secs - it->second.secs);
-            labels.push_back(it->second.display_name);
-            durations.push_back(dt);
-            evals.push_back(it->second.display_name + ": " + format_number(dt, 1) + " s");
-        }
-    }
-    if (labels.empty()) return std::nullopt;
-    const double total = std::accumulate(durations.begin(), durations.end(), 0.0);
-    evals.insert(evals.begin(), "total pipeline time: " + format_number(total, 1) + " s");
-    std::vector<ChartBlock> charts = {{
-        svg_bar_horizontal(labels, durations, "Pipeline phase durations", "seconds"),
-        explain_panel(
-            "Pipeline-Laufzeit pro Phase",
-            {
-                "Jeder Balken zeigt die gemessene Netto-Dauer einer Pipeline-Phase zwischen <code>phase_start</code> und <code>phase_end</code>.",
-                "Der Plot beantwortet primär die Frage, <em>wo</em> die Laufzeit verbrannt wird: I/O, Registrierung, lokale Metriken, Rekonstruktion oder nachgelagerte Korrekturen."
-            },
-            {
-                "<span class=\"good\">Unauffälliger Befund:</span> Die meiste Laufzeit liegt in fachlich erwartbaren Phasen wie Registrierung, lokalen Metriken oder Rekonstruktion; diese Schritte skalieren direkt mit Frameanzahl, Bildgröße und Tilezahl.",
-                "<span class=\"neutral\">Normaler Befund:</span> Einzelne lange Balken sind plausibel, wenn viele Frames, große Bilder oder viele Tiles verarbeitet wurden; entscheidend ist, ob die lange Phase zum Datenumfang passt.",
-                "<span class=\"bad\">Prüfbedarf:</span> Unverhältnismäßig lange Scan-, Load- oder PREWARP-Phasen sprechen eher für I/O-, Pfad- oder Datenlayout-Probleme als für normalen Bildinhalt.",
-                "Starke Unterschiede zwischen nominal ähnlichen Phasen können auf Fallbacks, Wiederholungen oder instabile Eingangsdaten hinweisen."
-            }
-        )
-    }};
-    return ReportSection{"Pipeline Timeline", make_card_html("Phase durations", charts, evals, "ok")};
-}
-
-/// @brief Generates frame usage.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::optional<ReportSection> gen_frame_usage(const std::vector<json>& events,
-                                             const json& reg,
-                                             const json& reg_sampling,
-                                             const json& fwd_drizzle) {
-    json run_start = json::object();
-    json scan_end = json::object();
-    json reg_end = json::object();
-    json fd_end = json::object();
-    for (const auto& ev : events) {
-        const auto type = json_string_or(ev, "type", "");
-        const auto phase = phase_name_from_event(ev);
-        if (type == "run_start") run_start = ev;
-        if (type == "phase_end" && phase == "SCAN_INPUT") scan_end = ev;
-        if (type == "phase_end" && phase == "REGISTRATION") reg_end = ev;
-        if (type == "phase_end" && phase == "FORWARD_DRIZZLE") fd_end = ev;
-    }
-
-    const int frames_discovered = static_cast<int>(json_number_or(run_start, "frames_discovered", 0.0));
-    const json linearity = scan_end.is_object() && scan_end.contains("linearity") && scan_end["linearity"].is_object()
-        ? scan_end["linearity"] : json::object();
-    const bool linearity_enabled = json_bool_or(linearity, "enabled", false);
-    const int linearity_failed = static_cast<int>(json_number_or(linearity, "failed_frames", 0.0));
-    const std::string linearity_action = json_string_or(linearity, "action", "");
-    const int frames_after_scan = static_cast<int>(json_number_or(scan_end, "frames_scanned", frames_discovered));
-
-    const json reg_extra = reg.is_object() && reg.contains("extra") && reg["extra"].is_object()
-        ? reg["extra"] : json::object();
-    const int reg_rejected = static_cast<int>(reg_extra.contains("reg_rejected_frames")
-        ? json_number_or(reg_extra, "reg_rejected_frames", 0.0)
-        : json_number_or(reg_end, "reg_rejected_frames", 0.0));
-    const int frames_cc_negative = static_cast<int>(reg_extra.contains("frames_cc_negative")
-        ? json_number_or(reg_extra, "frames_cc_negative", 0.0)
-        : json_number_or(reg_end, "frames_cc_negative", 0.0));
-
-    int frames_usable_reg = 0;
-    if (reg_sampling.is_object() && reg_sampling.contains("frames") && reg_sampling["frames"].is_array()) {
-        for (const auto& f : reg_sampling["frames"]) {
-            if (json_bool_or(f, "valid", false)) ++frames_usable_reg;
-        }
-    }
-    if (frames_usable_reg == 0) {
-        frames_usable_reg = static_cast<int>(json_number_or(reg_end, "frames_usable", 0.0));
-    }
-    if (frames_usable_reg == 0) {
-        const int num_frames = reg.is_object() && reg.contains("warps") && reg["warps"].is_array()
-            ? static_cast<int>(reg["warps"].size())
-            : static_cast<int>(json_number_or(reg_end, "num_frames", 0.0));
-        if (num_frames > 0) frames_usable_reg = std::max(0, num_frames - reg_rejected);
-    }
-    const int frames_excluded_negative = static_cast<int>(json_number_or(reg_end, "frames_excluded_negative", frames_cc_negative));
-    const int frames_excluded_identity = std::max(0, reg_rejected - frames_excluded_negative);
-    int frames_participating = static_cast<int>(json_number_or(fd_end, "v2_frames_participating", 0.0));
-    if (frames_participating == 0 && fwd_drizzle.is_object() && fwd_drizzle.contains("throughput") && fwd_drizzle["throughput"].is_object()) {
-        frames_participating = static_cast<int>(json_number_or(fwd_drizzle["throughput"], "frames_used", 0.0));
-    }
-
-    struct Stage {
-        std::string label;
-        double count;
-        std::string reason;
-    };
-    std::vector<Stage> stages;
-    if (frames_discovered > 0) stages.push_back({"Discovered", static_cast<double>(frames_discovered), "Input scan"});
-    if (linearity_enabled) {
-        if (linearity_action == "removed" && linearity_failed > 0) {
-            stages.push_back({"After linearity", static_cast<double>(frames_after_scan),
-                              std::to_string(linearity_failed) + " removed"});
-        } else {
-            stages.push_back({"After linearity", static_cast<double>(frames_after_scan), "Linearity checked"});
-        }
-    }
-    if (frames_usable_reg > 0) {
-        std::vector<std::string> reasons;
-        if (frames_excluded_identity > 0) reasons.push_back(std::to_string(frames_excluded_identity) + " rejected/identity");
-        if (frames_excluded_negative > 0) reasons.push_back(std::to_string(frames_excluded_negative) + " negative CC");
-        const std::string reason = reasons.empty()
-            ? "All usable"
-            : reasons.front() + (reasons.size() > 1 ? std::string(", ") + reasons.back() : std::string());
-        stages.push_back({"Registered usable", static_cast<double>(frames_usable_reg), reason});
-    }
-    if (frames_participating > 0) {
-        stages.push_back({"Forward drizzle", static_cast<double>(frames_participating), "Participating frames"});
-    }
-    if (stages.size() < 2) return std::nullopt;
-
-    std::vector<std::string> evals;
-    std::vector<std::string> labels;
-    std::vector<double> counts;
-    std::vector<std::string> colors;
-    const double max_count = stages.front().count > 0.0 ? stages.front().count : 1.0;
-    for (const auto& stage : stages) {
-        labels.push_back(stage.label);
-        counts.push_back(stage.count);
-        const double retention = stage.count / max_count;
-        colors.push_back(retention > 0.8 ? "#4ade80" : retention > 0.5 ? "#fbbf24" : "#f87171");
-        evals.push_back(stage.label + ": " + format_number(stage.count, 0) + " (" + stage.reason + ")");
-    }
-
-    std::vector<std::string> loss_labels;
-    std::vector<double> loss_values;
-    std::vector<std::string> loss_colors;
-    if (linearity_enabled && linearity_action == "removed" && linearity_failed > 0) {
-        loss_labels.push_back("Linearity");
-        loss_values.push_back(static_cast<double>(linearity_failed));
-        loss_colors.push_back("#f87171");
-    }
-    if (frames_excluded_identity > 0) {
-        loss_labels.push_back("Identity fallback");
-        loss_values.push_back(static_cast<double>(frames_excluded_identity));
-        loss_colors.push_back("#fbbf24");
-    }
-    if (frames_excluded_negative > 0) {
-        loss_labels.push_back("Negative CC");
-        loss_values.push_back(static_cast<double>(frames_excluded_negative));
-        loss_colors.push_back("#f472b6");
-    }
-    if (frames_usable_reg > 0) {
-        loss_labels.push_back("Used");
-        loss_values.push_back(static_cast<double>(frames_usable_reg));
-        loss_colors.push_back("#4ade80");
-    }
-
-    std::vector<ChartBlock> charts = {{
-        svg_bar_horizontal(labels, counts, "Frame usage funnel", "frames", colors),
-        explain_panel(
-            "Frame-Funnel",
-            {
-                "Der Funnel zeigt, wie viele Frames nach den wichtigsten Akzeptanzstufen übrig bleiben: entdeckt, nach Scan/Linearity, nach Registrierung und ggf. vor der Synthetik.",
-                "Damit wird sofort sichtbar, ob Verluste früh im Intake oder erst später durch Registrierung und Qualitätsfilter entstehen."
-            },
-            {
-                "<span class=\"good\">Unauffälliger Befund:</span> Die Framezahl fällt von links nach rechts nur moderat ab; besonders zwischen Scan und Registrierung bleibt der größte Teil des Materials nutzbar.",
-                "<span class=\"neutral\">Normaler Befund:</span> Kleine Verluste durch Linearity-Checks oder CC-basierte Ablehnung sind erwartbar, weil die Pipeline einzelne problematische Frames bewusst aussortiert.",
-                "<span class=\"bad\">Prüfbedarf:</span> Ein starker Einbruch vor oder nach der Registrierung bedeutet, dass ein großer Teil des Datensatzes geometrisch oder photometrisch nicht robust verwertbar war.",
-                "Die Balkenfarbe codiert die Retention relativ zur Anfangsmenge: grün = hoch, gelb = merklicher Verlust, rot = kritischer Verlust."
-            }
-        )
-    }};
-    if (!loss_labels.empty()) {
-        charts.push_back({
-            svg_pie(loss_labels, loss_values, loss_colors, "Frame loss breakdown"),
-            explain_panel(
-                "Verlustursachen",
-                {
-                    "Das Kreisdiagramm zerlegt alle erkannten Frames in effektiv genutztes Material und die wichtigsten Verlustursachen, etwa Linearity-Ausschluss, Identity-Fallbacks oder negative Registrierungs-CC-Werte.",
-                    "Damit wird nicht nur sichtbar, <em>wie viel</em> Material verloren ging, sondern auch, <em>warum</em> es aus der weiteren Verarbeitung herausgefallen ist."
-                },
-                {
-                    "<span class=\"good\">Unauffälliger Befund:</span> Ein großer grüner Anteil bedeutet, dass viele Frames effektiv genutzt wurden und die späteren Pipeline-Stufen statistisch gut abgestützt sind.",
-                    "<span class=\"neutral\">Normaler Befund:</span> Kleinere gelbe Segmente sind typische Verluste durch vorsichtige Linearity-Prüfung, Registrierung oder konservative Qualitätsfilter.",
-                    "<span class=\"bad\">Prüfbedarf:</span> Große nicht-grüne Segmente weisen auf Akquisitionsprobleme, Wolken, Drift, starke Transparenzwechsel oder eine schwache Registrierbarkeit des Materials hin."
-                }
-            )
-        });
-    }
-    return ReportSection{"Frame Usage", make_card_html("Frame retention", charts, evals, infer_status(evals))};
-}
-
-/// @brief Generates normalization.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::optional<ReportSection> gen_normalization(const json& norm) {
-    if (!norm.is_object() || norm.empty()) return std::nullopt;
-    const std::string mode = json_string_or(norm, "mode", "MONO");
-    std::vector<std::string> evals = {"mode: " + mode};
-    std::vector<ChartBlock> charts;
-
-    const auto b_mono = json_double_array(norm.value("B_mono", json::array()));
-    const auto b_r = json_double_array(norm.value("B_r", json::array()));
-    const auto b_g = json_double_array(norm.value("B_g", json::array()));
-    const auto b_b = json_double_array(norm.value("B_b", json::array()));
-
-    if (mode == "OSC" && (!b_r.empty() || !b_g.empty() || !b_b.empty())) {
-        charts.push_back({
-            svg_multi_timeseries({{"R", b_r}, {"G", b_g}, {"B", b_b}}, "Per-channel background level", "background"),
-            explain_panel(
-                "Hintergrund pro OSC-Kanal",
-                {
-                    "Der Plot zeigt den geschätzten Himmelshintergrund pro Frame getrennt nach R-, G- und B-Kanal.",
-                    "Er ist wichtig, um Transparenzwechsel, Mondlicht, Farbgradienten und kanalabhängige Hintergrundverschiebungen früh zu erkennen."
-                },
-                {
-                    "<span class=\"good\">Unauffälliger Befund:</span> Die R-, G- und B-Kanäle bleiben über die Session relativ stabil und zeigen eine ähnliche zeitliche Form; die spätere Normalisierung muss dann nur moderate Korrekturen leisten.",
-                    "<span class=\"neutral\">Normaler Befund:</span> Driften alle Kanäle gemeinsam und langsam in dieselbe Richtung, passt das häufig zu langsam veränderlichen Aufnahmebedingungen wie zunehmender Luftfeuchte, sinkender Objekt-Höhe, Mondlicht oder Himmelsaufhellung.",
-                    "<span class=\"bad\">Prüfbedarf:</span> Harte Sprünge, voneinander entkoppelte Kanäle oder große Offset-Unterschiede sprechen für Wolken, Gradienten, Farbverschiebungen oder einzelne problematische Aufnahmeabschnitte.",
-                    "Die Normalisierung muss genau diese Unterschiede später kompensieren; je stärker die Schwankung, desto wichtiger ist der Schritt."
-                }
-            )
-        });
-        for (const auto& item : std::vector<std::pair<std::string, std::vector<double>>>{{"R", b_r}, {"G", b_g}, {"B", b_b}}) {
-            const auto s = basic_stats(item.second);
-            if (s.n > 0) {
-                evals.push_back(item.first + ": median=" + format_number(s.median, 4) +
-                                ", std=" + format_number(s.std_dev, 4) +
-                                ", range=[" + format_number(s.min, 4) + ", " + format_number(s.max, 4) + "]");
-            }
-        }
-    } else if (!b_mono.empty()) {
-        charts.push_back({
-            svg_timeseries(b_mono, "Background level", "background"),
-            explain_panel(
-                "Mono-Hintergrund",
-                {
-                    "Dies ist der globale Hintergrundschätzer pro Frame für MONO-Daten.",
-                    "Der Verlauf zeigt, ob der Datensatz über die Session hinweg photometrisch stabil geblieben ist."
-                },
-                {
-                    "<span class=\"good\">Unauffälliger Befund:</span> Der Hintergrund bleibt nahe am Median und schwankt nur kleinräumig; der Stack wird dadurch photometrisch gleichmäßig gestützt.",
-                    "<span class=\"neutral\">Normaler Befund:</span> Eine langsame Drift ist oft noch gut handhabbar, weil sie durch Hintergrundnormalisierung und Gewichtung abgefedert werden kann.",
-                    "<span class=\"bad\">Prüfbedarf:</span> Harte Peaks oder Einbrüche deuten typischerweise auf Wolken, wechselnde Lichtverschmutzung, Tau oder andere Transparenzsprünge hin."
-                }
-            )
-        });
-        const auto s = basic_stats(b_mono);
-        if (s.n > 0) {
-            evals.push_back("mono: median=" + format_number(s.median, 4) +
-                            ", std=" + format_number(s.std_dev, 4));
-        }
-    }
-
-    const auto p_mono = json_double_array(norm.value("P_mono", json::array()));
-    const auto p_r = json_double_array(norm.value("P_r", json::array()));
-    const auto p_g = json_double_array(norm.value("P_g", json::array()));
-    const auto p_b = json_double_array(norm.value("P_b", json::array()));
-    if (mode == "OSC" && (!p_r.empty() || !p_g.empty() || !p_b.empty())) {
-        charts.push_back({
-            svg_multi_timeseries({{"R", p_r}, {"G", p_g}, {"B", p_b}}, "Per-channel photometric scale", "scale P"),
-            explain_panel(
-                "Photometrische Skalierung pro OSC-Kanal",
-                {
-                    "Zeigt den multiplikativen Transparenz-/Skalenfaktor P pro Frame getrennt für R, G und B.",
-                    "Abweichungen spiegeln Luftmasse, dünne Bewölkung oder Transparenzwechsel wider."
-                },
-                {
-                    "<span class=\"good\">Unauffälliger Befund:</span> Werte nahe 1 mit ruhigem Verlauf.",
-                    "<span class=\"bad\">Prüfbedarf:</span> Starke Einbrüche oder Ausreißer deuten auf Wolken oder Extinktionssprünge hin."
-                }
-            )
-        });
-        for (const auto& item : std::vector<std::pair<std::string, std::vector<double>>>{{"P_R", p_r}, {"P_G", p_g}, {"P_B", p_b}}) {
-            const auto s = basic_stats(item.second);
-            if (s.n > 0) evals.push_back(item.first + ": median=" + format_number(s.median, 4) + ", std=" + format_number(s.std_dev, 4));
-        }
-    } else if (!p_mono.empty()) {
-        charts.push_back({
-            svg_timeseries(p_mono, "Photometric scale", "scale P"),
-            explain_panel(
-                "Photometrische Skalierung (MONO)",
-                {
-                    "Multiplikativer Skalenfaktor P pro Frame für MONO-Daten.",
-                    "Macht Transparenz- und Extinktionsschwankungen über die Session sichtbar."
-                },
-                {
-                    "<span class=\"good\">Unauffälliger Befund:</span> Stabil nahe 1.",
-                    "<span class=\"bad\">Prüfbedarf:</span> Starke Einbrüche sprechen für Wolken oder Tau."
-                }
-            )
-        });
-        const auto s = basic_stats(p_mono);
-        if (s.n > 0) evals.push_back("P_mono: median=" + format_number(s.median, 4) + ", std=" + format_number(s.std_dev, 4));
-    }
-
-    if (charts.empty()) return std::nullopt;
-    return ReportSection{"Normalization", make_card_html("Background levels", charts, evals, infer_status(evals))};
-}
-
-/// @brief Generates global metrics.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::optional<ReportSection> gen_global_metrics(const json& gm) {
-    if (!gm.is_object() || !gm.contains("metrics") || !gm["metrics"].is_array() || gm["metrics"].empty()) return std::nullopt;
-
-    std::vector<double> bg, noise, grad, gw, fwhm, wfwhm, fwhm_x, fwhm_y, roundness, star_count, sky_grad;
-    for (const auto& m : gm["metrics"]) {
-        bg.push_back(json_number_or(m, "background", NAN));
-        noise.push_back(json_number_or(m, "noise", NAN));
-        grad.push_back(json_number_or(m, "gradient_energy", NAN));
-        gw.push_back(json_number_or(m, "global_weight", NAN));
-        fwhm.push_back(json_number_or(m, "fwhm", NAN));
-        wfwhm.push_back(json_number_or(m, "wfwhm", NAN));
-        fwhm_x.push_back(json_number_or(m, "fwhm_x", NAN));
-        fwhm_y.push_back(json_number_or(m, "fwhm_y", NAN));
-        roundness.push_back(json_number_or(m, "roundness", NAN));
-        star_count.push_back(json_number_or(m, "star_count", NAN));
-        sky_grad.push_back(json_number_or(m, "sky_gradient", NAN));
-    }
-
-    std::vector<ChartBlock> charts = {
-        {svg_timeseries(bg, "Frame background level", "background"), explain_panel(
-            "Frame-Hintergrund",
-            {
-                "Zeigt den mittleren Hintergrund jedes Frames nach dem Scan-/Metrikschritt.",
-                "Der Plot beantwortet, wie stabil der Himmelshintergrund über die Session war und welche Frames photometrisch auffällig sind."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Gleichmäßiger Verlauf nahe am Median.",
-                "<span class=\"bad\">Auffällig:</span> Peaks oder starke Drift sprechen für Wolken, Tau, Mondlicht oder Lichtverschmutzungswechsel.",
-                "Frames mit problematischem Hintergrund werden im globalen Gewicht später deutlich abgestraft."
-            }
-        )},
-        {svg_timeseries(noise, "Frame noise level", "noise", "#f87171"), explain_panel(
-            "Rauschpegel pro Frame",
-            {
-                "Dies ist ein robuster Rauschschätzer für jedes Einzelbild.",
-                "Hohe Werte bedeuten nicht automatisch schlechte Sterne, aber ein schlechteres Signal-Rausch-Verhältnis und damit geringeren Nutzwert im Stack."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Niedriger und relativ stabiler Rauschlevel.",
-                "<span class=\"neutral\">Neutral:</span> Etwas Streuung ist bei realen Bedingungen normal.",
-                "<span class=\"bad\">Auffällig:</span> Einzelne hohe Spitzen deuten oft auf Wolken, instabile Transparenz oder sehr schwache Frames."
-            }
-        )},
-        {svg_timeseries(grad, "Frame gradient energy", "gradient", "#4ade80"), explain_panel(
-            "Gradientenenergie",
-            {
-                "Die Gradientenenergie misst, wie viel Struktur, Kantenenergie und lokaler Detailkontrast im Frame steckt.",
-                "Sie reagiert sowohl auf echte Schärfe als auch auf störende Strukturen wie Wolkenkanten und ist deshalb bewusst nur als Einzelmetrik zu lesen, nicht als Gesamtnote."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Hohe Werte sind nur dann positiv, wenn gleichzeitig FWHM, Hintergrund und Rauschen ebenfalls plausibel gut aussehen.",
-                "<span class=\"neutral\">Neutral:</span> Ein isoliert hoher Gradient ist noch kein Qualitätsbeweis, sondern nur ein Hinweis auf viel lokale Struktur.",
-                "<span class=\"bad\">Auffällig:</span> Hohe Gradientenspitzen bei gleichzeitig schlechtem Hintergrund oder hohem Rauschen kommen oft von Wolken, Gradienten oder unruhigen Strukturen und nicht von echter Bildqualität."
-            }
-        )},
-        {svg_timeseries(gw, "Global frame weight", "weight", "#fbbf24"), explain_panel(
-            "Globales Frame-Gewicht",
-            {
-                "Dies ist das kombinierte globale Qualitätsgewicht, mit dem der Frame später in der Pipeline bewertet wird.",
-                "Es verdichtet Hintergrund, Rauschen und Strukturinformation zu einer einzelnen Nutzbarkeitskennzahl und ist damit die bereinigte Gesamtaussage über die Verwendbarkeit eines Frames."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Hohe Werte markieren Frames, bei denen die Gesamtkombination aus niedrigem Hintergrund, niedrigem Rauschen und brauchbarer Struktur stimmt.",
-                "<span class=\"neutral\">Neutral:</span> Eine gewisse Streuung ist bei wechselnden Bedingungen normal, weil nicht jeder Frame gleich gut ist.",
-                "<span class=\"bad\">Auffällig:</span> Viele sehr niedrige Gewichte bedeuten, dass ein relevanter Teil des Datensatzes in der Gesamtschau nur schwach oder problematisch ist, selbst wenn einzelne Einzelmetriken zeitweise gut aussahen."
-            }
-        )},
-        {svg_histogram(gw, "Global weight distribution", "weight", "#fbbf24"), explain_panel(
-            "Verteilung der globalen Gewichte",
-            {
-                "Das Histogramm zeigt, wie die Einzelgewichte über alle Frames verteilt sind.",
-                "Es hilft zu unterscheiden, ob der Datensatz homogen gut, zweigeteilt oder breit streuend problematisch ist."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Ein kompakter Peak im oberen Bereich bedeutet gleichmäßig gutes Material.",
-                "<span class=\"neutral\">Neutral:</span> Eine zweigipflige Verteilung weist oft auf gute und schlechte Subsets innerhalb derselben Session hin.",
-                "<span class=\"bad\">Auffällig:</span> Eine breite linke Flanke oder viele sehr kleine Gewichte sprechen für viele schwache Frames."
-            }
-        )},
-        {svg_timeseries(fwhm, "FWHM per frame", "FWHM (px)", "#c084fc"), explain_panel(
-            "FWHM pro Frame",
-            {
-                "Die FWHM beschreibt die Sternbreite in Pixeln und ist einer der direktesten Schärfe-Indikatoren im Datensatz.",
-                "Niedrige FWHM bedeutet kompakte Sterne, hohe FWHM steht für Seeing-, Fokus- oder Nachführprobleme."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Niedrige und möglichst stabile Werte.",
-                "<span class=\"neutral\">Neutral:</span> Sanfte Trends können echtes Seeing-Drift über die Nacht zeigen.",
-                "<span class=\"bad\">Auffällig:</span> Hohe Peaks oder breite Streuung bedeuten deutliche Unschärfephasen."
-            }
-        )},
-        {svg_timeseries(roundness, "Roundness per frame", "roundness", "#22d3ee"), explain_panel(
-            "Sternrundheit",
-            {
-                "Die Rundheit beschreibt, wie kreisförmig die Sternprofile sind; Werte nahe 1 sind ideal.",
-                "Sie reagiert besonders auf Trackingfehler, Wind, Verkippung oder systematische Sternelongation."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Werte nahe 1 mit geringer Streuung.",
-                "<span class=\"neutral\">Neutral:</span> Leichte Abweichungen sind tolerierbar, wenn sie nicht systematisch wegdriften.",
-                "<span class=\"bad\">Auffällig:</span> Niedrige oder stark schwankende Werte deuten auf elongierte Sterne und mechanische/geometrische Probleme hin."
-            }
-        )},
-        {svg_timeseries(star_count, "Detected stars per frame", "stars", "#fde047"), explain_panel(
-            "Erkannte Sterne",
-            {
-                "Der Plot zeigt, wie viele Sterne im jeweiligen Frame robust detektiert wurden.",
-                "Er ist ein schneller Proxy für Transparenz, Fokus und Nutzbarkeit des Materials."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Hohe und stabile Sternanzahl.",
-                "<span class=\"neutral\">Neutral:</span> Moderate Schwankungen je nach Feldinhalt oder Seeing sind normal.",
-                "<span class=\"bad\">Auffällig:</span> Einbrüche sprechen oft für Wolken, Defokus, Tau oder starke Hintergrundprobleme."
-            }
-        )},
-        {svg_scatter(fwhm, roundness, star_count, "FWHM vs roundness", "FWHM (px)", "roundness", "plasma", "Stars"), explain_panel(
-            "FWHM gegen Rundheit",
-            {
-                "Jeder Punkt repräsentiert einen Frame. Die Position kombiniert zwei zentrale Sternqualitätsmetriken: Schärfe und Form.",
-                "Die Farbskala codiert die detektierte Sternanzahl pro Frame (niedrig bis hoch)."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Ein kompakter Cluster bei niedriger FWHM, hoher Sternanzahl und Rundheit nahe 1.",
-                "<span class=\"neutral\">Neutral:</span> Mehrere Cluster können auf unterschiedliche Wetter- oder Fokusphasen hindeuten.",
-                "<span class=\"bad\">Auffällig:</span> Ausreißer mit hoher FWHM, geringer Sternanzahl und schlechter Rundheit sind die schwächsten Frames im Datensatz."
-            }
-        )},
-    };
-
-    std::vector<std::string> evals;
-    evals.push_back("frames: " + std::to_string(gm["metrics"].size()));
-    if (gm.contains("weights") && gm["weights"].is_object()) {
-        const auto& w = gm["weights"];
-        std::string ws = "weights: bg=" + json_string_or(w, "background", "?") +
-                         ", noise=" + json_string_or(w, "noise", "?") +
-                         ", grad=" + json_string_or(w, "gradient", "?");
-        if (w.contains("fwhm")) ws += ", fwhm=" + json_string_or(w, "fwhm", "?");
-        if (w.contains("roundness")) ws += ", roundness=" + json_string_or(w, "roundness", "?");
-        if (w.contains("star_count")) ws += ", stars=" + json_string_or(w, "star_count", "?");
-        evals.push_back(ws);
-    }
-    const auto s_w = basic_stats(gw);
-    if (s_w.n > 0) {
-        evals.push_back("G(f): median=" + format_number(s_w.median, 4) +
-                        ", min=" + format_number(s_w.min, 4) +
-                        ", max=" + format_number(s_w.max, 4));
-        if (s_w.min > 0.0 && s_w.max / s_w.min > 50.0) evals.push_back("WARNING: extremely wide weight distribution");
-    }
-    const auto s_f = basic_stats(fwhm);
-    if (s_f.n > 0) evals.push_back("FWHM: median=" + format_number(s_f.median, 2) + " px");
-    const auto s_wf = basic_stats(wfwhm);
-    if (s_wf.n > 0) evals.push_back("wFWHM: median=" + format_number(s_wf.median, 2) + " px");
-    const auto s_fx = basic_stats(fwhm_x);
-    const auto s_fy = basic_stats(fwhm_y);
-    if (s_fx.n > 0 && s_fy.n > 0) {
-        evals.push_back("FWHM_x / FWHM_y: median=" + format_number(s_fx.median, 2) + " / " + format_number(s_fy.median, 2) + " px");
-    }
-    const auto s_r = basic_stats(roundness);
-    if (s_r.n > 0) {
-        evals.push_back("roundness: median=" + format_number(s_r.median, 3));
-        if (s_r.median < 0.7) evals.push_back("WARNING: low median roundness");
-    }
-    const auto s_s = basic_stats(star_count);
-    if (s_s.n > 0) evals.push_back("star count: median=" + format_number(s_s.median, 0));
-    const auto s_sg = basic_stats(sky_grad);
-    if (s_sg.n > 0) evals.push_back("sky gradient: median=" + format_number(s_sg.median, 4));
-
-    return ReportSection{"Pipeline-wide Frame Metrics", make_card_html("Input-frame quality metrics", charts, evals, infer_status(evals))};
-}
-
-/// @brief Generates registration.
-/// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
-/// access, process handling, and error reporting localized to this backend component.
-std::optional<ReportSection> gen_registration(const json& reg) {
-    if (!reg.is_object() || !reg.contains("warps") || !reg["warps"].is_array() || reg["warps"].empty()) return std::nullopt;
-    std::vector<double> ccs = json_double_array(reg.value("cc", json::array()));
-    std::vector<double> tx, ty, rotations, scales;
-    for (const auto& w : reg["warps"]) {
-        const double tx_v = json_number_or(w, "tx", NAN);
-        const double ty_v = json_number_or(w, "ty", NAN);
-        const double a00 = json_number_or(w, "a00", 1.0);
-        const double a01 = json_number_or(w, "a01", 0.0);
-        tx.push_back(tx_v);
-        ty.push_back(ty_v);
-        rotations.push_back(std::atan2(a01, a00) * 180.0 / 3.14159265358979323846);
-        scales.push_back(std::sqrt(a00 * a00 + a01 * a01));
-    }
-
-    std::vector<ChartBlock> charts = {
-        {svg_scatter(tx, ty, ccs, "Translation scatter", "tx (px)", "ty (px)", "plasma", "CC"), explain_panel(
-            "Translations-Scatter",
-            {
-                "Jeder Punkt zeigt die erkannte Verschiebung eines Frames relativ zum Referenzframe in x- und y-Richtung.",
-                "Die Farbskala codiert den Registrierungs-Korrelationskoeffizienten (CC) jedes Frames."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Kompakte Punktwolke mit hohen CC-Werten ohne starke Ausreißer.",
-                "<span class=\"neutral\">Neutral:</span> Eine langsame gerichtete Drift ist bei Session-Drift möglich.",
-                "<span class=\"bad\">Auffällig:</span> Große Streuung, isolierte Cluster oder niedrige CC-Werte sprechen für instabile Nachführung, Wind oder problematische Registrierung."
-            }
-        )},
-        {svg_multi_timeseries({{"tx", tx}, {"ty", ty}}, "Translation over time", "shift (px)"), explain_panel(
-            "Translation über die Zeit",
-            {
-                "Hier werden die Registrierungsverschiebungen als Zeitreihe getrennt für tx und ty gezeigt.",
-                "Das macht sichtbar, ob die Montierung gleichmäßig driftet oder ob es abrupte Sprünge gab."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Ruhige, langsam verlaufende Kurven.",
-                "<span class=\"bad\">Auffällig:</span> Stufen, Sprünge oder chaotische Zickzack-Muster deuten auf Tracking- oder Matching-Probleme hin."
-            }
-        )},
-        {svg_histogram(ccs, "Registration CC distribution", "CC", "#4ade80"), explain_panel(
-            "Registrierungs-CC",
-            {
-                "Das Histogramm zeigt die Verteilung des Registrierungs-Korrelationskoeffizienten über alle Einzelbilder.",
-                "Der CC-Wert beschreibt, wie zuverlässig ein Einzelbild geometrisch und photometrisch zum Referenzbild passt."
-            },
-            {
-                "<span class=\"good\">Unauffälliger Befund:</span> Eine enge Häufung bei hohen CC-Werten bedeutet, dass die meisten Einzelbilder stabil und eindeutig auf das Referenzbild registriert werden konnten.",
-                "<span class=\"neutral\">Normaler Befund:</span> Ein kleiner linker Ausläufer ist bei schwierigen Sessions plausibel, solange nur wenige Einzelbilder deutlich schwächer korrelieren.",
-                "<span class=\"bad\">Prüfbedarf:</span> Viele niedrige CC-Werte bedeuten, dass zahlreiche Einzelbilder geometrisch oder photometrisch nur unsicher zum Referenzbild passen; typische Ursachen sind Wolken, Drift, schwache Sterne, Fokusänderungen oder wechselnde Transparenz."
-            }
-        )},
-        {svg_timeseries(rotations, "Rotation angle", "deg", "#f87171"), explain_panel(
-            "Rotation pro Frame",
-            {
-                "Zeigt den relativen Rotationswinkel jedes Frames gegenüber dem Referenzframe.",
-                "Besonders relevant bei Feldrotation, Alt/Az-Aufnahmen oder langen Sessions mit Rotationsanteil."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Kleiner und glatter Verlauf, wenn kaum Rotation erwartet wird.",
-                "<span class=\"neutral\">Neutral:</span> Gleichmaessige monotone Rotation kann physikalisch normal sein.",
-                "<span class=\"bad\">Auffällig:</span> Sprunghafte Richtungswechsel oder starke Ausreißer sprechen eher für Registrierungsinstabilität als für echte Geometrie."
-            }
-        )},
-        {svg_timeseries(scales, "Scale factor", "scale", "#fbbf24"), explain_panel(
-            "Skalenfaktor",
-            {
-                "Der Plot zeigt, ob Frames relativ zum Referenzframe vergrößert oder verkleinert werden mussten.",
-                "Skalendrift ist oft ein Hinweis auf Fokuswanderung, Atmosphaerik oder inkonsistente Geometrie."
-            },
-            {
-                "<span class=\"good\">Gut:</span> Werte nahe 1 mit geringer Streuung.",
-                "<span class=\"bad\">Auffällig:</span> Systematische Drift oder starke Ausreißer deuten auf optische/geometrische Instabilität hin."
-            }
-        )},
-    };
-
-    std::vector<std::string> evals = {
-        "frames: " + json_string_or(reg, "num_frames", "?") +
-        ", scale: " + json_string_or(reg, "scale", "?") +
-        ", ref_frame: " + json_string_or(reg, "ref_frame", "?")
-    };
-    const auto s_cc = basic_stats(ccs);
-    if (s_cc.n > 0) {
-        evals.push_back("CC: median=" + format_number(s_cc.median, 4) +
-                        ", min=" + format_number(s_cc.min, 4) +
-                        ", max=" + format_number(s_cc.max, 4));
-        int bad = 0;
-        for (double v : ccs) if (std::isfinite(v) && v < 0.5) ++bad;
-        if (bad > 0) evals.push_back("WARNING: " + std::to_string(bad) + " frames with CC < 0.5");
-    }
-    const auto s_tx = basic_stats(tx);
-    const auto s_ty = basic_stats(ty);
-    if (s_tx.n > 0) evals.push_back("tx range=[" + format_number(s_tx.min, 2) + ", " + format_number(s_tx.max, 2) + "]");
-    if (s_ty.n > 0) evals.push_back("ty range=[" + format_number(s_ty.min, 2) + ", " + format_number(s_ty.max, 2) + "]");
-
-    const json extra = reg.contains("extra") && reg["extra"].is_object() ? reg["extra"] : json::object();
-    const json diag = extra.contains("diag") && extra["diag"].is_object() ? extra["diag"] : json::object();
-    if (diag.contains("reg_source_counts") && diag["reg_source_counts"].is_object() && !diag["reg_source_counts"].empty()) {
-        std::vector<std::string> src_labels;
-        std::vector<double> src_vals;
-        for (auto it = diag["reg_source_counts"].begin(); it != diag["reg_source_counts"].end(); ++it) {
-            if (!it.value().is_number()) continue;
-            const double v = it.value().get<double>();
-            if (v > 0.0) {
-                src_labels.push_back(it.key());
-                src_vals.push_back(v);
-            }
-        }
-        if (!src_labels.empty()) {
-            charts.push_back({svg_bar_horizontal(src_labels, src_vals, "Registration cascade sources", "frames"), explain_panel(
-                "Registrierungs-Kaskade",
-                {
-                    "Zeigt, über welche Stufe der Registrierungs-Kaskade die einzelnen Frames erfolgreich ausgerichtet wurden."
-                },
-                {
-                    "<span class=\"good\">Gut:</span> Hoher Anteil über direkte globale Registrierung.",
-                    "<span class=\"bad\">Auffällig:</span> Viele Fallback- oder ungelöste Frames weisen auf schwache Sterne, starke Rotation oder Wolken hin."
-                }
-            )});
-        }
-    }
-    if (reg.contains("star_residuals") && reg["star_residuals"].is_array() && !reg["star_residuals"].empty()) {
-        std::vector<double> res_med, res_p90;
-        for (const auto& sr : reg["star_residuals"]) {
-            res_med.push_back(json_number_or(sr, "median_px", NAN));
-            res_p90.push_back(json_number_or(sr, "p90_px", NAN));
-        }
-        const auto s_rm = basic_stats(res_med);
-        if (s_rm.n > 0) {
-            charts.push_back({svg_multi_timeseries({{"median_px", res_med}, {"p90_px", res_p90}}, "Star registration residuals", "residual (px)"), explain_panel(
-                "Stern-Registrierungsresiduen",
-                {
-                    "Median und p90 der Stern-Ausrichtungsfehler (in Pixeln) pro Frame nach der Registrierung."
-                },
-                {
-                    "<span class=\"good\">Gut:</span> Subpixel-Residuen (< 0,5 px).",
-                    "<span class=\"bad\">Auffällig:</span> Hohe p90-Residuen deuten auf Feldverzerrung, Nachführfehler oder ungenaues Modell hin."
-                }
-            )});
-            evals.push_back("star residual median: " + format_number(s_rm.median, 3) + " px (max=" + format_number(s_rm.max, 3) + " px)");
-        }
-    }
-    if (diag.contains("effective_engine") && diag["effective_engine"].is_string()) {
-        evals.push_back("engine: " + diag["effective_engine"].get<std::string>() +
-                        ", model: " + json_string_or(diag, "effective_transform_model", "?"));
-    }
-    if (extra.contains("reg_rejected_frames")) {
-        evals.push_back("rejected frames: " + json_string_or(extra, "reg_rejected_frames", "0"));
-    }
-    if (diag.contains("meridian_flip_detected") && json_bool_or(diag, "meridian_flip_detected", false)) {
-        evals.push_back("meridian flip detected: true");
-    }
-    if (extra.contains("dithering") && extra["dithering"].is_object()) {
-        evals.push_back("dithering detected fraction: " + format_number(json_number_or(extra["dithering"], "detected_fraction", 0.0) * 100.0, 1) + "%");
-    }
-
-    return ReportSection{"Global Registration", make_card_html("Frame alignment", charts, evals, infer_status(evals))};
 }
 
 /// @brief Generates the single-method CFA-forward-drizzle / multiband section.
@@ -3324,6 +2479,8 @@ std::optional<ReportSection> gen_hms_denoise(const std::vector<json>& events,
     return ReportSection{"Post-Processing (HMS and Denoise)", cards.str()};
 }
 
+#include "report_pipeline.inc"
+
 std::string build_report_html(const fs::path& run_dir,
                               const json& status,
                               const json& artifacts,
@@ -3342,45 +2499,29 @@ std::string build_report_html(const fs::path& run_dir,
                               const json& chroma_denoise,
                               const std::string& config_yaml,
                               const std::string& locale) {
-    std::vector<std::string> meta_lines = {
-        "run_id: " + tile_compile::run_id_of_directory(run_dir),
-        "run_dir: " + run_dir.string(),
-    };
-    std::string final_status = json_string_or(status, "status", "unknown");
-    std::string frames_meta = "-";
-    double wcs_scale = NAN;
-    for (const auto& ev : events) {
-        const auto type = json_string_or(ev, "type", "");
-        if (type == "run_start") {
-            const auto input_dir = json_string_or(ev, "input_dir", "");
-            const auto frames = json_string_or(ev, "frames_discovered", "");
-            const auto ts = json_string_or(ev, "ts", "");
-            if (!input_dir.empty()) meta_lines.push_back("input_dir: " + input_dir);
-            if (!frames.empty()) { meta_lines.push_back("frames: " + frames); frames_meta = frames; }
-            if (!ts.empty()) meta_lines.push_back("timestamp: " + ts);
-        }
-        if (type == "run_end" && has_ended(status)) {
-            const auto st = json_string_or(ev, "status", "");
-            if (!st.empty()) { meta_lines.push_back("final status: " + st); final_status = st; }
-        }
-        if (type == "phase_end" && phase_name_from_event(ev) == "ASTROMETRY") {
-            const double ps = json_number_or(ev, "pixel_scale_arcsec", NAN);
-            if (std::isfinite(ps) && ps > 0.0) wcs_scale = ps;
-        }
-    }
-
     Findings findings;  // what the sections notice (add_finding)
     std::vector<ReportSection> sections;
     auto add = [&](std::optional<ReportSection> sec) {
         if (sec && !sec->cards_html.empty()) sections.push_back(std::move(*sec));
     };
-    add(gen_overview(run_dir, status, artifacts, events));
-    add(gen_timeline(events));
-    add(gen_frame_usage(events, reg, registration_sampling, fwd_drizzle));
-    add(gen_normalization(norm));
-    add(gen_global_metrics(gm));
-    add(gen_static_defect_map(read_json_if_exists(run_dir / "artifacts" / "static_defect_map.json")));
-    add(gen_registration(reg));
+    const auto passes = run_passes(events);
+    const json manifest = [&] {
+        const json provenance = read_json_if_exists(run_dir / "artifacts" / "run_provenance.json");
+        return provenance.is_object() && provenance.contains("input_manifest") ? provenance["input_manifest"] : json::object();
+    }();
+    const FrameFacts facts = frame_facts(registration_sampling, reg, gm, source_quality_plan, manifest, events);
+    const std::string top = top_html(run_dir, status, events, passes, facts, manifest, fwd_drizzle, findings);
+    add(gen_phase_problems(passes, status, bge, true));
+    add(gen_frames(facts));
+    add(gen_calibration(run_dir, events, findings));
+    add(gen_brightness(run_dir, norm));
+    add(gen_alignment(reg, facts, events));
+    add(gen_single_frames(gm, facts));
+    {
+        auto defects = gen_static_defect_map(read_json_if_exists(run_dir / "artifacts" / "static_defect_map.json"));
+        if (defects) defects->expert = true;
+        add(std::move(defects));
+    }
     add(gen_sampling_geometry(registration_sampling, common_overlap));
     add(gen_source_quality(source_quality_plan));
     add(gen_forward_drizzle(fwd_drizzle, sampling_geometry, events));
@@ -3388,16 +2529,17 @@ std::string build_report_html(const fs::path& run_dir,
     add(gen_astrometry_pcc(events));
     add(gen_bge(bge));
     add(gen_hms_denoise(events, luma_denoise, chroma_denoise));
-    add(gen_phase_issue_summary(events, status, bge));
+    add(gen_phase_problems(passes, status, bge, false));
+    add(gen_history(run_dir, status, artifacts, events, passes));
 
     std::ostringstream header_inner;
     header_inner << "<h1>Tile-Compile Report</h1><div class=\"meta\">";
-    for (const auto& line : meta_lines) header_inner << "<span>" << html_escape(line) << "</span>";
+    header_inner << "<span>" << raw_text(tile_compile::run_id_of_directory(run_dir)) << "</span>";
     header_inner << "</div>";
 
     // The top: verdict and facts, then what was noticed; the sections; the technical ones folded.
     std::ostringstream content_inner;
-    content_inner << "<article class=\"card noticed" << (findings.empty() ? "" : " warn") << "\"><h3>" << tr("noticed.title") << "</h3>";
+    content_inner << top << "<article class=\"card noticed" << (findings.empty() ? "" : " warn") << "\"><h3>" << tr("noticed.title") << "</h3>";
     if (findings.empty()) {
         content_inner << "<p>" << tr("noticed.nothing") << "</p>";
     } else {
@@ -3483,6 +2625,7 @@ std::string build_report_html(const fs::path& run_dir,
          << ".metric-box{border-top:1px solid rgba(148,163,184,.12);padding-top:10px;margin-top:6px;} .metric-box ul{margin:0;padding-left:18px;} .metric-box li{margin:3px 0;} .metric-box li.warn{color:#fecaca;}"
          << ".kv,.phases,.data-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;} .kv th,.kv td,.phases th,.phases td,.data-table th,.data-table td{padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.12);text-align:left;vertical-align:top;} .kv th,.phases th{color:#cbd5e1;width:36%;font-weight:600;} .data-table th{color:#cbd5e1;font-weight:600;}"
          << ".artifact-list{margin:0;padding-left:18px;} .artifact-list li{margin:3px 0;} .muted{color:var(--muted);} code,pre{font-family:ui-monospace,SFMono-Regular,monospace;} pre{margin:0;white-space:pre-wrap;overflow:auto;background:#020617;border:1px solid rgba(148,163,184,.14);border-radius:12px;padding:12px;}"
+         << "figure.result{margin:0 0 16px;} figure.result img{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:12px;} .card.top{margin:0 0 16px;} .card li{margin:4px 0;} header{position:static!important;}"
          << "details.experts{margin-top:26px;} details.experts>summary{font-size:19px;font-weight:700;margin:0 0 16px;} .card.noticed{margin:0 0 20px;}"
          << ".verdict{margin:0 0 10px;font-size:15px;line-height:1.5;} details.expert{margin-top:12px;border-top:1px solid rgba(148,163,184,.12);padding-top:8px;} details.expert summary{color:var(--muted);font-size:13px;margin-bottom:8px;} details.expert h4{margin:14px 0 6px;font-size:13px;color:#cbd5e1;} .worst{width:100%;border-collapse:collapse;}"
          << "details.config{margin-top:26px;background:rgba(15,23,42,.92);border:1px solid rgba(148,163,184,.15);border-radius:14px;padding:14px 16px;} details summary{cursor:pointer;font-weight:600;}"
@@ -3494,7 +2637,9 @@ std::string build_report_html(const fs::path& run_dir,
          << "</style></head><body>";
     html << "<header><div class=\"header-top\"><div id=\"report-header-content\"><!--REPORT_HEADER_BEGIN-->"
          << active_header
-         << "<!--REPORT_HEADER_END--></div><nav class=\"language-switch\" aria-label=\"Report language\"><button type=\"button\" data-report-lang=\"de\">Deutsch</button><button type=\"button\" data-report-lang=\"en\">English</button></nav></div></header><main><div id=\"report-content\"><!--REPORT_CONTENT_BEGIN-->"
+         << "<!--REPORT_HEADER_END--></div><nav class=\"language-switch\" aria-label=\"Report language\"><button type=\"button\" data-report-lang=\"de\">Deutsch</button><button type=\"button\" data-report-lang=\"en\">English</button></nav></div></header><main>"
+         << result_picture_html(run_dir, tile_compile::run_id_of_directory(run_dir))
+         << "<div id=\"report-content\"><!--REPORT_CONTENT_BEGIN-->"
          << active_content
          << "<!--REPORT_CONTENT_END--></div>";
     if (!config_yaml.empty()) {
