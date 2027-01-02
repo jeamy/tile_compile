@@ -4,6 +4,8 @@
 #include "runner_preprocess.hpp"
 #include "tile_compile/core/build_info.hpp"
 
+#include <cctype>
+#include <filesystem>
 #include <iostream>
 #include <string>
 

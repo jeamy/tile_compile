@@ -716,7 +716,7 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     auto reconstruction_cfg=cfg.reconstruction;
     if (!reconstruction_cfg.drizzle.memory_budget_mb)
       reconstruction_cfg.drizzle.memory_budget_mb=static_cast<size_t>(std::max(1,cfg.runtime_limits.memory_budget));
-    if (resume_geometry || resume_quality_maps)
+    if (!scales_frames)
       reconstruction_cfg.drizzle.memory_budget_mb=std::max(
           reconstruction_cfg.drizzle.memory_budget_mb,raised_memory_budget_mb(dir,cfg));
     // §30.81 step 3a-3 baseline sweep: override the FORWARD_DRIZZLE memory
@@ -1093,8 +1093,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
       emitter.phase_progress(run_id,Phase::FORWARD_DRIZZLE,p,
           "band "+std::to_string(band)+"/"+std::to_string(band_count),log);
     };
-    reconstruction::ForwardDrizzleV2ProductionResult v2_result=
-        reconstruction::persist_forward_drizzle_v2_from_predecessors(
+    const auto produce=[&] {
+      return reconstruction::persist_forward_drizzle_v2_from_predecessors(
         v2_root,quality_path,sampling,cache,qcfg,drizzle,
         reconstruction_cfg.clipping,reconstruction_cfg.multiband,
         sqm_cache_root,
@@ -1103,6 +1103,20 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         geom_reader?&*geom_reader:nullptr,geom_sub,
         provenance.at("config").at("sha256").get<std::string>(),
         fd_backend,v2_progress,fd_workers);
+    };
+    // A store of another plan (other weights, geometry or memory budget) is
+    // of no use to this one: the phase computes all of its bands anyway.
+    reconstruction::ForwardDrizzleV2ProductionResult v2_result=[&] {
+      try {
+        return produce();
+      } catch (const std::runtime_error &e) {
+        if (resume_from.empty() ||
+            std::string(e.what()).find("plan_hash mismatch")==std::string::npos)
+          throw;
+      }
+      fs::remove_all(v2_root);
+      return produce();
+    }();
     fd_backend_used=v2_result.driver.backend_used;
     fd_cuda_fallback_reason=v2_result.driver.cuda_fallback_reason;
     checkpoint["forward_drizzle_v2"]=true;

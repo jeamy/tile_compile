@@ -1068,7 +1068,7 @@ bool runtime_limit_exceeded(const std::string &run_id, const tile_compile::confi
                             std::chrono::steady_clock::time_point run_started_at,
                             core::EventEmitter &emitter, std::ostream &log_file,
                             const std::string &checkpoint) {
-    const double elapsed_hours =
+  const double elapsed_hours =
       std::chrono::duration<double>(std::chrono::steady_clock::now() -
                                     run_started_at)
           .count() /
@@ -1106,7 +1106,7 @@ struct ScannedInput {
   int width = 0;
   int height = 0;
   ColorMode mode = ColorMode::MONO;
-  BayerPattern bayer = BayerPattern::UNKNOWN;
+  tile_compile::BayerPattern bayer = tile_compile::BayerPattern::UNKNOWN;
   io::FitsHeader first_header;
 };
 
