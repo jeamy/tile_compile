@@ -2,6 +2,9 @@
 
 ### Unreleased
 
+- **New, a stopped run goes on from the phase it was in:** `SAMPLING_GEOMETRY` and `SOURCE_QUALITY_MAPS` are entries of a resume too. What the phases before left is checked first, then what the broken phase left is removed; with the same config the result is the same as without the break. A run stopped in `COMMON_OVERLAP` goes on from `SAMPLING_GEOMETRY`.
+- **New, `GET /api/runs/<id>/resume-entries`** tells where a run can be entered and what is missing elsewhere (`docs/api/resume_entries_de.md`, `resume_entries` in `api_features`). Runner and backend read one table of it.
+- **Fixed:** a run stopped in `GLOBAL_QUALITY`, `FORWARD_DRIZZLE` or later could not be resumed from there by the backend, as it waited for a note the runner writes only at a run's end.
 - **Fixed, OSC run without PCC:** with `pcc.enabled: false` and HMS on (`require_successful_pcc: true`, the default) a run computed everything and then ended as failed (`filesystem error: cannot get file size … stacked_rgb_hms.fits`), because the runner measured the image the skipped HMS had not written. It ends well now, as the configuration reference says; `final_output` in the checkpoint names the last image there is (`stacked_rgb_bge.fits`, else `stacked_rgb.fits`), and a warning in the log says so. A stretched image of an earlier pass is no longer taken for this pass's result. Nothing computed changes.
 
 ### (2027-01-01)

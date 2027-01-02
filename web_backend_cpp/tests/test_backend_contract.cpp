@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         // HYPERMETRIC_STRETCH are downstream resume origins on the persisted
         // outputs. MULTIBAND always re-runs with FORWARD_DRIZZLE.
         expect_true(constants["resume_from"].is_array(), "constants resume array");
-        expect_true(constants["resume_from"].size() == 6, "constants resume size");
+        expect_true(constants["resume_from"].size() == 8, "constants resume size");
         for (const char* phase : {"GLOBAL_QUALITY", "FORWARD_DRIZZLE", "ASTROMETRY", "BGE", "PCC", "HYPERMETRIC_STRETCH"}) {
             expect_true(std::find(constants["resume_from"].begin(), constants["resume_from"].end(), phase) != constants["resume_from"].end(),
                         std::string("constants resume includes ") + phase);

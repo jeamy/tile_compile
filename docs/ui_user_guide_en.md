@@ -233,7 +233,7 @@ A finished or stopped run can be computed again from a later phase with other va
 3. Choose the phase below **Entry**. The page shows what is computed again and which files are replaced.
 4. At **Check: resume possible.** press **Resume from … …** and then **Resume now**.
 
-Possible entries are `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`.
+Possible entries are `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`.
 
 ![Resume from BGE: what is computed again and what is kept](assets/ui/resume_en.webp)
 

@@ -57,13 +57,13 @@ int main(int argc, char** argv) {
             if (!one.missing.empty()) expect_true(fs::remove(dir / one.missing), "was there: " + one.missing);
             const auto told = harness.get_json("/api/runs/" + id + "/resume-entries");
             expect_equal(told["_http_status"].get<long>(), 200L, "entries status");
-            expect_equal(told["entries"].size(), kAll.size(), "entries");
+            expect_equal(static_cast<long>(told["entries"].size()), static_cast<long>(kAll.size()), "entries");
             for (size_t i = 0; i < kAll.size(); ++i) {
                 const auto& entry = told["entries"][i];
                 const bool refused = std::find(one.refused.begin(), one.refused.end(), kAll[i]) != one.refused.end();
                 const std::string what = "without '" + one.missing + "': " + kAll[i];
                 expect_equal(entry["phase"].get<std::string>(), kAll[i], "order");
-                expect_equal(entry["feasible"].get<bool>(), !refused, what);
+                expect_true(entry["feasible"].get<bool>() == !refused, what);
                 expect_equal(entry["reason"].get<std::string>(), refused ? one.reason : std::string(), what);
                 // The resume decides by the same table.
                 const auto probe = harness.post_json("/api/runs/" + id + "/resume", {{"from_phase", kAll[i]}, {"dry_run", true}});

@@ -55,7 +55,7 @@ lost answer or a crash. Values with a version: `/api/app/state/v4`; orders: `/ap
 `edge=480|960|1600|2400` gives the longest edge of a picture, as JPEG with an `ETag`: `docs/api/v4_previews_de.md`.
 
 `POST /api/runs/space` takes the body of a start and tells what it would want free and what is free, before anything is
-written: `docs/api/run_space_de.md`.
+written: `docs/api/run_space_de.md`. Where a run can be resumed: `docs/api/resume_entries_de.md`.
 
 ### Runs
 

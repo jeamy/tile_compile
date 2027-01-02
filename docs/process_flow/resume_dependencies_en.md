@@ -23,8 +23,15 @@ to a silent partial run.
 
 | Requested phase | Mechanism | Minimum dependencies | What runs |
 |---|---|---|---|
+| `SAMPLING_GEOMETRY` | Direct resume, also of a run that broke off in this phase, in `COMMON_OVERLAP` or later | config sections as for `GLOBAL_QUALITY`, `registration_sampling.json`, `global_registration.json`, `normalization.json` and a finished `cache/normalized_frames/` (its manifest is written last) with all frames in full size | First removes checkpoint, geometry files, `forward_drizzle_geometry/` and `cache/source_quality_maps/`, finished or not; then SAMPLING_GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS and all that follows |
+| `SOURCE_QUALITY_MAPS` | Direct resume | all of the above plus the checkpoint from the end of `COMMON_OVERLAP` with its geometry files | First removes `cache/source_quality_maps/`; then SOURCE_QUALITY_MAPS, GLOBAL_QUALITY and all that follows |
 | `GLOBAL_QUALITY` | Direct resume | `config.yaml` byte-identical to the run-start config (sha256 in `run_provenance.json`), `registration_sampling.json`, `sampling_geometry.json`, `forward_common_overlap.json`, geometry files + `forward_drizzle_geometry/` cache (when local warps exist), `cache/source_quality_maps/`, `source_quality_plan.json`, `cache/normalized_frames/` | GLOBAL_QUALITY, FORWARD_DRIZZLE, MULTIBAND, STACKING marker, all enabled downstream phases |
 | `FORWARD_DRIZZLE` | Direct resume | all of the above plus `forward_drizzle_checkpoint.json` (geometry hash + recorded artifact sizes must match) and a consistent `forward_drizzle_v2/` store | FORWARD_DRIZZLE (from checkpoint), MULTIBAND, all enabled downstream phases |
+
+A run that broke off and is resumed from one of these phases gives, with the same config, the same images as one without
+the break. What each entry needs is in one place in the code,
+`tile_compile_cpp/include/tile_compile/core/resume_entries.hpp`; runner and backend both read it, and
+`GET /api/runs/<id>/resume-entries` tells it for a run (`docs/api/resume_entries_de.md`).
 
 ### Downstream resume
 

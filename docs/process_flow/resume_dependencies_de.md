@@ -25,8 +25,15 @@ ab — es gibt keinen stillen Teil-Fallback.
 
 | Angeforderte Phase | Mechanismus | Mindest-Abhängigkeiten | Was läuft |
 |---|---|---|---|
+| `SAMPLING_GEOMETRY` | Direktes Resume, auch eines in dieser Phase, in `COMMON_OVERLAP` oder später abgebrochenen Laufs | Config-Abschnitte wie bei `GLOBAL_QUALITY`, `registration_sampling.json`, `global_registration.json`, `normalization.json` und ein abgeschlossener `cache/normalized_frames/` (sein Manifest wird zuletzt geschrieben) mit allen Frames in voller Größe | Löscht zuerst Checkpoint, Geometrie-Dateien, `forward_drizzle_geometry/` und `cache/source_quality_maps/`, fertig oder halbfertig; dann SAMPLING_GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS und alles Folgende |
+| `SOURCE_QUALITY_MAPS` | Direktes Resume | alles obige plus der Checkpoint vom Ende von `COMMON_OVERLAP` mit seinen Geometrie-Dateien | Löscht zuerst `cache/source_quality_maps/`; dann SOURCE_QUALITY_MAPS, GLOBAL_QUALITY und alles Folgende |
 | `GLOBAL_QUALITY` | Direktes Resume | `config.yaml` byte-identisch zur Run-Start-Config (sha256 in `run_provenance.json`), `registration_sampling.json`, `sampling_geometry.json`, `forward_common_overlap.json`, Geometrie-Dateien + `forward_drizzle_geometry/`-Cache (bei lokalen Warps), `cache/source_quality_maps/`, `source_quality_plan.json`, `cache/normalized_frames/` | GLOBAL_QUALITY, FORWARD_DRIZZLE, MULTIBAND, STACKING-Marker, alle aktivierten Downstream-Phasen |
 | `FORWARD_DRIZZLE` | Direktes Resume | alles obige plus `forward_drizzle_checkpoint.json` (Geometrie-Hash + protokollierte Artefaktgrößen müssen stimmen) und konsistenter `forward_drizzle_v2/`-Store | FORWARD_DRIZZLE (ab Checkpoint), MULTIBAND, alle aktivierten Downstream-Phasen |
+
+Ein Lauf, der abgebrochen und ab einer dieser Phasen fortgesetzt wird, ergibt mit derselben Config dieselben Bilder wie
+einer ohne Abbruch. Was welcher Einstieg braucht, steht an einer Stelle im Code,
+`tile_compile_cpp/include/tile_compile/core/resume_entries.hpp`; Runner und Backend lesen sie beide, und
+`GET /api/runs/<id>/resume-entries` nennt sie für einen Lauf (`docs/api/resume_entries_de.md`).
 
 ### Downstream-Resume
 

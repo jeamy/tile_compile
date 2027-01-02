@@ -94,7 +94,7 @@ fs::path resumable(BackendHarness& harness, const std::string& relative) {
     harness.make_file(relative + "/config.yaml", kConfig);
     harness.make_file(relative + "/logs/run_events.jsonl", json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "run_end"}, {"success", true}}).dump() + "\n");
     harness.make_file(relative + "/artifacts/run_provenance.json", "{\"execution_scope\":\"forward_drizzle_m1_m3\"}\n");
-    harness.make_resumable(relative);
+    harness.make_file(relative + "/outputs/stacked_rgb_solve.fits");  // what a resume from BGE starts from
     return harness.fixture_root() / relative;
 }
 
@@ -386,7 +386,7 @@ void pcc_and_an_active_run(BackendHarness& harness, const std::string& input) {
         expect_equal(http(answer), 409L, what + ": " + answer.dump());
         expect_equal(error_code(answer), "RUN_ACTIVE", what);
     }
-    expect_true(!fs::exists(dir / "outputs"), "nothing was written");
+    expect_equal(static_cast<long>(std::distance(fs::directory_iterator(dir / "outputs"), fs::directory_iterator())), 1L, "nothing was written");
     expect_equal(http(save((harness.fixture_root() / "images" / "copy.fit").string())), 200L, "elsewhere");
     expect_true(stop(harness, id)["ok"].get<bool>(), "stop");
     wait_until([&] { return error_code(resume(harness, id, {{"dry_run", true}})) != "RUN_ACTIVE"; }, "the directory is free");
@@ -526,6 +526,7 @@ void run_without_an_end(char** argv) {
         std::string text;
         for (auto event : events) { event["run_id"] = id; text += event.dump() + "\n"; }
         harness.make_file("runs/" + id + "/logs/run_events.jsonl", text);
+        fs::remove(dir / "outputs" / "stacked_rgb_solve.fits");  // a picture is what this is about
         return dir;
     };
     const auto expect_told = [&](const std::string& id, const std::string& status, bool picture, const std::string& what) {
@@ -591,7 +592,9 @@ void run_without_an_end(char** argv) {
     const std::string whole = own_id("whole");
     const auto whole_dir = log(whole, {start, phase("phase_start", "BGE"), phase("phase_end", "BGE"), end});
     expect_told(whole, "completed", false, "before the resume");
+    harness.make_file("runs/" + whole + "/outputs/stacked_rgb_solve.fits");
     const auto resumed = resume(harness, whole);
+    fs::remove(whole_dir / "outputs" / "stacked_rgb_solve.fits");
     expect_equal(http(resumed), 202L, "resume: " + resumed.dump());
     wait_until([&] { return slurp_file(whole_dir / "logs" / "run_events.jsonl").find("phase_progress") != std::string::npos; }, "the resume writes");
     expect_told(whole, "running", false, "while it is resumed");
