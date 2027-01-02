@@ -1111,7 +1111,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         return produce();
       } catch (const std::runtime_error &e) {
         if (resume_from.empty() ||
-            std::string(e.what()).find("plan_hash mismatch")==std::string::npos)
+            (std::string(e.what()).find("plan_hash mismatch")==std::string::npos &&
+             std::string(e.what()).find("plan context mismatch")==std::string::npos))
           throw;
       }
       fs::remove_all(v2_root);

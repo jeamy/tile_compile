@@ -379,6 +379,9 @@ fs::path BackendHarness::make_file(const std::string& relative_path, const std::
 
 void BackendHarness::make_resumable(const std::string& run) {
     const std::string mask = "mask";
+    make_file(run + "/outputs/calibrated/cal_00001.fit", "1234");
+    make_file(run + "/artifacts/global_metrics.json", "{}\n");
+    make_file(run + "/cache/normalized_frames/unscaled.json", nlohmann::json{{"frames", 1u}, {"bytes", 4u}}.dump());
     make_file(run + "/artifacts/registration_sampling.json", "{}\n");
     make_file(run + "/artifacts/global_registration.json", "{}\n");
     make_file(run + "/artifacts/normalization.json", "{}\n");

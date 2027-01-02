@@ -3,6 +3,7 @@
 #include "tile_compile/reconstruction/forward_drizzle_metal.hpp"
 #include "tile_compile/core/atomic_output.hpp"
 #include "tile_compile/core/utils.hpp"
+#include "tile_compile/core/resume_entries.hpp"
 #include "tile_compile/core/acceleration.hpp"
 #include "tile_compile/io/fits_io.hpp"
 #include "tile_compile/reconstruction/normalized_source_cache.hpp"
@@ -953,6 +954,39 @@ TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or
   // And all later entries work from it.
   std::ostringstream later;
   REQUIRE(f.execute(later,"GLOBAL_QUALITY"));
+}
+
+TEST_CASE("forward runner: a resume's config is the reference of the later ones",
+          "[forward-runner][resume-geometry]") {
+  LocalWarpFixture f;
+  std::ostringstream log;
+  REQUIRE(f.execute(log));
+  const auto first=core::read_text(f.dir/"config.yaml");
+  fs::create_directories(f.dir/"artifacts/config_revisions");
+  core::write_text(f.dir/"artifacts/config_revisions/start.yaml",first);
+  core::write_text(f.dir/"artifacts/config_revisions/index.json",
+      R"([{"source":"run_start","file_name":"start.yaml"}])");
+  const auto resume=[&](const std::string &yaml,const std::string &from) {
+    core::write_text(f.dir/"config.yaml",yaml);
+    f.cfg=config::Config::from_yaml_text(yaml);
+    std::ostringstream out;
+    const bool ok=f.execute(out,from);
+    INFO(out.str());
+    return ok;
+  };
+  auto other=first;
+  other.replace(other.find("pixfrac: 0.8"),12,"pixfrac: 0.7");
+  // The geometry is of the other value: only an entry that makes it takes it.
+  REQUIRE_FALSE(resume(other,"GLOBAL_QUALITY"));
+  REQUIRE(resume(other,"SAMPLING_GEOMETRY"));
+  // From now on that is what later entries go by.
+  REQUIRE(resume(other,"GLOBAL_QUALITY"));
+  REQUIRE(resume(other,"FORWARD_DRIZZLE"));
+  REQUIRE_FALSE(resume(first,"GLOBAL_QUALITY"));
+  REQUIRE(resume(first,"SAMPLING_GEOMETRY"));
+  // What SCAN_INPUT read is no later phase's to change, whatever passed since.
+  REQUIRE(resume(first+"calibration:\n  use_bias: true\n","GLOBAL_QUALITY"));
+  REQUIRE(core::reconstruction_reference_yaml(f.dir).find("use_bias")==std::string::npos);
 }
 
 TEST_CASE("forward runner: SAMPLING_GEOMETRY is refused without a complete predecessor "

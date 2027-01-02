@@ -39,6 +39,9 @@ const DEFAULT_PHASES = RECONSTRUCT_PHASES;
 // (ASTROMETRY -> BGE -> PCC -> HYPERMETRIC_STRETCH). MULTIBAND is not a resume entry; it always re-runs with
 // FORWARD_DRIZZLE. Whether a run has what an entry needs the backend says as it is asked to resume.
 const CLICKABLE_PHASES = new Set([
+  "NORMALIZATION",
+  "REGISTRATION",
+  "NORMALIZED_CACHE",
   "SAMPLING_GEOMETRY",
   "SOURCE_QUALITY_MAPS",
   "GLOBAL_QUALITY",

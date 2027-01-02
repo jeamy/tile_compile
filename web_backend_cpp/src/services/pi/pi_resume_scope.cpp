@@ -16,7 +16,7 @@ const std::vector<std::string>& resume_phases_latest_first() {
 
 std::optional<std::string> min_resume_phase_for_section(const std::string& section) {
     for (const auto& phase : resume_phases_latest_first())
-        if (resume_allowed_sections(phase)->count(section)) return phase;
+        if (tile_compile::core::resume_effective_sections(phase).count(section)) return phase;
     return std::nullopt;
 }
 

@@ -14,10 +14,8 @@ const std::set<std::string>* resume_allowed_sections(const std::string& phase_up
 // Resume phases from the latest (cheapest) to the earliest.
 const std::vector<std::string>& resume_phases_latest_first();
 
-// The LATEST phase a resume may start at so that a change confined to config section `top_level_section` is still legal
-// (every later phase rejects the change), i.e. the smallest allowed-section set that contains it. std::nullopt: no resume
-// phase permits the section (for example `reconstruction`), so the change needs a new full run. This is a scope
-// statement only: it does not say that the section is consumed at that phase, and it checks neither caches nor
+// The LATEST phase a resume may start at so that a change confined to config section `top_level_section` takes effect.
+// std::nullopt: none does (for example `calibration`), so the change needs a new full run. It checks neither caches nor
 // provenance (the resume dry run stays the authority for feasibility).
 std::optional<std::string> min_resume_phase_for_section(const std::string& top_level_section);
 

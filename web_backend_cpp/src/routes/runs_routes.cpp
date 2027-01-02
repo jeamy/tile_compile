@@ -225,6 +225,8 @@ std::optional<std::string> downstream_resume_scope_violation(
                    "resume from " + latest + " or earlier";
         }
     }
+    // What the reconstruction was made with last, where a resume may have changed it (reference_config_yaml in the runner).
+    if (reconstruction_resume) orig_yaml = tile_compile::core::reconstruction_reference_yaml(run_dir);
     for (const auto& rev : list_run_config_revisions(run_dir)) {
         if (!orig_yaml.empty()) break;
         // Resumed before the runner kept that record: the run-start config may no longer be the right reference. The
