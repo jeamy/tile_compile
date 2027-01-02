@@ -369,6 +369,8 @@ void check_noticed(BackendHarness& harness) {
     has(unnamed, "Die Ausrichtung ist ungenau", false);
     has(unnamed, "Die Aufnahmen (5202 x 3464 Pixel) sind größer als dieser Sensor.", true);
     has(unnamed, "sonst das allgemeine „rec709“", true);
+    has(unnamed, "Nichts Auffälliges", true);  // a note in its card, no warning
+    has(unnamed, "class=\"card warn\"", false);
     has(report_of("noticed_fits", 0.4, "DWARFII", 3840, 2160), "Das Kameraprofil „", false);
 }
 

@@ -848,9 +848,8 @@ std::optional<ReportSection> rec_result(const ReconstructionInput& in, Findings&
                 const std::string said = misfit->by_size
                     ? tr("rec.hms.profile_size", {raw_text(profile), tr_int(frame_width), tr_int(frame_height)})
                     : tr("rec.hms.profile_name", {raw_text(profile), raw_text(taken.camera)});
-                status = "warn";
-                rows.push_back({tr("rec.note"), said});
-                add_finding(findings, said, tr(misfit->by_size ? "rec.hms.profile_any" : "rec.hms.profile_action", {raw_text(misfit->better)}));
+                // The picture hardly changes with it: a note, nothing that stands out.
+                rows.push_back({tr("rec.note"), said + " " + tr(misfit->by_size ? "rec.hms.profile_any" : "rec.hms.profile_action", {raw_text(misfit->better)})});
             }
             deep = {{tr("rec.hms.profile"), safe_text(event, "profile")},
                     {tr("rec.hms.anchor"), fine_number(number_at(event, "anchor"))},
