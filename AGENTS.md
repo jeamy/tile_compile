@@ -35,6 +35,16 @@ subdirectories may add or override rules for their subtree.
 - Stop containers only by your own project's name.
 - Every command that waits needs a time limit (`timeout 60 …`, a loop with a last round).
 
+## Work handed to an agent
+
+(Lux, 2 January 2027.)
+
+- Commit early on your branch, at the latest when a first part works: what is not committed counts as not there.
+- Can't go on, or wait for something for more than 10 minutes? Say so at once, don't wait in silence.
+- A test that hangs or runs into its time limit: run it once more alone, with a limit of 60 seconds. Hangs again: read where it waits. Passes: name it as flaky and go on, no third run.
+- Never start a long run and wait for it blindly: look at its first results after a minute, stop it when they are red for one common reason.
+- The final answer comes when the work is done, not when a run has started.
+
 ## Running Services
 
 - Assume `tile_compile_web_backend` is always running and available at
