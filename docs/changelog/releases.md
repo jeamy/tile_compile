@@ -5,7 +5,7 @@
 **Stopped runs go on, the AI needs no key any more, and every button explains itself:**
 
 - **A stopped run goes on from the phase it was in**, by one button. With the same values the picture becomes the same as without the break. Finished runs can be computed again from almost every phase, from `NORMALIZATION` on.
-- **Sign in to the AI** with your ChatGPT plan (Go, Plus, Pro) or with OpenRouter, without typing a key. An API key works as before. The AI stays optional. Both ways are new and were tested against a simulated provider; if one doesn't work for you, please [report it](https://github.com/jeamy/tile_compile/issues) and use a key meanwhile.
+- **Sign in to the AI** with your ChatGPT plan (Go, Plus, Pro) or with OpenRouter, without typing a key. An API key works as before. The AI stays optional.
 - **Click something and ask:** turn on the sign with the stars, click a setting, a figure, a frame or a part of the picture, and ask about it.
 - **Help:** the **?** at the top explains whatever you click and carries nothing out.
 - **The HTML report is new:** the picture, one sentence and the facts on top, then what stood out and what to do. What nobody measured is no longer shown as 0.
