@@ -3390,7 +3390,7 @@
 <p>Supported resume phases (case-insensitive; <code>HMS</code> is an alias for
 <code>HYPERMETRIC_STRETCH</code>):</p>
 <ul>
-<li><strong>Reconstruction resume:</strong> <code>GLOBAL_QUALITY</code> and <code>FORWARD_DRIZZLE</code>.
+<li><strong>Reconstruction resume:</strong> <code>NORMALIZATION</code>, <code>REGISTRATION</code>, <code>NORMALIZED_CACHE</code>, <code>SAMPLING_GEOMETRY</code>, <code>SOURCE_QUALITY_MAPS</code>, <code>GLOBAL_QUALITY</code> and <code>FORWARD_DRIZZLE</code>.
   Re-uses the checked M1–M3 predecessors (normalized-frame cache, geometry,
   overlap, quality maps, weights, uniform store) and re-runs
   <code>FORWARD_DRIZZLE</code>/<code>MULTIBAND</code> plus the downstream phases. <code>config.yaml</code>
@@ -3414,7 +3414,7 @@
 normalized-frame cache at run end and therefore disables reconstruction
 resume (downstream resume from persisted outputs still works).</p>
 <h3 id="preprocessing-pipeline">Preprocessing pipeline<a class="headerlink" href="#preprocessing-pipeline" title="Permanent link">&para;</a></h3>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># With --check it runs nothing and prints missing paths and unused calibration sources as JSON ({&quot;path_issues&quot;: [...]})</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># With --check it runs nothing and prints missing paths and unused calibration sources as JSON ({"path_issues": [...]})</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>./tile_compile_runner<span class="w"> </span>preprocess<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>--config<span class="w"> </span>/path/to/preprocess.json<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>--runs-dir<span class="w"> </span>/path/to/runs
@@ -3468,7 +3468,7 @@ resume (downstream resume from persisted outputs still works).</p>
 <p>Generate an HTML quality report from a finished run via GUI3 (<strong>Generate
 Stats</strong> in Run Monitor / Run History) or the backend endpoint:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8080/api/runs/&lt;run_id&gt;/stats<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">&#39;Content-Type: application/json&#39;</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;{}&#39;</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">'{}'</span>
 </span></code></pre></div>
 <p>Output (single self-contained HTML with inline SVG, plus a JSON summary):</p>
 <ul>

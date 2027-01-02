@@ -3576,7 +3576,8 @@
 <li><strong>Photometric Color Calibration (PCC)</strong> — Accurate color using reference stars</li>
 <li><strong>HyperMetric Stretch (HMS)</strong> — VeraLux-based post-PCC stretch</li>
 <li><strong>Web interface</strong> — The whole workflow in the browser, on computer, tablet and phone</li>
-<li><strong>Built-in AI and MCP server</strong> — A chat window and a pointing tool answer questions about parameters, runs, logs and scan values; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See <a href="guides/pi_ai/">AI &amp; MCP</a>.</li>
+<li><strong>Resumable</strong> — A stopped run goes on from the phase it was in; a finished one can be computed again from almost any phase with other values</li>
+<li><strong>Built-in AI and MCP server</strong> — Click something and ask: about parameters, runs, logs, scan values and pictures, with a ChatGPT plan, OpenRouter or an API key; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See <a href="guides/pi_ai/">AI &amp; MCP</a>.</li>
 <li><strong>Live Image Editor</strong> — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and a chat for free-text commands</li>
 </ul>
 <p>Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works with any FITS input.</p>
@@ -3584,8 +3585,8 @@
 <h3 id="download">Download<a class="headerlink" href="#download" title="Permanent link">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Linux (with the browser interface)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>curl<span class="w"> </span>-L<span class="w"> </span>-o<span class="w"> </span>tile_compile.zip<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>unzip<span class="w"> </span>tile_compile.zip<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>tile_compile_gui-linux-v0.7.1
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.8.0.zip
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>unzip<span class="w"> </span>tile_compile.zip<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>tile_compile_gui-linux-v0.8.0
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1"># Start (browser opens automatically)</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>./start_gui.sh<span class="w">  </span><span class="c1"># http://127.0.0.1:8080/ui/</span>

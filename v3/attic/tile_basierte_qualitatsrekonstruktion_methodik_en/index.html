@@ -3477,9 +3477,9 @@
 </ol>
 <p>Formally:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>B_f,c = median(I_f,c)            # BEFORE normalization
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>I&#39;_f,c = I_f,c / B_f,c           # normalization
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>σ_f,c = std(I&#39;_f,c)              # AFTER normalization
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>E_f,c = gradient_energy(I&#39;_f,c)  # AFTER normalization
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>I'_f,c = I_f,c / B_f,c           # normalization
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>σ_f,c = std(I'_f,c)              # AFTER normalization
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>E_f,c = gradient_energy(I'_f,c)  # AFTER normalization
 </span></code></pre></div>
 <h3 id="forbidden">Forbidden<a class="headerlink" href="#forbidden" title="Permanent link">&para;</a></h3>
 <ul>
@@ -3522,15 +3522,15 @@ G_f,c = \exp(Q_f,c)
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>   Var(B), Var(σ), Var(E)
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>2. Weights from variance:
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>   α&#39; = Var(B) / (Var(B) + Var(σ) + Var(E))
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>   β&#39; = Var(σ) / (Var(B) + Var(σ) + Var(E))
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>   γ&#39; = Var(E) / (Var(B) + Var(σ) + Var(E))
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>   α' = Var(B) / (Var(B) + Var(σ) + Var(E))
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>   β' = Var(σ) / (Var(B) + Var(σ) + Var(E))
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>   γ' = Var(E) / (Var(B) + Var(σ) + Var(E))
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>3. Apply constraints:
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>   α&#39;, β&#39;, γ&#39; = clip(α&#39;, β&#39;, γ&#39;, 0.1, 0.7)
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>   α', β', γ' = clip(α', β', γ', 0.1, 0.7)
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>4. Renormalize:
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>   α&#39;, β&#39;, γ&#39; = normalize(α&#39;, β&#39;, γ&#39;) so that Σ = 1
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>   α', β', γ' = normalize(α', β', γ') so that Σ = 1
 </span></code></pre></div>
 <p><strong>Properties:</strong></p>
 <ul>
@@ -3618,12 +3618,12 @@ G_f,c = \exp(Q_f,c)
 <li>
 <p><strong>Soft threshold:</strong>
    <div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>τ = α · σ_t
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>R&#39;_t = sign(R_t) · max(|R_t| − τ, 0)
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>R'_t = sign(R_t) · max(|R_t| − τ, 0)
 </span></code></pre></div></p>
 </li>
 <li>
 <p><strong>Reconstruction:</strong>
-   <div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>T&#39;_t = B_t + R&#39;_t
+   <div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>T'_t = B_t + R'_t
 </span></code></pre></div></p>
 </li>
 </ol>

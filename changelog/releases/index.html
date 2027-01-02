@@ -2533,6 +2533,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v080-2027-01-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.8.0 (2027-01-02)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v071-2027-01-01" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4017,6 +4028,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#v080-2027-01-02" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        v0.8.0 (2027-01-02)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v071-2027-01-01" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4859,6 +4881,27 @@
 
 
 <h1 id="release-notes">Release Notes<a class="headerlink" href="#release-notes" title="Permanent link">&para;</a></h1>
+<h2 id="v080-2027-01-02">v0.8.0 (2027-01-02)<a class="headerlink" href="#v080-2027-01-02" title="Permanent link">&para;</a></h2>
+<p><strong>Stopped runs go on, the AI needs no key any more, and every button explains itself:</strong></p>
+<ul>
+<li><strong>A stopped run goes on from the phase it was in</strong>, by one button. With the same values the picture becomes the same as without the break. Finished runs can be computed again from almost every phase, from <code>NORMALIZATION</code> on.</li>
+<li><strong>Sign in to the AI</strong> with your ChatGPT plan (Go, Plus, Pro) or with OpenRouter, without typing a key. An API key works as before. The AI stays optional.</li>
+<li><strong>Click something and ask:</strong> turn on the sign with the stars, click a setting, a figure, a frame or a part of the picture, and ask about it.</li>
+<li><strong>Help:</strong> the <strong>?</strong> at the top explains whatever you click and carries nothing out.</li>
+<li><strong>The HTML report is new:</strong> the picture, one sentence and the facts on top, then what stood out and what to do. What nobody measured is no longer shown as 0.</li>
+<li><strong>New check, the alignment:</strong> it tells when the stars of many frames don't meet, and what can help. A camera profile that doesn't fit your frames is noticed too.</li>
+<li><strong>Graphics card short of memory:</strong> <code>FORWARD_DRIZZLE</code> computes in smaller bands on an NVIDIA card before it goes to the processor, which takes longer. The release packages compute this phase on the processor anyway, or on an Apple Silicon GPU.</li>
+<li><strong>Free space</strong> is checked before a run starts.</li>
+<li>ASTAP and the Siril catalog can be chosen where they already are.</li>
+<li><strong>Fixed:</strong> a run without colour calibration (PCC off) but with the stretch on was marked as failed at the very end. A resume with another memory budget ended with an error.</li>
+</ul>
+<p><strong>What changes when you update:</strong></p>
+<ul>
+<li>Runs of older versions stay usable. To go on from <code>REGISTRATION</code> or <code>NORMALIZED_CACHE</code>, a run has to be computed with v0.8.0.</li>
+<li>A report made earlier keeps its old look; <strong>Create HTML report</strong> makes it anew.</li>
+<li>The reconstruction itself is unchanged. Only where the graphics card was short of memory can values differ by rounding, and in single pixels by more, as between graphics card and processor.</li>
+</ul>
+<p>User guide: <a href="../../ui_user_guide_en/">English</a>, <a href="../../ui_user_guide_de/">German</a>. All changes: <a href="../detailed_changelog/">detailed changelog</a>.</p>
 <h2 id="v071-2027-01-01">v0.7.1 (2027-01-01)<a class="headerlink" href="#v071-2027-01-01" title="Permanent link">&para;</a></h2>
 <p><strong>The new web interface is at <code>/ui/</code> now, and the packages have a simpler name:</strong></p>
 <ul>

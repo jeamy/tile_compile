@@ -3291,9 +3291,9 @@
 <p>tile_compile has a built-in AI layer in the backend and an MCP server. No additional program is
 started any more (the former Node sidecar <code>agent_service</code> is gone), and Node.js is no longer
 needed to run the application. Without AI the program works as before.</p>
-<p>The full instructions are in the
-<a href="../../gui3_user_guide_en/#9-ai-mcp">user guide, section 9 "AI &amp; MCP"</a>. This page summarises what
-exists.</p>
+<p>How to use it in the web interface is in the <a href="../../ui_user_guide_en/#10-ai">user guide, section 10</a>:
+signing in, asking by a click, costs and proposals. This page summarises what exists, with the names
+of the <a href="../../gui3_user_guide_en/#9-ai-mcp">old interface (v3)</a>.</p>
 <h2 id="what-exists">What exists<a class="headerlink" href="#what-exists" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Page Tools → AI &amp; MCP:</strong> permissions (<strong>off</strong>, <strong>read</strong>, <strong>write</strong>; default read), offerings
@@ -3318,6 +3318,10 @@ your user account (<code>ki_keys.json</code> in tile_compile's configuration dir
 <code>ANTHROPIC_API_KEY</code> for an Anthropic offering, <code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code> for any offering
 (<code>&lt;NAME&gt;</code> is the offering's identifier in capitals). An environment variable that is set takes
 precedence over the stored key. The page only shows whether a key is present, never the key.</p>
+<p>In the web interface there are two more ways, both only on the computer itself: signing in with a
+<strong>ChatGPT plan</strong> (Go, Plus, Pro; counts towards the plan, without price or budget) and with
+<strong>OpenRouter</strong> (gives a key of its own, prices are filled in). Their access data is in the same file
+and never shown. <a href="../../api/ki_konto_v1_de/">Contract</a> (German).</p>
 <p>Requests to a provider cost money and send the content the question refers to (log lines, config,
 downscaled images) to that provider.</p>
 <h2 id="what-no-longer-exists">What no longer exists<a class="headerlink" href="#what-no-longer-exists" title="Permanent link">&para;</a></h2>

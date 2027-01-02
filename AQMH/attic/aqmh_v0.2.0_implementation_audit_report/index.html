@@ -3746,7 +3746,7 @@
 <p><strong>Fix:</strong> Use <code>read_region(fi, y0, rows)</code> in the GPU host-side staging loop. The <code>QualityMapCache::read_region()</code> now routes through the LRU cache (§3.2 fix is implemented), so this is a drop-in change.</p>
 <h3 id="33-gpu_reconstruction-default-violates-safety-gate-critical">3.3 <code>gpu_reconstruction</code> Default Violates Safety Gate (CRITICAL)<a class="headerlink" href="#33-gpu_reconstruction-default-violates-safety-gate-critical" title="Permanent link">&para;</a></h3>
 <p><strong>Location:</strong> <code>include/tile_compile/config/configuration.hpp:267</code></p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">gpu_reconstruction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;auto&quot;</span><span class="p">;</span><span class="w">  </span><span class="c1">// &quot;disabled&quot; | &quot;auto&quot; | &quot;force&quot;</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">gpu_reconstruction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"auto"</span><span class="p">;</span><span class="w">  </span><span class="c1">// "disabled" | "auto" | "force"</span>
 </span></code></pre></div>
 <p>The optimization plan (§4.1.4) explicitly requires:</p>
 <blockquote>
@@ -3754,7 +3754,7 @@
 </blockquote>
 <p>With <code>"auto"</code> as default, the GPU path is activated on any CUDA-capable machine. Given the I/O issues in §3.1–3.2, this makes GPU reconstruction <strong>slower than CPU</strong> while also risking numerical divergence that hasn't been validated.</p>
 <p><strong>Fix:</strong> Change default to <code>"disabled"</code>:
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">gpu_reconstruction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;disabled&quot;</span><span class="p">;</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">gpu_reconstruction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"disabled"</span><span class="p">;</span>
 </span></code></pre></div></p>
 <h3 id="34-cuda-kernel-local-memory-spill-high">3.4 CUDA Kernel Local Memory Spill (HIGH)<a class="headerlink" href="#34-cuda-kernel-local-memory-spill-high" title="Permanent link">&para;</a></h3>
 <p><strong>Location:</strong> <code>src/reconstruction/aqmh_reconstruction_cuda.cu:431-433, 244-246, 479</code></p>

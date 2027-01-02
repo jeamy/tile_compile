@@ -3537,6 +3537,8 @@ lost answer or a crash. Values with a version: <code>/api/app/state/v4</code>; o
 <code>/api/ws/system?events=1</code>. All of it: <code>docs/api/v4_state_orders_de.md</code>.</p>
 <h3 id="previews">Previews<a class="headerlink" href="#previews" title="Permanent link">&para;</a></h3>
 <p><code>edge=480|960|1600|2400</code> gives the longest edge of a picture, as JPEG with an <code>ETag</code>: <code>docs/api/v4_previews_de.md</code>.</p>
+<p><code>POST /api/runs/space</code> takes the body of a start and tells what it would want free and what is free, before anything is
+written: <code>docs/api/run_space_de.md</code>. Where a run can be resumed: <code>docs/api/resume_entries_de.md</code>.</p>
 <h3 id="runs">Runs<a class="headerlink" href="#runs" title="Permanent link">&para;</a></h3>
 <p><code>:id</code> is the whole id of a run, or its path. The beginning of an id stands for no run: <code>404 NOT_FOUND</code>. An id that names several directories (in the runs folder, started with a <code>runs_dir</code> of its own, or opened before by <code>run_dir</code>) is refused with <code>409 RUN_ID_AMBIGUOUS</code> and <code>details.run_dirs</code>; with <code>run_dir</code> the directory alone decides.</p>
 <ul>

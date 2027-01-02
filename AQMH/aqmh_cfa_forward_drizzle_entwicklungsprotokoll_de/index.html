@@ -5469,11 +5469,11 @@ Quellwerte kommen über dieselbe <code>load_frame_normalized</code>-Closure, die
 <p><strong>Realer Verifikationslauf</strong> (M31, 4 Frames, <code>tile_compile_legacy_reference</code>,
 Produktionsdefaults 2x/<code>pixfrac=0.8</code>):</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;coverage_fraction_R&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9619</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;coverage_fraction_G&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9796</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;coverage_fraction_B&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9619</span><span class="p">,</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">&quot;internal_width&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">7696</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;internal_height&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4328</span><span class="p">,</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">&quot;local_model_samples_total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;local_model_samples_discarded&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">&quot;frames_excluded_subdivision_error_rate&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">&quot;elapsed_s&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">30.86</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"coverage_fraction_R"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9619</span><span class="p">,</span><span class="w"> </span><span class="nt">"coverage_fraction_G"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9796</span><span class="p">,</span><span class="w"> </span><span class="nt">"coverage_fraction_B"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.9619</span><span class="p">,</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"internal_width"</span><span class="p">:</span><span class="w"> </span><span class="mi">7696</span><span class="p">,</span><span class="w"> </span><span class="nt">"internal_height"</span><span class="p">:</span><span class="w"> </span><span class="mi">4328</span><span class="p">,</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"local_model_samples_total"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"local_model_samples_discarded"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"frames_excluded_subdivision_error_rate"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">"elapsed_s"</span><span class="p">:</span><span class="w"> </span><span class="mf">30.86</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Beobachtungen: (1) die Preview lief erfolgreich <strong>trotz</strong> eines
@@ -9565,10 +9565,10 @@ Quell-Iterationsreihenfolge pro <code>i</code> ist unverändert → <strong>bit-
 <code>workers == 1</code>.</p>
 <p>Warum das alle Klippen umgeht: <strong>kein Provider-Concurrency</strong> (ein <code>load()</code> pro
 Frame, Aufruferthread), <strong>keine Sink-Umsortierung</strong> (ein <code>sink(y, result)</code> pro
-Streifen, y-Reihenfolge, Store unangetastet), <strong>keine Budget-Division</strong> (A/B/QA<em>/
+Streifen, y-Reihenfolge, Store unangetastet), <strong>keine Budget-Division</strong> (A/B/QA*/
 candidates sind dieselben Puffer, nur andere Indexbereiche → RAM identisch zur
-seriellen Variante, keine <code>budget/W</code>-Verkleinerung von <code>chunk_rows</code>), </em><em>keine
-Reduktionsbaum-Atomics</em>*. Die 2/1-Produktionsvariante
+seriellen Variante, keine <code>budget/W</code>-Verkleinerung von <code>chunk_rows</code>), <strong>keine
+Reduktionsbaum-Atomics</strong>. Die 2/1-Produktionsvariante
 (<code>stream_forward_drizzle_uniform_and_raw_2x2</code>) reicht <code>workers</code> nur durch — der
 2×2→1×-Fold liegt hinter dem (weiterhin geordneten, ein-pro-Streifen) inneren
 Sink.</p>

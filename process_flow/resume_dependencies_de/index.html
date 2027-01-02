@@ -3418,6 +3418,36 @@ ab — es gibt keinen stillen Teil-Fallback.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>NORMALIZATION</code></td>
+<td>Direktes Resume</td>
+<td><code>SCAN_INPUT</code> im Protokoll beendet; <code>outputs/calibrated/</code> vollständig oder, ohne Kalibrierung, die Lights an ihrem Platz in ihrer Größe</td>
+<td>Löscht zuerst alles, was ab hier entsteht; dann NORMALIZATION und alles Folgende. CHANNEL_SPLIT hat keinen eigenen Einstieg</td>
+</tr>
+<tr>
+<td><code>REGISTRATION</code></td>
+<td>Direktes Resume</td>
+<td>alles obige plus <code>normalization.json</code>, <code>global_metrics.json</code> und die normalisierten Frames vor dem Sternabgleich: <code>cache/normalized_frames/unscaled.json</code> mit allen Frames</td>
+<td>REGISTRATION und alles Folgende</td>
+</tr>
+<tr>
+<td><code>NORMALIZED_CACHE</code></td>
+<td>Direktes Resume</td>
+<td>alles obige plus <code>registration_sampling.json</code> und <code>global_registration.json</code></td>
+<td>NORMALIZED_CACHE und alles Folgende</td>
+</tr>
+<tr>
+<td><code>SAMPLING_GEOMETRY</code></td>
+<td>Direktes Resume, auch eines in dieser Phase, in <code>COMMON_OVERLAP</code> oder später abgebrochenen Laufs</td>
+<td>Config-Abschnitte wie bei <code>GLOBAL_QUALITY</code>, <code>registration_sampling.json</code>, <code>global_registration.json</code>, <code>normalization.json</code> und ein abgeschlossener <code>cache/normalized_frames/</code> (sein Manifest wird zuletzt geschrieben) mit allen Frames in voller Größe</td>
+<td>Löscht zuerst Checkpoint, Geometrie-Dateien, <code>forward_drizzle_geometry/</code> und <code>cache/source_quality_maps/</code>, fertig oder halbfertig; dann SAMPLING_GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS und alles Folgende</td>
+</tr>
+<tr>
+<td><code>SOURCE_QUALITY_MAPS</code></td>
+<td>Direktes Resume</td>
+<td>alles obige plus der Checkpoint vom Ende von <code>COMMON_OVERLAP</code> mit seinen Geometrie-Dateien</td>
+<td>Löscht zuerst <code>cache/source_quality_maps/</code>; dann SOURCE_QUALITY_MAPS, GLOBAL_QUALITY und alles Folgende</td>
+</tr>
+<tr>
 <td><code>GLOBAL_QUALITY</code></td>
 <td>Direktes Resume</td>
 <td><code>config.yaml</code> byte-identisch zur Run-Start-Config (sha256 in <code>run_provenance.json</code>), <code>registration_sampling.json</code>, <code>sampling_geometry.json</code>, <code>forward_common_overlap.json</code>, Geometrie-Dateien + <code>forward_drizzle_geometry/</code>-Cache (bei lokalen Warps), <code>cache/source_quality_maps/</code>, <code>source_quality_plan.json</code>, <code>cache/normalized_frames/</code></td>
@@ -3431,6 +3461,18 @@ ab — es gibt keinen stillen Teil-Fallback.</p>
 </tr>
 </tbody>
 </table>
+<p>NORMALIZED_CACHE ändert die Frames an Ort und Stelle. <code>unscaled.json</code> entsteht am Ende von NORMALIZATION und verschwindet
+vor der ersten Änderung; danach, und bei Läufen von vor dieser Datei, ist NORMALIZATION der nächste frühere Einstieg. Mit
+<code>normalization.photometric_scale</code> ohne Sternabgleich bleibt sie.</p>
+<p>Eine geänderte Config darf von der abweichen, mit der die wiederverwendeten Dateien entstanden sind, nur in Abschnitten,
+die ab dem Einstieg neu gerechnet werden: <code>reconstruction</code> bis <code>SAMPLING_GEOMETRY</code>, <code>registration</code> und <code>dithering</code> bis
+<code>REGISTRATION</code>, <code>normalization</code> und <code>stacking</code> bei <code>NORMALIZATION</code>. Womit sie entstanden sind, hält
+<code>artifacts/reconstruction_state.json</code> fest, sobald ein Resume mit einer anderen als der Run-Start-Config rechnet.
+Spätere Einstiege lassen <code>data</code>, <code>calibration</code>, <code>registration</code> und andere Abschnitte davor passieren, ohne Wirkung.</p>
+<p>Ein Lauf, der abgebrochen und ab einer dieser Phasen fortgesetzt wird, ergibt mit derselben Config dieselben Bilder wie
+einer ohne Abbruch. Was welcher Einstieg braucht, steht an einer Stelle im Code,
+<code>tile_compile_cpp/include/tile_compile/core/resume_entries.hpp</code>; Runner und Backend lesen sie beide, und
+<code>GET /api/runs/&lt;id&gt;/resume-entries</code> nennt sie für einen Lauf (<code>docs/api/resume_entries_de.md</code>).</p>
 <h3 id="downstream-resume">Downstream-Resume<a class="headerlink" href="#downstream-resume" title="Permanent link">&para;</a></h3>
 <p>Diese Einstiegspunkte nutzen ausschließlich die persistierten
 Rekonstruktions-Outputs und lassen die M1–M3-Vorläufer (Sampling-Geometrie,

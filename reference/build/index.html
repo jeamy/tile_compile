@@ -3651,6 +3651,10 @@
 and ECC). All other phases run on CPU; the CPU path is the bit-exactness
 reference and the guaranteed fallback. The standalone raw-stack
 preprocessing pipeline additionally accelerates its prewarp stage.</p>
+<p>If the card has too little free memory for <code>FORWARD_DRIZZLE</code>, the phase tries
+smaller bands (half, then a quarter of the height) before it goes to the CPU.
+Each step is a warning in the log and stands in <code>forward_drizzle.json</code>
+(<code>acceleration.device_memory_shortages</code>).</p>
 <p>CUDA errors, unsupported operations, or unavailable runtimes fall back to
 CPU within the same semantics. Live progress logs report <code>cpu_workers</code>,
 <code>gpu</code>, and the selected <code>backend</code>.</p>

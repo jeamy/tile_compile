@@ -3291,9 +3291,9 @@
 <p>tile_compile hat eine eingebaute KI-Schicht im Backend und einen MCP-Server. Ein zusätzliches
 Programm (der frühere Node-Sidecar <code>agent_service</code>) wird nicht mehr gestartet, und Node.js wird
 zum Betrieb nicht mehr gebraucht. Ohne KI arbeitet das Programm unverändert.</p>
-<p>Die vollständige Anleitung steht im
-<a href="../../gui3_user_guide_de/#9-ki-mcp">Benutzerhandbuch, Abschnitt 9 „KI &amp; MCP“</a>. Diese Seite fasst
-zusammen, was es gibt.</p>
+<p>Die Bedienung in der Weboberfläche steht im <a href="../../ui_user_guide_de/#10-ki">Benutzerhandbuch, Abschnitt 10</a>:
+Anmelden, Fragen per Klick, Kosten und Vorschläge. Diese Seite fasst zusammen, was es gibt, mit den
+Namen der <a href="../../gui3_user_guide_de/#9-ki-mcp">alten Oberfläche (v3)</a>.</p>
 <h2 id="was-es-gibt">Was es gibt<a class="headerlink" href="#was-es-gibt" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Seite Tools → KI &amp; MCP:</strong> Rechte (<strong>aus</strong>, <strong>lesen</strong>, <strong>schreiben</strong>; Vorgabe lesen), Angebote
@@ -3321,6 +3321,10 @@ unter Linux <code>$XDG_CONFIG_HOME/tile_compile</code>). Alternativ kommt er aus
 <code>ANTHROPIC_API_KEY</code> für ein Anthropic-Angebot, <code>TILE_COMPILE_KI_&lt;NAME&gt;_KEY</code> für jedes Angebot
 (<code>&lt;NAME&gt;</code> ist die Kennung des Angebots in Großbuchstaben). Eine gesetzte Umgebungsvariable hat
 Vorrang vor dem gespeicherten Key. Die Seite zeigt nur, ob ein Key vorhanden ist, nie den Key.</p>
+<p>In der Weboberfläche gibt es zwei weitere Wege, beide nur am Rechner selbst: die Anmeldung mit einem
+<strong>ChatGPT-Abo</strong> (Go, Plus, Pro; zählt zum Abo, ohne Preis und Budget) und mit <strong>OpenRouter</strong> (ergibt
+einen eigenen Key, die Preise werden eingetragen). Die Zugangsdaten liegen in derselben Datei und
+werden nie gezeigt. <a href="../../api/ki_konto_v1_de/">Vertrag</a>.</p>
 <p>Anfragen an einen Anbieter kosten Geld und schicken die Inhalte, auf die sich die Frage bezieht
 (Logzeilen, Config, verkleinerte Bilder), an diesen Anbieter.</p>
 <h2 id="was-es-nicht-mehr-gibt">Was es nicht mehr gibt<a class="headerlink" href="#was-es-nicht-mehr-gibt" title="Permanent link">&para;</a></h2>

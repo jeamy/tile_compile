@@ -4159,7 +4159,7 @@
 <p><strong>Aktuell:</strong> <code>runner_pipeline.cpp</code> (~6426 Zeilen) mit <code>if (cfg.aqmh.enabled)</code> Verzweigungen in jeder Phase.
 - Neue Datei: <strong><code>runner_aqmh_pipeline.cpp</code></strong> + <code>.hpp</code> — AQMH Pipeline Orchestrator
 - <code>runner_pipeline.cpp</code> wird zum Dispatcher:
-  <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>if (cfg.method == &quot;aqmh&quot;) → runner::run_aqmh_pipeline(...)
+  <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>if (cfg.method == "aqmh") → runner::run_aqmh_pipeline(...)
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>else → runner::run_classic_pipeline(...)
 </span></code></pre></div>
 - Beide Pfade teilen: <code>SCAN_INPUT</code>, <code>REGISTRATION</code>, <code>PREWARP</code>, <code>CHANNEL_SPLIT</code>, <code>NORMALIZATION</code>, <code>COMMON_OVERLAP</code> (C-only für AQMH)
