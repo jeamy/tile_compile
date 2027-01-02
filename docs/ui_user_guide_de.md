@@ -233,7 +233,7 @@ Ein fertiger oder gestoppter Lauf lässt sich mit anderen Werten ab einer späte
 3. Unter **Einstieg** die Phase wählen. Die Seite zeigt, was neu rechnet und welche Dateien ersetzt werden.
 4. Bei **Prüfung: Fortsetzen möglich** auf **Ab … fortsetzen …** und dann auf **Jetzt fortsetzen** drücken.
 
-Möglich ist das ab `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`.
+Möglich ist das ab `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`.
 
 ![Fortsetzen ab BGE: was neu rechnet und was erhalten bleibt](assets/ui/resume_de.webp)
 

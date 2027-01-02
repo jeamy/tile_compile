@@ -13,7 +13,8 @@ Die Route liest nur. `run_dir` ist freiwillig wie bei den anderen Routen eines L
               "missing": "artifacts/forward_drizzle_checkpoint.json"}]}
 ```
 
-- `reason`: was aus den Phasen davor fehlt. `run_scope_unsupported`, `registration_missing`, `normalization_missing`,
+- `reason`: was aus den Phasen davor fehlt. `run_scope_unsupported`, `scan_missing`, `calibrated_frames_missing`,
+  `lights_missing` (`missing` ist dann der ganze Pfad), `unscaled_frames_missing`, `registration_missing`, `normalization_missing`,
   `normalized_source_cache_missing`, `geometry_missing`, `quality_maps_missing`, `quality_plan_missing`,
   `stacked_image_missing`, `pcc_image_missing`.
 - `missing`: die erste Datei, die fehlt oder nicht die festgehaltene Größe hat, unterhalb des Laufordners.

@@ -357,7 +357,11 @@ json advise_post_run(const json& state, const json& run_config, const DecisionPo
         }
     }
 
-    const bool any_full = std::any_of(suggestions.begin(), suggestions.end(), [](const json& s) { return s["resume_mode"] == "full_run"; });
+    const bool any_full = std::any_of(suggestions.begin(), suggestions.end(), [](const json& s) {
+        // Of a resume before GLOBAL_QUALITY most of the reconstruction is computed again as well.
+        static const std::set<std::string> early = {"NORMALIZATION", "REGISTRATION", "NORMALIZED_CACHE", "SAMPLING_GEOMETRY"};
+        return s["resume_mode"] == "full_run" || (s["min_resume_phase"].is_string() && early.count(s["min_resume_phase"].get<std::string>()));
+    });
     std::string outcome = "no_change";
     if (!suggestions.empty()) outcome = any_full ? "suggest_reconstruction" : "suggest_downstream";
     else if (std::any_of(findings.begin(), findings.end(), [](const json& f) { return f["severity"] == "warning"; })) outcome = "diagnose";

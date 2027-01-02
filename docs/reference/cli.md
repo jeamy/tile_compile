@@ -30,7 +30,7 @@
 Supported resume phases (case-insensitive; `HMS` is an alias for
 `HYPERMETRIC_STRETCH`):
 
-- **Reconstruction resume:** `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY` and `FORWARD_DRIZZLE`.
+- **Reconstruction resume:** `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY` and `FORWARD_DRIZZLE`.
   Re-uses the checked M1–M3 predecessors (normalized-frame cache, geometry,
   overlap, quality maps, weights, uniform store) and re-runs
   `FORWARD_DRIZZLE`/`MULTIBAND` plus the downstream phases. `config.yaml`

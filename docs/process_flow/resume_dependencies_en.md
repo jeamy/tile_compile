@@ -23,10 +23,23 @@ to a silent partial run.
 
 | Requested phase | Mechanism | Minimum dependencies | What runs |
 |---|---|---|---|
+| `NORMALIZATION` | Direct resume | `SCAN_INPUT` ended well in the log; `outputs/calibrated/` complete or, without calibration, the lights in their place and size | First removes all that is made from here on; then NORMALIZATION and all that follows. CHANNEL_SPLIT is no entry of its own |
+| `REGISTRATION` | Direct resume | all of the above plus `normalization.json`, `global_metrics.json` and the normalized frames before the scale of the stars: `cache/normalized_frames/unscaled.json` with all frames | REGISTRATION and all that follows |
+| `NORMALIZED_CACHE` | Direct resume | all of the above plus `registration_sampling.json` and `global_registration.json` | NORMALIZED_CACHE and all that follows |
 | `SAMPLING_GEOMETRY` | Direct resume, also of a run that broke off in this phase, in `COMMON_OVERLAP` or later | config sections as for `GLOBAL_QUALITY`, `registration_sampling.json`, `global_registration.json`, `normalization.json` and a finished `cache/normalized_frames/` (its manifest is written last) with all frames in full size | First removes checkpoint, geometry files, `forward_drizzle_geometry/` and `cache/source_quality_maps/`, finished or not; then SAMPLING_GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS and all that follows |
 | `SOURCE_QUALITY_MAPS` | Direct resume | all of the above plus the checkpoint from the end of `COMMON_OVERLAP` with its geometry files | First removes `cache/source_quality_maps/`; then SOURCE_QUALITY_MAPS, GLOBAL_QUALITY and all that follows |
 | `GLOBAL_QUALITY` | Direct resume | `config.yaml` byte-identical to the run-start config (sha256 in `run_provenance.json`), `registration_sampling.json`, `sampling_geometry.json`, `forward_common_overlap.json`, geometry files + `forward_drizzle_geometry/` cache (when local warps exist), `cache/source_quality_maps/`, `source_quality_plan.json`, `cache/normalized_frames/` | GLOBAL_QUALITY, FORWARD_DRIZZLE, MULTIBAND, STACKING marker, all enabled downstream phases |
 | `FORWARD_DRIZZLE` | Direct resume | all of the above plus `forward_drizzle_checkpoint.json` (geometry hash + recorded artifact sizes must match) and a consistent `forward_drizzle_v2/` store | FORWARD_DRIZZLE (from checkpoint), MULTIBAND, all enabled downstream phases |
+
+NORMALIZED_CACHE changes the frames in place. `unscaled.json` is written at the end of NORMALIZATION and removed before the
+first change; after that, and for runs from before this file, NORMALIZATION is the next earlier entry. With a
+`normalization.photometric_scale` that doesn't use the stars it stays.
+
+A changed config may differ from the one the reused files were made with only in sections that are computed anew from the
+entry on: `reconstruction` up to `SAMPLING_GEOMETRY`, `registration` and `dithering` up to `REGISTRATION`, `normalization`
+and `stacking` at `NORMALIZATION`. What they were made with is in `artifacts/reconstruction_state.json` as soon as a resume
+computes with another config than that of the run's start. Later entries let `data`, `calibration`, `registration` and other
+sections before them pass, without effect.
 
 A run that broke off and is resumed from one of these phases gives, with the same config, the same images as one without
 the break. What each entry needs is in one place in the code,

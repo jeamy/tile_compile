@@ -89,7 +89,10 @@ int main(int argc, char** argv) {
             expect_true(min_resume_phase_for_path("luma_denoise.enabled") == "BGE", "luma_denoise is legal from BGE on");
             expect_true(min_resume_phase_for_path("astrometry.enabled") == "ASTROMETRY", "astrometry -> ASTROMETRY");
             expect_true(min_resume_phase_for_path("global_metrics.adaptive_weights") == "GLOBAL_QUALITY", "global_metrics only from GLOBAL_QUALITY");
-            expect_true(!min_resume_phase_for_path("reconstruction.drizzle.pixfrac"), "reconstruction has no resume phase: full run");
+            expect_true(min_resume_phase_for_path("reconstruction.drizzle.pixfrac") == "SAMPLING_GEOMETRY", "reconstruction from the geometry on");
+            expect_true(min_resume_phase_for_path("registration.star_topk") == "REGISTRATION", "registration -> REGISTRATION");
+            expect_true(min_resume_phase_for_path("stacking.static_defect_map.enabled") == "NORMALIZATION", "stacking -> NORMALIZATION");
+            expect_true(!min_resume_phase_for_path("calibration.use_dark"), "calibration has no resume phase: full run");
             expect_true(!min_resume_phase_for_path("no_such_section.x"), "unknown section has no resume phase");
             expect_true(tile_compile::pi::resume_allowed_sections("NOPE") == nullptr, "unknown phase has no scope");
         }
@@ -225,7 +228,7 @@ int main(int argc, char** argv) {
         expect_true(a["outcome"] == "suggest_reconstruction", "control-level reconstruction config: suggest reconstruction");
         expect_true(ids(a) == std::vector<std::string>({"set_clip_sigmas", "set_pixfrac__1"}), "both confirmed candidates, sorted");
         for (const auto& s : a["suggestions"]) {
-            expect_true(s["resume_mode"] == "full_run" && s["min_resume_phase"].is_null(), "reconstruction.* needs a full run, no resume phase");
+            expect_true(s["resume_mode"] == "resume" && s["min_resume_phase"] == "SAMPLING_GEOMETRY", "reconstruction.* from the geometry on");
             expect_true(s["requires_review"] == true && s["experimental"] == true && s["feasibility"] == "not_checked_use_resume_dry_run", "review flags; feasibility not claimed");
         }
         expect_true(a["model_called"] == false && a["basis"] == "run_artifacts_only", "no model, artifacts only");
