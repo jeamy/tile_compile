@@ -168,6 +168,7 @@ struct FrameRow {
     double exposure = NAN;
     double fwhm = NAN, roundness = NAN, stars = NAN;
     double weight = NAN;  // g_eff: its weight in the result
+    double aligned = NAN;  // the factor it weighs less by for its alignment, 1 = not at all
 };
 
 struct FrameFacts {
@@ -183,6 +184,8 @@ struct FrameFacts {
 constexpr double kLostShare = 0.1;
 constexpr double kBlurredTimes = 1.5;
 constexpr double kBlurredShare = 0.01;
+constexpr double kAlignResidual = 1.0;  // px of a frame
+constexpr double kAlignLowered = 0.5;
 /// From here on the single-frame measure is the size of its 21 px window, not the width of a star.
 const double kFwhmUnsure = 0.95 * 2.0 * std::sqrt(2.0 * std::log(2.0)) * std::sqrt((21.0 * 21.0 - 1.0) / 12.0);
 
@@ -232,6 +235,7 @@ FrameFacts frame_facts(const json& sampling, const json& reg, const json& gm, co
         FrameRow& row = facts.frames[at];
         row.used = json_bool_or(one, "valid", false);
         row.estimated = json_bool_or(one, "model_predicted", false);
+        row.aligned = json_number_or(one, "registration_residual_factor", NAN);
         const auto weight = weights.find(json_string_or(one, "frame_id", ""));
         if (row.used && weight != weights.end()) row.weight = weight->second;
         if (!row.used) {
@@ -655,7 +659,8 @@ std::optional<ReportSection> gen_brightness(const fs::path& run_dir, const json&
 
 // ---- Alignment ----------------------------------------------------------------
 
-std::optional<ReportSection> gen_alignment(const json& reg, const FrameFacts& facts, const std::vector<json>& events) {
+std::optional<ReportSection> gen_alignment(const json& reg, const FrameFacts& facts, const std::vector<json>& events,
+                                           Findings& findings) {
     if (!reg.is_object() || !reg.contains("warps") || !reg["warps"].is_array() || reg["warps"].empty()) return std::nullopt;
     double width = NAN, height = NAN;
     for (const auto& ev : events) {
@@ -718,6 +723,15 @@ std::optional<ReportSection> gen_alignment(const json& reg, const FrameFacts& fa
     const auto s_res = basic_stats(residual);
     rows.push_back({pipe("align.residual"), s_res.n > 0 ? pipe("align.residual_value", {tr_num(s_res.median, 2), tr_num(s_res.max, 2)})
                                                         : tr("not_measured")});
+    // Same rule as the check in the web interface: off by more than a pixel, and most frames weigh less for it.
+    const auto lowered = std::count_if(facts.frames.begin(), facts.frames.end(),
+                                       [](const FrameRow& row) { return row.used && row.aligned < 0.999; });
+    const bool inexact = s_res.n > 0 && s_res.median > kAlignResidual && facts.used > 0 &&
+                         static_cast<double>(lowered) / facts.used > kAlignLowered;
+    if (inexact) {
+        add_finding(findings, pipe("finding.align", {tr_num(s_res.median, 2), tr_int(static_cast<double>(lowered)), tr_int(facts.used)}),
+                    pipe("finding.align_action"));
+    }
     if (half_turned > 0) rows.push_back({pipe("align.half_turned"), counted("align.half_turned_value", half_turned, {tr_int(half_turned)})});
     if (reg.contains("dithering") && reg["dithering"].is_object() && json_bool_or(reg["dithering"], "enabled", false)) {
         const json& d = reg["dithering"];
@@ -751,7 +765,7 @@ std::optional<ReportSection> gen_alignment(const json& reg, const FrameFacts& fa
     }
     const auto cc = json_double_array(reg.value("cc", json::array()));
     if (!cc.empty()) expert += chart_with_text(svg_histogram(cc, pipe("chart.cc"), "CC", "#4ade80"), "chart.cc_text");
-    return ReportSection{pipe("section.alignment"), note_card(pipe("card.alignment"), pipe("align.sentence"), rows, "ok", expert)};
+    return ReportSection{pipe("section.alignment"), note_card(pipe("card.alignment"), pipe(inexact ? "align.inexact" : "align.sentence"), rows, inexact ? "warn" : "ok", expert)};
 }
 
 // ---- The single frames --------------------------------------------------------

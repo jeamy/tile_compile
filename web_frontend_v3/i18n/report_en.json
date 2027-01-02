@@ -570,6 +570,13 @@
     "rec.files.folder": "Folder",
     "rec.files.count": "Number",
     "rec.files.file": "File",
-    "rec.files.size": "Size"
+    "rec.files.size": "Size",
+    "pipe.finding.align": "The alignment is inexact: the stars are off by {0} px at the median, and {1} of {2} frames count less for it.",
+    "pipe.finding.align_action": "Over a bright nebula the alignment easily takes knots of it for stars. More stars (registration.star_topk 220) and a closer match (registration.star_inlier_tol_px 2) can help then: change both and align anew.",
+    "pipe.align.inexact": "The frames do not lie on each other exactly enough.",
+    "rec.hms.profile_size": "The camera profile \"{0}\" does not fit: the frames ({1} x {2} pixels) are larger than that sensor.",
+    "rec.hms.profile_name": "The camera profile \"{0}\" does not fit: the camera is \"{1}\".",
+    "rec.hms.profile_action": "\"{0}\" fits better (hypermetric_stretch.sensor_profile); then resume from stretching the brightness. It changes the picture only a little.",
+    "rec.hms.profile_any": "Choose your camera's own profile if there is one, else the general \"{0}\" (hypermetric_stretch.sensor_profile). Then resume from stretching the brightness. It changes the picture only a little."
   }
 }

@@ -336,6 +336,42 @@ void check_real_run(BackendHarness& harness) {
     lacks("Beste Einstellung der Suche");
 }
 
+/// Inexact alignment and a camera profile that isn't the camera's: told only where both rules hold.
+void check_noticed(BackendHarness& harness) {
+    const auto report_of = [&](const std::string& id, double off, const std::string& camera, int width, int height) {
+        nlohmann::json sampled = nlohmann::json::array(), stars = nlohmann::json::array(), entries = nlohmann::json::array();
+        nlohmann::json warps = nlohmann::json::array();
+        for (int i = 0; i < 3; ++i) {
+            sampled.push_back({{"source_index", i}, {"valid", true}, {"registration_residual_factor", i == 0 ? 1.0 : 0.55}});
+            stars.push_back({{"applicable", true}, {"median_px", off}, {"p90_px", off}});
+            entries.push_back({{"path", "/in/" + std::to_string(i) + ".fits"}, {"acquisition", {{"INSTRUME", camera}}}});
+            warps.push_back({{"a00", 1}, {"a01", 0}, {"a10", 0}, {"a11", 1}, {"tx", 0}, {"ty", 0}});
+        }
+        return german_report(
+            harness, id,
+            {{{"ts", "2027-01-01T00:00:00Z"}, {"type", "run_start"}},
+             {{"ts", "2027-01-01T00:10:00Z"}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"}, {"status", "ok"},
+              {"target_bg", 0.1}, {"profile", "Sony IMX415 (DWARF II)"}},
+             {{"ts", "2027-01-01T00:10:01Z"}, {"type", "run_end"}, {"success", true}, {"status", "final_image_ready"}}},
+            {{"registration_sampling", {{"source_width", width}, {"source_height", height}, {"frames", sampled}}},
+             {"global_registration", {{"ref_frame", 0}, {"scale", 2.0}, {"warps", warps}, {"star_residuals", stars}}},
+             {"run_provenance", {{"input_manifest", {{"entries", entries}}}}}}, "");
+    };
+    const auto has = [](const std::string& report, const std::string& text, bool wanted) {
+        expect_true((report.find(text) != std::string::npos) == wanted, (wanted ? "says: " : "must not say: ") + text);
+    };
+    const std::string inexact = "Die Sterne liegen im Mittel 1,70 px daneben, 2 von 3 Bildern zählen deshalb weniger.";
+    const std::string odd = report_of("noticed_canon", 0.85, "Canon EOS 600D", 5202, 3464);
+    has(odd, inexact, true);
+    has(odd, "Die Kamera ist „Canon EOS 600D“.", true);
+    has(odd, "Canon EOS (Modern - 60D/600D/500D)", true);
+    const std::string unnamed = report_of("noticed_size", 0.4, "RAW2FITS", 5202, 3464);
+    has(unnamed, "Die Ausrichtung ist ungenau", false);
+    has(unnamed, "Die Aufnahmen (5202 x 3464 Pixel) sind größer als dieser Sensor.", true);
+    has(unnamed, "sonst das allgemeine „rec709“", true);
+    has(report_of("noticed_fits", 0.4, "DWARFII", 3840, 2160), "Das Kameraprofil „", false);
+}
+
 void check_mono_run(BackendHarness& harness) {
     auto drizzle = make_fd_fixture();
     drizzle["pixels_supported"] = 4224510;  // half of 3858 x 2190, of one channel
@@ -442,6 +478,7 @@ int main(int argc, char** argv) {
             expect_true(english.empty(), "English sentences left in the German report:" + all);
         }
         check_real_run(harness);
+        check_noticed(harness);
         check_mono_run(harness);
         check_broken_off_run(harness);
 

@@ -597,6 +597,13 @@
     "rec.files.folder": "Ordner",
     "rec.files.count": "Anzahl",
     "rec.files.file": "Datei",
-    "rec.files.size": "Größe"
+    "rec.files.size": "Größe",
+    "pipe.finding.align": "Die Ausrichtung ist ungenau: Die Sterne liegen im Mittel {0} px daneben, {1} von {2} Bildern zählen deshalb weniger.",
+    "pipe.finding.align_action": "Bei einem hellen Nebel hält die Ausrichtung leicht Nebelknoten für Sterne. Dann können mehr Sterne (registration.star_topk 220) und ein engerer Abgleich (registration.star_inlier_tol_px 2) helfen: beides ändern und neu ausrichten lassen.",
+    "pipe.align.inexact": "Die Bilder liegen nicht genau genug übereinander.",
+    "rec.hms.profile_size": "Das Kameraprofil „{0}“ passt nicht: Die Aufnahmen ({1} x {2} Pixel) sind größer als dieser Sensor.",
+    "rec.hms.profile_name": "Das Kameraprofil „{0}“ passt nicht: Die Kamera ist „{1}“.",
+    "rec.hms.profile_action": "Besser passt „{0}“ (hypermetric_stretch.sensor_profile), dann ab Helligkeit strecken fortsetzen. Am Bild ändert das nur wenig.",
+    "rec.hms.profile_any": "Das Profil deiner Kamera wählen, wenn es eins gibt, sonst das allgemeine „{0}“ (hypermetric_stretch.sensor_profile). Dann ab Helligkeit strecken fortsetzen. Am Bild ändert das nur wenig."
   }
 }

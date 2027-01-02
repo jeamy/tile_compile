@@ -841,6 +841,17 @@ std::optional<ReportSection> rec_result(const ReconstructionInput& in, Findings&
                 rows.push_back({tr("rec.hms.shrink"), yes_no(shrink == "applied")});
                 if (shrink != "applied") rows.push_back({tr("rec.note"), raw_text(shrink)});
             }
+            const std::string profile = json_string_or(event, "profile", "");
+            const Acquisition taken = acquisition_of(object_at(read_json_if_exists(in.run_dir / "artifacts" / "run_provenance.json"), "input_manifest"));
+            const double frame_width = number_at(in.sampling, "source_width"), frame_height = number_at(in.sampling, "source_height");
+            if (const auto misfit = camera_misfit(profile, taken.camera, frame_width, frame_height)) {
+                const std::string said = misfit->by_size
+                    ? tr("rec.hms.profile_size", {raw_text(profile), tr_int(frame_width), tr_int(frame_height)})
+                    : tr("rec.hms.profile_name", {raw_text(profile), raw_text(taken.camera)});
+                status = "warn";
+                rows.push_back({tr("rec.note"), said});
+                add_finding(findings, said, tr(misfit->by_size ? "rec.hms.profile_any" : "rec.hms.profile_action", {raw_text(misfit->better)}));
+            }
             deep = {{tr("rec.hms.profile"), safe_text(event, "profile")},
                     {tr("rec.hms.anchor"), fine_number(number_at(event, "anchor"))},
                     {tr("rec.hms.pressure"), tr_num(number_at(event, "star_pressure"), 2)},

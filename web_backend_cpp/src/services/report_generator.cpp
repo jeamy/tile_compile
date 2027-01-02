@@ -26,6 +26,7 @@
 #include <map>
 #include <numeric>
 #include <optional>
+#include <regex>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -1284,6 +1285,8 @@ std::optional<ReportSection> gen_static_defect_map(const json& sdm) {
                          make_plain_card_html("Static defect map (sensor space)", render_kv_table(kv), tone)};
 }
 
+#include "report_camera.inc"
+
 #include "report_pipeline.inc"
 
 #include "report_reconstruction.inc"
@@ -1322,7 +1325,7 @@ std::string build_report_html(const fs::path& run_dir,
     add(gen_frames(facts));
     add(gen_calibration(run_dir, events, findings));
     add(gen_brightness(run_dir, norm));
-    add(gen_alignment(reg, facts, events));
+    add(gen_alignment(reg, facts, events, findings));
     add(gen_single_frames(gm, facts));
     {
         auto defects = gen_static_defect_map(read_json_if_exists(run_dir / "artifacts" / "static_defect_map.json"));
