@@ -583,5 +583,8 @@
     "Coverage gate": "Coverage-Gate",
     "Forward drizzle": "Forward-Drizzle",
     "Participating frames": "Teilnehmende Frames"
+  },
+  "texts": {
+    "not_measured": "nicht gemessen"
   }
 }

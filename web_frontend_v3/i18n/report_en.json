@@ -440,5 +440,8 @@
     "Stern-Registrierungsresiduen": "Star registration residuals",
     "Die Farbskala codiert die detektierte Sternanzahl pro Frame (niedrig bis hoch).": "The color scale encodes the detected star count per frame (low to high).",
     "Die Farbskala codiert den Registrierungs-Korrelationskoeffizienten (CC) jedes Frames.": "The color scale encodes the registration correlation coefficient (CC) of each frame."
+  },
+  "texts": {
+    "not_measured": "not measured"
   }
 }

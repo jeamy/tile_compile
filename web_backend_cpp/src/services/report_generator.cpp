@@ -243,12 +243,103 @@ std::string apply_replacements(const std::string& text,
     return out;
 }
 
+/// Texts with a key. Report code writes a mark into the HTML (`tr`, `tr_num`,
+/// `tr_int`); the mark is filled in per language from the block "texts" of
+/// report_<lang>.json, and what stands in it is not touched by the replacement
+/// of "translations". A mark is: BEGIN key (SEP argument)* END. Arguments may
+/// hold marks themselves.
+constexpr char kTextBegin = '\x01';
+constexpr char kTextSep = '\x02';
+constexpr char kTextEnd = '\x03';
+
+std::string text_mark(const std::string& key, const std::vector<std::string>& args) {
+    std::string out(1, kTextBegin);
+    out += key;
+    for (const auto& arg : args) {
+        out.push_back(kTextSep);
+        out += arg;
+    }
+    out.push_back(kTextEnd);
+    return out;
+}
+
+/// The text `key`, with {0}, {1}, ... replaced by the arguments. Arguments are HTML.
+std::string tr(const std::string& key, const std::vector<std::string>& args = {}) {
+    return text_mark(key, args);
+}
+
+/// A number in the way of the language: 3.77 / 3,77. Not measured stays not measured, never 0.
+std::string tr_num(double v, int prec = 2) {
+    if (!std::isfinite(v)) return tr("not_measured");
+    std::ostringstream ss;
+    ss << std::fixed << std::setprecision(prec) << v;
+    return text_mark("#num", {ss.str()});
+}
+
+/// A whole number with separators between the thousands.
+std::string tr_int(double v) {
+    if (!std::isfinite(v)) return tr("not_measured");
+    return tr_num(v, 0);
+}
+
+std::string localized_number(const std::string& plain, const std::string& locale) {
+    const bool de = locale == "de";
+    const size_t dot = plain.find('.');
+    const size_t first = !plain.empty() && plain.front() == '-' ? 1 : 0;
+    const size_t whole_end = dot == std::string::npos ? plain.size() : dot;
+    std::string out = plain.substr(0, first);
+    for (size_t i = first; i < whole_end; ++i) {
+        // Four digits are read well without a separator.
+        if (i > first && whole_end - first > 4 && (whole_end - i) % 3 == 0) out.push_back(de ? '.' : ',');
+        out.push_back(plain[i]);
+    }
+    if (dot != std::string::npos) {
+        out.push_back(de ? ',' : '.');
+        out += plain.substr(dot + 1);
+    }
+    return out;
+}
+
+/// Fills in the mark that begins at `pos` and sets `pos` behind it.
+std::string resolve_text_mark(const std::string& html, size_t& pos, const json& texts,
+                              const std::string& locale) {
+    std::vector<std::string> parts(1);
+    ++pos;
+    while (pos < html.size() && html[pos] != kTextEnd) {
+        if (html[pos] == kTextBegin) {
+            parts.back() += resolve_text_mark(html, pos, texts, locale);
+        } else if (html[pos] == kTextSep) {
+            parts.emplace_back();
+            ++pos;
+        } else {
+            parts.back().push_back(html[pos++]);
+        }
+    }
+    if (pos < html.size()) ++pos;
+    if (parts[0] == "#num") return parts.size() > 1 ? localized_number(parts[1], locale) : std::string();
+    const std::string text = texts.is_object() && texts.contains(parts[0]) && texts[parts[0]].is_string()
+        ? texts[parts[0]].get<std::string>() : parts[0];
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '{' && i + 2 < text.size() && text[i + 2] == '}' &&
+            std::isdigit(static_cast<unsigned char>(text[i + 1]))) {
+            const size_t n = static_cast<size_t>(text[i + 1] - '0') + 1;
+            if (n < parts.size()) out += parts[n];
+            i += 2;
+        } else {
+            out.push_back(text[i]);
+        }
+    }
+    return out;
+}
+
 /// @brief Applies report translations.
 /// @details This implementation turns run artifacts and events into the generated HTML report payload; it keeps JSON shapes, filesystem
 /// access, process handling, and error reporting localized to this backend component.
 std::string apply_report_translations(std::string html, const std::string& locale) {
     const json translations = load_report_translations(locale);
-    if (!translations.is_object() || translations.empty()) return html;
+    const json file = read_json_if_exists(report_i18n_path(locale));
+    const json texts = file.is_object() && file.contains("texts") ? file["texts"] : json::object();
 
     std::vector<std::pair<std::string, std::string>> pairs;
     pairs.reserve(translations.size() + 1);
@@ -274,7 +365,15 @@ std::string apply_report_translations(std::string html, const std::string& local
     std::sort(pairs.begin(), pairs.end(), [](const auto& a, const auto& b) {
         return a.first.size() > b.first.size();
     });
-    return apply_replacements(html, pairs);
+    std::string out;
+    size_t pos = 0;
+    while (pos < html.size()) {
+        const size_t mark = std::min(html.find(kTextBegin, pos), html.size());
+        out += apply_replacements(html.substr(pos, mark - pos), pairs);
+        pos = mark;
+        if (pos < html.size()) out += resolve_text_mark(html, pos, texts, locale);
+    }
+    return out;
 }
 
 std::string escape_script_json(std::string text) {
