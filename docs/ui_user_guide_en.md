@@ -58,6 +58,8 @@ The gear at the top right (**Look and language**) sets **Light** or **Dark** and
 
 The **?** at the top turns on the help. Whatever you click or tap then is only explained and does nothing: buttons, fields, measurements, phases. On a phone the explanation shows at the bottom. **End help** or Esc turns it off again. Questions that open have a **?** too.
 
+![Help: the dark scaling is explained](assets/ui/help_en.webp)
+
 ### The ten steps
 
 | Step | What for |
@@ -395,6 +397,8 @@ First choose the **Rights of the AI**: **Off**, **Read** or **Propose**. Then ch
 | **Claude plan, over Claude Code or Claude Desktop** | you ask in that program, see [Use your subscription](#use-your-subscription). |
 
 Signing in opens the provider's page in a new tab. You type your password only there; tile_compile doesn't see it. Afterwards **Use this model** takes the suggested model. The sign-in then counts for all devices, until you press **Sign out**.
+
+![Settings of the AI with the four ways to sign in](assets/ui/signin_en.webp)
 
 With OpenRouter or a key, set the **Budget per month in USD**. Without prices the backend can't keep to it.
 

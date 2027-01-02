@@ -58,6 +58,8 @@ Das Zahnrad oben rechts (**Darstellung und Sprache**) stellt **Hell** oder **Dun
 
 Das **?** oben schaltet die Hilfe ein. Was du dann anklickst oder antippst, wird nur erklärt und löst nichts aus: Knöpfe, Felder, Messwerte, Phasen. Am Telefon erscheint die Erklärung unten. **Hilfe beenden** oder Esc schaltet sie wieder aus. Auch in einer Rückfrage steht ein **?**.
 
+![Hilfe: Die Dark-Skalierung wird erklärt](assets/ui/help_de.webp)
+
 ### Die zehn Schritte
 
 | Schritt | Wofür |
@@ -395,6 +397,8 @@ Zuerst die **Rechte der KI** wählen: **Aus**, **Lesen** oder **Vorschlagen**. D
 | **Claude-Abo, über Claude Code oder Claude Desktop** | du fragst in jenem Programm, siehe [Mit deinem Abo nutzen](#mit-deinem-abo-nutzen). |
 
 Zum Anmelden öffnet sich die Seite des Anbieters in einem neuen Tab. Dein Passwort gibst du nur dort ein, tile_compile sieht es nicht. Danach übernimmt **Dieses Modell verwenden** das vorgeschlagene Modell. Die Anmeldung gilt für alle Geräte, bis du auf **Abmelden** drückst.
+
+![Einstellungen der KI mit den vier Wegen zum Anmelden](assets/ui/signin_de.webp)
 
 Bei OpenRouter oder einem Schlüssel das **Budget je Monat in USD** festlegen. Ohne Preise kann das Backend es nicht einhalten.
 
