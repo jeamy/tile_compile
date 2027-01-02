@@ -1,5 +1,7 @@
 #include "backend_test_harness.hpp"
 
+#include <map>
+
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -251,6 +253,114 @@ std::string render_report(BackendHarness& harness) {
     return slurp_file(run_dir / "artifacts" / "report.html");
 }
 
+/// Writes the files, lets the backend make the report and returns what is seen in German.
+std::string german_report(BackendHarness& harness, const std::string& id, const std::vector<nlohmann::json>& events,
+                          const std::map<std::string, nlohmann::json>& artifacts, const std::string& config) {
+    const fs::path dir = harness.create_run(id, events);
+    for (const auto& [name, content] : artifacts)
+        harness.make_file("runs/" + id + "/artifacts/" + name + ".json", content.dump());
+    harness.make_file("runs/" + id + "/config.yaml", config);
+    const auto job = harness.post_json("/api/runs/" + id + "/stats", nlohmann::json::object());
+    expect_equal(harness.wait_for_job(job["job_id"].get<std::string>(), 20.0)["state"].get<std::string>(), "ok", "report of " + id);
+    const std::string all = slurp_file(dir / "artifacts" / "report.html");
+    return all.substr(0, all.find("const templates="));
+}
+
+nlohmann::json measured(double value) { return {{"value", value}, {"applicable", true}, {"sample_count", 249}}; }
+
+/// The figures of a real run (M31, 1 January 2027), shortened to three frames, one of them left out.
+void check_real_run(BackendHarness& harness) {
+    const auto stretch = [](const char* ts, double target) {
+        return nlohmann::json{{"ts", ts}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"}, {"status", "ok"},
+                              {"target_bg", target}, {"log_d", 3.5}, {"black_clip_percent", 0.0}, {"white_clip_percent", 1.3e-5}};
+    };
+    auto drizzle = make_fd_fixture();
+    drizzle["selected_candidate"] = "drizzle_raw";
+    drizzle["selection_reason"] = "multiband not promoted -> raw: median FWHM improvement below 0.97x raw";
+    drizzle["acceleration"] = {{"forward_drizzle_backend", "cpu_v2"},
+                               {"cuda_fallback_reason", "reserve() reported a device failure: reserve/cudaMalloc: out of memory"}};
+    drizzle["validation"]["drizzle_raw"]["median_fwhm"] = measured(3.775);
+    drizzle["validation"]["drizzle_multiband"]["median_fwhm"] = measured(3.7739);
+    const std::string report = german_report(
+        harness, "real",
+        {{{"ts", "2027-01-01T00:34:43Z"}, {"type", "run_start"}, {"frames_discovered", 3}},
+         {{"ts", "2027-01-01T02:01:22Z"}, {"type", "phase_end"}, {"phase_name", "FORWARD_DRIZZLE"}, {"status", "ok"},
+          {"acceleration_backend", "cpu_v2"}, {"v2_full_frame_accepted", 9891}, {"v2_full_frame_rejected", 109},
+          {"v2_frames_participating", 2}},
+         {{"ts", "2027-01-01T02:02:47Z"}, {"type", "phase_end"}, {"phase_name", "ASTROMETRY"}, {"status", "ok"}, {"solver", "astap"},
+          {"ra", 10.65375}, {"dec", -41.16159}, {"pixel_scale_arcsec", 2.98}, {"local_gaia_image_stars", 0}, {"local_gaia_inlier_stars", 0}},
+         {{"ts", "2027-01-01T02:02:48Z"}, {"type", "phase_end"}, {"phase_name", "BGE"}, {"status", "skipped"}, {"reason", "auto_detect_no_gradient"}},
+         {{"ts", "2027-01-01T02:03:03Z"}, {"type", "phase_end"}, {"phase_name", "PCC"}, {"status", "ok"}, {"stars_matched", 737},
+          {"stars_used", 700}, {"residual_rms", 0.1094}},
+         stretch("2027-01-01T02:03:05Z", 0.14),
+         {{"ts", "2027-01-01T02:03:05Z"}, {"type", "run_end"}, {"success", true}, {"status", "final_image_ready"}},
+         stretch("2027-01-01T08:27:20Z", 0.097),
+         {{"ts", "2027-01-01T08:27:21Z"}, {"type", "run_end"}, {"success", true}, {"status", "final_image_ready"}}},
+        {{"forward_drizzle", drizzle},
+         {"sampling_geometry", make_sg_fixture()},
+         {"registration_sampling", {{"color_mode", "OSC"}, {"frames", {{{"valid", true}}, {{"valid", true}}, {{"valid", false}}}}}},
+         {"source_quality_plan", {{"quality_plan", {{"frames", {
+             {{"g_quality", 0.5}, {"g_eff", 0.5}, {"registration_residual_factor", 1.0}, {"model_prediction_factor", 1.0}},
+             {{"g_quality", 0.4}, {"g_eff", 0.3}, {"registration_residual_factor", 0.75}, {"model_prediction_factor", 1.0}},
+             {{"g_quality", 0.0}, {"g_eff", 0.0}, {"registration_residual_factor", 0.55}, {"model_prediction_factor", 0.9}}}}}}}},
+         {"image_quality", {{"star_profiles", {{"status", "measured"}, {"halfmax_diameter_px", 2.8209}, {"sample_size", 1108}}}}},
+         {"acceleration_context", make_acceleration_context_fixture()},
+         {"bge", {{"bge_method", "auto"}, {"auto_detect", {{"gradient_strength", 0.0124}, {"gradient_threshold", 0.05}}},
+                  {"autotune", {{"evals_performed", 0}, {"best", {{"fit_method", "rbf"}, {"cv_rms", 0.0}}}}},
+                  {"summary", {{"channels_applied", 0}, {"channels_total", 0}}}, {"channels", nlohmann::json::array()}}}},
+        "reconstruction:\n  multiband_validation:\n    fwhm_ratio_max: 0.97\npcc:\n  min_stars: 3\n  max_residual_rms: 0.9\n");
+    const auto has = [&](const std::string& text) { expect_true(report.find(text) != std::string::npos, "real run says: " + text); };
+    const auto lacks = [&](const std::string& text) { expect_true(report.find(text) == std::string::npos, "real run must not say: " + text); };
+    // The card was planned, the processor worked.
+    has("<th>Zusammengerechnet auf</th><td>Prozessor</td>");
+    has("Der Speicher der Grafikkarte reichte nicht");
+    // The limit is the run's own, 3 % and not the usual 5 %.
+    has("Multiband macht die Sterne nur 0,03 % schmaler, nötig wären 3 %.");
+    has("1,09 %");
+    has("2,82 px");
+    // The frame left out is no weak frame.
+    has("<th>Gewichtete Bilder</th><td>2</td>");
+    has("ein Bild, um 25 %");
+    has("0,30 bis 0,50");
+    has("0 h 42 min 37 s");
+    has("&minus;41&deg; 09&prime; 42&Prime;");
+    has("Der Hintergrund ist gleichmäßig genug, eine Korrektur war nicht nötig.");
+    has("1,2 % der Himmelshelligkeit (korrigiert wird ab 5 %)");
+    has("700 von 737 gefundenen (nötig sind 3)");
+    has("0,109 (erlaubt bis 0,90, 0 wäre vollkommen)");
+    has("mit einem Himmelshintergrund von 0,097.");
+    has("2-mal, hier steht der letzte Stand");
+    has("weniger als 0,001 %");
+    // Zeros that stand for "never measured".
+    lacks("Passende Gaia-Sterne");
+    lacks("Beste Einstellung der Suche");
+}
+
+void check_mono_run(BackendHarness& harness) {
+    auto drizzle = make_fd_fixture();
+    drizzle["pixels_supported"] = 4224510;  // half of 3858 x 2190, of one channel
+    auto geometry = make_sg_fixture();
+    geometry["coverage_gate"]["supported_fraction"] = {{"L", 1.0}};
+    geometry["coverage_gate"]["geometric_uniform_neff_p10"] = {{"L", 15.0}};
+    const std::string report = german_report(harness, "mono", {{{"ts", "2027-01-01T00:00:00Z"}, {"type", "run_start"}}},
+                                             {{"forward_drizzle", drizzle}, {"sampling_geometry", geometry},
+                                              {"registration_sampling", {{"color_mode", "MONO"}, {"frames", nlohmann::json::array()}}}}, "");
+    expect_true(report.find("<th>Fläche mit Bilddaten</th><td>50,0 %</td>") != std::string::npos, "one channel is not divided by three");
+    expect_true(report.find("Schwarzweiß (MONO)") != std::string::npos, "a mono camera is named");
+    expect_true(report.find("Kanal L") != std::string::npos, "the one channel is named");
+}
+
+void check_broken_off_run(BackendHarness& harness) {
+    const std::string report = german_report(
+        harness, "broken_off",
+        {{{"ts", "2027-01-01T00:00:00Z"}, {"type", "run_start"}},
+         {{"ts", "2027-01-01T00:01:00Z"}, {"type", "phase_start"}, {"phase_name", "SAMPLING_GEOMETRY"}}},
+        {{"registration_sampling", make_registration_sampling_fixture()}}, "");
+    expect_true(report.find("Der Lauf kam nicht bis zur Prüfung der Bildfläche.") != std::string::npos, "says how far it came");
+    for (const char* title : {">Gewählte Fassung</h2>", ">Himmelsposition</h2>", ">Farben (PCC)</h2>", ">Ergebnisbild</h2>", ">Entrauschen</h2>"})
+        expect_true(report.find(title) == std::string::npos, std::string("no empty section: ") + title);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -265,55 +375,20 @@ int main(int argc, char** argv) {
         setenv("TILE_COMPILE_REPORT_LOCALE", "en", 1);
         const std::string en = render_report(harness);
 
-        // English base strings survive the en translation pass verbatim.
-        expect_true(en.find("CFA Forward Drizzle / Multiband") != std::string::npos,
-                    "forward-drizzle section title survives en pass");
-        expect_true(en.find("Coverage and geometry") != std::string::npos,
-                    "coverage and geometry card title survives en pass");
-        expect_true(en.find("Candidate selection and gates") != std::string::npos,
-                    "candidate selection card title survives en pass");
-        expect_true(en.find("Flux space and pixel scale") != std::string::npos,
-                    "flux space card title survives en pass");
-        expect_true(en.find("Resources and throughput") != std::string::npos,
-                    "resources and throughput card title survives en pass");
-        expect_true(en.find("Alpha confidence") != std::string::npos,
-                    "alpha confidence card title survives en pass");
-        expect_true(en.find("cfa_forward_drizzle_multiband") != std::string::npos,
-                    "pipeline method value rendered");
-        expect_true(en.find("drizzle_uniform") != std::string::npos,
-                    "selected candidate rendered");
-        expect_true(en.find("raw rejected -&gt; uniform") != std::string::npos,
-                    "selection reason rendered");
-        expect_true(en.find("331776000") != std::string::npos,
-                    "processed source samples rendered");
-        expect_true(en.find("AMD Ryzen 7 3700X 8-Core Processor") != std::string::npos,
-                    "cpu model rendered");
-        expect_true(en.find("15.0322") != std::string::npos || en.find("15.032") != std::string::npos,
-                    "coverage-gate n_eff p10 rendered");
-        expect_true(en.find("normalised_linear_working") != std::string::npos,
-                    "flux space value rendered");
-        expect_true(en.find("Sampling geometry and common overlap") != std::string::npos,
-                    "sampling geometry section title survives en pass");
-        expect_true(en.find("Source quality plan") != std::string::npos,
-                    "source quality section title survives en pass");
-        expect_true(en.find("Acceleration") != std::string::npos,
-                    "acceleration section title survives en pass");
-        expect_true(en.find("direct_global") != std::string::npos,
-                    "warp provenance rendered");
-        expect_true(en.find("sampling_geometry_analysis_common_mask.fits") != std::string::npos,
-                    "common-overlap mask rendered");
-        expect_true(en.find("NVIDIA GeForce GTX 1660 Ti") != std::string::npos,
-                    "acceleration device rendered");
-        expect_true(en.find("Static defect map (sensor space)") != std::string::npos,
-                    "static defect map card rendered");
-        expect_true(en.find("48311 / 17") != std::string::npos,
-                    "repaired hot / cold pixels rendered");
-        expect_true(en.find("0123456789abcdef<") != std::string::npos,
-                    "defect map hash shortened to 16 characters");
-        expect_true(en.find("noise source=effective_support, low coverage=28.3%, guard band=9 px, edge backoff=2, edge guard=ok") != std::string::npos,
-                    "luma noise source and edge guard rendered");
-        expect_true(en.find("applied (support: effective_support, low coverage 28.3%") != std::string::npos,
-                    "HMS local noise shrink rendered");
+        const auto en_has = [&](const std::string& text) { expect_true(en.find(text) != std::string::npos, "English report says: " + text); };
+        en_has("Uniform was taken as a stand-in: Raw is noisier than allowed.");
+        en_has("raw rejected -&gt; uniform: raw background_rms regression vs uniform");
+        en_has("3858 x 2190 pixels");
+        en_has("98.2 %");   // 24879983 counts over three colours
+        en_has("90.9 %");   // common area of the whole picture
+        en_has("one frame, by 20 %");
+        en_has("AMD Ryzen 7 3700X 8-Core Processor");
+        en_has("NVIDIA GeForce GTX 1660 Ti");
+        en_has("3.8 GiB");  // 3963900 KiB
+        en_has("Static defect map (sensor space)");
+        en_has("48311 / 17");
+        en_has("0123456789abcdef<");
+        en_has("Brightness, before the colour match");
 
         // ---- Pass 2: German ------------------------------------------------
         // The i18n key match must actually fire: German card titles present,
@@ -322,59 +397,23 @@ int main(int argc, char** argv) {
         setenv("TILE_COMPILE_REPORT_LOCALE", "de", 1);
         const std::string de = render_report(harness);
 
-        expect_true(de.find("CFA-Forward-Drizzle / Multiband") != std::string::npos,
-                    "section title translated to German");
-        expect_true(de.find("Abdeckung und Geometrie") != std::string::npos,
-                    "coverage card title translated to German");
-        expect_true(de.find("Kandidatenauswahl und Gates") != std::string::npos,
-                    "candidate selection card title translated to German");
-        expect_true(de.find("Fluxraum und Pixelmaßstab") != std::string::npos,
-                    "flux space card title translated to German");
-        expect_true(de.find("Rauschdiagnostik") != std::string::npos,
-                    "noise diagnostics card title translated to German");
-        expect_true(de.find("Ressourcen und Durchsatz") != std::string::npos,
-                    "resources card title translated to German");
-        expect_true(de.find("Alpha-Konfidenz") != std::string::npos,
-                    "alpha confidence card title translated to German");
-        // Also cover the render_kv_table row-label path (the bulk of the keys),
-        // not just card/section titles.
-        expect_true(de.find("Verwendete Frames") != std::string::npos,
-                    "kv-table row label 'Frames used' translated to German");
-        expect_true(de.find("Auswahlgrund") != std::string::npos,
-                    "kv-table row label 'Selection reason' translated to German");
-        expect_true(de.find("Sampling-Geometrie und gemeinsame Überlappung") != std::string::npos,
-                    "sampling geometry section title translated to German");
-        expect_true(de.find("Quell-Qualitätsplan") != std::string::npos,
-                    "source quality section title translated to German");
-        expect_true(de.find("Beschleunigung") != std::string::npos,
-                    "acceleration section title translated to German");
-        expect_true(de.find("Angefordertes Backend") != std::string::npos,
-                    "kv-table row label 'Requested backend' translated to German");
-        expect_true(de.find("Statische Defektkarte (Sensorraum)") != std::string::npos,
-                    "static defect map card translated to German");
-        expect_true(de.find("Reparierte Hot- / Cold-Pixel") != std::string::npos,
-                    "static defect row translated to German");
-        expect_true(de.find("Rauschquelle=effective_support, geringe Deckung=28.3%, Schutzband=9 px") != std::string::npos,
-                    "luma noise source detail translated to German");
-        expect_true(de.find("Lokales Rausch-Schrumpfen") != std::string::npos,
-                    "HMS local noise shrink row translated to German");
-        expect_true(de.find("raw verworfen -&gt; uniform: raw-background_rms schlechter als uniform") != std::string::npos,
-                    "escaped selection reason translated to German");
-        expect_true(de.find("Enge g_quality-Verteilung") != std::string::npos,
-                    "source quality hint translated to German");
-        expect_true(de.find("Frames mit Residuum &lt; 1") != std::string::npos,
-                    "a key with '<' matches the escaped HTML");
+        const auto de_has = [&](const std::string& text) { expect_true(de.find(text) != std::string::npos, "German report says: " + text); };
+        de_has("Uniform wurde als Ersatz genommen: Raw rauscht stärker als erlaubt.");
+        de_has("Gewicht im Ergebnis");
+        de_has("3858 x 2190 Pixel");
+        de_has("98,2 %");
+        de_has("3,8 GiB");
+        de_has("im Mittel zu 42 % geglättet");
+        de_has("28,3 %");  // area with few frames, of denoising and stretching
+        de_has("Statische Defektkarte (Sensorraum)");
+        de_has("Reparierte Hot- / Cold-Pixel");
 
         // The embedded language-switch templates intentionally contain the
         // rendered English variant; scope the English-absence checks to the
         // visible document before the switch script.
         const auto de_visible = de.substr(0, de.find("const templates="));
-        expect_true(de_visible.find(">Coverage and geometry<") == std::string::npos,
-                    "English coverage card title gone from German report");
-        expect_true(de_visible.find(">Candidate selection and gates<") == std::string::npos,
-                    "English candidate card title gone from German report");
-        expect_true(de_visible.find(">Resources and throughput<") == std::string::npos,
-                    "English resources card title gone from German report");
+        expect_true(de_visible.find('\x01') == std::string::npos, "every text mark is filled in");
+        expect_true(de_visible.find(">rec.") == std::string::npos, "every text has its key");
         // No English sentence left in the visible German text (outside
         // <pre>, scripts and styles): two or more common English words.
         {
@@ -402,10 +441,12 @@ int main(int argc, char** argv) {
             for (const auto& e : english) all += "\n  " + e;
             expect_true(english.empty(), "English sentences left in the German report:" + all);
         }
+        check_real_run(harness);
+        check_mono_run(harness);
+        check_broken_off_run(harness);
+
         expect_true(de.find("180Grad") == std::string::npos,
                     "CSS linear-gradient angle not corrupted by German translation");
-        expect_true(de.find("kpi-ribbon") != std::string::npos,
-                    "Executive KPI ribbon rendered");
         expect_true(de.find("class=\"toc\"") != std::string::npos,
                     "Section TOC rendered");
 

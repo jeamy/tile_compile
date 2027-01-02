@@ -10,6 +10,10 @@ std::string raw_text(const std::string& value) {
     return tr("raw", {html_escape(value)});
 }
 
+// In report_reconstruction.inc.
+std::string choice_sentence(const json& drizzle, double ratio, double limit);
+std::string files_card(const json& artifacts);
+
 std::string pipe(const std::string& key, const std::vector<std::string>& args = {}) {
     return tr("pipe." + key, args);
 }
@@ -367,13 +371,7 @@ std::string chosen_version(const fs::path& run_dir, const json& fd) {
     const double multiband = width("drizzle_multiband");
     const double limit = config_number(run_dir, {"reconstruction", "multiband_validation", "fwhm_ratio_max"});
     const double ratio = raw > 0.0 ? multiband / raw : NAN;
-    if (name == "drizzle_multiband") return pipe("chosen.multiband", {tr_num(ratio, 3)});
-    if (name == "drizzle_uniform") return pipe("chosen.uniform", {raw_text(json_string_or(fd, "selection_reason", ""))});
-    if (name == "drizzle_raw" && std::isfinite(ratio) && std::isfinite(limit) && ratio > limit) {
-        return pipe("chosen.raw_not_sharper", {tr_num(ratio, 3), tr_num(limit, 2)});
-    }
-    if (name == "drizzle_raw" && !std::isfinite(ratio)) return pipe("chosen.raw_unmeasured");
-    return raw_text(name + ": " + json_string_or(fd, "selection_reason", ""));
+    return choice_sentence(fd, ratio, limit);
 }
 
 std::string compute_unit(const json& fd) {
@@ -449,7 +447,7 @@ std::string top_html(const fs::path& run_dir, const json& status, const std::vec
     }
 
     const Acquisition taken = acquisition_of(manifest);
-    auto or_missing = [](const std::string& value) { return value.empty() ? tr("not_measured") : raw_text(value); };
+    auto or_missing = [](const std::string& value) { return value.empty() ? tr("not_told") : raw_text(value); };
     // The exposure of the used frames, each with its own.
     double exposure = 0.0, shortest = INFINITY, longest = 0.0;
     int exposed = 0;
@@ -460,7 +458,7 @@ std::string top_html(const fs::path& run_dir, const json& status, const std::vec
         longest = std::max(longest, row.exposure);
         ++exposed;
     }
-    std::string exposure_text = tr("not_measured");
+    std::string exposure_text = tr("not_told");
     if (exposed > 0 && exposed == facts.used) {
         exposure_text = shortest == longest
             ? pipe("exposure.same", {tr_int(exposed), tr_num(shortest, shortest == std::floor(shortest) ? 0 : 1),
@@ -479,7 +477,7 @@ std::string top_html(const fs::path& run_dir, const json& status, const std::vec
     }
     const NoteRows rows = {
         {pipe("fact.object"), or_missing(taken.object)},
-        {pipe("fact.date"), taken.date.empty() ? tr("not_measured") : date_text(taken.date, false)},
+        {pipe("fact.date"), taken.date.empty() ? tr("not_told") : date_text(taken.date, false)},
         {pipe("fact.camera"), or_missing(taken.camera)},
         {pipe("fact.exposure"), exposure_text},
         {pipe("fact.star_width"), std::isfinite(width) ? pipe("px", {tr_num(width, 2)}) : tr("not_measured")},
@@ -784,32 +782,8 @@ std::optional<ReportSection> gen_single_frames(const json& gm, const FrameFacts&
     rows.push_back(number_row("single.elongation", elongation, 2));
     rows.push_back(number_row("single.stars", stars, 0));
     const auto s_w = basic_stats(weight);
-    rows.push_back({pipe("single.weight"), s_w.n > 0 ? pipe("single.weight_value", {tr_num(s_w.min, 2), tr_num(s_w.median, 2), tr_num(s_w.max, 2)})
-                                                      : tr("not_measured")});
 
-    // The weakest used frames: those that weigh least in the result.
-    std::vector<const FrameRow*> worst;
-    for (const auto& row : facts.frames) {
-        if (row.used && std::isfinite(row.weight)) worst.push_back(&row);
-    }
-    std::sort(worst.begin(), worst.end(), [](const FrameRow* a, const FrameRow* b) { return a->weight < b->weight; });
-    if (worst.size() > 5) worst.resize(5);
     std::string expert;
-    if (!worst.empty()) {
-        std::vector<std::vector<std::string>> table;
-        for (const FrameRow* row : worst) {
-            std::vector<std::string> why;
-            if (std::isfinite(row->fwhm) && row->fwhm > facts.fwhm_median * kBlurredTimes) why.push_back(pipe("why.blurred"));
-            if (std::isfinite(row->stars) && row->stars < 0.5 * median_of_values(stars)) why.push_back(pipe("why.few_stars"));
-            if (row->estimated) why.push_back(pipe("why.estimated"));
-            std::string reason;
-            for (const auto& one : why) reason += (reason.empty() ? "" : ", ") + one;
-            table.push_back({frame_name(*row), tr_num(row->weight, 2), std::isfinite(row->fwhm) ? tr_num(row->fwhm, 1) : tr("not_measured"),
-                             tr_int(row->stars), reason.empty() ? pipe("why.other") : reason});
-        }
-        expert += "<h4>" + pipe("single.worst") + "</h4>" +
-                  table_html({pipe("col.file"), pipe("col.weight"), pipe("col.width"), pipe("col.stars"), pipe("col.reason")}, table);
-    }
     expert += "<p>" + pipe("single.method") + "</p>";
     if (s_w.n > 0) expert += chart_with_text(svg_timeseries(weight, pipe("chart.weight"), pipe("axis.weight"), "#fbbf24"), "chart.weight_text");
     expert += chart_with_text(svg_timeseries(fwhm, pipe("chart.width"), pipe("axis.px"), "#c084fc"), "chart.width_text");
@@ -897,7 +871,7 @@ std::optional<ReportSection> gen_history(const fs::path& run_dir, const json& st
         }
         cards << make_plain_card_html(pipe("card.warnings"), body + "</ul>");
     }
-    cards << make_plain_card_html(pipe("card.files"), render_artifacts_list(artifacts));
+    cards << files_card(artifacts);
     if (!events.empty()) {
         std::string tail;
         const size_t start = events.size() > 24 ? events.size() - 24 : 0;

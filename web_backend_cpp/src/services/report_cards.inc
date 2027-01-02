@@ -36,7 +36,9 @@ std::string note_card(const std::string& title, const std::string& sentence, con
     if (status == "warn" || status == "bad") {
         badge = "<span class=\"badge " + status + "\">" + tr("card." + status) + "</span>";
     }
-    std::string html = "<article class=\"card " + status + "\"><h3>" + title + badge + "</h3>";
+    std::string html = "<article class=\"card " + status + "\">";
+    // A section with one card needs no second title.
+    if (!title.empty() || !badge.empty()) html += "<h3>" + title + badge + "</h3>";
     if (!sentence.empty()) html += "<p class=\"verdict\">" + sentence + "</p>";
     return html + note_rows(rows) + expert_details(expert_html) + "</article>";
 }
