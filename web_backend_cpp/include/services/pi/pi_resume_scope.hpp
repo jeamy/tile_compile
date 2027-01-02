@@ -7,8 +7,7 @@
 
 namespace tile_compile::pi {
 
-// The single copy of the resume section scope (mirrors allowed_reconstruction_resume_sections and the downstream resume
-// gate of the runner). Phases are the names accepted by `resume-reconstruction --from-phase`.
+// The resume section scope, from the table the runner reads as well (tile_compile/core/resume_entries.hpp). Phases are the names accepted by `resume-reconstruction --from-phase`.
 // nullptr: the phase has no section scope (unknown phase).
 const std::set<std::string>* resume_allowed_sections(const std::string& phase_upper);
 

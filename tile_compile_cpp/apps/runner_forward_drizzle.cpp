@@ -11,6 +11,7 @@
 #include "tile_compile/reconstruction/forward_drizzle_v2_store.hpp"
 #include "tile_compile/reconstruction/output_scale.hpp"
 #include "tile_compile/core/acceleration.hpp"
+#include "tile_compile/core/resume_entries.hpp"
 #include "tile_compile/core/build_info.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_cache.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_stats.hpp"
@@ -146,13 +147,6 @@ const std::vector<std::string> geometry_files = {
     "registration_sampling.json", "sampling_geometry.json",
     "sampling_geometry_analysis_common_mask.fits",
     "sampling_geometry_reconstruction_support_mask.fits", "forward_common_overlap.json"};
-// Where the reconstruction can be resumed, in the order of the pipeline. A stop
-// in COMMON_OVERLAP resumes from SAMPLING_GEOMETRY: the phase only records the
-// geometry, and nothing vouches for the geometry before it has.
-bool is_reconstruction_resume_phase(const std::string &p) {
-  return p=="SAMPLING_GEOMETRY" || p=="SOURCE_QUALITY_MAPS" ||
-         p=="GLOBAL_QUALITY" || p=="FORWARD_DRIZZLE";
-}
 json checked_json(const fs::path &path) {
   if (!fs::is_regular_file(fs::symlink_status(path)) || fs::file_size(path)>16*1024*1024)
     throw std::runtime_error("FORWARD_STAGE_INVALID_JSON_FILE");
@@ -358,18 +352,9 @@ DownstreamState derive_downstream_state(const fs::path &dir,
 // quality.pyramid is consumed only when SOURCE_QUALITY_MAPS is (re)built,
 // which this path skips and reuses unvalidated -- so a pyramid-only edit
 // would otherwise be silently ignored instead of failing loud or applying.
-const std::set<std::string> &allowed_reconstruction_resume_sections(
-    const std::string &p) {
-  static const std::set<std::string> base = {
-      "output","data","linearity","calibration","normalization",
-      "registration","dithering","chroma_denoise","luma_denoise",
-      "astrometry","pcc","hypermetric_stretch","annotation","bge","stacking",
-      "runtime_limits"};
-  static const std::set<std::string> global_quality = [] {
-    auto s = base; s.insert("global_metrics"); return s;
-  }();
-  return p=="FORWARD_DRIZZLE" ? base : global_quality;
-}
+//
+// The sections of each entry are in tile_compile/core/resume_entries.hpp, the
+// table the backend reads as well.
 
 // Everything SAMPLING_GEOMETRY starts from, checked before anything of an
 // interrupted or earlier pass is removed. The manifest of the normalized
@@ -545,7 +530,7 @@ json validate_provenance(const fs::path &dir,
     // A fresh run (resume_from empty) must always match exactly -- there is
     // no earlier phase to have legitimately changed config since. A
     // GLOBAL_QUALITY/FORWARD_DRIZZLE resume may differ, but only within
-    // allowed_reconstruction_resume_sections; anything else must still
+    // core::resume_config_sections; anything else must still
     // match, so the reused predecessor artifacts remain valid.
     if (resume_from.empty())
       throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
@@ -558,7 +543,7 @@ json validate_provenance(const fs::path &dir,
     const auto before = config_sections_of_yaml(orig_yaml, "original run");
     const auto after = config_sections_of_yaml(cur_yaml, "current");
     const std::string bad = out_of_scope_changes(
-        before, after, allowed_reconstruction_resume_sections(resume_from));
+        before, after, *core::resume_config_sections(resume_from));
     if (!bad.empty())
       throw std::runtime_error(
           "FORWARD_STAGE_CONFIG_SCOPE_MISMATCH: "+resume_from+
@@ -644,11 +629,15 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     emitter.phase_end(run_id,*active,"ok",extra,log); active.reset();
   };
   try {
-    if (!resume_from.empty() && !is_reconstruction_resume_phase(resume_from))
+    if (!resume_from.empty() && !core::is_reconstruction_resume_phase(resume_from))
       throw std::invalid_argument("FORWARD_STAGE_UNSUPPORTED_RESUME_PHASE");
     // Kept as read here: config.yaml may be edited while the resume runs.
     const std::string resume_config_yaml =
         resume_from.empty() ? std::string() : core::read_text(dir/"config.yaml");
+    if (!resume_from.empty())
+      if (const auto missing=core::resume_obstacle(dir,resume_from))
+        throw std::runtime_error("FORWARD_STAGE_RESUME_PREDECESSOR_MISSING: "+
+            resume_from+": "+missing->reason+": "+missing->file);
     const auto provenance=validate_provenance(dir,sampling,resume_from);
     const bool resume_geometry=resume_from=="SAMPLING_GEOMETRY";
     const bool resume_quality_maps=resume_from=="SOURCE_QUALITY_MAPS";
@@ -1821,23 +1810,6 @@ bool is_downstream_resume_phase(const std::string &p) {
 // predecessor artifacts remain valid for the effective configuration.
 // "Identical" refers to the config those artifacts were made with
 // (DownstreamState), which a previous resume may have changed.
-const std::set<std::string> &allowed_resume_sections(const std::string &p) {
-  static const std::set<std::string> hms =
-      {"hypermetric_stretch","annotation","runtime_limits"};
-  static const std::set<std::string> pcc =
-      {"pcc","chroma_denoise","hypermetric_stretch","annotation","runtime_limits"};
-  static const std::set<std::string> bge =
-      {"bge","pcc","chroma_denoise","luma_denoise","hypermetric_stretch","annotation",
-       "runtime_limits"};
-  static const std::set<std::string> astro =
-      {"astrometry","bge","pcc","chroma_denoise","luma_denoise",
-       "hypermetric_stretch","annotation","runtime_limits"};
-  if (p=="HYPERMETRIC_STRETCH"||p=="HMS") return hms;
-  if (p=="PCC") return pcc;
-  if (p=="BGE") return bge;
-  return astro;
-}
-
 int resume_downstream_command(const fs::path &dir, const json &provenance,
                               const std::string &phase_upper) {
   config::ConfigMigrationReport migration;
@@ -1863,7 +1835,7 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
         " cannot reuse the files of the previous run or resume (it did not "
         "finish or wrote no new PCC result); resume from "+
         state.latest_resume_phase+" or earlier");
-  const auto &allowed = allowed_resume_sections(entry);
+  const auto &allowed = *core::resume_config_sections(entry);
   const std::string bad = tile_compile::runner::out_of_scope_changes(
       tile_compile::runner::config_sections_of_yaml(
           state.config_yaml,"last successful"),
@@ -1965,7 +1937,7 @@ int resume_forward_drizzle_command(const std::string &path,const std::string &ph
     // The full (possibly section-relaxed) config-vs-provenance check runs
     // once, inside run_forward_drizzle_stages -> validate_provenance, which
     // has the resume phase and can apply
-    // allowed_reconstruction_resume_sections; no separate exact-hash gate
+    // core::resume_config_sections; no separate exact-hash gate
     // here to avoid two diverging implementations of the same rule.
     config::ConfigMigrationReport migration;
     const auto cfg=config::Config::from_yaml_text_migrated(core::read_text(dir/"config.yaml"),migration);

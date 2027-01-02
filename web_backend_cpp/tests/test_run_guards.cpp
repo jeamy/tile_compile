@@ -94,6 +94,7 @@ fs::path resumable(BackendHarness& harness, const std::string& relative) {
     harness.make_file(relative + "/config.yaml", kConfig);
     harness.make_file(relative + "/logs/run_events.jsonl", json({{"ts", "2026-03-10T10:00:00Z"}, {"type", "run_end"}, {"success", true}}).dump() + "\n");
     harness.make_file(relative + "/artifacts/run_provenance.json", "{\"execution_scope\":\"forward_drizzle_m1_m3\"}\n");
+    harness.make_resumable(relative);
     return harness.fixture_root() / relative;
 }
 

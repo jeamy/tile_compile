@@ -1,6 +1,7 @@
 #include "routes/app_state_routes.hpp"
 #include "routes/route_utils.hpp"
 #include "services/run_inspector.hpp"
+#include "tile_compile/core/resume_entries.hpp"
 #include "services/run_activity.hpp"
 #include "services/scan_summary.hpp"
 #include <filesystem>
@@ -215,11 +216,11 @@ void register_app_state_routes(CrowApp& app,
         const fs::path temp_root = detect_temp_root(state);
         return json_resp({
             {"phases", FORWARD_DRIZZLE_PHASE_ORDER},
-            {"resume_from", RESUME_FROM_PHASES},
+            {"resume_from", tile_compile::core::resume_phases()},
             {"color_modes", {"OSC", "MONO", "RGB"}},
             {"temp_root", temp_root.string()},
             {"features", runner_features(state)},
-            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4", "own_machine", "preview_edge", "ki_klick", "ki_konto", "run_space"}},
+            {"api_features", {"state_v4", "orders", "ws_ui_events", "ui_v4", "own_machine", "preview_edge", "ki_klick", "ki_konto", "run_space", "resume_entries"}},
             {"own_machine", own_machine::is_own(own_machine_request(req), own_machine::settings_from_env(state->runtime.host))},
         });
     });

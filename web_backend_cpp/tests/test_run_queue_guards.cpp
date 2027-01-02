@@ -138,6 +138,7 @@ int main(int argc, char** argv) {
         const std::string other = (root / "other_runs").string();
         fs::create_directories(other);
         finished(start("far", json::array({row("L")}), mono, other));
+        harness.make_resumable("other_runs/far/L");
         harness.make_file("other_runs/far/L/artifacts/run_provenance.json",
                           "{\"execution_scope\":\"forward_drizzle_m1_m3\"}\n");
         // Opened once with its folder, the backend knows the run by its id, as after a look at it in the web page.

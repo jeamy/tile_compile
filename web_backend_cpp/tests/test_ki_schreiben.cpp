@@ -95,9 +95,7 @@ void fertiger_lauf(BackendHarness& h, const std::string& name) {
         {{"ts", "2026-03-10T14:00:06Z"}, {"type", "run_end"}, {"success", true}}}, "OSC");
     h.make_file("runs/" + name + "/artifacts/run_provenance.json",
                 "{\"execution_scope\":\"forward_drizzle_m1_m3\",\"config\":{\"sha256\":\"63658274d524a01f2a8389c8627580d2507c43533e6c97dcb37c5b3f2a9cffdb\"}}\n");
-    h.make_file("runs/" + name + "/artifacts/forward_drizzle_checkpoint.json", "{\"source_cache_retained\":true}\n");
-    h.make_file("runs/" + name + "/cache/normalized_frames/manifest.json", "{}\n");
-    h.make_file("runs/" + name + "/cache/source_quality_maps/manifest.json", "{}\n");
+    h.make_resumable("runs/" + name);
 }
 
 void richte_anbieter_ein(const BackendHarness& h, const FakeAnbieter& fa) {

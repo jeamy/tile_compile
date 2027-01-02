@@ -377,6 +377,24 @@ fs::path BackendHarness::make_file(const std::string& relative_path, const std::
     return path;
 }
 
+void BackendHarness::make_resumable(const std::string& run) {
+    const std::string mask = "mask";
+    make_file(run + "/artifacts/registration_sampling.json", "{}\n");
+    make_file(run + "/artifacts/global_registration.json", "{}\n");
+    make_file(run + "/artifacts/normalization.json", "{}\n");
+    make_file(run + "/cache/normalized_frames/0.raw", "1234");
+    make_file(run + "/cache/normalized_frames/normalized_source_manifest.json",
+              nlohmann::json{{"files", {{{"source_index", 0u}, {"bytes", 4u}}}}}.dump());
+    make_file(run + "/artifacts/sampling_geometry.json", mask);
+    make_file(run + "/cache/source_quality_maps/metadata.json", "{}\n");
+    make_file(run + "/artifacts/source_quality_plan.json", "{}\n");
+    make_file(run + "/artifacts/forward_drizzle_checkpoint.json",
+              nlohmann::json{{"artifacts", {{"sampling_geometry.json", mask.size()}}},
+                             {"source_quality_cache_hash", "a"}, {"quality_plan_hash", "b"}}.dump());
+    make_file(run + "/outputs/stacked_rgb.fits");
+    make_file(run + "/outputs/stacked_rgb_pcc.fits");
+}
+
 fs::path BackendHarness::make_binary_file(const std::string& relative_path, const std::string& content) {
     const fs::path path = _fixture_root / relative_path;
     fs::create_directories(path.parent_path());

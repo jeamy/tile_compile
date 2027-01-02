@@ -459,6 +459,7 @@ endif()
 set(LIB_SOURCES
     src/core/utils.cpp
     src/core/run_space.cpp
+    src/core/resume_entries.cpp
     src/core/events.cpp
     src/core/acceleration.cpp
     src/core/cfa_warp.cpp

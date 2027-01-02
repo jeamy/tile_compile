@@ -34,12 +34,13 @@ const RECONSTRUCT_PHASES = [
 
 const DEFAULT_PHASES = RECONSTRUCT_PHASES;
 
-// resume-reconstruction entry points: the reconstruction resume phases
-// (GLOBAL_QUALITY, FORWARD_DRIZZLE) plus the downstream-only resume phases
-// which reuse the persisted reconstruction outputs and re-run only the
-// downstream chain (ASTROMETRY -> BGE -> PCC -> HYPERMETRIC_STRETCH).
-// MULTIBAND is not a resume entry; it always re-runs with FORWARD_DRIZZLE.
+// resume-reconstruction entry points (tile_compile/core/resume_entries.hpp): the reconstruction resume phases plus the
+// downstream-only ones, which reuse the persisted reconstruction outputs and re-run only the downstream chain
+// (ASTROMETRY -> BGE -> PCC -> HYPERMETRIC_STRETCH). MULTIBAND is not a resume entry; it always re-runs with
+// FORWARD_DRIZZLE. Whether a run has what an entry needs the backend says as it is asked to resume.
 const CLICKABLE_PHASES = new Set([
+  "SAMPLING_GEOMETRY",
+  "SOURCE_QUALITY_MAPS",
   "GLOBAL_QUALITY",
   "FORWARD_DRIZZLE",
   "ASTROMETRY",

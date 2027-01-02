@@ -317,10 +317,7 @@ int main(int argc, char** argv) {
         harness.make_file("runs/resume_overlay_without_events/artifacts/run_provenance.json",
                           "{\"execution_scope\":\"forward_drizzle_m1_m3\","
                           "\"config\":{\"sha256\":\"63658274d524a01f2a8389c8627580d2507c43533e6c97dcb37c5b3f2a9cffdb\"}}\n");
-        harness.make_file("runs/resume_overlay_without_events/artifacts/forward_drizzle_checkpoint.json",
-                          "{\"source_cache_retained\":true}\n");
-        harness.make_file("runs/resume_overlay_without_events/cache/normalized_frames/manifest.json", "{}\n");
-        harness.make_file("runs/resume_overlay_without_events/cache/source_quality_maps/manifest.json", "{}\n");
+        harness.make_resumable("runs/resume_overlay_without_events");
 
         // Phases outside the resume contract are rejected. MULTIBAND is not a
         // resume entry: it always re-runs together with FORWARD_DRIZZLE.
@@ -381,6 +378,7 @@ int main(int argc, char** argv) {
         harness.create_run("reconstruction_resume_without_cache", {
             {{"ts", "2026-03-10T15:00:00Z"}, {"type", "run_end"}, {"success", true}}
         }, "OSC");
+        harness.make_resumable("runs/reconstruction_resume_without_cache");
         harness.make_file("runs/reconstruction_resume_without_cache/artifacts/run_provenance.json",
                           "{\"execution_scope\":\"forward_drizzle_m1_m3\","
                           "\"config\":{\"sha256\":\"63658274d524a01f2a8389c8627580d2507c43533e6c97dcb37c5b3f2a9cffdb\"}}\n");
@@ -464,6 +462,7 @@ int main(int argc, char** argv) {
             {{"ts", "2026-03-10T16:00:01Z"}, {"type", "phase_end"}, {"phase_name", "PCC"}, {"status", "ok"}},
             {{"ts", "2026-03-10T16:00:02Z"}, {"type", "run_end"}, {"success", true}}
         }, "OSC");
+        harness.make_resumable("runs/resume_fails_after_completion");
         harness.make_file("runs/resume_fails_after_completion/artifacts/run_provenance.json",
                           "{\"execution_scope\": \"forward_drizzle_m1_m3\"}\n");
         // Tells the fake runner to exit non-zero on the resume-reconstruction
@@ -504,6 +503,7 @@ int main(int argc, char** argv) {
             {{"ts", "2026-03-10T17:00:01Z"}, {"type", "phase_end"}, {"phase_name", "HYPERMETRIC_STRETCH"}, {"status", "ok"}},
             {{"ts", "2026-03-10T17:00:02Z"}, {"type", "run_end"}, {"success", true}}
         }, "OSC");
+        harness.make_resumable("runs/hms_resume_scope_check");
         harness.make_file("runs/hms_resume_scope_check/artifacts/run_provenance.json",
                           "{\"execution_scope\": \"forward_drizzle_m1_m3\"}\n");
         harness.make_file("runs/hms_resume_scope_check/artifacts/config_revisions/orig.yaml",
@@ -578,10 +578,7 @@ int main(int argc, char** argv) {
         harness.make_file("runs/global_quality_resume_scope_check/artifacts/config_revisions/index.json",
                           "[{\"revision_id\":\"orig_runstart\",\"file_name\":\"orig.yaml\",\"source\":\"run_start\","
                           "\"created_at\":\"2026-03-10T18:00:00Z\",\"run_id\":\"global_quality_resume_scope_check\"}]\n");
-        harness.make_file("runs/global_quality_resume_scope_check/artifacts/forward_drizzle_checkpoint.json",
-                          "{\"source_cache_retained\":true}\n");
-        harness.make_file("runs/global_quality_resume_scope_check/cache/normalized_frames/manifest.json", "{}\n");
-        harness.make_file("runs/global_quality_resume_scope_check/cache/source_quality_maps/manifest.json", "{}\n");
+        harness.make_resumable("runs/global_quality_resume_scope_check");
 
         // `reconstruction` stays out of scope even for the reconstruction
         // resume points themselves: reconstruction.quality.pyramid is only

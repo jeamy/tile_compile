@@ -262,6 +262,7 @@ set(BACKEND_SOURCES
     ../tile_compile_cpp/src/image/background_extraction.cpp
     ../tile_compile_cpp/src/core/utils.cpp
     ../tile_compile_cpp/src/core/run_space.cpp
+    ../tile_compile_cpp/src/core/resume_entries.cpp
 )
 
 add_executable(tile_compile_web_backend ${BACKEND_SOURCES})
@@ -527,8 +528,10 @@ if(BUILD_TESTS)
         src/services/pi/pi_decision_policy.cpp
         src/services/pi/pi_pre_rules.cpp
         src/services/pi/pi_resume_scope.cpp
+        ../tile_compile_cpp/src/core/resume_entries.cpp
         src/services/pi/pi_post_run.cpp
     )
+    target_include_directories(web_backend_cpp_pi_post_run PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../tile_compile_cpp/include)
     target_link_libraries(web_backend_cpp_pi_post_run PRIVATE OpenSSL::Crypto)
     add_backend_cpp_test(web_backend_cpp_pi_scan_manifest tests/test_pi_scan_manifest.cpp)
     target_sources(web_backend_cpp_pi_scan_manifest PRIVATE src/services/pi/pi_scan_manifest.cpp)
@@ -547,6 +550,7 @@ if(BUILD_TESTS)
     target_link_libraries(web_backend_cpp_pi_live_image_files PRIVATE ${CFITSIO_LINK_LIBRARIES} ${OPENCV4_LINK_LIBRARIES} OpenSSL::Crypto)
     add_backend_cpp_test(web_backend_cpp_runs_queue tests/test_runs_queue.cpp)
     add_backend_cpp_test(web_backend_cpp_run_space tests/test_run_space.cpp)
+    add_backend_cpp_test(web_backend_cpp_resume_entries tests/test_resume_entries.cpp)
     add_backend_cpp_test(web_backend_cpp_run_queue_nested_id tests/test_run_queue_nested_id.cpp)
     add_backend_cpp_test(web_backend_cpp_config_revisions tests/test_config_revisions_persist.cpp)
     add_backend_cpp_test(web_backend_cpp_run_queue_guards tests/test_run_queue_guards.cpp)

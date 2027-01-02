@@ -8,6 +8,7 @@
 #include "routes/route_utils.hpp"
 #include "services/report_generator.hpp"
 #include "services/run_activity.hpp"
+#include "tile_compile/core/resume_entries.hpp"
 #include "tile_compile/core/run_space.hpp"
 #include "services/run_inspector.hpp"
 #include "subprocess_manager.hpp"
@@ -203,7 +204,7 @@ std::optional<std::string> downstream_resume_scope_violation(
     // files were made with and from which phase on they may be reused (DownstreamState in runner_forward_drizzle.cpp).
     const auto& order = tile_compile::pi::resume_phases_latest_first();
     const auto position = [&order](const std::string& phase) { return std::find(order.begin(), order.end(), phase); };
-    const bool reconstruction_resume = phase_upper == "GLOBAL_QUALITY" || phase_upper == "FORWARD_DRIZZLE";
+    const bool reconstruction_resume = tile_compile::core::is_reconstruction_resume_phase(phase_upper);
     const fs::path state_path = run_dir / "artifacts" / "downstream_state.json";
     std::error_code state_ec;
     if (!reconstruction_resume && fs::is_regular_file(state_path, state_ec)) {
@@ -252,7 +253,7 @@ std::optional<std::string> downstream_resume_scope_violation(
         // FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH when it can't resolve an
         // original config either) -- keeps the dry-run preflight honest
         // about what the resume subprocess will actually do.
-        if (phase_upper == "GLOBAL_QUALITY" || phase_upper == "FORWARD_DRIZZLE") {
+        if (reconstruction_resume) {
             const std::string expected_sha = provenance.contains("config") &&
                     provenance["config"].is_object()
                 ? provenance["config"].value("sha256", std::string())
@@ -2285,6 +2286,22 @@ void register_runs_routes(CrowApp& app,
         return response;
     });
 
+    // Where this run can be entered, and why not elsewhere. It only looks (docs/api/resume_entries_de.md).
+    CROW_ROUTE(app, "/api/runs/<string>/resume-entries").methods("GET"_method)
+    ([state](const crow::request& req, std::string run_id) {
+        run_id = decode_run_id_param(run_id);
+        const char* asked = req.url_params.get("run_dir");
+        fs::path run_dir;
+        if (auto err = resolve_request_run_dir(state, run_id, asked ? asked : "", run_dir)) return std::move(*err);
+        nlohmann::json entries = nlohmann::json::array();
+        for (const auto& phase : tile_compile::core::resume_phases()) {
+            const auto obstacle = tile_compile::core::resume_obstacle(run_dir, phase);
+            entries.push_back({{"phase", phase}, {"feasible", !obstacle},
+                               {"reason", obstacle ? obstacle->reason : ""}, {"missing", obstacle ? obstacle->file : ""}});
+        }
+        return json_resp({{"run_id", run_id}, {"run_dir", run_dir.string()}, {"entries", entries}});
+    });
+
     CROW_ROUTE(app, "/api/runs/<string>/resume").methods("POST"_method)
     ([state](const crow::request& req, std::string run_id) {
         run_id = decode_run_id_param(run_id);
@@ -2319,78 +2336,30 @@ void register_runs_routes(CrowApp& app,
             requested_yaml = rev->yaml_text;
         }
 
-        // Validate that the requested resume phase is feasible given the
-        // run's provenance. This mirrors the runner's resume-reconstruction
-        // contract: reconstruction resume points are GLOBAL_QUALITY and
-        // FORWARD_DRIZZLE; downstream resume points (ASTROMETRY, BGE, PCC,
-        // HYPERMETRIC_STRETCH) re-run only the downstream chain and require
-        // the persisted reconstruction outputs. The runner additionally
-        // validates artifacts/run_provenance.json (execution_scope + scoped
-        // config comparison) and predecessor artifacts fail-closed.
+        // What the phase needs of the ones before it, by the table the runner reads as well
+        // (tile_compile/core/resume_entries.hpp). The runner checks the contents of these files besides, fail-closed.
         {
-            static const std::set<std::string> supported_resume_phases = {
-                "GLOBAL_QUALITY", "FORWARD_DRIZZLE", "ASTROMETRY", "BGE",
-                "PCC", "HYPERMETRIC_STRETCH"
-            };
-            if (!supported_resume_phases.count(from_phase)) {
-                return err_resp("RESUME_PHASE_NOT_FEASIBLE",
-                    "Cannot resume from phase '" + from_phase + "': resume-reconstruction supports GLOBAL_QUALITY, FORWARD_DRIZZLE, ASTROMETRY, BGE, PCC and HYPERMETRIC_STRETCH; MULTIBAND always re-runs with FORWARD_DRIZZLE.",
-                    409, {{"from_phase", from_phase}, {"reason", "unsupported_resume_phase"},
-                          {"feasible_phases", nlohmann::json::array({"GLOBAL_QUALITY", "FORWARD_DRIZZLE", "ASTROMETRY", "BGE", "PCC", "HYPERMETRIC_STRETCH"})}});
+            if (const auto obstacle = tile_compile::core::resume_obstacle(run_dir, from_phase)) {
+                nlohmann::json feasible = nlohmann::json::array();
+                for (const auto& phase : tile_compile::core::resume_phases())
+                    if (!tile_compile::core::resume_obstacle(run_dir, phase)) feasible.push_back(phase);
+                const std::string why =
+                    obstacle->reason == "unsupported_resume_phase"
+                        ? "it is no entry; MULTIBAND always re-runs with FORWARD_DRIZZLE, COMMON_OVERLAP with SAMPLING_GEOMETRY."
+                    : obstacle->reason == "run_scope_unsupported"
+                        ? "artifacts/run_provenance.json is missing or was not produced by the forward-drizzle pipeline. Legacy runs cannot be resumed; start a new reconstruction."
+                        : "the run does not have " + obstacle->file + " as the phases before would have left it.";
+                return err_resp("RESUME_PHASE_NOT_FEASIBLE", "Cannot resume from phase '" + from_phase + "': " + why, 409,
+                                {{"from_phase", from_phase}, {"reason", obstacle->reason}, {"missing", obstacle->file},
+                                 {"feasible_phases", feasible}});
             }
-            std::error_code ec;
-            const fs::path provenance_path = run_dir / "artifacts" / "run_provenance.json";
-            bool scope_ok = false;
             nlohmann::json provenance;
-            if (fs::is_regular_file(provenance_path, ec)) {
-                try {
-                    provenance = nlohmann::json::parse(
-                        tile_compile::routes::read_file_str(provenance_path));
-                    scope_ok = provenance.value("execution_scope", std::string()) ==
-                               "forward_drizzle_m1_m3";
-                } catch (...) {
-                    scope_ok = false;
-                }
-            }
-            if (!scope_ok) {
-                return err_resp("RESUME_PHASE_NOT_FEASIBLE",
-                    "Cannot resume from phase '" + from_phase + "': artifacts/run_provenance.json is missing or was not produced by the forward-drizzle pipeline. Legacy runs cannot be resumed; start a new reconstruction.",
-                    409, {{"from_phase", from_phase}, {"reason", "run_scope_unsupported"}});
-            }
-
-            if (from_phase == "GLOBAL_QUALITY" || from_phase == "FORWARD_DRIZZLE") {
-                const fs::path checkpoint_path =
-                    run_dir / "artifacts" / "forward_drizzle_checkpoint.json";
-                bool source_cache_retained = false;
-                if (fs::is_regular_file(checkpoint_path, ec)) {
-                    try {
-                        const auto checkpoint = nlohmann::json::parse(
-                            tile_compile::routes::read_file_str(checkpoint_path));
-                        source_cache_retained = checkpoint.value("source_cache_retained", false);
-                    } catch (...) {
-                        source_cache_retained = false;
-                    }
-                }
-                const bool normalized_cache_present = fs::is_directory(
-                    run_dir / "cache" / "normalized_frames", ec);
-                ec.clear();
-                const bool quality_cache_present = fs::is_directory(
-                    run_dir / "cache" / "source_quality_maps", ec);
-                if (!source_cache_retained || !normalized_cache_present || !quality_cache_present) {
-                    return err_resp("RESUME_PHASE_NOT_FEASIBLE",
-                        "Cannot resume from phase '" + from_phase +
-                        "': the normalized source cache or source-quality cache was deleted after the run. Start a new reconstruction.",
-                        409, {{"from_phase", from_phase},
-                              {"reason", "normalized_source_cache_missing"},
-                              {"source_cache_retained", source_cache_retained},
-                              {"normalized_cache_present", normalized_cache_present},
-                              {"source_quality_cache_present", quality_cache_present}});
-                }
-                // Config-content validation is no longer a blanket exact-hash
-                // requirement here: it falls through to the same section-
-                // scoped downstream_resume_scope_violation check below, which
-                // now also covers GLOBAL_QUALITY/FORWARD_DRIZZLE (mirroring
-                // the runner's own allowed_reconstruction_resume_sections).
+            try {
+                provenance = nlohmann::json::parse(
+                    tile_compile::routes::read_file_str(run_dir / "artifacts" / "run_provenance.json"));
+            } catch (const std::exception& e) {
+                return err_resp("RESUME_PHASE_NOT_FEASIBLE", e.what(), 409,
+                                {{"from_phase", from_phase}, {"reason", "run_scope_unsupported"}});
             }
 
             // Same section-scope gate the runner itself enforces for the

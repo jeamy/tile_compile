@@ -58,6 +58,9 @@ public:
                                      const std::string& color_mode = "OSC",
                                      const std::string& log_name = "run_events.jsonl");
     std::filesystem::path make_file(const std::string& relative_path, const std::string& content = "fixture\n");
+    /// What the phases of a run leave for a resume (tile_compile/core/resume_entries.hpp), each file as small as it may
+    /// be, below `run`, a path in the fixture. Without its provenance and its log.
+    void make_resumable(const std::string& run);
     std::filesystem::path make_binary_file(const std::string& relative_path, const std::string& content = "fixture\n");
 
     const std::filesystem::path& fixture_root() const { return _fixture_root; }

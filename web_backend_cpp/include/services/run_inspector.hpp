@@ -30,22 +30,6 @@ static const std::vector<std::string> FORWARD_DRIZZLE_PHASE_ORDER = {
     "HYPERMETRIC_STRETCH"
 };
 
-/// @brief Phases accepted by resume endpoints and UI selectors.
-/// Only phases whose required artifacts persist after a normal run are listed.
-/// Reconstruction resume points are GLOBAL_QUALITY and FORWARD_DRIZZLE;
-/// downstream resume points (ASTROMETRY, BGE, PCC, HYPERMETRIC_STRETCH)
-/// reuse the persisted reconstruction outputs and re-run only the downstream
-/// chain. MULTIBAND is not a resume entry: it always re-runs with
-/// FORWARD_DRIZZLE.
-static const std::vector<std::string> RESUME_FROM_PHASES = {
-    "GLOBAL_QUALITY",
-    "FORWARD_DRIZZLE",
-    "ASTROMETRY",
-    "BGE",
-    "PCC",
-    "HYPERMETRIC_STRETCH"
-};
-
 /// @brief Reads events and artifacts from a run directory and builds the public status object.
 /// @details As the files have it: a run without an end reads as `running`. For what is told to anybody take
 /// live_run_status, which also knows whether something still works on it.

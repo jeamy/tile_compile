@@ -96,6 +96,14 @@ struct ForwardDrizzleWorkersEnvGuard {
   ForwardDrizzleWorkersEnvGuard &
   operator=(const ForwardDrizzleWorkersEnvGuard &) = delete;
 };
+// What REGISTRATION and NORMALIZATION leave, without which no resume begins.
+void write_registration_predecessors(const fs::path &dir, size_t frames) {
+  core::write_text_atomic(dir/"artifacts/normalization.json",
+      core::json({{"P_mono",std::vector<double>(frames,1.0)},
+                  {"B_mono",std::vector<double>(frames,0.0)}}).dump());
+  core::write_text_atomic(dir/"artifacts/global_registration.json",
+      core::json({{"num_frames",frames}}).dump());
+}
 struct Fixture {
   core::AtomicOutput staging{fs::temp_directory_path()/"runner-forward-test"};
   fs::path dir=staging.path();
@@ -151,6 +159,7 @@ reconstruction:
     core::write_text_atomic(dir/"artifacts/run_provenance.json",core::json({
         {"execution_scope","forward_drizzle_m1_m3"},{"config",{{"sha256",config_hash}}},
         {"input_manifest",{{"sha256","synthetic-input"}}}}).dump());
+    write_registration_predecessors(dir,2);
   }
   ~Fixture() { cache.reset(); std::error_code ec; fs::remove_all(dir,ec); }
   bool execute(std::ostream &out,const std::string &resume="") {
@@ -764,6 +773,7 @@ reconstruction:
     core::write_text_atomic(dir/"artifacts/run_provenance.json",core::json({
         {"execution_scope","forward_drizzle_m1_m3"},{"config",{{"sha256",config_hash}}},
         {"input_manifest",{{"sha256","synthetic-input"}}}}).dump());
+    write_registration_predecessors(dir,3);
   }
   ~LocalWarpFixture() { cache.reset(); std::error_code ec; fs::remove_all(dir,ec); }
   bool execute(std::ostream &out,const std::string &resume="") {
@@ -864,13 +874,6 @@ struct StopBuffer : std::stringbuf {
     return 0;
   }
 };
-void write_registration_predecessors(const fs::path &dir, size_t frames) {
-  core::write_text_atomic(dir/"artifacts/normalization.json",
-      core::json({{"P_mono",std::vector<double>(frames,1.0)},
-                  {"B_mono",std::vector<double>(frames,0.0)}}).dump());
-  core::write_text_atomic(dir/"artifacts/global_registration.json",
-      core::json({{"num_frames",frames}}).dump());
-}
 // The images and stores of a run by their content. Reports with times are not
 // compared, and the names of generations are random.
 std::map<std::string,std::string> products(const fs::path &dir) {
@@ -899,7 +902,6 @@ TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or
           "SOURCE_QUALITY_MAPS resumes to the same result",
           "[forward-runner][resume-geometry]") {
   LocalWarpFixture whole;
-  write_registration_predecessors(whole.dir,3);
   std::ostringstream log;
   REQUIRE(whole.execute(log));
   const auto expected=products(whole.dir);
@@ -913,7 +915,6 @@ TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or
       Case{"\"phase_name\":\"SOURCE_QUALITY_MAPS\"","SOURCE_QUALITY_MAPS"});
   INFO(c.stop<<" resumed from "<<c.from);
   LocalWarpFixture f;
-  write_registration_predecessors(f.dir,3);
   StopBuffer buffer(c.stop);
   std::ostream stopping(&buffer);
   stopping.exceptions(std::ios::badbit);
@@ -957,7 +958,6 @@ TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or
 TEST_CASE("forward runner: SAMPLING_GEOMETRY is refused without a complete predecessor "
           "and removes nothing then", "[forward-runner][resume-geometry]") {
   LocalWarpFixture f;
-  write_registration_predecessors(f.dir,3);
   std::ostringstream log;
   REQUIRE(f.execute(log));
   const auto before=products(f.dir);
