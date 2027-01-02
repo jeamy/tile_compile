@@ -78,6 +78,10 @@ Antwortet OpenRouter nicht (oder wird beim Einfuegen ein falscher Code mit 403
 abgelehnt), bleibt `vorgang.stand` auf `wartet` mit `meldung`, und es laesst
 sich noch einmal versuchen.
 
+Beim Laden der Modelle und beim Speichern der Einstellungen uebernimmt das
+Backend fuer dieses Angebot die Preise aus der Modell-Liste von OpenRouter (USD
+je 1 Mio. Tokens, mit Stufen), soweit fuer ein Modell noch keine stehen.
+
 Das Ergebnis ist ein API-Key der Person. Er wird wie ein eingetippter Key
 gespeichert, am Angebot mit der Adresse `openrouter.ai` (gibt es keines, entsteht
 `openrouter`, Adresse `https://openrouter.ai/api/v1`). Abmelden ist wie bisher

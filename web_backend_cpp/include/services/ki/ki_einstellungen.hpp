@@ -37,6 +37,9 @@ nlohmann::json lade_einstellungen();
 /// Stand und schreibt atomar. Liefert "" oder die erste Verletzung; `gespeichert` ist der neue Stand.
 std::string speichere_einstellungen(const nlohmann::json& eingabe, nlohmann::json& gespeichert);
 
+/// Traegt Preise fuer Modelle ein, fuer die noch keine stehen (Eingabe und Ausgabe leer); eigene bleiben.
+void ergaenze_preise(const nlohmann::json& preise);
+
 std::optional<KiAngebot> angebot_aus(const nlohmann::json& einstellungen, const std::string& kennung);
 KiGrenzen grenzen_aus(const nlohmann::json& einstellungen);
 

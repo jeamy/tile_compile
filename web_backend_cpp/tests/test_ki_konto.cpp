@@ -89,6 +89,25 @@ void openrouter(char** argv) {
     expect_true(s4 == 200 && ja["zustand"] == "gespeichert", ja.dump());
     expect_equal(post(h, "/api/ki/konto/openrouter/code", {{"code", "richtig"}}).first, 409L, "no open sign-in");
 
+    schritt("die Preise der Modelle kommen mit, eigene bleiben");
+    const json modelle = {{"data", json::array({
+        {{"id", "a/eins"}, {"pricing", {{"prompt", "0.000002"}, {"completion", "0.00001"}, {"input_cache_read", "0.0000002"},
+                                        {"overrides", json::array({{{"min_prompt_tokens", 200000}, {"prompt", "0.000004"}}})}}}},
+        {{"id", "a/zwei"}, {"pricing", {{"prompt", "0.000003"}, {"completion", "0.000015"}}}},
+        {{"id", "a/auto"}, {"pricing", {{"prompt", "-1"}, {"completion", "-1"}}}}})}};
+    json angebote = h.get_json("/api/ki/einstellungen")["angebote"];
+    for (auto& a : angebote)
+        if (a["kennung"] == "openrouter") a["modelle"] = json::array({"a/eins", "a/zwei", "a/auto"});
+    fa.plane(json_antwort(modelle));
+    const auto gewaehlt = ki_put(h, "/api/ki/einstellungen", {{"angebote", angebote}, {"wahl", {{"angebot", "openrouter"}, {"modell", "a/eins"}}},
+                                                              {"preise", {{"a/zwei", {{"eingabe", 9}, {"ausgabe", 9}}}}}});
+    const json preise = gewaehlt["preise"];
+    expect_true(preise["a/eins"]["eingabe"] == 2.0 && preise["a/eins"]["ausgabe"] == 10.0 && preise["a/eins"]["cache_lesen"] == 0.2 &&
+                preise["a/eins"]["cache_schreiben"].is_null(), "per million: " + preise.dump());
+    expect_true(preise["a/eins"]["stufen"][0]["ab_eingabe_tokens"] == 200000 && preise["a/eins"]["stufen"][0]["eingabe"] == 4.0 &&
+                preise["a/eins"]["stufen"][0]["ausgabe"] == 10.0, "tiers: " + preise.dump());
+    expect_true(preise["a/zwei"]["eingabe"] == 9.0 && !preise.contains("a/auto"), "own price stays, a variable one is left out: " + preise.dump());
+
     schritt("nur am eigenen Rechner");
     expect_equal(post(h, "/api/ki/konto/openrouter/anmelden", json::object(), {"X-Forwarded-For: 192.168.1.9"}).first, 403L, "from elsewhere");
     h.stop();

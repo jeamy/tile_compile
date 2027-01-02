@@ -1096,7 +1096,9 @@ KartenAntwort karte_anwenden(const std::shared_ptr<AppState>& state, CrowApp& ap
     else if (werkzeug == "tc_lauf_starten") meldung = "Lauf gestartet: " + ergebnis.ergebnis.value("lauf", std::string());
     else if (werkzeug == "tc_lauf_fortsetzen") meldung = "Lauf wird fortgesetzt ab " + ergebnis.ergebnis.value("ab_phase", std::string()) + ".";
     else if (werkzeug == "tc_lauf_stoppen") meldung = ergebnis.ergebnis.value("gestoppt", false) ? "Lauf gestoppt." : "Es lief nichts mehr, das zu stoppen war.";
-    else if (werkzeug == "tc_live_editor") meldung = "Exportiert: " + ergebnis.ergebnis.value("pfad", std::string());
+    // Nur der Export nennt eine Datei; angewendete Schritte sind einfach angewendet.
+    else if (werkzeug == "tc_live_editor" && !ergebnis.ergebnis.value("pfad", std::string()).empty())
+        meldung = "Exportiert: " + ergebnis.ergebnis.value("pfad", std::string());
     return {200, "", "", {{"ok", true}, {"meldung", meldung}, {"ergebnis", ergebnis.ergebnis}, {"zustand", "angewendet"}}};
 }
 

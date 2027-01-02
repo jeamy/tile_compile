@@ -8,6 +8,8 @@
 #include <openssl/sha.h>
 
 #include <cctype>
+#include <cmath>
+#include <set>
 #include <cstdlib>
 #include <mutex>
 
@@ -157,6 +159,75 @@ bool code_gueltig(const std::string& code) {
 }
 
 }  // namespace
+
+namespace {
+
+/// USD je Token (als Text) zu USD je 1 Mio. Tokens; null, was fehlt oder schwankt ("-1").
+json je_million(const json& preise, const char* feld) {
+    if (!preise.is_object() || !preise.contains(feld) || !preise[feld].is_string()) return nullptr;
+    char* ende = nullptr;
+    const std::string text = preise[feld].get<std::string>();
+    const double wert = std::strtod(text.c_str(), &ende);
+    if (ende == text.c_str() || wert < 0 || wert > 1) return nullptr;
+    return std::round(wert * 1e12) / 1e6;
+}
+
+const std::pair<const char*, const char*> kPreisfelder[] = {
+    {"eingabe", "prompt"}, {"ausgabe", "completion"}, {"cache_schreiben", "input_cache_write"}, {"cache_lesen", "input_cache_read"}};
+
+/// Ein Preis in der Form der Einstellungen; null, wenn Eingabe oder Ausgabe fehlt.
+json preis_aus(const json& pricing) {
+    json out = json::object();
+    for (const auto& [eigen, fremd] : kPreisfelder) out[eigen] = je_million(pricing, fremd);
+    if (out["eingabe"].is_null() || out["ausgabe"].is_null()) return nullptr;
+    json stufen = json::array();
+    for (const auto& o : pricing.value("overrides", json::array())) {
+        if (!o.is_object()) continue;
+        if (o.contains("min_prompt_tokens") && o["min_prompt_tokens"].is_number_integer() && o["min_prompt_tokens"].get<std::int64_t>() > 0) {
+            // Eine Stufe nennt nur, was sich aendert.
+            json stufe = out;
+            stufe["ab_eingabe_tokens"] = o["min_prompt_tokens"];
+            for (const auto& [eigen, fremd] : kPreisfelder)
+                if (const json wert = je_million(o, fremd); !wert.is_null()) stufe[eigen] = wert;
+            if (stufen.size() < 10) stufen.push_back(std::move(stufe));
+        } else {
+            // Nach Tageszeit: Fuer das Budget zaehlt der hoehere Preis.
+            for (const auto& [eigen, fremd] : kPreisfelder)
+                if (const json wert = je_million(o, fremd); !wert.is_null() && (out[eigen].is_null() || wert > out[eigen])) out[eigen] = wert;
+        }
+    }
+    if (!stufen.empty()) out["stufen"] = std::move(stufen);
+    return out;
+}
+
+}  // namespace
+
+void openrouter_preise(const std::string& kennung) {
+    const json einstellungen = lade_einstellungen();
+    const auto angebot = angebot_aus(einstellungen, kennung);
+    if (!angebot || angebot->umsetzung != "openai_kompatibel" || ziel_von(angebot->adresse) != ziel_von(openrouter_url())) return;
+    std::vector<std::string> modelle = angebot->modelle;
+    if (einstellungen["wahl"].value("angebot", std::string()) == kennung) modelle.push_back(einstellungen["wahl"].value("modell", std::string()));
+    const json bekannt = einstellungen.value("preise", json::object());
+    std::set<std::string> fehlt;
+    for (const auto& m : modelle) {
+        const json p = bekannt.value(m, json::object());
+        if (!m.empty() && p.value("eingabe", json(nullptr)).is_null() && p.value("ausgabe", json(nullptr)).is_null()) fehlt.insert(m);
+    }
+    if (fehlt.empty()) return;
+    std::string basis = angebot->adresse;
+    while (!basis.empty() && basis.back() == '/') basis.pop_back();
+    const auto antwort = http_anfrage("GET", basis + "/models", {"accept: application/json"});
+    const json liste = json::parse(antwort.rumpf, nullptr, false);
+    if (antwort.status != 200 || !liste.is_object() || !liste.contains("data") || !liste["data"].is_array()) return;
+    json preise = json::object();
+    for (const auto& m : liste["data"]) {
+        if (!m.is_object() || !m.contains("id") || !m["id"].is_string() || !fehlt.count(m["id"].get<std::string>())) continue;
+        const json preis = preis_aus(m.value("pricing", json::object()));
+        if (!preis.is_null()) preise[m["id"].get<std::string>()] = preis;
+    }
+    ergaenze_preise(preise);
+}
 
 KontoAntwort openrouter_anmelden(int port, bool ohne_ruecksprung) {
     Vorgang v;

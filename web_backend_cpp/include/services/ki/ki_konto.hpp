@@ -24,6 +24,10 @@ KontoAntwort openrouter_code(const std::string& code);
 /// Der Ruecksprung; `state` muss zum offenen Vorgang passen.
 KontoAntwort openrouter_rueckkehr(const std::string& code, const std::string& state);
 
+/// Fuer ein Angebot bei OpenRouter: die Preise seiner Modelle (und des gewaehlten) aus dessen Modell-Liste
+/// uebernehmen, soweit keine eigenen stehen. Andere Angebote und eine nicht erreichbare Liste aendern nichts.
+void openrouter_preise(const std::string& angebot);
+
 // --- ChatGPT ------------------------------------------------------------------------------
 
 /// Die Adresse der Responses API fuer Anfragen ueber das Abo.

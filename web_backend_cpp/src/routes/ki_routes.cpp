@@ -128,7 +128,9 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         json gespeichert;
         const std::string verletzung = ki::speichere_einstellungen(eingabe, gespeichert);
         if (!verletzung.empty()) return fehler(400, "INVALID_ARGUMENTS", verletzung);
-        return json_resp(einstellungen_antwort(grenze, gespeichert));
+        // Ein gewaehltes Modell bei OpenRouter bringt seinen Preis mit.
+        ki::openrouter_preise(gespeichert["wahl"].value("angebot", std::string()));
+        return json_resp(einstellungen_antwort(grenze, ki::lade_einstellungen()));
     }
 
     if (pfad.rfind("key/", 0) == 0) {
@@ -158,7 +160,9 @@ crow::response ki_api(const std::shared_ptr<AppState>& state, CrowApp& app, cons
         if (!eingabe.is_object() || !eingabe.contains("angebot") || !eingabe["angebot"].is_string())
             return fehler(400, "INVALID_ARGUMENTS", "Erwartet wird {\"angebot\": \"…\"}.");
         try {
-            return json_resp(ki::liste_modelle(eingabe["angebot"].get<std::string>()));
+            const json liste = ki::liste_modelle(eingabe["angebot"].get<std::string>());
+            if (liste.value("ok", false)) ki::openrouter_preise(eingabe["angebot"].get<std::string>());
+            return json_resp(liste);
         } catch (const std::exception& e) {
             std::cerr << "[ki] Modell-Liste fehlgeschlagen: " << ki::entferne_keys(e.what()) << std::endl;
             return fehler(500, "INTERNAL", "Die Modell-Liste ist unerwartet fehlgeschlagen.");

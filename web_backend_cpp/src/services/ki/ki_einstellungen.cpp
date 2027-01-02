@@ -367,6 +367,19 @@ std::string speichere_einstellungen(const json& eingabe, json& gespeichert) {
     return "";
 }
 
+void ergaenze_preise(const json& neu) {
+    json preise = lade_gespeicherte().value("preise", json::object());
+    bool geaendert = false;
+    for (auto it = neu.begin(); it != neu.end(); ++it) {
+        const json alt = preise.value(it.key(), json::object());
+        if (!alt.value("eingabe", json(nullptr)).is_null() || !alt.value("ausgabe", json(nullptr)).is_null()) continue;
+        preise[it.key()] = it.value();
+        geaendert = true;
+    }
+    json gespeichert;
+    if (geaendert) speichere_einstellungen({{"preise", preise}}, gespeichert);
+}
+
 std::optional<KiAngebot> angebot_aus(const json& einstellungen, const std::string& kennung) {
     if (!einstellungen.contains("angebote") || !einstellungen["angebote"].is_array()) return std::nullopt;
     for (const auto& a : einstellungen["angebote"]) {
