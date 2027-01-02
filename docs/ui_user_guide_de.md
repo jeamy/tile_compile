@@ -54,6 +54,10 @@ Das Zahnrad oben rechts (**Darstellung und Sprache**) stellt **Hell** oder **Dun
 
 ## 2. Überblick
 
+### Hilfe: das Fragezeichen
+
+Das **?** oben schaltet die Hilfe ein. Was du dann anklickst oder antippst, wird nur erklärt und löst nichts aus: Knöpfe, Felder, Messwerte, Phasen. Am Telefon erscheint die Erklärung unten. **Hilfe beenden** oder Esc schaltet sie wieder aus. Auch in einer Rückfrage steht ein **?**.
+
 ### Die zehn Schritte
 
 | Schritt | Wofür |
@@ -172,7 +176,7 @@ Eine Übersicht aller Parameter: [Konfigurationsreferenz](configuration_referenc
 
 Rechnet schon etwas, fragt die Seite, ob der Lauf daneben starten soll. Beide teilen sich Prozessor, Speicher und Platte.
 
-Der freie Speicherplatz wird nicht angezeigt, weil das Backend ihn nicht nennt. Vor langen Läufen selbst nachsehen.
+Unter **Ausgabe** steht bei **Freier Platz**, wie viel der Lauf mindestens braucht und wie viel frei ist. Reicht es nicht, lässt sich der Lauf nicht starten, denn er würde gleich am Anfang enden. Dann Platz schaffen oder einen anderen Ausgabeordner wählen. Mehrere Läufe nacheinander behalten alle ihre Dateien; die Seite warnt, wenn es für alle zusammen knapp wird.
 
 ![Neuer Lauf: Ordner, Config und Prüfung vor dem Start](assets/ui/start_de.webp)
 
@@ -383,9 +387,10 @@ Ohne Schlüssel oder Modell antwortet tile_compile aus eigenen Daten, soweit es 
 ### Fragen
 
 - **KI-Chat** öffnet das Gespräch neben dem Schritt, in dem du gerade bist. Am Telefon füllt es die Seite.
+- **Etwas anklicken und fragen:** Das Zeichen mit den Sternen oben einschalten, dann anklicken, worum es geht, oder auf einem Bild einen Rahmen ziehen. Daneben öffnet sich ein Fenster mit fertigen Fragen und einem Feld für eigene. Der Klick allein sendet nichts, eine Frage kostet wie jede andere. **Im KI-Chat weiterführen** öffnet sie im Gespräch.
 - **KI dazu fragen** steht neben Parametern, Prüfpunkten, Aufnahmen, Phasen, Protokolleinträgen, Vergleichen und Dateien. Es nimmt diese Stelle als Bezug in die Frage und sendet noch nichts.
 - **Fertige Fragen** schreiben eine passende Frage ins Feld.
-- Gesendet wird nur mit **Senden**.
+- Im Chat sendet nur **Senden**. Im Fenster am angeklickten Element sendet schon ein Druck auf eine fertige Frage.
 
 ### Kosten
 
@@ -401,7 +406,44 @@ Mit dem Recht **Vorschlagen** legt die KI Karten an. Ohne dich geschieht nichts 
 
 Ausnahme ist der Live-Editor: Wenn du es verlangst, wendet die KI dort selbst Schritte an. Jeder ist mit **KI** markiert und einzeln rücknehmbar. Sie exportiert und löscht nichts.
 
-Mehr zu Anbietern, Rechten und MCP: [KI & MCP](guides/pi_ai_de.md).
+### Mit deinem Abo nutzen
+
+Mit Claude Pro oder Max, oder einem ChatGPT-Abo mit Codex, geht es auch ohne Schlüssel: Du fragst in jenem Programm, und es sieht in tile_compile nach. Einen Anmeldeknopf für Claude gibt es nicht, weil [Anthropic anderen Programmen nicht erlaubt](https://code.claude.com/docs/en/legal-and-compliance), die Anmeldung mit einem Claude-Konto anzubieten.
+
+Nötig sind ein laufendes tile_compile, das andere Programm **auf demselben Rechner** und die **Rechte der KI** auf **Lesen** oder **Vorschlagen**. Die Schritte stehen mit Kopierknopf und der richtigen Adresse unter **KI**, **Einstellungen**, **Mit deinem Abo nutzen**. Mit dem üblichen Port 8080:
+
+**Claude Code**, in einem Terminal, danach `claude` starten. `/mcp` zeigt dort, ob die Verbindung steht.
+
+```bash
+claude mcp add --scope user --transport http tile-compile http://127.0.0.1:8080/mcp
+```
+
+**Claude Desktop:** in den Einstellungen unter Developer auf „Edit Config“ und in `claude_desktop_config.json` eintragen, mit dem eigenen Ordner statt `/PFAD/ZU`. Dann Claude Desktop ganz beenden und neu starten.
+
+```json
+{
+  "mcpServers": {
+    "tile-compile": {
+      "command": "/PFAD/ZU/web_backend_cpp/build/tile_compile_mcp",
+      "args": ["--port", "8080"]
+    }
+  }
+}
+```
+
+Unter Windows heißt das Programm `tile_compile_mcp.exe`, und jeder `\` im Pfad wird doppelt geschrieben. Im Docker-Image fehlt es.
+
+**Codex und ChatGPT für den Desktop:** beide teilen sich den Eintrag. Ohne Terminal geht es in der ChatGPT-App unter Einstellungen, „MCP servers“, „Add server“, „Streamable HTTP“.
+
+```bash
+codex mcp add tile-compile --url http://127.0.0.1:8080/mcp
+```
+
+Danach kann das Programm Läufe erklären und Werte vorschlagen. Mit dem Recht **Vorschlagen** kann es auch Werte ändern und Läufe starten; bestätigt wird das dort, nicht in tile_compile. Erlaube solche Schritte deshalb einzeln. Für den Live-Editor gibst du das geöffnete Bild im KI-Chat mit **Für MCP-Client freigeben** frei.
+
+Claude Max, Ultra und Team enthalten außerdem ein [monatliches Guthaben für die API](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans). Damit lässt sich ein normaler API-Key anlegen und wie oben eintragen; gefragt wird dann gleich hier. Claude Pro enthält es nicht.
+
+Für Docker mit Token: [Docker](reference/docker.md#ki-and-mcp-in-the-container). Mehr zu Anbietern, Rechten und MCP: [KI & MCP](guides/pi_ai_de.md).
 
 ## 11. Was nur am Rechner selbst geht
 

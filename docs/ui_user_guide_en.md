@@ -54,6 +54,10 @@ The gear at the top right (**Look and language**) sets **Light** or **Dark** and
 
 ## 2. Overview
 
+### Help: the question mark
+
+The **?** at the top turns on the help. Whatever you click or tap then is only explained and does nothing: buttons, fields, measurements, phases. On a phone the explanation shows at the bottom. **End help** or Esc turns it off again. Questions that open have a **?** too.
+
 ### The ten steps
 
 | Step | What for |
@@ -172,7 +176,7 @@ All parameters: [Configuration Reference](configuration_reference_en.md).
 
 If something is being computed already, the page asks whether the run is to start beside it. Both share processor, memory and disk.
 
-Free disk space isn't shown, as the backend doesn't tell it. Look yourself before long runs.
+Below **Output**, **Free space** says how much the run needs at least and how much is free. If that isn't enough, the run can't be started, as it would end right at the beginning. Make room then, or choose another output folder. Several runs one after the other all keep their files; the page warns if it gets tight for all of them together.
 
 ![New run: folder, config and check before the start](assets/ui/start_en.webp)
 
@@ -383,9 +387,10 @@ Without a key or a model tile_compile answers from its own data as far as it can
 ### Asking
 
 - **AI chat** opens the conversation beside the step you are in. On a phone it fills the page.
+- **Click something and ask:** turn on the sign with the stars at the top, then click what it is about, or draw a frame on a picture. A window opens beside it with ready questions and a field for your own. The click alone sends nothing; a question costs like any other. **Go on in the AI chat** opens it in the conversation.
 - **Ask the AI** stands beside parameters, checks, frames, phases, log entries, comparisons and files. It takes that as a reference into the question and sends nothing yet.
 - **Ready questions** write a fitting question into the field.
-- Only **Send** sends.
+- In the chat only **Send** sends. In the window beside what you clicked, pressing a ready question sends it.
 
 ### Costs
 
@@ -401,7 +406,44 @@ With the right **Propose** the AI makes cards. Nothing of them happens without y
 
 The live editor is the exception: if you ask for it, the AI applies steps there itself. Each is marked **AI** and can be taken back alone. It exports and deletes nothing.
 
-More on providers, rights and MCP: [AI & MCP](guides/pi_ai.md).
+### Use your subscription
+
+With Claude Pro or Max, or a ChatGPT plan with Codex, it works without a key too: you ask in that program, and it looks things up in tile_compile. There is no sign-in button for Claude, because [Anthropic doesn't allow other programs](https://code.claude.com/docs/en/legal-and-compliance) to offer signing in with a Claude account.
+
+You need tile_compile running, the other program **on the same computer**, and the **Rights of the AI** on **Read** or **Propose**. The steps, with a button to copy and the right address, are in **AI**, **Settings**, **Use your subscription**. With the usual port 8080:
+
+**Claude Code**, in a terminal; start `claude` afterwards. `/mcp` shows there whether it is connected.
+
+```bash
+claude mcp add --scope user --transport http tile-compile http://127.0.0.1:8080/mcp
+```
+
+**Claude Desktop:** in its settings go to Developer, "Edit Config", and add this to `claude_desktop_config.json`, with your own folder in the place of `/PATH/TO`. Then quit Claude Desktop completely and start it again.
+
+```json
+{
+  "mcpServers": {
+    "tile-compile": {
+      "command": "/PATH/TO/web_backend_cpp/build/tile_compile_mcp",
+      "args": ["--port", "8080"]
+    }
+  }
+}
+```
+
+On Windows the program is called `tile_compile_mcp.exe`, and each `\` in the path is written twice. The Docker image doesn't have it.
+
+**Codex and ChatGPT for the desktop:** both share the entry. Without a terminal use Settings, "MCP servers", "Add server", "Streamable HTTP" in the ChatGPT app.
+
+```bash
+codex mcp add tile-compile --url http://127.0.0.1:8080/mcp
+```
+
+Afterwards the program can explain runs and suggest values. With the right **Propose** it can also change values and start runs; that is confirmed over there, not in tile_compile, so allow such steps one at a time. For the live editor, share the open picture in the AI chat with **Let an MCP client read it**.
+
+Claude Max, Ultra and Team also include [monthly credit for the API](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans). With it you can create a normal API key and enter it as above; you then ask right here. Claude Pro doesn't include it.
+
+For Docker with a token: [Docker](reference/docker.md#ki-and-mcp-in-the-container). More on providers, rights and MCP: [AI & MCP](guides/pi_ai.md).
 
 ## 11. What works on the computer itself only
 
