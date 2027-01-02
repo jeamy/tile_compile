@@ -588,6 +588,86 @@ TEST_CASE("forward runner: an injected FORWARD_DRIZZLE CUDA fault restarts the "
           core::sha256_file(clean.dir / "artifacts/reconstruction_multiband.fits"));
 }
 
+namespace {
+// Process-global; disarmed even if a REQUIRE throws.
+struct CudaMemoryShortGuard {
+  explicit CudaMemoryShortGuard(int n) {
+    reconstruction::set_forward_drizzle_v2_cuda_memory_short(n);
+  }
+  ~CudaMemoryShortGuard() {
+    reconstruction::set_forward_drizzle_v2_cuda_memory_short(0);
+  }
+  CudaMemoryShortGuard(const CudaMemoryShortGuard &) = delete;
+  CudaMemoryShortGuard &operator=(const CudaMemoryShortGuard &) = delete;
+};
+core::json drizzle_end(const std::string &log) {
+  core::json end;
+  for (const auto &event : events(log))
+    if (event["type"] == "phase_end" && event["phase_name"] == "FORWARD_DRIZZLE")
+      end = event;
+  return end;
+}
+}  // namespace
+
+TEST_CASE("forward runner: too little device memory is answered with smaller "
+          "bands, then with the CPU, and the result stays the same",
+          "[forward-runner][device-memory]") {
+  if (core::select_acceleration_backend(
+          "auto", core::AccelerationPhase::forward_drizzle)
+          .selected != core::AccelerationBackend::cuda) {
+    SUCCEED("cuda backend not buildable here");
+    return;
+  }
+  const auto fused = [](const Fixture &f) {
+    return core::sha256_file(f.dir / "artifacts/reconstruction_multiband.fits");
+  };
+  Fixture whole; std::ostringstream whole_log;
+  REQUIRE(whole.execute(whole_log));
+  const auto whole_end = drizzle_end(whole_log.str());
+  REQUIRE(whole_end.at("v2_band_rows") == 32);
+
+  const int shortages = GENERATE(1, 2, 3);
+  INFO("shortages " << shortages);
+  Fixture f; std::ostringstream log;
+  {
+    CudaMemoryShortGuard guard(shortages);
+    REQUIRE(f.execute(log));
+  }
+  const auto end = drizzle_end(log.str());
+  const int rows = shortages == 3 ? 32 : 32 >> shortages;
+  REQUIRE(end.at("v2_band_rows") == rows);
+  REQUIRE(fused(f) == fused(whole));
+  std::vector<std::string> warnings;
+  for (const auto &event : events(log.str()))
+    if (event["type"] == "warning" &&
+        event.dump().find("too little free memory") != std::string::npos)
+      warnings.push_back(event.dump());
+  REQUIRE(warnings.size() == static_cast<std::size_t>(shortages));
+  REQUIRE(warnings[0].find("bands of 32 rows need 2048 MiB, 1024 MiB are free") !=
+          std::string::npos);
+
+  const auto acceleration = core::json::parse(core::read_text(
+      f.dir / "artifacts/forward_drizzle.json")).at("acceleration");
+  REQUIRE(acceleration.at("band_rows") == rows);
+  const auto &tries = acceleration.at("device_memory_shortages");
+  REQUIRE(tries.size() == static_cast<std::size_t>(shortages));
+  for (int n = 0; n < shortages; ++n) REQUIRE(tries[n].at("band_rows") == 32 >> n);
+  if (shortages == 3) {
+    REQUIRE(end.at("acceleration_backend") == "cpu_v2");
+    REQUIRE(warnings.back().find("on the processor instead") != std::string::npos);
+    REQUIRE_FALSE(acceleration.at("cuda_fallback_reason").is_null());
+    return;
+  }
+  REQUIRE(end.at("acceleration_backend") == whole_end.at("acceleration_backend"));
+  REQUIRE(acceleration.at("cuda_fallback_reason").is_null());
+  // Now that there is room again, a resume still goes on with the store's own
+  // bands instead of computing them anew.
+  std::ostringstream resumed;
+  REQUIRE(f.execute(resumed, "FORWARD_DRIZZLE"));
+  REQUIRE(drizzle_end(resumed.str()).at("v2_band_rows") == rows);
+  REQUIRE(fused(f) == fused(whole));
+}
+
 TEST_CASE("forward runner: diagnostics.level and profile-cache retention do not "
           "change the computed result (plan M8 acceptance)",
           "[forward-runner]") {

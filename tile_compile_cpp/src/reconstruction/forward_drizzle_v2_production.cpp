@@ -894,7 +894,6 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
   ForwardDrizzleV2DriverOptions opts;
   opts.prefer_cuda = acceleration_backend == "cuda";
   opts.prefer_metal = acceleration_backend == "metal";
-  opts.cached_leaf_capacity = leaf_capacity;
   opts.cpu_workers = cpu_workers;
   // The provider below feeds sigma2 inline (affine samples / halo model) and
   // quality as packed windows only: no device float input planes needed.
