@@ -49,6 +49,8 @@ struct ChartBlock {
 struct ReportSection {
     std::string title;
     std::string cards_html;
+    /// Technical detail: kept folded under "Für Fachleute".
+    bool expert = false;
 };
 
 struct ColorStop {
@@ -1547,6 +1549,8 @@ std::string make_plain_card_html(const std::string& title,
     html << "</article>";
     return html.str();
 }
+
+#include "report_cards.inc"
 
 std::string human_phase_reason(const std::string& phase,
                                const std::string& status,
@@ -3365,6 +3369,7 @@ std::string build_report_html(const fs::path& run_dir,
         }
     }
 
+    Findings findings;  // what the sections notice (add_finding)
     std::vector<ReportSection> sections;
     auto add = [&](std::optional<ReportSection> sec) {
         if (sec && !sec->cards_html.empty()) sections.push_back(std::move(*sec));
@@ -3385,43 +3390,43 @@ std::string build_report_html(const fs::path& run_dir,
     add(gen_hms_denoise(events, luma_denoise, chroma_denoise));
     add(gen_phase_issue_summary(events, status, bge));
 
-    // Build Executive KPI Ribbon + Section TOC inside report-content
     std::ostringstream header_inner;
     header_inner << "<h1>Tile-Compile Report</h1><div class=\"meta\">";
     for (const auto& line : meta_lines) header_inner << "<span>" << html_escape(line) << "</span>";
     header_inner << "</div>";
 
+    // The top: verdict and facts, then what was noticed; the sections; the technical ones folded.
     std::ostringstream content_inner;
-    {
-        const std::string sel_cand = fwd_drizzle.is_object() ? json_string_or(fwd_drizzle, "selected_candidate", "-") : "-";
-        const std::string cov_gate = (sampling_geometry.is_object() && sampling_geometry.contains("coverage_gate") &&
-                                      sampling_geometry["coverage_gate"].is_object())
-            ? (json_bool_or(sampling_geometry["coverage_gate"], "passed", false) ? "PASS" : "FAIL")
-            : "-";
-        const double peak_kib = (fwd_drizzle.is_object() && fwd_drizzle.contains("resources") && fwd_drizzle["resources"].is_object())
-            ? json_number_or(fwd_drizzle["resources"], "rss_process_peak_kib", 0.0) : 0.0;
-        content_inner << "<div class=\"kpi-ribbon\">"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">Status</div><div class=\"kpi-val\">" << html_escape(final_status) << "</div></div>"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">Frames</div><div class=\"kpi-val\">" << html_escape(frames_meta) << "</div></div>"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">Selected candidate</div><div class=\"kpi-val\">" << html_escape(sel_cand) << "</div></div>"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">Coverage gate</div><div class=\"kpi-val\">" << html_escape(cov_gate) << "</div></div>"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">WCS scale</div><div class=\"kpi-val\">"
-                      << (std::isfinite(wcs_scale) ? html_escape(format_number(wcs_scale, 2) + "\"/px") : std::string("-")) << "</div></div>"
-                      << "<div class=\"kpi\"><div class=\"kpi-label\">Peak RSS</div><div class=\"kpi-val\">"
-                      << (peak_kib > 0.0 ? html_escape(format_number(peak_kib / 1024.0, 0) + " MiB") : std::string("-")) << "</div></div>"
-                      << "</div>";
+    content_inner << "<article class=\"card noticed" << (findings.empty() ? "" : " warn") << "\"><h3>" << tr("noticed.title") << "</h3>";
+    if (findings.empty()) {
+        content_inner << "<p>" << tr("noticed.nothing") << "</p>";
+    } else {
+        content_inner << "<ul>";
+        for (const auto& finding : findings)
+            content_inner << "<li><strong>" << finding.text << "</strong> " << finding.action << "</li>";
+        content_inner << "</ul>";
     }
-    if (!sections.empty()) {
-        content_inner << "<nav class=\"toc\" aria-label=\"Sections\">";
-        for (size_t i = 0; i < sections.size(); ++i) {
-            content_inner << "<a href=\"#sec-" << i << "\">" << html_escape(sections[i].title) << "</a>";
+    content_inner << "</article>";
+
+    size_t number = 0;
+    auto emit_sections = [&](bool expert) {
+        content_inner << "<nav class=\"toc\">";
+        size_t at = number;
+        for (const auto& sec : sections) {
+            if (sec.expert == expert && !sec.cards_html.empty())
+                content_inner << "<a href=\"#sec-" << at++ << "\">" << html_escape(sec.title) << "</a>";
         }
         content_inner << "</nav>";
-    }
-    for (size_t i = 0; i < sections.size(); ++i) {
-        content_inner << "<section id=\"sec-" << i << "\"><h2>" << html_escape(sections[i].title)
-                      << "</h2><div class=\"grid\">" << sections[i].cards_html << "</div></section>";
-    }
+        for (const auto& sec : sections) {
+            if (sec.expert != expert || sec.cards_html.empty()) continue;
+            content_inner << "<section id=\"sec-" << number++ << "\"><h2>" << html_escape(sec.title)
+                          << "</h2><div class=\"grid\">" << sec.cards_html << "</div></section>";
+        }
+    };
+    emit_sections(false);
+    content_inner << "<details class=\"experts\"><summary>" << tr("experts.title") << "</summary>";
+    emit_sections(true);
+    content_inner << "</details>";
 
     // Translate ONLY the header and content fragments so <style> (180deg) and
     // <pre>config.yaml</pre> (internal_scale, output_scale) are never corrupted.
@@ -3478,6 +3483,8 @@ std::string build_report_html(const fs::path& run_dir,
          << ".metric-box{border-top:1px solid rgba(148,163,184,.12);padding-top:10px;margin-top:6px;} .metric-box ul{margin:0;padding-left:18px;} .metric-box li{margin:3px 0;} .metric-box li.warn{color:#fecaca;}"
          << ".kv,.phases,.data-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;} .kv th,.kv td,.phases th,.phases td,.data-table th,.data-table td{padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.12);text-align:left;vertical-align:top;} .kv th,.phases th{color:#cbd5e1;width:36%;font-weight:600;} .data-table th{color:#cbd5e1;font-weight:600;}"
          << ".artifact-list{margin:0;padding-left:18px;} .artifact-list li{margin:3px 0;} .muted{color:var(--muted);} code,pre{font-family:ui-monospace,SFMono-Regular,monospace;} pre{margin:0;white-space:pre-wrap;overflow:auto;background:#020617;border:1px solid rgba(148,163,184,.14);border-radius:12px;padding:12px;}"
+         << "details.experts{margin-top:26px;} details.experts>summary{font-size:19px;font-weight:700;margin:0 0 16px;} .card.noticed{margin:0 0 20px;}"
+         << ".verdict{margin:0 0 10px;font-size:15px;line-height:1.5;} details.expert{margin-top:12px;border-top:1px solid rgba(148,163,184,.12);padding-top:8px;} details.expert summary{color:var(--muted);font-size:13px;margin-bottom:8px;} details.expert h4{margin:14px 0 6px;font-size:13px;color:#cbd5e1;} .worst{width:100%;border-collapse:collapse;}"
          << "details.config{margin-top:26px;background:rgba(15,23,42,.92);border:1px solid rgba(148,163,184,.15);border-radius:14px;padding:14px 16px;} details summary{cursor:pointer;font-weight:600;}"
          << ".footer{margin-top:18px;color:var(--muted);font-size:12px;}"
          << "svg.report-chart{width:100%;height:auto;display:block;} svg.report-chart line,svg.report-chart polyline,svg.report-chart path{vector-effect:non-scaling-stroke;} .svg-title{fill:#e2e8f0;font-size:14px;font-weight:700;} .svg-title-small{fill:#e2e8f0;font-size:18px;font-weight:700;} .svg-label{fill:#94a3b8;font-size:11px;} .svg-note{fill:#94a3b8;font-size:13px;} .svg-tick{fill:#94a3b8;font-size:10px;} .svg-axis{stroke:#64748b;stroke-width:0.8;} .svg-grid{stroke:#1e293b;stroke-width:0.7;}"

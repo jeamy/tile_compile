@@ -585,6 +585,12 @@
     "Participating frames": "Teilnehmende Frames"
   },
   "texts": {
-    "not_measured": "nicht gemessen"
+    "not_measured": "nicht gemessen",
+    "noticed.title": "Was auffiel",
+    "noticed.nothing": "Nichts Auffälliges: Du musst nichts tun.",
+    "experts.title": "Für Fachleute",
+    "expert.title": "Für Fachleute",
+    "card.warn": "auffällig",
+    "card.bad": "fehlgeschlagen"
   }
 }

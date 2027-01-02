@@ -442,6 +442,12 @@
     "Die Farbskala codiert den Registrierungs-Korrelationskoeffizienten (CC) jedes Frames.": "The color scale encodes the registration correlation coefficient (CC) of each frame."
   },
   "texts": {
-    "not_measured": "not measured"
+    "not_measured": "not measured",
+    "noticed.title": "What stood out",
+    "noticed.nothing": "Nothing unusual: there is nothing you need to do.",
+    "experts.title": "For experts",
+    "expert.title": "For experts",
+    "card.warn": "stands out",
+    "card.bad": "failed"
   }
 }
