@@ -710,6 +710,9 @@
     "pipe.bge.fit": "Surface found",
     "pipe.bge.applied": "Applied",
     "pipe.yes": "yes",
-    "pipe.no": "no"
+    "pipe.no": "no",
+    "pipe.verdict.resumed_twice": "resumed twice",
+    "pipe.calibration.linearity": "Linearity check",
+    "pipe.calibration.linearity_value": "{0} frames checked as a sample, {1} failed"
   }
 }

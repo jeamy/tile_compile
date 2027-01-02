@@ -2611,7 +2611,7 @@ std::string build_report_html(const fs::path& run_dir,
          << ".toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:10px 12px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.14);border-radius:12px;}"
          << ".toc a{color:var(--text);text-decoration:none;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(30,41,59,.8);border:1px solid rgba(148,163,184,.16);}"
          << ".toc a:hover{border-color:var(--accent);color:var(--accent);}"
-         << ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;align-items:start;}"
+         << ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;align-items:start;}"
          << ".card{background:linear-gradient(180deg,rgba(17,24,39,.96),rgba(15,23,42,.96));border:1px solid rgba(148,163,184,.15);border-radius:16px;padding:16px 16px 12px;box-shadow:0 8px 28px rgba(0,0,0,.18);}"
          << ".card h3{margin:0 0 12px;font-size:16px;display:flex;align-items:center;gap:10px;}"
          << ".badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:11px;text-transform:uppercase;border:1px solid currentColor;}"

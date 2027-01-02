@@ -417,7 +417,8 @@ std::string top_html(const fs::path& run_dir, const json& status, const std::vec
                                                     : pipe("verdict.frames", {tr_int(facts.used), tr_int(facts.total)}));
     }
     if (passes.size() == 2) verdict.push_back(pipe("verdict.resumed_once"));
-    else if (passes.size() > 2) verdict.push_back(pipe("verdict.resumed", {tr_int(static_cast<double>(passes.size() - 1))}));
+    else if (passes.size() == 3) verdict.push_back(pipe("verdict.resumed_twice"));
+    else if (passes.size() > 3) verdict.push_back(pipe("verdict.resumed", {tr_int(static_cast<double>(passes.size() - 1))}));
     // The brightness a later resume stretched to, if it did.
     double first_bg = NAN, last_bg = NAN;
     for (const auto& ev : events) {
@@ -530,10 +531,15 @@ std::optional<ReportSection> gen_frames(const FrameFacts& facts) {
 
 std::optional<ReportSection> gen_calibration(const fs::path& run_dir, const std::vector<json>& events, Findings& findings) {
     json calibration = json::object();
+    json linearity = json::object();
     for (const auto& ev : events) {
         if (json_string_or(ev, "type", "") == "phase_end" && phase_name_from_event(ev) == "SCAN_INPUT" &&
             ev.contains("calibration") && ev["calibration"].is_object()) {
             calibration = ev["calibration"];
+        }
+        if (json_string_or(ev, "type", "") == "phase_end" && phase_name_from_event(ev) == "SCAN_INPUT" &&
+            ev.contains("linearity") && ev["linearity"].is_object()) {
+            linearity = ev["linearity"];
         }
     }
     const json steps = calibration.contains("steps") && calibration["steps"].is_object() ? calibration["steps"] : json::object();
@@ -603,6 +609,11 @@ std::optional<ReportSection> gen_calibration(const fs::path& run_dir, const std:
         const double changed = json_number_or(totals, "lowered", NAN) + json_number_or(totals, "raised", NAN);
         rows.push_back({pipe("calibration.cosmetic"),
                         examined > 0.0 ? pipe("calibration.cosmetic_share", {percent_text(changed / examined)}) : tr("not_measured")});
+    }
+    if (json_bool_or(linearity, "enabled", false)) {
+        rows.push_back({pipe("calibration.linearity"),
+                        pipe("calibration.linearity_value", {tr_int(json_number_or(linearity, "sampled_frames", NAN)),
+                                                             tr_int(json_number_or(linearity, "failed_frames", NAN))})});
     }
     return ReportSection{pipe("section.calibration"),
                          note_card(pipe("card.calibration"), pipe("calibration.sentence"), rows, status, expert)};

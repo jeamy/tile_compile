@@ -853,6 +853,9 @@
     "pipe.bge.fit": "Fläche gefunden",
     "pipe.bge.applied": "Angewendet",
     "pipe.yes": "ja",
-    "pipe.no": "nein"
+    "pipe.no": "nein",
+    "pipe.verdict.resumed_twice": "zweimal fortgesetzt",
+    "pipe.calibration.linearity": "Prüfung auf Linearität",
+    "pipe.calibration.linearity_value": "{0} Bilder als Stichprobe geprüft, {1} auffällig"
   }
 }
