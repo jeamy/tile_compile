@@ -6129,6 +6129,33 @@ TEST_CASE("forward drizzle v2 gate10 driver resume reuses the prefix",
   }
 }
 
+TEST_CASE("forward drizzle v2 CUDA reserve names a shortage of device memory",
+          "[forward-drizzle-v2][device-memory]") {
+  if (!forward_drizzle_cuda_runtime_available()) {
+    SUCCEED("CUDA device unavailable");
+    return;
+  }
+  ForwardDrizzleV2KernelConfig cfg;
+  cfg.internal_scale = 1;
+  cfg.stream_length = 1;
+  cfg.mono = true;
+  cfg.half = 0.5;
+  // The first buffer alone is larger than any device: nothing is taken.
+  const int side = 200000;
+  ForwardDrizzleV2CudaPrototypeKernel kernel;
+  REQUIRE_FALSE(kernel.reserve(8, 8, side, side, cfg));
+  const auto &shortage = kernel.device_memory_shortage();
+  REQUIRE(shortage.is_short);
+  REQUIRE(shortage.required_bytes >
+          std::size_t{4} * static_cast<std::size_t>(side) * side);
+  REQUIRE(shortage.free_bytes > 0);
+  REQUIRE(shortage.free_bytes < shortage.required_bytes);
+  // What is no shortage isn't called one, and room is found again after one.
+  REQUIRE_FALSE(kernel.reserve(0, 8, 16, 16, cfg));
+  REQUIRE(kernel.reserve(8, 8, 16, 16, cfg));
+  REQUIRE_FALSE(kernel.device_memory_shortage().is_short);
+}
+
 TEST_CASE("forward drizzle v2 gate10 a device without room leaves the store "
           "alone, and a resume finds its band height",
           "[forward-drizzle-v2][gate10][driver][device-memory]") {
