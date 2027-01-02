@@ -937,15 +937,15 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
       if (warn)
         warn(found + "Trying again with bands of " +
              std::to_string(out.plan.band_rows) +
-             " rows; the result is the same.");
+             " rows; the result is the same except for rounding.");
       out.driver = run(out.plan);
       continue;
     }
     if (warn)
       warn(found +
            "The phase is computed on the processor instead: that takes "
-           "longer, the result is the same. Closing programs that use the "
-           "graphics card before a run avoids it.");
+           "longer, the result is the same except for rounding. Closing "
+           "programs that use the graphics card before a run avoids it.");
     const std::string reason = out.driver.cuda_fallback_reason;
     // The height a later resume plans too; after a try with smaller bands
     // there is nothing in the store yet.

@@ -575,7 +575,7 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
       options.warn("The graphics card failed in FORWARD_DRIZZLE (" +
                    device_failure +
                    "). The phase is computed on the processor instead: that "
-                   "takes longer, the result is the same.");
+                   "takes longer, the result is the same except for rounding.");
     // Spec: discard the uncommitted generation, restart the WHOLE phase on
     // CPU. The failed attempt's writer already destructed (removing the
     // generation); reset the attempt-scoped accounting.
