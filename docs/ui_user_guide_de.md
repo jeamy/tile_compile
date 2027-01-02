@@ -222,7 +222,7 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 Weiter unten in der Zusammenfassung:
 
 - **Dateien des Laufs**: **Dateien zeigen**, dann **Öffnen** oder **Sichern**, bis 512 MB.
-- **HTML-Bericht erstellen** und **HTML-Bericht öffnen**: der Bericht des Backends. Oben stehen Bild, ein Satz und die Eckdaten, dann was auffiel und was zu tun ist. Technische Zahlen sind unter *Für Experten* eingeklappt.
+- **HTML-Bericht erstellen** und **HTML-Bericht öffnen**: der Bericht des Backends. Oben stehen Bild, ein Satz und die Eckdaten, dann was auffiel und was zu tun ist. Technische Zahlen sind unter *Für Fachleute* eingeklappt.
 
 Fehlende Messwerte stehen als **nicht gemessen** oder **nicht vorhanden** da, nie als 0.
 
