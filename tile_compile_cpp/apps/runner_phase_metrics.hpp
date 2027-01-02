@@ -65,7 +65,8 @@ struct PhaseMetricsContext {
 /// splitting to tile processing. It normalizes each input frame, stores the
 /// normalized result in `PhaseMetricsContext::frame_cache`, computes global
 /// frame metrics, derives global weights, and writes the corresponding JSON
-/// artifacts under `run_dir/artifacts`.
+/// artifacts under `run_dir/artifacts`. `from_normalization`: a resume, which
+/// tells nothing of CHANNEL_SPLIT again.
 ///
 /// Returns `true` when all required artifacts and cached normalized frames were
 /// produced; returns `false` after emitting a phase error.
@@ -74,6 +75,14 @@ bool run_phase_channel_split_normalization_global_metrics(
     const std::vector<std::filesystem::path> &frames,
     const std::filesystem::path &run_dir, ColorMode detected_mode,
     const std::string &detected_bayer_str, core::EventEmitter &emitter,
-    std::ostream &log_file, PhaseMetricsContext &out);
+    std::ostream &log_file, PhaseMetricsContext &out,
+    bool from_normalization = false);
+
+/// What the phase above left, for a resume behind it: scales and metrics from
+/// its artifacts, and the frames it normalized. Throws when they don't fit
+/// `n_frames` frames of `height` x `width` pixels.
+void load_phase_metrics(const std::filesystem::path &run_dir, size_t n_frames,
+                        int height, int width, ColorMode mode,
+                        PhaseMetricsContext &out);
 
 } // namespace tile_compile::runner

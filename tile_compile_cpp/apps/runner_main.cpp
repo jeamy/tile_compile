@@ -19,7 +19,8 @@ void print_usage() {
   std::cout << "Usage: tile_compile_runner <command> [options]\n\n"
             << "Commands:\n"
             << "  reconstruct Run the CFA forward-drizzle + multiband pipeline to the final reconstruction image\n"
-            << "  resume-reconstruction Resume from SAMPLING_GEOMETRY, SOURCE_QUALITY_MAPS,\n"
+            << "  resume-reconstruction Resume from NORMALIZATION, REGISTRATION, NORMALIZED_CACHE,\n"
+            << "                        SAMPLING_GEOMETRY, SOURCE_QUALITY_MAPS,\n"
             << "                        GLOBAL_QUALITY, FORWARD_DRIZZLE, ASTROMETRY, BGE, PCC or HYPERMETRIC_STRETCH\n"
             << "  compare --reference <run> --candidate <run> [--region x,y,w,h]\n"
             << "  preprocess Run the separate raw-preprocessing pipeline\n"
@@ -30,12 +31,28 @@ void print_usage() {
             << "  --project-root <path> Project root directory (reconstruct)\n"
             << "  --run-dir <path>      Existing run directory (resume-reconstruction)\n"
             << "  --from-phase <name>   Phase to resume from (resume-reconstruction; supports\n"
-            << "                        SAMPLING_GEOMETRY|SOURCE_QUALITY_MAPS|GLOBAL_QUALITY|FORWARD_DRIZZLE|ASTROMETRY|BGE|PCC|HYPERMETRIC_STRETCH)\n"
+            << "                        NORMALIZATION|REGISTRATION|NORMALIZED_CACHE|SAMPLING_GEOMETRY|SOURCE_QUALITY_MAPS|GLOBAL_QUALITY|FORWARD_DRIZZLE|ASTROMETRY|BGE|PCC|HYPERMETRIC_STRETCH)\n"
             << "  --max-frames <n>      Limit number of frames (0 = no limit)\n"
             << "  --dry-run             Dry run (no actual processing)\n"
             << "  --version            Print build/version information\n"
             << "  --json               Use JSON with --version\n"
             << std::endl;
+}
+
+/// @brief Resumes a run: the phases up to NORMALIZED_CACHE need the frames of SCAN_INPUT, the later ones don't.
+static int resume_command(const std::string &run_dir, std::string phase) {
+  for (auto &c : phase) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  if (phase != "NORMALIZATION" && phase != "REGISTRATION" && phase != "NORMALIZED_CACHE")
+    return resume_forward_drizzle_command(run_dir, phase);
+  try {
+    // "runs/run_001/" has an empty filename(); the run id is the directory name.
+    auto dir = std::filesystem::absolute(run_dir).lexically_normal();
+    if (dir.filename().empty()) dir = dir.parent_path();
+    return resume_scanned_run(dir.string(), phase);
+  } catch (const std::exception &e) {
+    std::cerr << e.what() << std::endl;
+    return 1;
+  }
 }
 
 /// @brief Implements main.
@@ -130,7 +147,7 @@ int main(int argc, char *argv[]) {
     return run_pipeline_command(config_path, input_dir, runs_dir, project_root,
         run_id_override, dry_run, max_frames, config_from_stdin);
   if (reconstruction_resume->parsed())
-    return resume_forward_drizzle_command(resume_run_dir, reconstruction_resume_phase);
+    return resume_command(resume_run_dir, reconstruction_resume_phase);
 
   if (preprocess_cmd->parsed()) {
     return preprocess_command(preprocess_config_path, preprocess_runs_dir,
@@ -200,7 +217,7 @@ int main(int argc, char *argv[]) {
 
   if (command == "resume-reconstruction") {
     if (resume_run_dir.empty()) { std::cerr << "--run-dir required\n"; return 1; }
-    return resume_forward_drizzle_command(resume_run_dir, resume_from_phase);
+    return resume_command(resume_run_dir, resume_from_phase);
   }
 
   if (command == "preprocess") {

@@ -229,6 +229,7 @@ json apply_ensemble_photometric_scale(const std::string &run_id, const config::C
                                 {"scale_max", sorted.back()}};
   }
 
+  cache.forget_unscaled();
   // Rescale pass: the cache holds (x - B) / P; it becomes (x - B) / (P * s).
   done = 0;
   parallel_for(nf, workers, [&](size_t k) {

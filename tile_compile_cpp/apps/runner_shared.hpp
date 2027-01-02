@@ -409,8 +409,10 @@ private:
 class RunnerFrameCache {
 public:
   RunnerFrameCache();
+  /// `attach_existing`: takes the frames that are there in full size, and
+  /// keeps them whatever becomes of the run.
   RunnerFrameCache(const std::filesystem::path &cache_dir, size_t n_frames,
-                   int rows, int cols);
+                   int rows, int cols, bool attach_existing = false);
 
   RunnerFrameCache(const RunnerFrameCache &) = delete;
   RunnerFrameCache &operator=(const RunnerFrameCache &) = delete;
@@ -433,6 +435,12 @@ public:
   /// Load a cached registration proxy if present.
   bool try_load_registration_proxy(size_t fi, Matrix2Df &out) const;
 
+  /// At the end of NORMALIZATION: all frames are there. Notes it for a resume
+  /// (core::kUnscaledFrames) and keeps them whatever becomes of the run.
+  void note_unscaled();
+  /// Before the first frame gets the scale of the stars: none of them can be
+  /// taken for unscaled any more.
+  void forget_unscaled();
   /// Seal a complete normalized cache and retain it beyond this object lifetime.
   void seal_normalized_cache(const registration::RegistrationSamplingPlan &plan);
   void release_registration_proxies();

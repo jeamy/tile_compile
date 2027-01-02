@@ -16,6 +16,7 @@
 #include "tile_compile/reconstruction/drizzle_geometry_cache.hpp"
 #include "tile_compile/reconstruction/drizzle_geometry_stats.hpp"
 #include "tile_compile/registration/sampling_geometry.hpp"
+#include <yaml-cpp/yaml.h>
 #include <algorithm>
 #include <cstdlib>
 #include "tile_compile/core/utils.hpp"
@@ -337,6 +338,13 @@ DownstreamState derive_downstream_state(const fs::path &dir,
   return state;
 }
 
+// The config the predecessors of a resume were made with: that of the last
+// resume that may have changed them, else of the run's start.
+std::string reference_config_yaml(const fs::path &dir, const json &provenance) {
+  const std::string state=core::reconstruction_reference_yaml(dir);
+  return state.empty() ? original_run_config_yaml(dir,provenance) : state;
+}
+
 // Config sections allowed to differ for a GLOBAL_QUALITY/FORWARD_DRIZZLE
 // resume: the reconstruction predecessors (NORMALIZED_CACHE, SAMPLING_
 // GEOMETRY, COMMON_OVERLAP, SOURCE_QUALITY_MAPS) are reused from cache and
@@ -400,6 +408,31 @@ void check_sampling_geometry_predecessors(
        "cache/normalized_frames was not completed");
   // Checks the manifest against the plan and the size of every frame.
   reconstruction::VerifiedNormalizedSourceCache cache(cache_dir,sampling,memory_budget_mb);
+}
+
+// Removes all that a phase from `entry` on writes up to the reconstruction,
+// finished or not. The checkpoint goes first: without it nothing can be
+// resumed further on.
+void remove_from(const fs::path &dir, const std::string &entry) {
+  const auto artifacts=dir/"artifacts";
+  fs::remove(artifacts/"forward_drizzle_checkpoint.json");
+  // geometry_files[0] is the registration's plan.
+  for (size_t i=1;i<geometry_files.size();++i) fs::remove(artifacts/geometry_files[i]);
+  fs::remove_all(artifacts/"forward_drizzle_geometry");
+  fs::remove_all(dir/"cache/source_quality_maps");
+  if (entry=="SAMPLING_GEOMETRY") return;
+  // Its plan doesn't know of other normalized frames.
+  fs::remove_all(artifacts/"forward_drizzle_v2");
+  fs::remove(dir/"cache/normalized_frames/normalized_source_manifest.json");
+  fs::remove(artifacts/"photometric_scale.json");
+  if (entry=="NORMALIZED_CACHE") return;
+  fs::remove(artifacts/geometry_files[0]);
+  fs::remove(artifacts/"global_registration.json");
+  if (entry=="REGISTRATION") return;
+  fs::remove_all(dir/"cache/normalized_frames");
+  for (const char *name : {"normalization.json","global_metrics.json",
+                           "cosmetic_correction.json"})
+    fs::remove(artifacts/name);
 }
 
 // The memory budget a run raised above its config (runner_pipeline.cpp) is
@@ -518,38 +551,71 @@ config::Config parse_migrated_config(const std::string &yaml_text,
   }
 }
 
-json validate_provenance(const fs::path &dir,
-                         const registration::RegistrationSamplingPlan &plan,
-                         const std::string &resume_from) {
+// Throws when config.yaml differs from what the predecessors of a resume from
+// `resume_from` were made with in a section that entry doesn't compute anew.
+json check_resume_config(const fs::path &dir, const std::string &resume_from) {
   const auto provenance=checked_json(dir/"artifacts/run_provenance.json");
   if (provenance.at("execution_scope")!=scope)
     throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
-  const std::string expected_sha =
-      provenance.at("config").at("sha256").get<std::string>();
-  if (expected_sha!=core::sha256_file(dir/"config.yaml")) {
-    // A fresh run (resume_from empty) must always match exactly -- there is
-    // no earlier phase to have legitimately changed config since. A
-    // GLOBAL_QUALITY/FORWARD_DRIZZLE resume may differ, but only within
-    // core::resume_config_sections; anything else must still
-    // match, so the reused predecessor artifacts remain valid.
-    if (resume_from.empty())
+  const bool changed=provenance.at("config").at("sha256").get<std::string>()!=
+                     core::sha256_file(dir/"config.yaml");
+  // A fresh run (resume_from empty) must always match exactly -- there is
+  // no earlier phase to have legitimately changed config since.
+  if (resume_from.empty()) {
+    if (changed)
       throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
-    const std::string orig_yaml = original_run_config_yaml(dir,provenance);
-    if (orig_yaml.empty())
-      throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
-    const std::string cur_yaml = core::read_text(dir/"config.yaml");
-    check_same_static_defect_map(parse_migrated_config(orig_yaml, "original run"),
-                                 parse_migrated_config(cur_yaml, "current"));
-    const auto before = config_sections_of_yaml(orig_yaml, "original run");
-    const auto after = config_sections_of_yaml(cur_yaml, "current");
-    const std::string bad = out_of_scope_changes(
-        before, after, *core::resume_config_sections(resume_from));
-    if (!bad.empty())
-      throw std::runtime_error(
-          "FORWARD_STAGE_CONFIG_SCOPE_MISMATCH: "+resume_from+
-          " resume allows changes only in sections that do not feed the "
-          "reused reconstruction predecessors; changed outside scope: "+bad);
+    return provenance;
   }
+  // The run-start config is no proof either once a resume computed with
+  // another one.
+  if (!changed && core::reconstruction_reference_yaml(dir).empty())
+    return provenance;
+  const std::string orig_yaml = reference_config_yaml(dir,provenance);
+  if (orig_yaml.empty())
+    throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
+  const std::string cur_yaml = core::read_text(dir/"config.yaml");
+  // NORMALIZATION repairs the frames anew.
+  if (resume_from!="NORMALIZATION")
+    check_same_static_defect_map(parse_migrated_config(orig_yaml, "reference"),
+                                 parse_migrated_config(cur_yaml, "current"));
+  const auto before = config_sections_of_yaml(orig_yaml, "reference");
+  const auto after = config_sections_of_yaml(cur_yaml, "current");
+  const std::string bad = out_of_scope_changes(
+      before, after, *core::resume_config_sections(resume_from));
+  if (!bad.empty())
+    throw std::runtime_error(
+        "FORWARD_STAGE_CONFIG_SCOPE_MISMATCH: "+resume_from+
+        " resume allows changes only in sections that do not feed the "
+        "reused reconstruction predecessors; changed outside scope: "+bad);
+  return provenance;
+}
+
+// Notes what the predecessors of later resumes are made with from now on: the
+// reference, with the sections a resume from `resume_from` computes with as
+// config.yaml has them. Nothing is written while that is the run-start config.
+void save_reconstruction_reference(const fs::path &dir, const json &provenance,
+                                   const std::string &resume_from) {
+  const bool changed=provenance.at("config").at("sha256").get<std::string>()!=
+                     core::sha256_file(dir/"config.yaml");
+  if (!changed && core::reconstruction_reference_yaml(dir).empty()) return;
+  YAML::Node reference=YAML::Load(reference_config_yaml(dir,provenance));
+  const YAML::Node current=YAML::Load(core::read_text(dir/"config.yaml"));
+  for (const auto &section : core::resume_effective_sections(resume_from)) {
+    if (current[section]) reference[section]=current[section];
+    else reference.remove(section);
+  }
+  YAML::Emitter text;
+  text << reference;
+  core::write_text_atomic(dir/core::kReconstructionState,
+      json({{"schema_version",1},{"resume_from",resume_from},
+            {"recorded_at",core::get_iso_timestamp()},
+            {"config_yaml",std::string(text.c_str())}}).dump(2));
+}
+
+json validate_provenance(const fs::path &dir,
+                         const registration::RegistrationSamplingPlan &plan,
+                         const std::string &resume_from) {
+  const auto provenance=check_resume_config(dir,resume_from);
   const auto identity=provenance.at("input_manifest").at("sha256").get<std::string>()+":"+
                       provenance.at("config").at("sha256").get<std::string>();
   if (plan.source_identity_hash!=core::sha256_bytes(std::vector<uint8_t>(identity.begin(),identity.end())))
@@ -634,11 +700,17 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     // Kept as read here: config.yaml may be edited while the resume runs.
     const std::string resume_config_yaml =
         resume_from.empty() ? std::string() : core::read_text(dir/"config.yaml");
-    if (!resume_from.empty())
+    // A run from its start, or a resume from a phase up to NORMALIZED_CACHE,
+    // which brings the frames with it (resume_scanned_run).
+    const bool scales_frames=fresh_cache!=nullptr;
+    if (resume_from.empty() && !scales_frames)
+      throw std::runtime_error("FORWARD_STAGE_NORMALIZED_CACHE_REQUIRED");
+    if (!scales_frames)
       if (const auto missing=core::resume_obstacle(dir,resume_from))
         throw std::runtime_error("FORWARD_STAGE_RESUME_PREDECESSOR_MISSING: "+
             resume_from+": "+missing->reason+": "+missing->file);
     const auto provenance=validate_provenance(dir,sampling,resume_from);
+    if (!scales_frames) save_reconstruction_reference(dir,provenance,resume_from);
     const bool resume_geometry=resume_from=="SAMPLING_GEOMETRY";
     const bool resume_quality_maps=resume_from=="SOURCE_QUALITY_MAPS";
     auto reconstruction_cfg=cfg.reconstruction;
@@ -717,16 +789,9 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     const auto sqm_cache_root=dir/"cache/source_quality_maps";
     if (resume_geometry) {
       check_sampling_geometry_predecessors(dir,cfg,sampling,drizzle.memory_budget_mb);
-      // All that this phase and the ones behind it write, finished or not. The
-      // checkpoint goes first: without it nothing can be resumed further on.
-      fs::remove(checkpoint_path);
-      // geometry_files[0] is the registration's plan: a predecessor, it stays.
-      for (size_t i=1;i<geometry_files.size();++i) fs::remove(artifacts/geometry_files[i]);
-      fs::remove_all(geom_cache_root);
-      fs::remove_all(sqm_cache_root);
+      remove_from(dir,resume_from);
     }
-    if (resume_from.empty()) {
-      if (!fresh_cache) throw std::runtime_error("FORWARD_STAGE_NORMALIZED_CACHE_REQUIRED");
+    if (scales_frames) {
       begin(Phase::NORMALIZED_CACHE);
       // Methodik v3.3.9 §5.2 step 3a: the photometric scale per frame and
       // channel needs the registration, so it is applied here, once, while
@@ -737,7 +802,7 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
       normalization_id=normalization_id_now();
       end(photometric);
     }
-    if (resume_from.empty() || resume_geometry) {
+    if (scales_frames || resume_geometry) {
       begin(Phase::SAMPLING_GEOMETRY);
       double geometry_cache_seconds=0.0;
       if (geom_any_local) {
@@ -909,7 +974,7 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
       core::write_text_atomic(checkpoint_path,checkpoint.dump(2));
       fs::remove_all(sqm_cache_root);
     }
-    if (resume_from.empty() || resume_geometry || resume_quality_maps) {
+    if (scales_frames || resume_geometry || resume_quality_maps) {
       begin(Phase::SOURCE_QUALITY_MAPS);
       // Plan §30.72 O3: per-frame proxy + quality maps run concurrently; the
       // committed store is byte-identical. TC_SOURCE_QUALITY_WORKERS=1 restores
@@ -1817,7 +1882,7 @@ int resume_downstream_command(const fs::path &dir, const json &provenance,
   const auto cfg=config::Config::from_yaml_text_migrated(cfg_yaml,migration);
   cfg.validate();
 
-  const std::string orig_yaml = tile_compile::runner::original_run_config_yaml(dir,provenance);
+  const std::string orig_yaml = tile_compile::runner::reference_config_yaml(dir,provenance);
   if (orig_yaml.empty())
     throw std::runtime_error("FORWARD_STAGE_CONFIG_OR_SCOPE_MISMATCH");
   config::ConfigMigrationReport orig_migration;
@@ -1962,6 +2027,17 @@ int resume_forward_drizzle_command(const std::string &path,const std::string &ph
 }
 
 namespace tile_compile::runner {
+core::json begin_early_resume(const fs::path &dir, const std::string &entry) {
+  if (const auto missing=core::resume_obstacle(dir,entry))
+    throw std::runtime_error("FORWARD_STAGE_RESUME_PREDECESSOR_MISSING: "+
+        entry+": "+missing->reason+": "+missing->file);
+  return check_resume_config(dir,entry);
+}
+void clear_for_early_resume(const fs::path &dir, const core::json &provenance,
+                            const std::string &entry) {
+  save_reconstruction_reference(dir,provenance,entry);
+  remove_from(dir,entry);
+}
 std::string verified_original_config_yaml(const fs::path &dir,
                                          const core::json &provenance) {
   return original_run_config_yaml(dir, provenance);

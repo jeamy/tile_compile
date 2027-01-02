@@ -148,9 +148,9 @@ bool run_phase_channel_split_normalization_global_metrics(
     const std::vector<std::filesystem::path> &frames,
     const std::filesystem::path &run_dir, ColorMode detected_mode,
     const std::string &detected_bayer_str, core::EventEmitter &emitter,
-    std::ostream &log_file, PhaseMetricsContext &out) {
+    std::ostream &log_file, PhaseMetricsContext &out, bool from_normalization) {
   // Phase 1: CHANNEL_SPLIT (metadata-only; actual split happens later)
-  emitter.phase_start(run_id, Phase::CHANNEL_SPLIT, "CHANNEL_SPLIT", log_file);
+  if (!from_normalization) emitter.phase_start(run_id, Phase::CHANNEL_SPLIT, "CHANNEL_SPLIT", log_file);
 
   core::json extra;
   if (detected_mode == ColorMode::OSC) {
@@ -162,7 +162,8 @@ bool run_phase_channel_split_normalization_global_metrics(
     extra["mode"] = "MONO";
     extra["channels"] = core::json::array({"L"});
   }
-  emitter.phase_end(run_id, Phase::CHANNEL_SPLIT, "ok", extra, log_file);
+  if (!from_normalization)
+    emitter.phase_end(run_id, Phase::CHANNEL_SPLIT, "ok", extra, log_file);
 
   // Phase 2: NORMALIZATION (// Methodik v3 §3)
   emitter.phase_start(run_id, Phase::NORMALIZATION, "NORMALIZATION", log_file);
@@ -671,7 +672,7 @@ bool run_phase_channel_split_normalization_global_metrics(
       artifact["P_g"].push_back(P_g[i]);
       artifact["P_b"].push_back(P_b[i]);
     }
-    core::write_text(run_dir / "artifacts" / "normalization.json",
+    core::write_text_atomic(run_dir / "artifacts" / "normalization.json",
                      artifact.dump(2));
   }
 
@@ -868,7 +869,7 @@ bool run_phase_channel_split_normalization_global_metrics(
     artifact["adaptive_weighting_tie_break"] =
         "If utilities are degenerate or nearly tied, keep the static weights. "
         "Otherwise clip adaptive weights to [0.1,0.7] and renormalize.";
-    core::write_text(run_dir / "artifacts" / "global_metrics.json",
+    core::write_text_atomic(run_dir / "artifacts" / "global_metrics.json",
                      artifact.dump(2));
   }
 
@@ -899,6 +900,70 @@ bool run_phase_channel_split_normalization_global_metrics(
   }
 
   return true;
+}
+
+
+void load_phase_metrics(const std::filesystem::path &run_dir, size_t n_frames,
+                        int height, int width, ColorMode mode,
+                        PhaseMetricsContext &out) {
+  const auto artifacts = run_dir / "artifacts";
+  const auto norm = core::json::parse(core::read_text(artifacts / "normalization.json"));
+  const auto metrics_json = core::json::parse(core::read_text(artifacts / "global_metrics.json"));
+  const auto &rows = metrics_json.at("metrics");
+  // JSON has no word for what isn't finite.
+  const auto number = [](const core::json &v) {
+    return v.is_number() ? v.get<float>() : std::numeric_limits<float>::quiet_NaN();
+  };
+  const auto column = [&](const char *name) {
+    const auto &values = norm.at(name);
+    if (values.size() != n_frames)
+      throw std::runtime_error(std::string("RESUME_NORMALIZATION_MISMATCH: ") + name);
+    std::vector<float> v;
+    for (const auto &value : values) v.push_back(number(value));
+    return v;
+  };
+  if (rows.size() != n_frames)
+    throw std::runtime_error("RESUME_NORMALIZATION_MISMATCH: global_metrics.json");
+  const auto scale = [](float p) { return 1.0f / std::max(p, 1.0e-6f); };
+  out.norm_scales.assign(n_frames, {});
+  if (mode == ColorMode::OSC) {
+    const auto br = column("B_r"), bg = column("B_g"), bb = column("B_b");
+    const auto pr = column("P_r"), pg = column("P_g"), pb = column("P_b");
+    for (size_t i = 0; i < n_frames; ++i) {
+      auto &s = out.norm_scales[i];
+      s.is_osc = true;
+      s.background_r = br[i];
+      s.background_g = bg[i];
+      s.background_b = bb[i];
+      s.scale_r = scale(pr[i]);
+      s.scale_g = scale(pg[i]);
+      s.scale_b = scale(pb[i]);
+    }
+  } else {
+    const auto b = column("B_mono"), p = column("P_mono");
+    for (size_t i = 0; i < n_frames; ++i) {
+      out.norm_scales[i].background_mono = b[i];
+      out.norm_scales[i].scale_mono = scale(p[i]);
+    }
+  }
+  out.frame_metrics.assign(n_frames, {});
+  out.global_weights = VectorXf::Zero(static_cast<Eigen::Index>(n_frames));
+  for (size_t i = 0; i < n_frames; ++i) {
+    const auto &row = rows[i];
+    auto &m = out.frame_metrics[i];
+    m.background = number(row.at("background"));
+    m.noise = number(row.at("noise"));
+    m.gradient_energy = number(row.at("gradient_energy"));
+    m.sky_gradient = number(row.at("sky_gradient"));
+    m.quality_score = number(row.at("quality_score"));
+    out.global_weights[static_cast<Eigen::Index>(i)] = number(row.at("global_weight"));
+  }
+  out.frame_cache = std::make_shared<RunnerFrameCache>(
+      run_dir / "cache" / "normalized_frames", n_frames, height, width,
+      /*attach_existing=*/true);
+  for (size_t i = 0; i < n_frames; ++i)
+    if (!out.frame_cache->has_normalized(i))
+      throw std::runtime_error("RESUME_NORMALIZED_FRAME_MISSING: " + std::to_string(i));
 }
 
 } // namespace tile_compile::runner

@@ -2,6 +2,10 @@
 
 #include <string>
 
+/// Resumes a run from NORMALIZATION, REGISTRATION or NORMALIZED_CACHE, with the
+/// frames its SCAN_INPUT left. Throws when something it needs isn't there.
+int resume_scanned_run(const std::string &run_dir, const std::string &entry);
+
 /// Run a new reconstruction pipeline invocation from CLI arguments.
 ///
 /// The command wrapper resolves configuration/input/run directories, applies

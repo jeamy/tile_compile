@@ -1036,7 +1036,7 @@ bool run_phase_registration_prewarp(
       j["dithering"]["detected_count"] = shifts_detected;
       j["dithering"]["total_frames"] = static_cast<int>(frames.size());
     }
-    core::write_text(run_dir / "artifacts" / "global_registration.json",
+    core::write_text_atomic(run_dir / "artifacts" / "global_registration.json",
                      j.dump(2));
   };
 

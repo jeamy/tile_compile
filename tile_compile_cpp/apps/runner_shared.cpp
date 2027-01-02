@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <cerrno>
 
+#include "tile_compile/core/resume_entries.hpp"
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/astrometry/gaia_catalog.hpp"
 #include "tile_compile/image/cfa_processing.hpp"
@@ -1742,8 +1743,9 @@ RunnerFrameCache::RunnerFrameCache() = default;
 /// localized in this translation unit and preserves the surrounding phase,
 /// artifact, and error-handling semantics expected by callers.
 RunnerFrameCache::RunnerFrameCache(const fs::path &cache_dir, size_t n_frames,
-                                   int rows, int cols)
-    : normalized_cache_dir_(cache_dir), normalized_frames_(cache_dir, n_frames, rows, cols),
+                                   int rows, int cols, bool attach_existing)
+    : normalized_cache_dir_(cache_dir),
+      normalized_frames_(cache_dir, n_frames, rows, cols, attach_existing),
       has_registration_proxy_(n_frames, static_cast<uint8_t>(0)),
       registration_proxies_(n_frames) {}
 
@@ -1755,6 +1757,22 @@ void RunnerFrameCache::release_registration_proxies() {
   std::lock_guard<std::mutex> lock(proxy_mutex_);
   std::vector<Matrix2Df>().swap(registration_proxies_);
   std::vector<uint8_t>().swap(has_registration_proxy_);
+}
+
+void RunnerFrameCache::note_unscaled() {
+  for (size_t fi = 0; fi < size(); ++fi)
+    if (!has_normalized(fi)) throw std::runtime_error("NORMALIZED_CACHE_INCOMPLETE");
+  normalized_frames_.set_preserve_files(true);
+  core::write_text_atomic(
+      normalized_cache_dir_ / fs::path(core::kUnscaledFrames).filename(),
+      core::json({{"schema_version", 1},
+                  {"frames", size()},
+                  {"bytes", static_cast<size_t>(rows()) * cols() * sizeof(float)}})
+          .dump(2));
+}
+
+void RunnerFrameCache::forget_unscaled() {
+  fs::remove(normalized_cache_dir_ / fs::path(core::kUnscaledFrames).filename());
 }
 
 void RunnerFrameCache::seal_normalized_cache(const registration::RegistrationSamplingPlan &plan) {

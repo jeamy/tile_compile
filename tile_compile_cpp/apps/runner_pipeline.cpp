@@ -10,6 +10,7 @@
 #include "tile_compile/core/input_class_policy.hpp"
 #include "tile_compile/core/pipeline_contract.hpp"
 #include "tile_compile/core/run_space.hpp"
+#include "tile_compile/core/resume_entries.hpp"
 #include "tile_compile/core/types.hpp"
 #include "tile_compile/core/utils.hpp"
 #include "tile_compile/image/background_extraction.hpp"
@@ -1062,6 +1063,180 @@ bool run_scan_input_calibration(
   return true;
 }
 
+/// Ends a run that is over its time.
+bool runtime_limit_exceeded(const std::string &run_id, const tile_compile::config::Config &cfg,
+                            std::chrono::steady_clock::time_point run_started_at,
+                            core::EventEmitter &emitter, std::ostream &log_file,
+                            const std::string &checkpoint) {
+    const double elapsed_hours =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() -
+                                    run_started_at)
+          .count() /
+      3600.0;
+  if (elapsed_hours <= cfg.runtime_limits.hard_abort_hours) {
+    return false;
+  }
+  emitter.warning(
+      run_id,
+      "Runtime limit exceeded at " + checkpoint + " (" +
+          std::to_string(elapsed_hours) + " h > " +
+          std::to_string(cfg.runtime_limits.hard_abort_hours) + " h)",
+      log_file);
+  core::emit_event("runtime_limit_exceeded", run_id,
+                   {{"checkpoint", checkpoint},
+                    {"elapsed_hours", elapsed_hours},
+                    {"hard_abort_hours",
+                     cfg.runtime_limits.hard_abort_hours}},
+                   log_file);
+  {
+    std::ostringstream oss;
+    oss << "runtime limit exceeded at " << checkpoint << " ("
+        << elapsed_hours << " h > "
+        << cfg.runtime_limits.hard_abort_hours << " h)";
+    emitter.run_end(run_id, false, "runtime_limit_exceeded", log_file,
+                    {{"message", oss.str()}});
+    std::cerr << "Error: " << oss.str() << std::endl;
+  }
+  return true;
+}
+
+/// What SCAN_INPUT leaves for the phases behind it.
+struct ScannedInput {
+  std::vector<fs::path> frames;
+  int width = 0;
+  int height = 0;
+  ColorMode mode = ColorMode::MONO;
+  BayerPattern bayer = BayerPattern::UNKNOWN;
+  io::FitsHeader first_header;
+};
+
+/// Runs all phases behind SCAN_INPUT, or a resume from one of the first of
+/// them: then what they need of the ones before is read from the run.
+int run_scanned_input(const std::string &run_id, tile_compile::config::Config cfg,
+                      const fs::path &run_dir, const ScannedInput &scanned,
+                      const std::string &resume_from,
+                      core::AccelerationContext &acceleration,
+                      core::EventEmitter &emitter, std::ostream &log_file,
+                      std::chrono::steady_clock::time_point started) {
+  using namespace tile_compile;
+  const auto &frames = scanned.frames;
+  const int width = scanned.width, height = scanned.height;
+  const ColorMode detected_mode = scanned.mode;
+  const BayerPattern detected_bayer = scanned.bayer;
+  const std::string detected_bayer_str = bayer_pattern_to_string(detected_bayer);
+  const auto &first_header = scanned.first_header;
+  const auto run_started_at = started;
+  auto abort_if_runtime_limit_exceeded =
+      [&](const std::string &checkpoint) -> bool {
+    return runtime_limit_exceeded(run_id, cfg, run_started_at, emitter, log_file, checkpoint);
+  };
+
+  {
+    try {
+      registration::RegistrationSamplingPlan resources;
+      resources.source_width = resources.canvas_width_native = width;
+      resources.source_height = resources.canvas_height_native = height;
+      resources.color_mode = detected_mode;
+      resources.bayer_pattern = detected_bayer;
+      resources.frames.resize(frames.size());
+      auto limits = cfg.reconstruction.drizzle;
+      limits.internal_scale = 1;
+      limits.chunk_rows = height;
+      if (!limits.memory_budget_mb) limits.memory_budget_mb = std::max(1, cfg.runtime_limits.memory_budget);
+      const size_t pixels = static_cast<size_t>(width) * height;
+      if (frames.size() > std::numeric_limits<size_t>::max() / sizeof(float) / pixels)
+        throw std::runtime_error("FORWARD_RUN_MEMORY_SIZE_OVERFLOW");
+      // Plan 11.14.6 P4: the only frame-count-dependent RAM held concurrently
+      // with the reconstruction working set is the in-memory registration
+      // proxy set (RunnerFrameCache::registration_proxies_). Each proxy is a
+      // 2x2 downsample (build_registration_proxy -> cfa_green_proxy_downsample2x2
+      // / downsample2x2_mean), i.e. pixels/4 floats --- NOT a full-resolution
+      // plane. Normalized full frames are disk-backed (DiskCacheFrameStore) and
+      // the geometry cache reader keeps only the row index (~KiB/frame). Charge
+      // the real proxy footprint; the earlier pixels*4*N term over-estimated it
+      // 4x and needlessly rejected 100+ frame runs (dev protocol s30.61).
+      const size_t proxy_bytes_per_frame = (pixels / 4) * sizeof(float);
+      // When the configured budget cannot hold the retained proxy set, grow
+      // it in 1 GiB steps within the live memory headroom instead of
+      // aborting; each step is logged as a run warning.
+      reconstruction::plan_drizzle_memory_autogrow(
+          resources, limits, 128, proxy_bytes_per_frame * frames.size(), true,
+          [&](const std::string &msg) {
+            emitter.warning(run_id, msg, log_file);
+          });
+      // Persist the (possibly grown) budget so the reconstruction stages
+      // resolve the same effective limit instead of re-inheriting
+      // runtime_limits.
+      cfg.reconstruction.drizzle.memory_budget_mb = limits.memory_budget_mb;
+    } catch (const std::exception &e) {
+      emitter.run_end(run_id, false, "error", log_file, {{"message", e.what()}});
+      return 1;
+    }
+  }
+
+  write_effective_config_artifact(run_dir, run_dir / "config.yaml", cfg, "runtime_resolved");
+  runner::PhaseRegistrationContext phase_registration_ctx;
+
+  runner::PhaseMetricsContext phase_metrics_ctx;
+  if (resume_from.empty() || resume_from == "NORMALIZATION") {
+    if (!runner::run_phase_channel_split_normalization_global_metrics(
+            run_id, cfg, frames, run_dir, detected_mode, detected_bayer_str,
+            emitter, log_file, phase_metrics_ctx, !resume_from.empty())) {
+      return 1;
+    }
+    if (abort_if_runtime_limit_exceeded("CHANNEL_SPLIT_NORMALIZATION_GLOBAL_METRICS")) {
+      return 1;
+    }
+  } else {
+    try {
+      runner::load_phase_metrics(run_dir, frames.size(), height, width,
+                                 detected_mode, phase_metrics_ctx);
+    } catch (const std::exception &e) {
+      emitter.run_end(run_id, false, "error", log_file, {{"message", e.what()}});
+      return 1;
+    }
+  }
+
+  auto &norm_scales = phase_metrics_ctx.norm_scales;
+  auto &frame_metrics = phase_metrics_ctx.frame_metrics;
+  VectorXf global_weights = phase_metrics_ctx.global_weights;
+  const auto frame_cache = phase_metrics_ctx.frame_cache;
+
+  {
+    try {
+      if (!frame_cache) throw std::runtime_error("FORWARD_RUN_REQUIRES_NORMALIZED_CACHE");
+      for (size_t i = 0; i < frames.size(); ++i)
+        if (!frame_cache->has_normalized(i))
+          throw std::runtime_error("FORWARD_RUN_NORMALIZATION_INCOMPLETE");
+      if (resume_from.empty() || resume_from == "NORMALIZATION")
+        frame_cache->note_unscaled();
+      // Released before registration on purpose: taking the normalization
+      // proxies over instead raised the M31 peak RSS from 13.8 to 21.1 GB
+      // (comparison run 2026-11-21) with identical output.
+      frame_cache->release_registration_proxies();
+      if (resume_from == "NORMALIZED_CACHE") {
+        std::string error;
+        if (!registration::parse_from_json_string(
+                core::read_text(run_dir / "artifacts" / "registration_sampling.json"),
+                phase_registration_ctx.sampling_plan, error))
+          throw std::runtime_error(error);
+      } else if (!runner::run_phase_registration_prewarp(run_id, cfg, frames, run_dir,
+              height, width, detected_mode, detected_bayer_str, frame_cache,
+              norm_scales, frame_metrics, global_weights, first_header,
+              acceleration, emitter, log_file, phase_registration_ctx)) {
+        emitter.run_end(run_id, false, "error", log_file, {{"message", "registration failed"}});
+        return 1;
+      }
+      return runner::run_forward_drizzle_stages(run_id, cfg, run_dir,
+          phase_registration_ctx.sampling_plan, frame_cache.get(), emitter, log_file,
+          resume_from) ? 0 : 1;
+    } catch (const std::exception &e) {
+      emitter.run_end(run_id, false, "error", log_file, {{"message", e.what()}});
+      return 1;
+    }
+  }
+}
+
 } // namespace
 
 /// @brief Runs pipeline command.
@@ -1235,36 +1410,7 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
   const auto run_started_at = std::chrono::steady_clock::now();
   auto abort_if_runtime_limit_exceeded =
       [&](const std::string &checkpoint) -> bool {
-    const double elapsed_hours =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() -
-                                      run_started_at)
-            .count() /
-        3600.0;
-    if (elapsed_hours <= cfg.runtime_limits.hard_abort_hours) {
-      return false;
-    }
-    emitter.warning(
-        run_id,
-        "Runtime limit exceeded at " + checkpoint + " (" +
-            std::to_string(elapsed_hours) + " h > " +
-            std::to_string(cfg.runtime_limits.hard_abort_hours) + " h)",
-        log_file);
-    core::emit_event("runtime_limit_exceeded", run_id,
-                     {{"checkpoint", checkpoint},
-                      {"elapsed_hours", elapsed_hours},
-                      {"hard_abort_hours",
-                       cfg.runtime_limits.hard_abort_hours}},
-                     log_file);
-    {
-      std::ostringstream oss;
-      oss << "runtime limit exceeded at " << checkpoint << " ("
-          << elapsed_hours << " h > "
-          << cfg.runtime_limits.hard_abort_hours << " h)";
-      emitter.run_end(run_id, false, "runtime_limit_exceeded", log_file,
-                      {{"message", oss.str()}});
-      std::cerr << "Error: " << oss.str() << std::endl;
-    }
-    return true;
+    return runtime_limit_exceeded(run_id, cfg, run_started_at, emitter, log_file, checkpoint);
   };
 
   std::cout << "Run ID: " << run_id << std::endl;
@@ -1708,89 +1854,48 @@ int run_pipeline_command(const std::string &config_path, const std::string &inpu
     return 1;
   }
 
-  {
-    try {
-      registration::RegistrationSamplingPlan resources;
-      resources.source_width = resources.canvas_width_native = width;
-      resources.source_height = resources.canvas_height_native = height;
-      resources.color_mode = detected_mode;
-      resources.bayer_pattern = detected_bayer;
-      resources.frames.resize(frames.size());
-      auto limits = cfg.reconstruction.drizzle;
-      limits.internal_scale = 1;
-      limits.chunk_rows = height;
-      if (!limits.memory_budget_mb) limits.memory_budget_mb = std::max(1, cfg.runtime_limits.memory_budget);
-      const size_t pixels = static_cast<size_t>(width) * height;
-      if (frames.size() > std::numeric_limits<size_t>::max() / sizeof(float) / pixels)
-        throw std::runtime_error("FORWARD_RUN_MEMORY_SIZE_OVERFLOW");
-      // Plan 11.14.6 P4: the only frame-count-dependent RAM held concurrently
-      // with the reconstruction working set is the in-memory registration
-      // proxy set (RunnerFrameCache::registration_proxies_). Each proxy is a
-      // 2x2 downsample (build_registration_proxy -> cfa_green_proxy_downsample2x2
-      // / downsample2x2_mean), i.e. pixels/4 floats --- NOT a full-resolution
-      // plane. Normalized full frames are disk-backed (DiskCacheFrameStore) and
-      // the geometry cache reader keeps only the row index (~KiB/frame). Charge
-      // the real proxy footprint; the earlier pixels*4*N term over-estimated it
-      // 4x and needlessly rejected 100+ frame runs (dev protocol s30.61).
-      const size_t proxy_bytes_per_frame = (pixels / 4) * sizeof(float);
-      // When the configured budget cannot hold the retained proxy set, grow
-      // it in 1 GiB steps within the live memory headroom instead of
-      // aborting; each step is logged as a run warning.
-      reconstruction::plan_drizzle_memory_autogrow(
-          resources, limits, 128, proxy_bytes_per_frame * frames.size(), true,
-          [&](const std::string &msg) {
-            emitter.warning(run_id, msg, log_file);
-          });
-      // Persist the (possibly grown) budget so the reconstruction stages
-      // resolve the same effective limit instead of re-inheriting
-      // runtime_limits.
-      cfg.reconstruction.drizzle.memory_budget_mb = limits.memory_budget_mb;
-    } catch (const std::exception &e) {
-      emitter.run_end(run_id, false, "error", log_file, {{"message", e.what()}});
-      return 1;
-    }
-  }
+  return run_scanned_input(run_id, cfg, run_dir,
+                           {frames, width, height, detected_mode, detected_bayer, first_header},
+                           "", acceleration, emitter, log_file, run_started_at);
+}
 
-  write_effective_config_artifact(run_dir, config_snapshot_path, cfg, "runtime_resolved");
-  runner::PhaseRegistrationContext phase_registration_ctx;
+int resume_scanned_run(const std::string &run_dir_path, const std::string &entry) {
+  using namespace tile_compile;
+  // Nothing is written before all of this is checked.
+  const fs::path dir(run_dir_path);
+  const auto provenance = runner::begin_early_resume(dir, entry);
+  config::ConfigMigrationReport migration;
+  const auto cfg = config::Config::from_yaml_text_migrated(
+      core::read_text(dir / "config.yaml"), migration);
+  cfg.validate();
+  const auto scan = core::scan_record(dir);
+  if (!scan) throw std::runtime_error("RESUME_SCAN_MISSING");
+  std::string missing;
+  ScannedInput scanned;
+  scanned.frames = core::scanned_frames(dir, *scan, missing);
+  if (!missing.empty()) throw std::runtime_error("RESUME_FRAMES_MISSING: " + missing);
+  scanned.width = scan->width;
+  scanned.height = scan->height;
+  scanned.mode = scan->color_mode == "OSC" ? ColorMode::OSC : ColorMode::MONO;
+  scanned.bayer = string_to_bayer_pattern(scan->bayer_pattern);
+  // Of the light itself while it is there: a calibrated copy has more in it.
+  // It is only written into registered frames, when those are asked for.
+  const fs::path light(provenance.at("input_manifest").at("entries").at(0).at("path").get<std::string>());
+  std::error_code ec;
+  scanned.first_header = io::read_fits_header(
+      fs::is_regular_file(light, ec) ? light : scanned.frames.front());
 
-  runner::PhaseMetricsContext phase_metrics_ctx;
-  if (!runner::run_phase_channel_split_normalization_global_metrics(
-          run_id, cfg, frames, run_dir, detected_mode, detected_bayer_str,
-          emitter, log_file, phase_metrics_ctx)) {
+  const std::string run_id = runner::run_id_of_directory(dir);
+  std::ofstream log(dir / "logs" / "run_events.jsonl", std::ios::app);
+  if (!log) throw std::runtime_error("FORWARD_STAGE_LOG_UNAVAILABLE");
+  core::EventEmitter emitter;
+  // Nothing is calibrated any more; ASTAP may be asked by the registration.
+  if (!runner::run_path_preflight(run_id, cfg, fs::current_path(),
+                                  config::PathCheckScope{false, entry != "NORMALIZED_CACHE", true, true},
+                                  dir, emitter, log, /*write_artifact=*/false))
     return 1;
-  }
-  if (abort_if_runtime_limit_exceeded("CHANNEL_SPLIT_NORMALIZATION_GLOBAL_METRICS")) {
-    return 1;
-  }
-
-  auto &norm_scales = phase_metrics_ctx.norm_scales;
-  auto &frame_metrics = phase_metrics_ctx.frame_metrics;
-  VectorXf global_weights = phase_metrics_ctx.global_weights;
-  const auto frame_cache = phase_metrics_ctx.frame_cache;
-
-  {
-    try {
-      if (!frame_cache) throw std::runtime_error("FORWARD_RUN_REQUIRES_NORMALIZED_CACHE");
-      for (size_t i = 0; i < frames.size(); ++i)
-        if (!frame_cache->has_normalized(i))
-          throw std::runtime_error("FORWARD_RUN_NORMALIZATION_INCOMPLETE");
-      // Released before registration on purpose: taking the normalization
-      // proxies over instead raised the M31 peak RSS from 13.8 to 21.1 GB
-      // (comparison run 2026-11-21) with identical output.
-      frame_cache->release_registration_proxies();
-      if (!runner::run_phase_registration_prewarp(run_id, cfg, frames, run_dir,
-              height, width, detected_mode, detected_bayer_str, frame_cache,
-              norm_scales, frame_metrics, global_weights, first_header,
-              acceleration, emitter, log_file, phase_registration_ctx)) {
-        emitter.run_end(run_id, false, "error", log_file, {{"message", "registration failed"}});
-        return 1;
-      }
-      return runner::run_forward_drizzle_stages(run_id, cfg, run_dir,
-          phase_registration_ctx.sampling_plan, frame_cache.get(), emitter, log_file) ? 0 : 1;
-    } catch (const std::exception &e) {
-      emitter.run_end(run_id, false, "error", log_file, {{"message", e.what()}});
-      return 1;
-    }
-  }
+  runner::clear_for_early_resume(dir, provenance, entry);
+  core::AccelerationContext acceleration(cfg.runtime_limits.acceleration_backend);
+  return run_scanned_input(run_id, cfg, dir, scanned, entry, acceleration, emitter, log,
+                           std::chrono::steady_clock::now());
 }
