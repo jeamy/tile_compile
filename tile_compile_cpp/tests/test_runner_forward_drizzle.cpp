@@ -840,6 +840,136 @@ TEST_CASE("forward runner: local-warp geometry cache is built, published, "
   for (const auto &e:events(rejected.str())) REQUIRE(e["type"]!="phase_start");
 }
 
+// A run that is stopped and resumed must give what it gives in one go.
+namespace {
+// Breaks off at the first event whose text has `stop`, as a killed run does:
+// nothing is written after it.
+struct StopBuffer : std::stringbuf {
+  std::string stop;
+  bool stopped = false;
+  explicit StopBuffer(std::string at) : stop(std::move(at)) {}
+  int sync() override { return look(); }
+  std::streamsize xsputn(const char *s, std::streamsize n) override {
+    if (stopped) throw std::runtime_error("stopped");
+    const auto written=std::stringbuf::xsputn(s,n);
+    look();
+    return written;
+  }
+  int look() {
+    if (stopped || str().find(stop)!=std::string::npos) {
+      stopped=true;
+      throw std::runtime_error("stopped");
+    }
+    return 0;
+  }
+};
+void write_registration_predecessors(const fs::path &dir, size_t frames) {
+  core::write_text_atomic(dir/"artifacts/normalization.json",
+      core::json({{"P_mono",std::vector<double>(frames,1.0)},
+                  {"B_mono",std::vector<double>(frames,0.0)}}).dump());
+  core::write_text_atomic(dir/"artifacts/global_registration.json",
+      core::json({{"num_frames",frames}}).dump());
+}
+// The images and stores of a run by their content. Reports with times are not
+// compared, and the names of generations are random.
+std::map<std::string,std::string> products(const fs::path &dir) {
+  std::map<std::string,std::string> out;
+  const auto checkpoint=core::json::parse(
+      core::read_text(dir/"artifacts/forward_drizzle_checkpoint.json"));
+  for (const char *key : {"geometry_hash","cache_manifest_hash","source_quality_cache_hash",
+                          "quality_plan_hash","forward_drizzle_v2_plan_hash",
+                          "forward_drizzle_v2_commit_hash","selected_candidate"})
+    out[key]=checkpoint.at(key).get<std::string>();
+  for (const char *root : {"outputs","artifacts","cache/source_quality_maps"})
+    for (const auto &e : fs::recursive_directory_iterator(dir/root)) {
+      const auto ext=e.path().extension();
+      if (!e.is_regular_file() || (ext!=".fits" && ext!=".fit" && ext!=".leaves" &&
+                                   ext!=".bin" && ext!=".rows")) continue;
+      auto name=fs::relative(e.path(),dir).string();
+      if (const auto at=name.find("generation-"); at!=std::string::npos)
+        name.erase(at,name.find('/',at)-at);
+      out[name]=core::sha256_file(e.path());
+    }
+  return out;
+}
+} // namespace
+
+TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or "
+          "SOURCE_QUALITY_MAPS resumes to the same result",
+          "[forward-runner][resume-geometry]") {
+  LocalWarpFixture whole;
+  write_registration_predecessors(whole.dir,3);
+  std::ostringstream log;
+  REQUIRE(whole.execute(log));
+  const auto expected=products(whole.dir);
+  REQUIRE(expected.size()>20);
+
+  struct Case { std::string stop, from; };
+  const auto c=GENERATE(
+      Case{"coverage band","SAMPLING_GEOMETRY"},
+      Case{"\"phase_name\":\"COMMON_OVERLAP\"","SAMPLING_GEOMETRY"},
+      Case{"\"phase_name\":\"SOURCE_QUALITY_MAPS\"","SAMPLING_GEOMETRY"},
+      Case{"\"phase_name\":\"SOURCE_QUALITY_MAPS\"","SOURCE_QUALITY_MAPS"});
+  INFO(c.stop<<" resumed from "<<c.from);
+  LocalWarpFixture f;
+  write_registration_predecessors(f.dir,3);
+  StopBuffer buffer(c.stop);
+  std::ostream stopping(&buffer);
+  stopping.exceptions(std::ios::badbit);
+  REQUIRE_THROWS(f.execute(stopping));
+  REQUIRE(buffer.stopped);
+  // What a phase cut short may leave behind.
+  const auto half=f.dir/"artifacts/forward_drizzle_geometry/.staging-left";
+  fs::create_directories(half);
+  core::write_text(half/"half.leaves","cut off");
+  fs::create_directories(f.dir/"cache/source_quality_maps");
+  core::write_text(f.dir/"cache/source_quality_maps/half.bin","cut off");
+  if (c.from=="SAMPLING_GEOMETRY") {
+    core::write_text(f.dir/"artifacts/sampling_geometry_analysis_common_mask.fits","cut off");
+    // Not before its predecessors are done.
+    if (!fs::exists(f.dir/"artifacts/forward_drizzle_checkpoint.json"))
+      for (const char *early : {"SOURCE_QUALITY_MAPS","GLOBAL_QUALITY","FORWARD_DRIZZLE"}) {
+        std::ostringstream refused;
+        REQUIRE_FALSE(f.execute(refused,early));
+      }
+  } else {
+    fs::remove_all(half);
+  }
+  std::ostringstream resumed;
+  const bool ok=f.execute(resumed,c.from);
+  INFO(resumed.str());
+  REQUIRE(ok);
+  REQUIRE(events(resumed.str()).front()["phase_name"]==c.from);
+  REQUIRE(products(f.dir)==expected);
+  REQUIRE_FALSE(fs::exists(half));
+  // And all later entries work from it.
+  std::ostringstream later;
+  REQUIRE(f.execute(later,"GLOBAL_QUALITY"));
+}
+
+TEST_CASE("forward runner: SAMPLING_GEOMETRY is refused without a complete predecessor "
+          "and removes nothing then", "[forward-runner][resume-geometry]") {
+  LocalWarpFixture f;
+  write_registration_predecessors(f.dir,3);
+  std::ostringstream log;
+  REQUIRE(f.execute(log));
+  const auto before=products(f.dir);
+  const auto missing=GENERATE(as<std::string>{},
+      "cache/normalized_frames/normalized_source_manifest.json",
+      "cache/normalized_frames/1.raw",
+      "artifacts/normalization.json",
+      "artifacts/global_registration.json");
+  INFO(missing);
+  if (missing.ends_with(".raw"))
+    fs::resize_file(f.dir/missing,fs::file_size(f.dir/missing)-4);
+  else
+    fs::remove(f.dir/missing);
+  std::ostringstream refused;
+  REQUIRE_FALSE(f.execute(refused,"SAMPLING_GEOMETRY"));
+  for (const auto &e:events(refused.str())) REQUIRE(e["type"]!="phase_start");
+  REQUIRE(products(f.dir)==before);
+}
+
 TEST_CASE("forward runner: FORWARD_DRIZZLE reports zero reduction workers "
           "under v2 and leaves the committed store bit-identical",
           "[forward-runner][geometry-cache][geometry-parallel]") {

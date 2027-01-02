@@ -146,6 +146,13 @@ const std::vector<std::string> geometry_files = {
     "registration_sampling.json", "sampling_geometry.json",
     "sampling_geometry_analysis_common_mask.fits",
     "sampling_geometry_reconstruction_support_mask.fits", "forward_common_overlap.json"};
+// Where the reconstruction can be resumed, in the order of the pipeline. A stop
+// in COMMON_OVERLAP resumes from SAMPLING_GEOMETRY: the phase only records the
+// geometry, and nothing vouches for the geometry before it has.
+bool is_reconstruction_resume_phase(const std::string &p) {
+  return p=="SAMPLING_GEOMETRY" || p=="SOURCE_QUALITY_MAPS" ||
+         p=="GLOBAL_QUALITY" || p=="FORWARD_DRIZZLE";
+}
 json checked_json(const fs::path &path) {
   if (!fs::is_regular_file(fs::symlink_status(path)) || fs::file_size(path)>16*1024*1024)
     throw std::runtime_error("FORWARD_STAGE_INVALID_JSON_FILE");
@@ -361,7 +368,70 @@ const std::set<std::string> &allowed_reconstruction_resume_sections(
   static const std::set<std::string> global_quality = [] {
     auto s = base; s.insert("global_metrics"); return s;
   }();
-  return p=="GLOBAL_QUALITY" ? global_quality : base;
+  return p=="FORWARD_DRIZZLE" ? base : global_quality;
+}
+
+// Everything SAMPLING_GEOMETRY starts from, checked before anything of an
+// interrupted or earlier pass is removed. The manifest of the normalized
+// frames is written last in NORMALIZED_CACHE (after the photometric scale has
+// been applied to the frames and to normalization.json), so a cache with a
+// valid manifest is complete and scaled exactly once.
+void check_sampling_geometry_predecessors(
+    const fs::path &dir, const config::Config &cfg,
+    const registration::RegistrationSamplingPlan &sampling,
+    size_t memory_budget_mb) {
+  const auto need=[](bool ok, const std::string &what) {
+    if (!ok)
+      throw std::runtime_error(
+          "FORWARD_STAGE_GEOMETRY_PREDECESSOR_MISSING: "+what);
+  };
+  const auto artifact=[&](const std::string &name) {
+    try {
+      return json::parse(core::read_text(dir/"artifacts"/name));
+    } catch (const std::exception &) {
+      need(false,"artifacts/"+name);
+      throw;
+    }
+  };
+  const size_t frames=sampling.frames.size();
+  const std::vector<std::string> channels=sampling.color_mode==ColorMode::OSC
+      ? std::vector<std::string>{"r","g","b"} : std::vector<std::string>{"mono"};
+  const auto normalization=artifact("normalization.json");
+  for (const auto &c : channels)
+    for (const char *kind : {"P_","B_"}) {
+      const auto it=normalization.find(kind+c);
+      need(it!=normalization.end() && it->is_array() && it->size()==frames,
+           "artifacts/normalization.json, "+(kind+c));
+    }
+  // FORWARD_DRIZZLE goes on without the residuals when this file is missing,
+  // with another result.
+  need(artifact("global_registration.json").value("num_frames",size_t{0})==frames,
+       "artifacts/global_registration.json, num_frames");
+  if (cfg.normalization.photometric_scale=="ensemble_star_flux")
+    need(artifact("photometric_scale.json").is_object(),
+         "artifacts/photometric_scale.json");
+  const auto cache_dir=dir/"cache/normalized_frames";
+  need(fs::is_regular_file(cache_dir/"normalized_source_manifest.json"),
+       "cache/normalized_frames was not completed");
+  // Checks the manifest against the plan and the size of every frame.
+  reconstruction::VerifiedNormalizedSourceCache cache(cache_dir,sampling,memory_budget_mb);
+}
+
+// The memory budget a run raised above its config (runner_pipeline.cpp) is
+// only in its effective config. Without it, a resume of the geometry would
+// plan with less than the run it continues. 0: nothing raised, or the limits
+// were changed for the resume.
+size_t raised_memory_budget_mb(const fs::path &dir, const config::Config &cfg) {
+  try {
+    const auto effective=config::Config::from_yaml_text(
+        checked_json(dir/"artifacts/effective_config.json")
+            .at("expanded_yaml").get<std::string>());
+    if (effective.runtime_limits.memory_budget!=cfg.runtime_limits.memory_budget)
+      return 0;
+    return effective.reconstruction.drizzle.memory_budget_mb;
+  } catch (const std::exception &) {
+    return 0;
+  }
 }
 
 // Top-level config sections for the scoped resume comparisons, serialised
@@ -574,15 +644,20 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     emitter.phase_end(run_id,*active,"ok",extra,log); active.reset();
   };
   try {
-    if (!resume_from.empty() && resume_from!="GLOBAL_QUALITY" && resume_from!="FORWARD_DRIZZLE")
+    if (!resume_from.empty() && !is_reconstruction_resume_phase(resume_from))
       throw std::invalid_argument("FORWARD_STAGE_UNSUPPORTED_RESUME_PHASE");
     // Kept as read here: config.yaml may be edited while the resume runs.
     const std::string resume_config_yaml =
         resume_from.empty() ? std::string() : core::read_text(dir/"config.yaml");
     const auto provenance=validate_provenance(dir,sampling,resume_from);
+    const bool resume_geometry=resume_from=="SAMPLING_GEOMETRY";
+    const bool resume_quality_maps=resume_from=="SOURCE_QUALITY_MAPS";
     auto reconstruction_cfg=cfg.reconstruction;
     if (!reconstruction_cfg.drizzle.memory_budget_mb)
       reconstruction_cfg.drizzle.memory_budget_mb=static_cast<size_t>(std::max(1,cfg.runtime_limits.memory_budget));
+    if (resume_geometry || resume_quality_maps)
+      reconstruction_cfg.drizzle.memory_budget_mb=std::max(
+          reconstruction_cfg.drizzle.memory_budget_mb,raised_memory_budget_mb(dir,cfg));
     // §30.81 step 3a-3 baseline sweep: override the FORWARD_DRIZZLE memory
     // budget without editing config.yaml, so `resume-reconstruction
     // --from-phase FORWARD_DRIZZLE` keeps its checkpoint valid across a
@@ -650,6 +725,17 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
 
     json checkpoint;
     json checkpoint_geometry_cache;  // filled if a local-warp geometry cache is built
+    const auto sqm_cache_root=dir/"cache/source_quality_maps";
+    if (resume_geometry) {
+      check_sampling_geometry_predecessors(dir,cfg,sampling,drizzle.memory_budget_mb);
+      // All that this phase and the ones behind it write, finished or not. The
+      // checkpoint goes first: without it nothing can be resumed further on.
+      fs::remove(checkpoint_path);
+      // geometry_files[0] is the registration's plan: a predecessor, it stays.
+      for (size_t i=1;i<geometry_files.size();++i) fs::remove(artifacts/geometry_files[i]);
+      fs::remove_all(geom_cache_root);
+      fs::remove_all(sqm_cache_root);
+    }
     if (resume_from.empty()) {
       if (!fresh_cache) throw std::runtime_error("FORWARD_STAGE_NORMALIZED_CACHE_REQUIRED");
       begin(Phase::NORMALIZED_CACHE);
@@ -661,6 +747,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
       fresh_cache->seal_normalized_cache(sampling);
       normalization_id=normalization_id_now();
       end(photometric);
+    }
+    if (resume_from.empty() || resume_geometry) {
       begin(Phase::SAMPLING_GEOMETRY);
       double geometry_cache_seconds=0.0;
       if (geom_any_local) {
@@ -815,8 +903,24 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     // parallel SQM workers use independent cache clones that would not see
     // these pre-loaded entries anyway.
     const auto qcfg=quality_config(cfg);
-    const auto sqm_cache_root=dir/"cache/source_quality_maps";
-    if (resume_from.empty()) {
+    if (resume_quality_maps) {
+      // The checkpoint vouches for the geometry; what it says of the phases
+      // from here on no longer holds.
+      checkpoint={{"schema_version",checkpoint.at("schema_version")},
+        {"execution_scope",checkpoint.at("execution_scope")},
+        {"config_sha256",checkpoint.at("config_sha256")},
+        {"sampling_plan_hash",checkpoint.at("sampling_plan_hash")},
+        {"geometry_hash",checkpoint.at("geometry_hash")},
+        {"cache_manifest_hash",checkpoint.at("cache_manifest_hash")},
+        {"artifacts",checkpoint.at("artifacts")},
+        {"geometry_cache",checkpoint.value("geometry_cache",json())},
+        {"normalization_bytes",checkpoint.value("normalization_bytes",json())}};
+      for (const char *optional : {"geometry_cache","normalization_bytes"})
+        if (checkpoint.at(optional).is_null()) checkpoint.erase(optional);
+      core::write_text_atomic(checkpoint_path,checkpoint.dump(2));
+      fs::remove_all(sqm_cache_root);
+    }
+    if (resume_from.empty() || resume_geometry || resume_quality_maps) {
       begin(Phase::SOURCE_QUALITY_MAPS);
       // Plan §30.72 O3: per-frame proxy + quality maps run concurrently; the
       // committed store is byte-identical. TC_SOURCE_QUALITY_WORKERS=1 restores
