@@ -41,8 +41,8 @@ The runner emits these phases in order: `SCAN_INPUT`, `CHANNEL_SPLIT`,
 `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`,
 `COMMON_OVERLAP`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`,
 `MULTIBAND`, `STACKING` (a pass-through), `ASTROMETRY`, `BGE`, `PCC`,
-`HYPERMETRIC_STRETCH`. Resume entry points are `GLOBAL_QUALITY`,
-`FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`
+`HYPERMETRIC_STRETCH`. Resume entry points are `SAMPLING_GEOMETRY`,
+`SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`
 (`HMS` is an alias); details in the [full reference](../reference/cli.md#resume-mode).
 
 GPU selection is configured in YAML, not with a runner flag:
