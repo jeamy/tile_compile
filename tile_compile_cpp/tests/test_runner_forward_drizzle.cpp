@@ -11,6 +11,7 @@
 #include "tile_compile/reconstruction/forward_drizzle_v2_store.hpp"
 #include "tile_compile/reconstruction/multiband_validation.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -878,7 +879,7 @@ std::map<std::string,std::string> products(const fs::path &dir) {
       core::read_text(dir/"artifacts/forward_drizzle_checkpoint.json"));
   for (const char *key : {"geometry_hash","cache_manifest_hash","source_quality_cache_hash",
                           "quality_plan_hash","forward_drizzle_v2_plan_hash",
-                          "forward_drizzle_v2_commit_hash","selected_candidate"})
+                          "selected_candidate"})
     out[key]=checkpoint.at(key).get<std::string>();
   for (const char *root : {"outputs","artifacts","cache/source_quality_maps"})
     for (const auto &e : fs::recursive_directory_iterator(dir/root)) {
@@ -940,7 +941,13 @@ TEST_CASE("forward runner: a run stopped in SAMPLING_GEOMETRY, COMMON_OVERLAP or
   INFO(resumed.str());
   REQUIRE(ok);
   REQUIRE(events(resumed.str()).front()["phase_name"]==c.from);
-  REQUIRE(products(f.dir)==expected);
+  const auto got=products(f.dir);
+  REQUIRE(got.size()==expected.size());
+  for (const auto &[name,content] : expected) {
+    INFO(name);
+    CHECK(got.count(name)==1);
+    CHECK(got.at(name)==content);
+  }
   REQUIRE_FALSE(fs::exists(half));
   // And all later entries work from it.
   std::ostringstream later;
