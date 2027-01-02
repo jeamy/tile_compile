@@ -17,7 +17,8 @@ Tile-Compile is a scientific-grade image stacking pipeline designed for astropho
 - **Photometric Color Calibration (PCC)** — Accurate color using reference stars
 - **HyperMetric Stretch (HMS)** — VeraLux-based post-PCC stretch
 - **Web interface** — The whole workflow in the browser, on computer, tablet and phone
-- **Built-in AI and MCP server** — A chat window and a pointing tool answer questions about parameters, runs, logs and scan values; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See [AI & MCP](guides/pi_ai.md).
+- **Resumable** — A stopped run goes on from the phase it was in; a finished one can be computed again from almost any phase with other values
+- **Built-in AI and MCP server** — Click something and ask: about parameters, runs, logs, scan values and pictures, with a ChatGPT plan, OpenRouter or an API key; changes the AI proposes appear as cards you confirm yourself. An MCP server gives your own AI client the same tools. Optional; the program works without it. See [AI & MCP](guides/pi_ai.md).
 - **Live Image Editor** — Non-destructive FITS editing after a run, with live preview, undo/redo, repeatable operations, and a chat for free-text commands
 
 Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works with any FITS input.
@@ -29,8 +30,8 @@ Designed for smart telescope data (DWARF, Seestar, ZWO SeeStar, etc.) but works 
 ```bash
 # Linux (with the browser interface)
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
-unzip tile_compile.zip && cd tile_compile_gui-linux-v0.7.1
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.8.0.zip
+unzip tile_compile.zip && cd tile_compile_gui-linux-v0.8.0
 
 # Start (browser opens automatically)
 ./start_gui.sh  # http://127.0.0.1:8080/ui/

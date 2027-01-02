@@ -47,6 +47,17 @@ Ausgabepixel invers in Quellframes zu sampeln.
   Config-Edit, ohne den Checkpoint zu invalidieren (CPU-Pfad bleibt
   budget-invariant und bit-exakt)
 
+### Zu wenig Speicher auf der Grafikkarte
+
+Hat die Karte für die geplanten Bänder zu wenig freien Speicher, versucht
+die Phase Bänder mit halber und dann mit viertel Höhe und geht erst danach
+auf die CPU. Jeder Schritt steht als Warnung im Log, mit verlangtem und
+freiem Speicher, und in `forward_drizzle.json` unter `acceleration`
+(`band_rows`, `band_count`, `device_memory_shortages`). Ein Resume rechnet
+mit der Bandhöhe des vorhandenen Stores weiter. Eine andere Bandhöhe ergibt
+dieselben Masken und Beitragszahlen; die Werte unterscheiden sich durch
+Rundung, in einzelnen Pixeln kann das Clipping anders entscheiden.
+
 ## Der gebänderte v2-Store
 
 `artifacts/forward_drizzle_v2/` enthält den inkrementell geschriebenen

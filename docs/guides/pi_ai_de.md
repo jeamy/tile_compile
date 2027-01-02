@@ -4,9 +4,9 @@ tile_compile hat eine eingebaute KI-Schicht im Backend und einen MCP-Server. Ein
 Programm (der frühere Node-Sidecar `agent_service`) wird nicht mehr gestartet, und Node.js wird
 zum Betrieb nicht mehr gebraucht. Ohne KI arbeitet das Programm unverändert.
 
-Die vollständige Anleitung steht im
-[Benutzerhandbuch, Abschnitt 9 „KI & MCP“](../gui3_user_guide_de.md#9-ki-mcp). Diese Seite fasst
-zusammen, was es gibt.
+Die Bedienung in der Weboberfläche steht im [Benutzerhandbuch, Abschnitt 10](../ui_user_guide_de.md#10-ki):
+Anmelden, Fragen per Klick, Kosten und Vorschläge. Diese Seite fasst zusammen, was es gibt, mit den
+Namen der [alten Oberfläche (v3)](../gui3_user_guide_de.md#9-ki-mcp).
 
 ## Was es gibt
 
@@ -36,6 +36,11 @@ unter Linux `$XDG_CONFIG_HOME/tile_compile`). Alternativ kommt er aus der Umgebu
 `ANTHROPIC_API_KEY` für ein Anthropic-Angebot, `TILE_COMPILE_KI_<NAME>_KEY` für jedes Angebot
 (`<NAME>` ist die Kennung des Angebots in Großbuchstaben). Eine gesetzte Umgebungsvariable hat
 Vorrang vor dem gespeicherten Key. Die Seite zeigt nur, ob ein Key vorhanden ist, nie den Key.
+
+In der Weboberfläche gibt es zwei weitere Wege, beide nur am Rechner selbst: die Anmeldung mit einem
+**ChatGPT-Abo** (Go, Plus, Pro; zählt zum Abo, ohne Preis und Budget) und mit **OpenRouter** (ergibt
+einen eigenen Key, die Preise werden eingetragen). Die Zugangsdaten liegen in derselben Datei und
+werden nie gezeigt. [Vertrag](../api/ki_konto_v1_de.md).
 
 Anfragen an einen Anbieter kosten Geld und schicken die Inhalte, auf die sich die Frage bezieht
 (Logzeilen, Config, verkleinerte Bilder), an diesen Anbieter.

@@ -1,7 +1,15 @@
 ## Changelog
 
-### Unreleased
+### (2027-01-02)
 
+**v0.8.0 — stopped runs go on, sign in to the AI, help everywhere, a clearer report:**
+
+- **New, sign in to the AI without typing a key:** with a ChatGPT plan (Go, Plus, Pro; *Continue with ChatGPT*), whose questions count towards the plan, or with OpenRouter, which gives a key of its own and fills in the prices. Only on the computer itself; the sign-in then counts for all devices. Access data is kept like the keys (`ki_keys.json`, 0600) and never shown. Contract: `docs/api/ki_konto_v1_de.md` (`ki_konto` in `api_features`). The steps for asking in Claude Code, Claude Desktop, Codex or the ChatGPT app with one's own plan are in the settings.
+- **New, click something and ask:** with the sign of the AI on, a click on a setting, figure, frame, phase, log entry or picture area opens a window with ready questions. The click itself asks no model. Values the AI suggests become open changes, editor steps are seen before they are applied. Contract: `docs/api/ki_klick_v1_de.md` (`ki_klick`).
+- **New, help mode:** the **?** at the top explains whatever is clicked, in plain words, and carries nothing out.
+- **New, free space before a start:** *New run* shows what a run needs at least and what is free, by the runner's own rule, and blocks a start that would end right at the beginning (`POST /api/runs/space`, `docs/api/run_space_de.md`, `run_space`).
+- **New in the web interface:** ASTAP's and the Siril catalog's place can be chosen and shows what was found. The compute unit shown is the one that really worked. A sensor pattern that wasn't applied says why. A run that failed after its stacked picture says that the picture is ready and what is missing.
+- **Fixed in the web interface:** the folder and the pattern of a filter's flats, filled in quickly one after the other, no longer undo each other. A MONO run that ended with its stacked picture is shown as finished.
 - **New in the report:** an inexact alignment stands out (the stars off by more than one pixel at the median, and more than half of the used frames weighed less for it), with what to do. A camera profile of the stretch that isn't the camera's (the headers name another one, or the frames are larger than its sensor) is noted in the card of the stretch, as it hardly changes the picture. The web interface holds the same rules.
 - **Changed, the HTML report of a run (`artifacts/report.html`) tells what happened in this run:** the picture, one sentence and the facts on top, then what stood out and what to do, then short cards. Technical figures, files and events are folded under *For experts*. German and English say the same.
 - **Fixed, values in the report:** the compute unit is the one that really worked, not the one planned at the start; frames left out no longer count among the weights; factors for the alignment are no longer called residuals; areas are shares of the picture instead of counts in a finer raster; figures nobody measured (background trials, Gaia stars, channels 0/0) say *not measured* or are left out, never 0; limits are those of the run's config; of a resumed run the last pass counts, and the card says so. Raw as the chosen version is the normal outcome and no warning.

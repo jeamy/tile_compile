@@ -20,11 +20,11 @@ Bis v0.7.0 beginnen die Namen mit `tile_compile_gui3-`.
 ```bash
 # Neueste Release herunterladen
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.8.0.zip
 
 # Entpacken
 unzip tile_compile.zip
-cd tile_compile_gui-linux-v0.7.1
+cd tile_compile_gui-linux-v0.8.0
 
 # Starten (Browser öffnet sich automatisch)
 ./start_gui.sh  # http://127.0.0.1:8080/ui/
@@ -35,11 +35,11 @@ cd tile_compile_gui-linux-v0.7.1
 ```bash
 # Apple Silicon
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-apple-v0.7.1.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-apple-v0.8.0.zip
 
 # Oder Intel
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-intel-v0.7.1.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-macos-intel-v0.8.0.zip
 
 unzip tile_compile.zip
 cd tile_compile_gui-macos-*/
@@ -50,7 +50,7 @@ cd tile_compile_gui-macos-*/
 
 ### Windows
 
-1. `tile_compile_gui-windows-v0.7.1.zip` herunterladen
+1. `tile_compile_gui-windows-v0.8.0.zip` herunterladen
 2. An gewünschten Ort entpacken
 3. Ausführen:
    ```cmd

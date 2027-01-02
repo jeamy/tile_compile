@@ -1,5 +1,28 @@
 # Release Notes
 
+## v0.8.0 (2027-01-02)
+
+**Stopped runs go on, the AI needs no key any more, and every button explains itself:**
+
+- **A stopped run goes on from the phase it was in**, by one button. With the same values the picture becomes the same as without the break. Finished runs can be computed again from almost every phase, from `NORMALIZATION` on.
+- **Sign in to the AI** with your ChatGPT plan (Go, Plus, Pro) or with OpenRouter, without typing a key. An API key works as before. The AI stays optional. Both ways are new and were tested against a simulated provider; if one doesn't work for you, please [report it](https://github.com/jeamy/tile_compile/issues) and use a key meanwhile.
+- **Click something and ask:** turn on the sign with the stars, click a setting, a figure, a frame or a part of the picture, and ask about it.
+- **Help:** the **?** at the top explains whatever you click and carries nothing out.
+- **The HTML report is new:** the picture, one sentence and the facts on top, then what stood out and what to do. What nobody measured is no longer shown as 0.
+- **New check, the alignment:** it tells when the stars of many frames don't meet, and what can help. A camera profile that doesn't fit your frames is noticed too.
+- **Graphics card short of memory:** `FORWARD_DRIZZLE` computes in smaller bands on an NVIDIA card before it goes to the processor, which takes longer. The release packages compute this phase on the processor anyway, or on an Apple Silicon GPU.
+- **Free space** is checked before a run starts.
+- ASTAP and the Siril catalog can be chosen where they already are.
+- **Fixed:** a run without colour calibration (PCC off) but with the stretch on was marked as failed at the very end. A resume with another memory budget ended with an error.
+
+**What changes when you update:**
+
+- Runs of older versions stay usable. To go on from `REGISTRATION` or `NORMALIZED_CACHE`, a run has to be computed with v0.8.0.
+- A report made earlier keeps its old look; **Create HTML report** makes it anew.
+- The reconstruction itself is unchanged. Only where the graphics card was short of memory can values differ by rounding, and in single pixels by more, as between graphics card and processor.
+
+User guide: [English](../ui_user_guide_en.md), [German](../ui_user_guide_de.md). All changes: [detailed changelog](detailed_changelog.md).
+
 ## v0.7.1 (2027-01-01)
 
 **The new web interface is at `/ui/` now, and the packages have a simpler name:**

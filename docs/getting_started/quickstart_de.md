@@ -9,9 +9,9 @@ Von [GitHub Releases](https://github.com/jeamy/tile_compile/releases) herunterla
 ```bash
 # Linux (mit Oberfläche im Browser)
 curl -L -o tile_compile.zip \
-  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.7.1.zip
+  https://github.com/jeamy/tile_compile/releases/latest/download/tile_compile_gui-linux-v0.8.0.zip
 unzip tile_compile.zip
-cd tile_compile_gui-linux-v0.7.1
+cd tile_compile_gui-linux-v0.8.0
 
 # Starten (Browser öffnet sich automatisch)
 ./start_gui.sh  # http://127.0.0.1:8080/ui/

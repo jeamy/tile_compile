@@ -188,9 +188,10 @@ The **Run monitor** shows each phase with its progress and duration, and the pro
 
 - **Stop run** ends it after a question. Results of the phase in progress are lost.
 - **Log** shows **Errors**, **Warnings** and the **Course**. Equal messages are grouped, **Raw data** shows an entry as it was written.
+- **Compute device** says whether the processor or the graphics card did the most demanding phase; until that phase is done it says what is planned. If the graphics card has too little free memory, tile_compile first computes in smaller pieces there and goes to the processor only if that doesn't fit either. Both are warnings in the **Log**. Closing programs that use the graphics card before a run helps.
 - **All lines** opens the whole log, **Save log** saves it as a file, for a bug report for example.
 
-If a run ends without a result, the top says how and why, with the phase, the time and the source of that statement.
+If a run ends without a result, the top says how and why, with the phase, the time and the source of that statement. A button there goes on from the phase the run was in, see [section 4](#a-run-that-was-stopped-or-broke-off). If it failed after the stacked picture was ready, it says so too, with what is missing and how to go on.
 
 ### Step 6: result and statistics
 
@@ -203,6 +204,7 @@ Open **Statistics**, in the tile with **Open the evaluation**. It has three part
 | Check | Says "worth a look" when |
 |---|---|
 | **Frames left out** | more than 10 % of the frames are missing |
+| **Alignment of the frames** | the stars are off by more than one pixel at the median, and more than half of the used frames weigh less for it |
 | **PCC** | fewer stars are in the fit, or the remaining error of the colours is higher, than the backend's defaults allow |
 | **Choice of the candidate** | the choice doesn't follow the threshold in the config, or **Uniform** was chosen |
 | **Used frames with a high FWHM** | blurred frames hold more than 1 % of the weight |
@@ -218,7 +220,7 @@ Open **Statistics**, in the tile with **Open the evaluation**. It has three part
 Further down in the summary:
 
 - **Files of the run**: **Show files**, then **Open** or **Save**, up to 512 MB.
-- **Create HTML report** and **Open the HTML report**: the backend's detailed report.
+- **Create HTML report** and **Open the HTML report**: the backend's report. On top are the picture, one sentence and the facts, then what stood out and what to do. Technical figures are folded under *For experts*.
 
 Missing measurements are shown as **not measured** or **not available**, never as 0.
 
@@ -233,7 +235,13 @@ A finished or stopped run can be computed again from a later phase with other va
 3. Choose the phase below **Entry**. The page shows what is computed again and which files are replaced.
 4. At **Check: resume possible.** press **Resume from … …** and then **Resume now**.
 
-Possible entries are `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`.
+### A run that was stopped or broke off
+
+It can go on from the phase it ended in. The button is at the top of the **Run monitor**, and on a phone in the **Overview**. With the same values the picture becomes the same as without the break. If nothing is left of the run to go on from, **Begin anew with the same frames and config** starts a new one in a folder of its own.
+
+### Possible entries
+
+Possible entries are `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` and `HYPERMETRIC_STRETCH`, each where what it needs is still there. A phase that can't be entered says what is missing. `REGISTRATION` and `NORMALIZED_CACHE` need a run computed with v0.8.0 or later.
 
 ![Resume from BGE: what is computed again and what is kept](assets/ui/resume_en.webp)
 
@@ -357,13 +365,13 @@ The tools work on single pictures, independent of a run. Before each order a pag
 
 Finds out where in the sky the picture is.
 
-1. The first time, on the computer: **Install ASTAP** and **Download** a star catalog. **Look for ASTAP** finds an existing installation.
+1. The first time, on the computer: **Install ASTAP** and **Download** a star catalog. **Look for ASTAP** finds an existing installation. If it is somewhere else, press **Choose another place** and give the program and the folder of the star catalogs.
 2. Choose a picture, **Solve picture**. The result names centre, scale, rotation and field of view.
 3. Save the solved picture if you like.
 
 ### PCC
 
-Fits the colours to catalog stars. The picture has to be solved before. Check the **Siril catalog** and **Download missing parts** (on the computer), then **Calibrate colours**.
+Fits the colours to catalog stars. The picture has to be solved before. Check the **Siril catalog** and **Download missing parts** (on the computer), or give its folder with **Choose another place**. Then **Calibrate colours**.
 
 ### Raw Stack
 
@@ -377,10 +385,18 @@ The AI answers questions about parameters, runs, the log and pictures. It is opt
 
 Only on the computer itself, in **AI**, **Settings**:
 
-1. Choose the **Rights of the AI**: **Off**, **Read** or **Propose**.
-2. Add a provider, **Save**, then **Set the key**.
-3. Enter the model and its **Prices**. Without prices the backend can't keep to a budget.
-4. Set the **Budget per month in USD**.
+First choose the **Rights of the AI**: **Off**, **Read** or **Propose**. Then choose a way below **How should the AI sign in?**:
+
+| Way | What it is |
+|---|---|
+| **With your ChatGPT plan** | for ChatGPT Go, Plus and Pro. Questions count towards what the plan includes; no key, no price and no budget here. Press **Continue with ChatGPT**. |
+| **With OpenRouter** | one account for models of many providers, paid per question from credit you load there. Press **Continue with OpenRouter**, or **Sign in with a code** if the page can't come back by itself, as with Docker. The prices are filled in. |
+| **Enter an API key** | a key of a provider, or a model of your own on this computer. Add the provider, **Save**, then **Set the key**, and enter the model and its **Prices**. |
+| **Claude plan, over Claude Code or Claude Desktop** | you ask in that program, see [Use your subscription](#use-your-subscription). |
+
+Signing in opens the provider's page in a new tab. You type your password only there; tile_compile doesn't see it. Afterwards **Use this model** takes the suggested model. The sign-in then counts for all devices, until you press **Sign out**.
+
+With OpenRouter or a key, set the **Budget per month in USD**. Without prices the backend can't keep to it.
 
 Without a key or a model tile_compile answers from its own data as far as it can. That costs nothing.
 
@@ -394,7 +410,7 @@ Without a key or a model tile_compile answers from its own data as far as it can
 
 ### Costs
 
-What the month has cost always shows, and each answer tells its cost. If the budget doesn't cover the next request, nothing is sent. **Stop** ends an answer; what was asked until then is charged all the same.
+What the month has cost always shows, and each answer tells its cost. Over a ChatGPT plan there is a link to ChatGPT's own usage page instead. If the budget doesn't cover the next request, nothing is sent. **Stop** ends an answer; what was asked until then is charged all the same.
 
 ### Proposals
 
@@ -408,7 +424,7 @@ The live editor is the exception: if you ask for it, the AI applies steps there 
 
 ### Use your subscription
 
-With Claude Pro or Max, or a ChatGPT plan with Codex, it works without a key too: you ask in that program, and it looks things up in tile_compile. There is no sign-in button for Claude, because [Anthropic doesn't allow other programs](https://code.claude.com/docs/en/legal-and-compliance) to offer signing in with a Claude account.
+A ChatGPT plan can be used right here, see [Setting it up](#setting-it-up). With Claude Pro or Max, or with Codex, you ask in that program instead, without a key, and it looks things up in tile_compile. There is no sign-in button for Claude, because [Anthropic doesn't allow other programs](https://code.claude.com/docs/en/legal-and-compliance) to offer signing in with a Claude account.
 
 You need tile_compile running, the other program **on the same computer**, and the **Rights of the AI** on **Read** or **Propose**. The steps, with a button to copy and the right address, are in **AI**, **Settings**, **Use your subscription**. With the usual port 8080:
 
@@ -452,7 +468,7 @@ Some things decide what the computer runs, shares or pays for. They work only in
 - allow folders, and open a run's folder in the file manager
 - install ASTAP, download star catalogs and the Siril catalog
 - change program paths such as `astrometry.astap_bin`
-- providers, keys, choice of the model, prices, budget and rights of the AI
+- signing in to ChatGPT or OpenRouter, providers, keys, choice of the model, prices, budget and rights of the AI
 - connect AI clients of your own over MCP
 
 On other devices it says: **Only on the machine the backend runs on: open this page there.** Everything else, starting, stopping and deleting too, works from any device in the network.

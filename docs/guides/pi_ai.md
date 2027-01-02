@@ -4,9 +4,9 @@ tile_compile has a built-in AI layer in the backend and an MCP server. No additi
 started any more (the former Node sidecar `agent_service` is gone), and Node.js is no longer
 needed to run the application. Without AI the program works as before.
 
-The full instructions are in the
-[user guide, section 9 "AI & MCP"](../gui3_user_guide_en.md#9-ai-mcp). This page summarises what
-exists.
+How to use it in the web interface is in the [user guide, section 10](../ui_user_guide_en.md#10-ai):
+signing in, asking by a click, costs and proposals. This page summarises what exists, with the names
+of the [old interface (v3)](../gui3_user_guide_en.md#9-ai-mcp).
 
 ## What exists
 
@@ -33,6 +33,11 @@ your user account (`ki_keys.json` in tile_compile's configuration directory, on 
 `ANTHROPIC_API_KEY` for an Anthropic offering, `TILE_COMPILE_KI_<NAME>_KEY` for any offering
 (`<NAME>` is the offering's identifier in capitals). An environment variable that is set takes
 precedence over the stored key. The page only shows whether a key is present, never the key.
+
+In the web interface there are two more ways, both only on the computer itself: signing in with a
+**ChatGPT plan** (Go, Plus, Pro; counts towards the plan, without price or budget) and with
+**OpenRouter** (gives a key of its own, prices are filled in). Their access data is in the same file
+and never shown. [Contract](../api/ki_konto_v1_de.md) (German).
 
 Requests to a provider cost money and send the content the question refers to (log lines, config,
 downscaled images) to that provider.

@@ -20,7 +20,7 @@ Download a pre-built bundle from [GitHub Releases](https://github.com/jeamy/tile
 
 Then open: http://127.0.0.1:8080/ui/
 
-The page is also made for phones and tablets: the backend prints the addresses for them. The old interface is at http://127.0.0.1:8080/v3/.
+The page is also made for phones and tablets: the backend prints the addresses for them. The **?** at the top explains whatever you click, and an optional AI answers questions about it (with a ChatGPT plan, OpenRouter or an API key). A run that was stopped goes on from the phase it was in. The old interface is at http://127.0.0.1:8080/v3/.
 
 Release bundle start:
 
@@ -58,7 +58,7 @@ pi-roam plugin install git:github.com/jeamy/pi-roam-tile-compile
 
 All GPUs are optional; every phase has a CPU path.
 
-- **NVIDIA (CUDA):** FORWARD_DRIZZLE and, with a CUDA-enabled OpenCV, PREWARP. Needs a build from source.
+- **NVIDIA (CUDA):** FORWARD_DRIZZLE and, with a CUDA-enabled OpenCV, PREWARP. Needs a build from source. If the card is short of free memory, the phase computes in smaller bands there before it goes to the CPU.
 - **AMD / Intel / NVIDIA (OpenCL):** PREWARP, where OpenCV offers OpenCL.
 - **Apple Silicon (Metal):** FORWARD_DRIZZLE, chosen with `runtime_limits.acceleration_backend: metal`. Included in the macOS Apple Silicon bundle. Results agree with the CPU within a tolerance.
 

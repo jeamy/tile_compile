@@ -20,7 +20,7 @@ Pre-built Bundle von [GitHub Releases](https://github.com/jeamy/tile_compile/rel
 
 Dann öffnen: http://127.0.0.1:8080/ui/
 
-Die Seite ist auch für Telefon und Tablet gemacht: Die Adressen dafür nennt das Backend beim Start. Die alte Oberfläche liegt unter http://127.0.0.1:8080/v3/.
+Die Seite ist auch für Telefon und Tablet gemacht: Die Adressen dafür nennt das Backend beim Start. Das **?** oben erklärt, was du anklickst, und eine freiwillige KI beantwortet Fragen dazu (mit ChatGPT-Abo, OpenRouter oder API-Key). Ein gestoppter Lauf rechnet ab der Phase weiter, in der er war. Die alte Oberfläche liegt unter http://127.0.0.1:8080/v3/.
 
 Release-Bundle starten:
 
@@ -58,7 +58,7 @@ pi-roam plugin install git:github.com/jeamy/pi-roam-tile-compile
 
 Jede GPU ist optional; jede Phase hat einen CPU-Weg.
 
-- **NVIDIA (CUDA):** FORWARD_DRIZZLE und, mit einem OpenCV mit CUDA, PREWARP. Braucht einen Build aus dem Quellcode.
+- **NVIDIA (CUDA):** FORWARD_DRIZZLE und, mit einem OpenCV mit CUDA, PREWARP. Braucht einen Build aus dem Quellcode. Hat die Karte zu wenig freien Speicher, rechnet die Phase dort in kleineren Bändern, bevor sie auf die CPU geht.
 - **AMD / Intel / NVIDIA (OpenCL):** PREWARP, sofern OpenCV OpenCL anbietet.
 - **Apple Silicon (Metal):** FORWARD_DRIZZLE, gewählt mit `runtime_limits.acceleration_backend: metal`. Im macOS-Paket für Apple Silicon enthalten. Die Ergebnisse stimmen mit der CPU innerhalb einer Toleranz überein.
 

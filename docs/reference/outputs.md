@@ -30,7 +30,8 @@ After a successful run (`runs/<run_id>/`):
 - `source_quality_plan.json` — source-quality weight plan
 - `forward_drizzle_v2/` — banded uniform store (the actual stack)
 - `forward_drizzle_checkpoint.json` — resume checkpoint
-- `forward_drizzle.json` — gather summary
+- `forward_drizzle.json` — gather summary; `acceleration` has the backend, the band height and the band heights the graphics card had too little memory for
+- `reconstruction_state.json` — what the files were made with, for later resumes
 - `forward_drizzle_geometry_profile.json` — geometry instrumentation
 - `reconstruction_multiband.fits` — fused multiband result
 - `forward_downstream_inputs.json` — hand-off to downstream phases

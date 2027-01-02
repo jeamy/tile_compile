@@ -188,9 +188,10 @@ Der **Run-Monitor** zeigt jede Phase mit Fortschritt und Dauer, dazu den Gesamts
 
 - **Lauf stoppen** beendet ihn nach einer Rückfrage. Die Ergebnisse der laufenden Phase gehen verloren.
 - **Protokoll** zeigt **Fehler**, **Warnungen** und den **Verlauf**. Gleiche Meldungen sind zusammengefasst, **Rohdaten** zeigt den Eintrag im Original.
+- **Recheneinheit** sagt, ob der Prozessor oder die Grafikkarte die aufwendigste Phase gerechnet hat; bis diese Phase fertig ist, steht dort, was geplant ist. Hat die Grafikkarte zu wenig freien Speicher, rechnet tile_compile dort zuerst in kleineren Stücken und geht erst auf den Prozessor, wenn auch das nicht passt. Beides steht als Warnung im **Protokoll**. Es hilft, vor einem Lauf Programme zu schließen, die die Grafikkarte benutzen.
 - **Alle Zeilen** öffnet das ganze Protokoll, **Protokoll sichern** speichert es als Datei, etwa für einen Fehlerbericht.
 
-Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt und Quelle dieser Angabe.
+Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt und Quelle dieser Angabe. Ein Knopf dort rechnet ab der Phase weiter, in der der Lauf war, siehe [Abschnitt 4](#ein-gestoppter-oder-abgebrochener-lauf). Ist er erst nach dem fertigen Stack gescheitert, steht auch das da, mit dem, was fehlt und wie es weitergeht.
 
 ### Schritt 6: Ergebnis und Statistik
 
@@ -203,6 +204,7 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 | Prüfpunkt | Steht auf „auffällig“, wenn |
 |---|---|
 | **Aussortierte Frames** | mehr als 10 % der Aufnahmen fehlen |
+| **Ausrichtung der Frames** | die Sterne im Median um mehr als ein Pixel danebenliegen und deshalb mehr als die Hälfte der verwendeten Aufnahmen weniger zählt |
 | **PCC** | weniger Sterne im Fit sind oder der Restfehler der Farben höher ist, als die Vorgaben des Backends erlauben |
 | **Kandidatenauswahl** | die Wahl nicht der Schwelle in der Config folgt, oder **Uniform** gewählt wurde |
 | **Verwendete Frames mit hoher FWHM** | unscharfe Aufnahmen mehr als 1 % des Gewichts haben |
@@ -218,7 +220,7 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 Weiter unten in der Zusammenfassung:
 
 - **Dateien des Laufs**: **Dateien zeigen**, dann **Öffnen** oder **Sichern**, bis 512 MB.
-- **HTML-Bericht erstellen** und **HTML-Bericht öffnen**: der ausführliche Bericht des Backends.
+- **HTML-Bericht erstellen** und **HTML-Bericht öffnen**: der Bericht des Backends. Oben stehen Bild, ein Satz und die Eckdaten, dann was auffiel und was zu tun ist. Technische Zahlen sind unter *Für Experten* eingeklappt.
 
 Fehlende Messwerte stehen als **nicht gemessen** oder **nicht vorhanden** da, nie als 0.
 
@@ -233,7 +235,13 @@ Ein fertiger oder gestoppter Lauf lässt sich mit anderen Werten ab einer späte
 3. Unter **Einstieg** die Phase wählen. Die Seite zeigt, was neu rechnet und welche Dateien ersetzt werden.
 4. Bei **Prüfung: Fortsetzen möglich** auf **Ab … fortsetzen …** und dann auf **Jetzt fortsetzen** drücken.
 
-Möglich ist das ab `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`.
+### Ein gestoppter oder abgebrochener Lauf
+
+Er kann ab der Phase weiterrechnen, in der er endete. Der Knopf steht oben im **Run-Monitor** und am Telefon in der **Übersicht**. Mit denselben Werten wird das Bild dasselbe wie ohne Unterbrechung. Ist vom Lauf nichts mehr da, worauf er aufbauen kann, startet **Noch einmal von vorn, gleiche Aufnahmen und Config** einen neuen in einem eigenen Ordner.
+
+### Mögliche Einstiege
+
+Möglich ist das ab `NORMALIZATION`, `REGISTRATION`, `NORMALIZED_CACHE`, `SAMPLING_GEOMETRY`, `SOURCE_QUALITY_MAPS`, `GLOBAL_QUALITY`, `FORWARD_DRIZZLE`, `ASTROMETRY`, `BGE`, `PCC` und `HYPERMETRIC_STRETCH`, jeweils wenn noch da ist, was die Phase braucht. Geht ein Einstieg nicht, steht dabei, was fehlt. `REGISTRATION` und `NORMALIZED_CACHE` brauchen einen Lauf, der mit v0.8.0 oder neuer gerechnet wurde.
 
 ![Fortsetzen ab BGE: was neu rechnet und was erhalten bleibt](assets/ui/resume_de.webp)
 
@@ -357,13 +365,13 @@ Die Werkzeuge arbeiten mit einzelnen Bildern, unabhängig von einem Lauf. Vor je
 
 Bestimmt, wo am Himmel das Bild liegt.
 
-1. Beim ersten Mal am Rechner: **ASTAP installieren** und einen Sternkatalog **Laden**. **ASTAP suchen** findet eine vorhandene Installation.
+1. Beim ersten Mal am Rechner: **ASTAP installieren** und einen Sternkatalog **Laden**. **ASTAP suchen** findet eine vorhandene Installation. Liegt sie woanders, auf **Anderen Ort wählen** drücken und das Programm und den Ordner der Sternkataloge angeben.
 2. Bild wählen, **Bild lösen**. Das Ergebnis nennt Bildmitte, Maßstab, Drehung und Bildfeld.
 3. Auf Wunsch das gelöste Bild speichern.
 
 ### PCC
 
-Passt die Farben an Katalogsterne an. Das Bild muss vorher gelöst sein. **Siril-Katalog** prüfen und **Fehlende Teile laden** (am Rechner), dann **Farben kalibrieren**.
+Passt die Farben an Katalogsterne an. Das Bild muss vorher gelöst sein. **Siril-Katalog** prüfen und **Fehlende Teile laden** (am Rechner), oder mit **Anderen Ort wählen** seinen Ordner angeben. Dann **Farben kalibrieren**.
 
 ### Raw Stack
 
@@ -377,10 +385,18 @@ Die KI beantwortet Fragen zu Parametern, Läufen, Protokoll und Bildern. Sie ist
 
 Nur am Rechner selbst, unter **KI**, **Einstellungen**:
 
-1. **Rechte der KI** wählen: **Aus**, **Lesen** oder **Vorschlagen**.
-2. Anbieter hinzufügen, **Speichern**, dann den **Schlüssel setzen**.
-3. Modell und **Preise** eintragen. Ohne Preise kann das Backend kein Budget einhalten.
-4. **Budget je Monat in USD** festlegen.
+Zuerst die **Rechte der KI** wählen: **Aus**, **Lesen** oder **Vorschlagen**. Dann unter **Wie soll die KI angemeldet werden?** einen Weg:
+
+| Weg | Was das ist |
+|---|---|
+| **Mit deinem ChatGPT-Abo** | für ChatGPT Go, Plus und Pro. Fragen zählen zu dem, was das Abo enthält; hier gibt es dafür weder Schlüssel noch Preis noch Budget. Auf **Continue with ChatGPT** drücken. |
+| **Mit OpenRouter** | ein Konto für Modelle vieler Anbieter, bezahlt je Frage aus Guthaben, das du dort auflädst. Auf **Weiter mit OpenRouter** drücken, oder auf **Mit Code anmelden**, wenn die Seite nicht von selbst zurückkommt, etwa bei Docker. Die Preise werden eingetragen. |
+| **API-Key eingeben** | ein Schlüssel eines Anbieters oder ein eigenes Modell auf diesem Rechner. Anbieter hinzufügen, **Speichern**, dann den **Schlüssel setzen** und Modell und **Preise** eintragen. |
+| **Claude-Abo, über Claude Code oder Claude Desktop** | du fragst in jenem Programm, siehe [Mit deinem Abo nutzen](#mit-deinem-abo-nutzen). |
+
+Zum Anmelden öffnet sich die Seite des Anbieters in einem neuen Tab. Dein Passwort gibst du nur dort ein, tile_compile sieht es nicht. Danach übernimmt **Dieses Modell verwenden** das vorgeschlagene Modell. Die Anmeldung gilt für alle Geräte, bis du auf **Abmelden** drückst.
+
+Bei OpenRouter oder einem Schlüssel das **Budget je Monat in USD** festlegen. Ohne Preise kann das Backend es nicht einhalten.
 
 Ohne Schlüssel oder Modell antwortet tile_compile aus eigenen Daten, soweit es kann. Das kostet nichts.
 
@@ -394,7 +410,7 @@ Ohne Schlüssel oder Modell antwortet tile_compile aus eigenen Daten, soweit es 
 
 ### Kosten
 
-Der verbrauchte Betrag des Monats steht immer da, jede Antwort nennt ihre Kosten. Deckt das Budget die nächste Anfrage nicht, wird nichts gesendet. **Abbrechen** beendet eine Antwort; was bis dahin gefragt wurde, kostet trotzdem.
+Der verbrauchte Betrag des Monats steht immer da, jede Antwort nennt ihre Kosten. Beim ChatGPT-Abo steht dort stattdessen ein Link zur Nutzungsseite von ChatGPT. Deckt das Budget die nächste Anfrage nicht, wird nichts gesendet. **Abbrechen** beendet eine Antwort; was bis dahin gefragt wurde, kostet trotzdem.
 
 ### Vorschläge
 
@@ -408,7 +424,7 @@ Ausnahme ist der Live-Editor: Wenn du es verlangst, wendet die KI dort selbst Sc
 
 ### Mit deinem Abo nutzen
 
-Mit Claude Pro oder Max, oder einem ChatGPT-Abo mit Codex, geht es auch ohne Schlüssel: Du fragst in jenem Programm, und es sieht in tile_compile nach. Einen Anmeldeknopf für Claude gibt es nicht, weil [Anthropic anderen Programmen nicht erlaubt](https://code.claude.com/docs/en/legal-and-compliance), die Anmeldung mit einem Claude-Konto anzubieten.
+Ein ChatGPT-Abo lässt sich direkt hier nutzen, siehe [Einrichten](#einrichten). Mit Claude Pro oder Max, oder mit Codex, fragst du stattdessen in jenem Programm, ohne Schlüssel, und es sieht in tile_compile nach. Einen Anmeldeknopf für Claude gibt es nicht, weil [Anthropic anderen Programmen nicht erlaubt](https://code.claude.com/docs/en/legal-and-compliance), die Anmeldung mit einem Claude-Konto anzubieten.
 
 Nötig sind ein laufendes tile_compile, das andere Programm **auf demselben Rechner** und die **Rechte der KI** auf **Lesen** oder **Vorschlagen**. Die Schritte stehen mit Kopierknopf und der richtigen Adresse unter **KI**, **Einstellungen**, **Mit deinem Abo nutzen**. Mit dem üblichen Port 8080:
 
@@ -452,7 +468,7 @@ Einiges entscheidet, was der Rechner ausführt, freigibt oder bezahlt. Das geht 
 - Ordner freigeben und den Ordner eines Laufs im Dateimanager öffnen
 - ASTAP installieren, Sternkataloge und Siril-Katalog laden
 - Programmpfade wie `astrometry.astap_bin` ändern
-- Anbieter, Schlüssel, Modellwahl, Preise, Budget und Rechte der KI
+- Anmelden bei ChatGPT oder OpenRouter, Anbieter, Schlüssel, Modellwahl, Preise, Budget und Rechte der KI
 - eigene KI-Clients über MCP verbinden
 
 An anderen Geräten steht dort: **Nur an dem Rechner, auf dem das Backend läuft: Öffne diese Seite dort.** Alles andere, auch Starten, Stoppen und Löschen, geht von jedem Gerät im Netz.
