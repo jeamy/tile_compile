@@ -43,6 +43,13 @@ struct CudaDeviceMemory {
 };
 CudaDeviceMemory forward_drizzle_cuda_device_memory();
 
+// Why a kernel's reserve() failed, when it was for lack of device memory.
+struct ForwardDrizzleV2DeviceMemoryShortage {
+  bool is_short = false;
+  std::size_t required_bytes = 0;  // of the whole reservation
+  std::size_t free_bytes = 0;      // on the device, with nothing reserved
+};
+
 // --- SAMPLING_GEOMETRY coverage ---------------------------------------------
 
 // Geometry-only coverage for the SAMPLING_GEOMETRY CFA pass: no source upload,
@@ -569,6 +576,9 @@ class ForwardDrizzleV2CudaPrototypeKernel {
   // name). Empty when the failure was a contract violation, not a device
   // error. Cleared by reserve()/begin_band().
   const std::string &last_device_error() const { return last_device_error_; }
+  const ForwardDrizzleV2DeviceMemoryShortage &device_memory_shortage() const {
+    return shortage_;
+  }
   std::size_t device_bytes_per_native_pixel() const {
     return bytes_per_native_pixel_;
   }
@@ -593,6 +603,7 @@ class ForwardDrizzleV2CudaPrototypeKernel {
   Impl *impl_ = nullptr;
   ForwardDrizzleV2PrototypeStats stats_;
   std::string last_device_error_;
+  ForwardDrizzleV2DeviceMemoryShortage shortage_;
   std::size_t bytes_per_native_pixel_ = 0;
   std::size_t capacity_bytes_ = 0;
   // True until the first begin_band consumes the reservation reported by

@@ -130,6 +130,16 @@ struct ForwardDrizzleV2RunPlan {
 // malformed plan. Call before begin()/inspect.
 void finalize_forward_drizzle_v2_run_plan(ForwardDrizzleV2RunPlan &plan);
 
+// `plan` with another band height, finalized anew.
+ForwardDrizzleV2RunPlan forward_drizzle_v2_plan_with_band_rows(
+    ForwardDrizzleV2RunPlan plan, int band_rows);
+
+// The band height of the store below `root` when that is all its plan differs
+// in from `plan`, 0 otherwise. A resume takes it over, so that the bands the
+// store already has are not computed again.
+int forward_drizzle_v2_stored_band_rows(const fs::path &root,
+                                        const ForwardDrizzleV2RunPlan &plan);
+
 std::string serialize_forward_drizzle_v2_plan(
     const ForwardDrizzleV2RunPlan &plan);
 bool parse_forward_drizzle_v2_plan(const std::string &text,

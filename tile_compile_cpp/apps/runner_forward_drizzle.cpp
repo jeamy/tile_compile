@@ -1102,7 +1102,8 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
         artifacts/"global_registration.json",
         geom_reader?&*geom_reader:nullptr,geom_sub,
         provenance.at("config").at("sha256").get<std::string>(),
-        fd_backend,v2_progress,fd_workers);
+        fd_backend,v2_progress,fd_workers,
+        [&](const std::string &words){ emitter.warning(run_id,words,log); });
     };
     // A store of another plan (other weights, geometry or memory budget) is
     // of no use to this one: the phase computes all of its bands anyway.
@@ -1120,6 +1121,12 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
     }();
     fd_backend_used=v2_result.driver.backend_used;
     fd_cuda_fallback_reason=v2_result.driver.cuda_fallback_reason;
+    json memory_shortages=json::array();
+    for (const auto &s : v2_result.memory_shortages)
+      memory_shortages.push_back({{"band_rows",s.band_rows},
+                                  {"band_count",s.band_count},
+                                  {"required_bytes",s.required_bytes},
+                                  {"free_bytes",s.free_bytes}});
     checkpoint["forward_drizzle_v2"]=true;
     checkpoint["forward_drizzle_v2_plan_hash"]=v2_result.plan.plan_hash;
     checkpoint["forward_drizzle_v2_commit_hash"]=v2_result.driver.commit_hash;
@@ -1619,6 +1626,10 @@ bool run_forward_drizzle_stages(const std::string &run_id,const config::Config &
           // and on the still-serial local-warp/cached-leaf/sample paths).
           {"workers_used",
            static_cast<long long>(v2_result.driver.totals.max_scatter_threads_used)},
+          {"band_rows",v2_result.plan.band_rows},
+          {"band_count",v2_result.plan.band_count},
+          // Band heights the device had too little free memory for, in order.
+          {"device_memory_shortages",memory_shortages},
           {"resolved_chunk_rows",0},
           // The v2 driver owns banding; no legacy per-stripe CUDA path exists.
           {"cuda_stripe_path",json(nullptr)}}},

@@ -13,7 +13,9 @@
 // a kernel call reporting false, or ForwardDrizzleCudaError --- discards the
 // unpublished generation (including any adopted committed prefix) and
 // restarts the WHOLE phase on the host CPU port. The retry is not
-// recursive: a CPU failure propagates.
+// recursive: a CPU failure propagates. A reserve() that fails comes before
+// the store is touched: bands that are committed already stay, and too little
+// device memory can be answered with smaller bands (cpu_on_memory_shortage).
 //
 // The provider contract keeps the driver free of cache/quality wiring:
 // for each (band, stream position [0, plan.frame_count)) it supplies the
@@ -122,6 +124,13 @@ struct ForwardDrizzleV2DriverOptions {
   // planes (the production provider) sets false to skip the device float
   // input planes. Not part of the run plan/hash.
   bool device_float_plane_inputs = true;
+  // False: when the device has too little free memory for this plan's bands,
+  // nothing is computed and the result's `shortage` says so, for the caller
+  // to come back with smaller bands. True: the phase runs on the CPU then, as
+  // after any other device failure.
+  bool cpu_on_memory_shortage = true;
+  // Told in plain words when the phase leaves the device for the CPU.
+  std::function<void(const std::string &)> warn;
 };
 
 struct ForwardDrizzleV2DriverResult {
@@ -132,6 +141,8 @@ struct ForwardDrizzleV2DriverResult {
   int bands_reused = 0;           // adopted committed prefix
   std::string backend_used;  // "cuda_v2" | "metal_v2" | "cpu_v2" | "reused"
   std::string cuda_fallback_reason;
+  // The device had too little memory for this plan's bands (reserve()).
+  ForwardDrizzleV2DeviceMemoryShortage shortage;
   ForwardDrizzleV2PrototypeStats totals{};   // summed over computed bands
   std::uint64_t local_samples_discarded = 0;
   std::string commit_hash;        // commit.json hash (complete only)
@@ -173,5 +184,10 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
 // (default) disables. Process-global; the environment variable
 // TILE_COMPILE_FD_V2_CUDA_FAULT_AFTER_BANDS arms it at first read.
 void set_forward_drizzle_v2_cuda_fault_after_bands(int n);
+
+// Test-only: the next `n` CUDA attempts find too little device memory, also
+// without a device. 0 (default) disables. Process-global; the environment
+// variable TILE_COMPILE_FD_V2_CUDA_MEMORY_SHORT arms it at first read.
+void set_forward_drizzle_v2_cuda_memory_short(int n);
 
 }  // namespace tile_compile::reconstruction

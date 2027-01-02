@@ -132,6 +132,10 @@ class ForwardDrizzleV2Kernel {
   // failing runtime call after a false return; the CPU kernel always
   // returns "".
   virtual std::string last_device_error() const { return {}; }
+  // After a false reserve(): whether the device had too little free memory.
+  virtual ForwardDrizzleV2DeviceMemoryShortage device_memory_shortage() const {
+    return {};
+  }
 };
 
 // Host CPU port. Bounded memory: all state is allocated in reserve() sized
@@ -369,6 +373,10 @@ class ForwardDrizzleV2CudaKernel final : public ForwardDrizzleV2Kernel {
   bool device_backend() const override { return true; }
   std::string last_device_error() const override {
     return kernel_.last_device_error();
+  }
+  ForwardDrizzleV2DeviceMemoryShortage device_memory_shortage()
+      const override {
+    return kernel_.device_memory_shortage();
   }
 
  private:

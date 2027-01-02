@@ -6129,6 +6129,90 @@ TEST_CASE("forward drizzle v2 gate10 driver resume reuses the prefix",
   }
 }
 
+TEST_CASE("forward drizzle v2 CUDA reserve names a shortage of device memory",
+          "[forward-drizzle-v2][device-memory]") {
+  if (!forward_drizzle_cuda_runtime_available()) {
+    SUCCEED("CUDA device unavailable");
+    return;
+  }
+  ForwardDrizzleV2KernelConfig cfg;
+  cfg.internal_scale = 1;
+  cfg.stream_length = 1;
+  cfg.mono = true;
+  cfg.half = 0.5;
+  // The first buffer alone is larger than any device: nothing is taken.
+  const int side = 200000;
+  ForwardDrizzleV2CudaPrototypeKernel kernel;
+  REQUIRE_FALSE(kernel.reserve(8, 8, side, side, cfg));
+  const auto &shortage = kernel.device_memory_shortage();
+  REQUIRE(shortage.is_short);
+  REQUIRE(shortage.required_bytes >
+          std::size_t{4} * static_cast<std::size_t>(side) * side);
+  REQUIRE(shortage.free_bytes > 0);
+  REQUIRE(shortage.free_bytes < shortage.required_bytes);
+  // What is no shortage isn't called one, and room is found again after one.
+  REQUIRE_FALSE(kernel.reserve(0, 8, 16, 16, cfg));
+  REQUIRE(kernel.reserve(8, 8, 16, 16, cfg));
+  REQUIRE_FALSE(kernel.device_memory_shortage().is_short);
+}
+
+TEST_CASE("forward drizzle v2 gate10 a device without room leaves the store "
+          "alone, and a resume finds its band height",
+          "[forward-drizzle-v2][gate10][driver][device-memory]") {
+  V2StoreFixture fx;
+  auto f = make_fixture(ColorMode::MONO, BayerPattern::GRBG, 0, 0, 1);
+  const std::size_t n_src =
+      static_cast<std::size_t>(f.plan.source_width) * f.plan.source_height;
+  std::vector<float> s2(n_src, 0.02f);
+  const auto whole = g10_driver_plan(f, 4, 1, true);
+  const auto plan = forward_drizzle_v2_plan_with_band_rows(whole, 2);
+  REQUIRE(plan.plan_hash != whole.plan_hash);
+  REQUIRE(plan.band_count == (whole.native_height + 1) / 2);
+  const auto provider = g10_provider(f, s2, nullptr);
+  const auto run = [&](const ForwardDrizzleV2RunPlan &p,
+                       const ForwardDrizzleV2DriverOptions &o) {
+    return run_forward_drizzle_v2(fx.root, p, f.plan.source_width,
+                                  f.plan.source_height, provider, o);
+  };
+  REQUIRE(forward_drizzle_v2_stored_band_rows(fx.root, whole) == 0);
+
+  ForwardDrizzleV2DriverOptions kill;
+  kill.prefer_cuda = false;
+  kill.simulate_kill_after_bands = 2;
+  REQUIRE_THROWS_AS(run(plan, kill), ForwardDrizzleV2SimulatedKill);
+  REQUIRE(forward_drizzle_v2_stored_band_rows(fx.root, whole) == 2);
+  // Another plan than that of the store in more than the bands.
+  auto other = whole;
+  other.sigma_high += 1.0;
+  finalize_forward_drizzle_v2_run_plan(other);
+  REQUIRE(forward_drizzle_v2_stored_band_rows(fx.root, other) == 0);
+
+  // Too little device memory: nothing is computed, the two bands stay.
+  std::vector<std::string> said;
+  ForwardDrizzleV2DriverOptions device;
+  device.cpu_on_memory_shortage = false;
+  device.warn = [&](const std::string &words) { said.push_back(words); };
+  set_forward_drizzle_v2_cuda_memory_short(1);
+  const auto none = run(plan, device);
+  set_forward_drizzle_v2_cuda_memory_short(0);
+  REQUIRE_FALSE(none.committed);
+  REQUIRE(none.shortage.is_short);
+  REQUIRE(none.shortage.required_bytes > none.shortage.free_bytes);
+  REQUIRE(said.empty());
+  REQUIRE(inspect_forward_drizzle_v2_store(fx.root, plan).next_band == 2);
+
+  // Left to the driver, the CPU goes on behind them.
+  device.cpu_on_memory_shortage = true;
+  set_forward_drizzle_v2_cuda_memory_short(1);
+  const auto done = run(plan, device);
+  set_forward_drizzle_v2_cuda_memory_short(0);
+  REQUIRE(done.committed);
+  REQUIRE(done.backend_used == "cpu_v2");
+  REQUIRE(done.bands_reused == 2);
+  REQUIRE(said.size() == 1);
+  REQUIRE(forward_drizzle_v2_stored_band_rows(fx.root, whole) == 2);
+}
+
 TEST_CASE("forward drizzle v2 gate10 cuda fault restarts on cpu",
           "[forward-drizzle-v2][gate10][driver]") {
   if (!forward_drizzle_cuda_runtime_available()) {

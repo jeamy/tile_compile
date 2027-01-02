@@ -73,8 +73,8 @@ std::size_t forward_drizzle_v2_cpu_bytes_per_native_pixel(
 // `device_budget_bytes`); `band_count` covers [0, native_height). The
 // budgets must be deterministic across resume (the plan_hash binds the band
 // geometry) --- callers pass a NOMINAL device bound, not measured free VRAM;
-// reserve() still verifies the real device per band and a device failure
-// restarts the phase on CPU per the cutover contract. `halo_rows` records
+// reserve() still verifies the real device. The production takes smaller bands
+// where that fails for lack of memory, and the height of a store it resumes. `halo_rows` records
 // the multiband fusion halo for provenance/read accounting (the stored
 // bands are contiguous core rows without padding). Throws invalid_argument
 // on an unsupported output grid (2/2 or output_scale != 1) or a budget that
@@ -143,6 +143,15 @@ void forward_drizzle_v2_build_affine_samples(
 struct ForwardDrizzleV2ProductionResult {
   ForwardDrizzleV2RunPlan plan;
   ForwardDrizzleV2DriverResult driver;
+  // Each band height the device had too little free memory for, in order. The
+  // one computed with is `plan`'s.
+  struct MemoryShortage {
+    int band_rows = 0;
+    int band_count = 0;
+    std::size_t required_bytes = 0;
+    std::size_t free_bytes = 0;
+  };
+  std::vector<MemoryShortage> memory_shortages;
   int frames_participating = 0;
   int frames_skipped_invalid = 0;
   // Frames excluded by the per-frame local-model inversion error rate
@@ -187,7 +196,10 @@ struct ForwardDrizzleV2ProductionResult {
 // using the same predecessor artifacts as the legacy producer. When
 // `acceleration_backend` is "cuda" the driver attempts the device path first
 // and restarts the whole phase on the host port after a device failure;
-// `backend_used` in the result records which path committed.
+// `backend_used` in the result records which path committed. A device with too
+// little free memory for the planned bands gets two more tries, with half and
+// with a quarter of their height. A store begun with smaller bands goes on
+// with them.
 //
 // `geometry_cache` must be the published reader whenever the plan contains
 // local-model frames: a participating local frame without a committed cache
@@ -214,6 +226,9 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
     const std::function<void(int, int)> &progress = {},
     // CPU kernel OpenMP worker cap (runtime_limits.parallel_workers as
     // resolved by the runner); 0 = hardware concurrency. Ignored by CUDA.
-    int cpu_workers = 0);
+    int cpu_workers = 0,
+    // Told in plain words of each try with smaller bands and of a change to the
+    // CPU, as it happens.
+    const std::function<void(const std::string &)> &warn = {});
 
 }  // namespace tile_compile::reconstruction
