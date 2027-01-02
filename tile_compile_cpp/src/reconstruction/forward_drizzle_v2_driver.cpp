@@ -151,6 +151,12 @@ bool attempt_backend(const fs::path &store_root,
   }
 
   // The device memory comes first: without it nothing of the store is touched.
+  if (cuda && g_fd_v2_cuda_memory_short.load() > 0) {  // test hook
+    --g_fd_v2_cuda_memory_short;
+    *device_failure = "injected shortage of device memory";
+    result.shortage = {true, std::size_t{2} << 30, std::size_t{1} << 30};
+    return false;
+  }
   const int cols = plan.native_width;  // full-width bands only
   // One persistent kernel workspace per backend attempt: reserve for the
   // maximum band height once, rebind per band via begin_band. On a device
@@ -541,24 +547,18 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
   result.bands_total = plan.band_count;
   const auto phase_t0 = std::chrono::steady_clock::now();
 
-  // Test hook: a device without room, which needs no device.
-  const bool simulate_short =
-      options.prefer_cuda && g_fd_v2_cuda_memory_short.load() > 0;
-  if (simulate_short) --g_fd_v2_cuda_memory_short;
+  // The test hook's device without room needs no device.
   const bool try_cuda =
-      simulate_short ||
-      (options.prefer_cuda && forward_drizzle_cuda_runtime_available());
+      options.prefer_cuda && (g_fd_v2_cuda_memory_short.load() > 0 ||
+                              forward_drizzle_cuda_runtime_available());
   const bool try_metal = !try_cuda && options.prefer_metal &&
                          forward_drizzle_metal_runtime_available();
   if (try_cuda || try_metal) {
     std::string device_failure;
     try {
-      if (simulate_short) {
-        device_failure = "reserve() reported a device failure: injected";
-        result.shortage = {true, std::size_t{2} << 30, std::size_t{1} << 30};
-      } else if (attempt_backend(store_root, plan, source_width, source_height,
-                                 provider, try_cuda, try_metal, result,
-                                 options, &device_failure)) {
+      if (attempt_backend(store_root, plan, source_width, source_height,
+                          provider, try_cuda, try_metal, result, options,
+                          &device_failure)) {
         result.phase_wall_seconds = std::chrono::duration<double>(
             std::chrono::steady_clock::now() - phase_t0)
             .count();
