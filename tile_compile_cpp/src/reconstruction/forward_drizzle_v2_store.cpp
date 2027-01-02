@@ -729,6 +729,52 @@ read_forward_drizzle_v2_band_profiles(
   return records;
 }
 
+ForwardDrizzleV2RunPlan forward_drizzle_v2_plan_with_band_rows(
+    ForwardDrizzleV2RunPlan plan, int band_rows) {
+  if (band_rows <= 0)
+    throw std::invalid_argument("FDV2_STORE_INVALID_BAND_ROWS");
+  plan.band_rows = std::min(band_rows, plan.native_height);
+  plan.band_count =
+      (plan.native_height + plan.band_rows - 1) / plan.band_rows;
+  finalize_forward_drizzle_v2_run_plan(plan);
+  return plan;
+}
+
+int forward_drizzle_v2_stored_band_rows(const fs::path &root,
+                                        const ForwardDrizzleV2RunPlan &plan) {
+  std::error_code ec;
+  if (!fs::is_directory(fs::symlink_status(root, ec))) return 0;
+  // What is unreadable here is inspect()'s to judge.
+  try {
+    fs::path generation;
+    const fs::path current = root / "current.json";
+    if (fs::is_regular_file(fs::symlink_status(current, ec))) {
+      generation =
+          root / read_small_json(current).at("generation").get<std::string>();
+    } else {
+      for (const auto &entry : fs::directory_iterator(root, ec)) {
+        if (!entry.is_directory(ec) ||
+            entry.path().filename().string().rfind(kGenerationPrefix, 0) != 0)
+          continue;
+        if (!generation.empty()) return 0;
+        generation = entry.path();
+      }
+    }
+    if (generation.empty()) return 0;
+    ForwardDrizzleV2RunPlan stored;
+    std::string error;
+    if (!parse_forward_drizzle_v2_plan(
+            read_small_json(generation / "plan.json").dump(), stored, error))
+      return 0;
+    return forward_drizzle_v2_plan_with_band_rows(plan, stored.band_rows)
+                       .plan_hash == stored.plan_hash
+               ? stored.band_rows
+               : 0;
+  } catch (const std::exception &) {
+    return 0;
+  }
+}
+
 ForwardDrizzleV2StoreInspection inspect_forward_drizzle_v2_store(
     const fs::path &root, const ForwardDrizzleV2RunPlan &expected_plan) {
   if (expected_plan.plan_hash.empty())

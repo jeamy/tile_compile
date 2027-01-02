@@ -2800,6 +2800,7 @@ bool ForwardDrizzleV2CudaPrototypeKernel::reserve(
         cfg.medium_quality_exponent < 0.0f)))
     return false;
   last_device_error_.clear();
+  shortage_ = {};
   int devices = 0;
   if (cudaGetDeviceCount(&devices) != cudaSuccess || devices <= 0) {
     const cudaError_t e = cudaGetLastError();
@@ -3010,6 +3011,9 @@ bool ForwardDrizzleV2CudaPrototypeKernel::reserve(
         std::string("reserve/cudaMalloc: ") + cudaGetErrorString(err);
     cudaGetLastError();
     delete im;
+    if (err == cudaErrorMemoryAllocation)
+      shortage_ = {true, total_bytes,
+                   forward_drizzle_cuda_device_memory().free_bytes};
     return false;
   }
   im->bind_planes();

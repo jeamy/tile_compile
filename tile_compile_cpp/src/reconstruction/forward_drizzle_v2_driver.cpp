@@ -26,6 +26,7 @@ namespace {
 
 // Process-global test hook; armed once from the environment.
 std::atomic<int> g_fd_v2_cuda_fault_after_bands{-1};
+std::atomic<int> g_fd_v2_cuda_memory_short{0};
 std::atomic<bool> g_fd_v2_fault_env_read{false};
 
 void read_fault_env_once() {
@@ -33,6 +34,8 @@ void read_fault_env_once() {
   if (const char *e =
           std::getenv("TILE_COMPILE_FD_V2_CUDA_FAULT_AFTER_BANDS"))
     g_fd_v2_cuda_fault_after_bands.store(std::atoi(e));
+  if (const char *e = std::getenv("TILE_COMPILE_FD_V2_CUDA_MEMORY_SHORT"))
+    g_fd_v2_cuda_memory_short.store(std::atoi(e));
 }
 
 ForwardDrizzleV2KernelConfig kernel_config_for_band(
@@ -147,23 +150,7 @@ bool attempt_backend(const fs::path &store_root,
     return true;
   }
 
-  // The writer owns the generation until publish; on a device failure it is
-  // destroyed here (scope exit), which deletes the unpublished generation
-  // --- including an adopted prefix --- per the spec's discard contract.
-  // Heap-allocated so the simulated-kill path can leak it deliberately
-  // (a real SIGKILL never runs destructors either).
-  auto writer =
-      std::make_unique<ForwardDrizzleV2StoreWriter>(store_root, plan);
-  int first_band = 0;
-  if (insp.status == ForwardDrizzleV2StoreStatus::resumable) {
-    writer->adopt(insp.generation, insp.next_band, insp.committed);
-    first_band = insp.next_band;
-    result.bands_reused += insp.next_band;
-  } else {
-    writer->begin();
-    if (metal) writer->mark_float32();
-  }
-
+  // The device memory comes first: without it nothing of the store is touched.
   const int cols = plan.native_width;  // full-width bands only
   // One persistent kernel workspace per backend attempt: reserve for the
   // maximum band height once, rebind per band via begin_band. On a device
@@ -188,8 +175,27 @@ bool attempt_backend(const fs::path &store_root,
                                  options.device_float_plane_inputs))) {
     if (!device) throw std::runtime_error("FDV2_DRIVER_RESERVE_FAILED");
     fail_device("reserve()");
+    result.shortage = kernel->device_memory_shortage();
     return false;
   }
+
+  // The writer owns the generation until publish; on a device failure it is
+  // destroyed here (scope exit), which deletes the unpublished generation
+  // --- including an adopted prefix --- per the spec's discard contract.
+  // Heap-allocated so the simulated-kill path can leak it deliberately
+  // (a real SIGKILL never runs destructors either).
+  auto writer =
+      std::make_unique<ForwardDrizzleV2StoreWriter>(store_root, plan);
+  int first_band = 0;
+  if (insp.status == ForwardDrizzleV2StoreStatus::resumable) {
+    writer->adopt(insp.generation, insp.next_band, insp.committed);
+    first_band = insp.next_band;
+    result.bands_reused += insp.next_band;
+  } else {
+    writer->begin();
+    if (metal) writer->mark_float32();
+  }
+
   std::vector<ForwardDrizzleV2PixelResult> records;
   std::vector<ForwardDrizzleV2ProfileResult> profiles;
   const std::size_t max_nrec =
@@ -514,6 +520,10 @@ void set_forward_drizzle_v2_cuda_fault_after_bands(int n) {
   g_fd_v2_cuda_fault_after_bands.store(n);
 }
 
+void set_forward_drizzle_v2_cuda_memory_short(int n) {
+  g_fd_v2_cuda_memory_short.store(n);
+}
+
 ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
     const fs::path &store_root, const ForwardDrizzleV2RunPlan &plan,
     int source_width, int source_height,
@@ -531,16 +541,24 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
   result.bands_total = plan.band_count;
   const auto phase_t0 = std::chrono::steady_clock::now();
 
+  // Test hook: a device without room, which needs no device.
+  const bool simulate_short =
+      options.prefer_cuda && g_fd_v2_cuda_memory_short.load() > 0;
+  if (simulate_short) --g_fd_v2_cuda_memory_short;
   const bool try_cuda =
-      options.prefer_cuda && forward_drizzle_cuda_runtime_available();
+      simulate_short ||
+      (options.prefer_cuda && forward_drizzle_cuda_runtime_available());
   const bool try_metal = !try_cuda && options.prefer_metal &&
                          forward_drizzle_metal_runtime_available();
   if (try_cuda || try_metal) {
     std::string device_failure;
     try {
-      if (attempt_backend(store_root, plan, source_width, source_height,
-                          provider, try_cuda, try_metal, result, options,
-                          &device_failure)) {
+      if (simulate_short) {
+        device_failure = "reserve() reported a device failure: injected";
+        result.shortage = {true, std::size_t{2} << 30, std::size_t{1} << 30};
+      } else if (attempt_backend(store_root, plan, source_width, source_height,
+                                 provider, try_cuda, try_metal, result,
+                                 options, &device_failure)) {
         result.phase_wall_seconds = std::chrono::duration<double>(
             std::chrono::steady_clock::now() - phase_t0)
             .count();
@@ -549,6 +567,15 @@ ForwardDrizzleV2DriverResult run_forward_drizzle_v2(
     } catch (const ForwardDrizzleCudaError &e) {
       device_failure = e.what();
     }
+    if (result.shortage.is_short && !options.cpu_on_memory_shortage) {
+      result.cuda_fallback_reason = std::move(device_failure);
+      return result;
+    }
+    if (options.warn)
+      options.warn("The graphics card failed in FORWARD_DRIZZLE (" +
+                   device_failure +
+                   "). The phase is computed on the processor instead: that "
+                   "takes longer, the result is the same.");
     // Spec: discard the uncommitted generation, restart the WHOLE phase on
     // CPU. The failed attempt's writer already destructed (removing the
     // generation); reset the attempt-scoped accounting.

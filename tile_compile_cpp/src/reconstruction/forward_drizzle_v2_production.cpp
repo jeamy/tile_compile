@@ -422,7 +422,8 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
     const ForwardDrizzleSubdivisionParams &subdivision,
     const std::string &config_snapshot_hash,
     const std::string &acceleration_backend,
-    const std::function<void(int, int)> &progress, int cpu_workers) {
+    const std::function<void(int, int)> &progress, int cpu_workers,
+    const std::function<void(const std::string &)> &warn) {
   // The subdivision contract lives in the committed geometry cache; v2
   // never re-runs it (kept in the signature for caller compatibility).
   (void)subdivision;
@@ -515,8 +516,9 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
   // The 2 GiB dynamic cap is proven by bench_m42_v2_spans, which reserved a
   // total of 2,432,577,804 bytes on the GTX 1660 Ti --- deterministic
   // headroom under the observed 3,658 MiB free while remaining
-  // resume-stable. A device that cannot actually fit a band fails reserve()
-  // and the phase restarts on CPU.
+  // resume-stable. A device that cannot actually fit a band fails reserve():
+  // the phase then tries bands of half and of a quarter of the height before
+  // it goes to the CPU (below).
   const std::size_t nominal_device_bytes =
       (acceleration_backend == "cuda" || acceleration_backend == "metal")
           ? kV2NominalDeviceDynamicBytes
@@ -527,6 +529,12 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
       static_cast<std::uint64_t>(stream.size()), cache.manifest_hash(),
       quality.plan_hash, qreader.metadata().source_quality_cache_hash,
       config_snapshot_hash, mb << 20, nominal_device_bytes);
+  // A store begun with smaller bands goes on with them. Larger ones would take
+  // more memory than this run may use.
+  if (const int stored =
+          forward_drizzle_v2_stored_band_rows(store_root, out.plan);
+      stored > 0 && stored < out.plan.band_rows)
+    out.plan = forward_drizzle_v2_plan_with_band_rows(out.plan, stored);
 
   // Reservoir keep set over the frame-order stream: only selected orders can
   // contribute reservoir candidates, so non-selected frames never read their
@@ -569,12 +577,15 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
   // (leaves and io_scratch capacity preserved), the conversion buffer hands
   // the kernel the POD view. All three are pre-reserved to conservative
   // bounds computed from the committed row indices.
-  const std::uint64_t leaf_capacity =
-      geometry_cache != nullptr
-          ? geometry_cache->max_stripe_leaf_records(
-                drizzle_cfg.pixfrac,
-                out.plan.band_rows * drizzle_cfg.internal_scale)
-          : 0;
+  const auto leaf_capacity_of = [&](int band_rows) -> std::uint64_t {
+    return geometry_cache != nullptr
+               ? geometry_cache->max_stripe_leaf_records(
+                     drizzle_cfg.pixfrac,
+                     band_rows * drizzle_cfg.internal_scale)
+               : 0;
+  };
+  // Of the first, highest bands: smaller ones fit as well.
+  const std::uint64_t leaf_capacity = leaf_capacity_of(out.plan.band_rows);
   DrizzleCachedLeafWindow leaf_window;
   std::vector<ForwardDrizzleV2CachedLeaf> leaf_buffer;
   leaf_window.leaves.reserve(static_cast<std::size_t>(leaf_capacity));
@@ -889,9 +900,61 @@ ForwardDrizzleV2ProductionResult persist_forward_drizzle_v2_from_predecessors(
   // quality as packed windows only: no device float input planes needed.
   opts.device_float_plane_inputs = false;
   if (progress) opts.progress = progress;
-  out.driver = run_forward_drizzle_v2(
-      store_root, out.plan, sampling.source_width, sampling.source_height,
-      provider, opts);
+  opts.warn = warn;
+  opts.cpu_on_memory_shortage = false;
+  const auto run = [&](const ForwardDrizzleV2RunPlan &plan) {
+    opts.cached_leaf_capacity = leaf_capacity_of(plan.band_rows);
+    return run_forward_drizzle_v2(store_root, plan, sampling.source_width,
+                                  sampling.source_height, provider, opts);
+  };
+  const ForwardDrizzleV2RunPlan first_plan = out.plan;
+  out.driver = run(out.plan);
+  while (out.driver.shortage.is_short) {
+    const auto shortage = out.driver.shortage;
+    out.memory_shortages.push_back({out.plan.band_rows, out.plan.band_count,
+                                    shortage.required_bytes,
+                                    shortage.free_bytes});
+    const auto mib = [](std::size_t bytes) {
+      return std::to_string(bytes >> 20) + " MiB";
+    };
+    const std::string found =
+        "The graphics card has too little free memory for FORWARD_DRIZZLE: "
+        "bands of " +
+        std::to_string(out.plan.band_rows) + " rows need " +
+        mib(shortage.required_bytes) + ", " + mib(shortage.free_bytes) +
+        " are free. ";
+    // With half of the bands there already, the CPU finishes sooner than the
+    // device would do all of them again.
+    const auto stored = inspect_forward_drizzle_v2_store(store_root, out.plan);
+    const bool mostly_done =
+        stored.status == ForwardDrizzleV2StoreStatus::resumable &&
+        2 * stored.next_band >= out.plan.band_count;
+    const int smaller = (out.plan.band_rows + 1) / 2;
+    if (out.memory_shortages.size() < 3 && smaller < out.plan.band_rows &&
+        !mostly_done) {
+      if (stored.status == ForwardDrizzleV2StoreStatus::resumable)
+        fs::remove_all(stored.generation);
+      out.plan = forward_drizzle_v2_plan_with_band_rows(out.plan, smaller);
+      if (warn)
+        warn(found + "Trying again with bands of " +
+             std::to_string(out.plan.band_rows) +
+             " rows; the result is the same.");
+      out.driver = run(out.plan);
+      continue;
+    }
+    if (warn)
+      warn(found +
+           "The phase is computed on the processor instead: that takes "
+           "longer, the result is the same. Closing programs that use the "
+           "graphics card before a run avoids it.");
+    const std::string reason = out.driver.cuda_fallback_reason;
+    // The height a later resume plans too; after a try with smaller bands
+    // there is nothing in the store yet.
+    out.plan = first_plan;
+    opts.prefer_cuda = false;
+    out.driver = run(out.plan);
+    out.driver.cuda_fallback_reason = reason;
+  }
   out.local_model_samples_discarded += out.driver.local_samples_discarded;
   out.q_bin_loads = qreader.bin_loads();
   out.q_bin_cells_decoded = qreader.bin_cells_decoded();
