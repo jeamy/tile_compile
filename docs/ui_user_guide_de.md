@@ -126,7 +126,7 @@ Der Tisch bleibt sichtbar. Der geöffnete Schritt steht daneben oder, hochkant, 
 1. **Lights** öffnen und bei **Eingabeordner** auf **Wählen** drücken. Zum Ordner gehen, dann **Diesen Ordner nehmen**.
 2. Auf Wunsch ausfüllen:
     - **Objekt**: freier Name, zum Beispiel M42.
-    - **Farbmodus**: OSC für Farbkameras, MONO für Aufnahmen mit Filtern.
+    - **Farbmodus**: **Farbkamera (OSC)** oder **Filteraufnahmen (MONO)**.
     - **Mindestanzahl Frames**: Darunter meldet der Scan einen Fehler.
     - **Ausgabeordner** (Großansicht): leer heißt, der Ordner des Backends. Läufe in einem anderen Ordner erscheinen nicht in der Liste **Läufe**.
     - **Laufname** (Großansicht): Datum und Uhrzeit hängt das Backend an.
@@ -196,14 +196,14 @@ Endet ein Lauf ohne Ergebnis, steht oben, wie und warum, mit Phase, Zeitpunkt un
 
 **Statistik** öffnen, in der Kachel mit **Auswertung öffnen**. Sie hat drei Teile.
 
-**Zusammenfassung:** Ergebnisbild, **Kennzahlen** neben einem Vergleichslauf, die **Prüfpunkte** und die **Kandidaten**. Ein Prüfpunkt steht auf **prüfen**, wenn ein Wert seinen Grenzwert verletzt. Das ist ein Hinweis zum Nachsehen, kein Urteil über das Bild, und er nennt keine Ursache.
+**Zusammenfassung:** Ergebnisbild, **Kennzahlen** neben einem Vergleichslauf, die **Prüfpunkte** und die **Kandidaten**. Ein Prüfpunkt steht auf **auffällig**, wenn ein Wert seinen Grenzwert verletzt. Das ist ein Hinweis zum Nachsehen, kein Urteil über das Bild, und er nennt keine Ursache.
 
 ![Statistik: Kennzahlen, Ergebnisbild und Prüfpunkte](assets/ui/statistics_de.webp)
 
-| Prüfpunkt | Steht auf „prüfen“, wenn |
+| Prüfpunkt | Steht auf „auffällig“, wenn |
 |---|---|
 | **Aussortierte Frames** | mehr als 10 % der Aufnahmen fehlen |
-| **PCC** | weniger Sterne im Fit sind oder das Residuum höher ist, als die Vorgaben des Backends erlauben |
+| **PCC** | weniger Sterne im Fit sind oder der Restfehler der Farben höher ist, als die Vorgaben des Backends erlauben |
 | **Kandidatenauswahl** | die Wahl nicht der Schwelle in der Config folgt, oder **Uniform** gewählt wurde |
 | **Verwendete Frames mit hoher FWHM** | unscharfe Aufnahmen mehr als 1 % des Gewichts haben |
 | **Phasen mit Fehler oder Abbruch** | es eine solche Phase gibt |
@@ -228,7 +228,7 @@ Ein fertiger oder gestoppter Lauf lässt sich mit anderen Werten ab einer späte
 
 > **Achtung:** Beim Fortsetzen werden Ergebnisdateien im Ordner des Laufs ersetzt und nicht gesichert. Wer das alte Ergebnis behalten will, kopiert vorher den Ordner.
 
-1. Im **Run-Monitor** auf die Phase drücken, oder in den **Parametern** bei offenen Änderungen auf **Auf diesen Lauf anwenden**.
+1. Im **Run-Monitor** auf die Phase drücken, oder in den **Parametern** bei offenen Änderungen auf **Lauf damit fortsetzen …**.
 2. Unter **Offene Änderungen** ankreuzen, was gelten soll. Bei jeder steht, ab welcher Phase sie wirkt. Was unter **Braucht einen neuen Lauf** steht, hat beim Fortsetzen keine Wirkung.
 3. Unter **Einstieg** die Phase wählen. Die Seite zeigt, was neu rechnet und welche Dateien ersetzt werden.
 4. Bei **Prüfung: Fortsetzen möglich** auf **Ab … fortsetzen …** und dann auf **Jetzt fortsetzen** drücken.
@@ -274,9 +274,9 @@ Der **Live-Editor** bearbeitet das Ergebnisbild des gezeigten Laufs. Die Ergebni
 ![Live-Editor mit dem Befehl Kontrast in der Vorschau](assets/ui/editor_de.webp)
 
 - **Vorher / Nachher** teilt das Bild mit einer Linie, die sich ziehen lässt. Bild gedrückt halten zeigt es unbearbeitet.
-- **Rückgängig** und **Wiederholen** gehen schrittweise. **Zurück zum Laufergebnis** nimmt alle Schritte zurück; sie bleiben gemerkt.
+- **Rückgängig** und **Wiederholen** gehen schrittweise. **Alle Schritte zurücknehmen …** nimmt nach einer Rückfrage alle zurück; sie bleiben gemerkt.
 - **Presets** speichern eine Schrittfolge für andere Bilder.
-- **Bearbeitung beenden** gibt den Arbeitsspeicher frei. Die Schritte bleiben gemerkt, **Weiter bearbeiten** holt sie zurück.
+- **Bearbeitung schließen (Schritte bleiben)** gibt den Arbeitsspeicher frei. Die Schritte bleiben gemerkt, **Weiter bearbeiten** holt sie zurück.
 
 ![Vorher / Nachher mit Trennlinie](assets/ui/editor_split_de.webp)
 
@@ -314,7 +314,7 @@ Ein Lauf mit der Markierung **KI** oder **MCP** wurde von der KI oder einem MCP-
 
 ## 7. Mehrere Ordner und Filter
 
-Mehrere Läufe lassen sich als **Queue** nacheinander rechnen. Einzutragen ist das in der Großansicht der **Lights**.
+Mehrere Läufe lassen sich als **Warteschlange** nacheinander rechnen. Einzutragen ist das in der Großansicht der **Lights**.
 
 ### Aufnahmen mit Filtern (MONO)
 
@@ -330,13 +330,13 @@ Es entsteht ein Lauf und ein Bild je Filter. Zu einem Farbbild fügt tile_compil
 
 **Mehrere Ordner, je ein Lauf** ankreuzen und mit **Ordner hinzufügen** eintragen, zum Beispiel mehrere Nächte oder Objekte. Mit Flats braucht auch hier jeder Ordner eigene.
 
-### Queue starten und stoppen
+### Warteschlange starten und stoppen
 
 - Der Haken **Rechnen** schaltet eine Zeile ab, ohne sie zu löschen.
-- Beim Start wählen: **Alle … als Queue nacheinander** oder **Nur …, als eigener Lauf**.
+- Beim Start wählen: **Alle … als Warteschlange nacheinander** oder **Nur …, als eigener Lauf**.
 - Der Run-Monitor zeigt den Stand jedes Laufs. Er springt selbst zum nächsten, solange niemand einen anderen Lauf ansieht.
-- Schlägt ein Lauf fehl, endet die Queue dort.
-- **Queue stoppen** beendet den laufenden und alle wartenden Läufe.
+- Schlägt ein Lauf fehl, endet die Warteschlange dort.
+- **Warteschlange stoppen** beendet den laufenden und alle wartenden Läufe.
 
 ## 8. Alte Config-Versionen und Vorlagen
 

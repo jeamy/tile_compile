@@ -126,7 +126,7 @@ The table stays in sight. The open step stands beside it or, held upright, is a 
 1. Open **Lights** and press **Choose** at **Input folder**. Go to the folder, then **Take this folder**.
 2. Fill in if you like:
     - **Object**: a free name, for example M42.
-    - **Colour mode**: OSC for colour cameras, MONO for frames taken with filters.
+    - **Colour mode**: **Colour camera (OSC)** or **Filter images (MONO)**.
     - **Minimum number of frames**: below it the scan reports an error.
     - **Output folder** (large view): empty means the backend's own. Runs in another folder don't appear in the list of **Runs**.
     - **Run name** (large view): the backend adds date and time.
@@ -196,14 +196,14 @@ If a run ends without a result, the top says how and why, with the phase, the ti
 
 Open **Statistics**, in the tile with **Open the evaluation**. It has three parts.
 
-**Summary:** the result picture, the **Key figures** beside those of a comparison run, the **Checks** and the **Candidates**. A check says **check** when a value is beyond its limit. That is a hint to have a look, no verdict on the picture, and it names no cause.
+**Summary:** the result picture, the **Key figures** beside those of a comparison run, the **Checks** and the **Candidates**. A check says **worth a look** when a value is beyond its limit. That is a hint to have a look, no verdict on the picture, and it names no cause.
 
 ![Statistics: key figures, result picture and checks](assets/ui/statistics_en.webp)
 
-| Check | Says "check" when |
+| Check | Says "worth a look" when |
 |---|---|
 | **Frames left out** | more than 10 % of the frames are missing |
-| **PCC** | fewer stars are in the fit, or the residual is higher, than the backend's defaults allow |
+| **PCC** | fewer stars are in the fit, or the remaining error of the colours is higher, than the backend's defaults allow |
 | **Choice of the candidate** | the choice doesn't follow the threshold in the config, or **Uniform** was chosen |
 | **Used frames with a high FWHM** | blurred frames hold more than 1 % of the weight |
 | **Phases with an error or broken off** | there is such a phase |
@@ -228,7 +228,7 @@ A finished or stopped run can be computed again from a later phase with other va
 
 > **Careful:** a resume replaces result files in the run's folder, and they are not backed up. Copy the folder first if you want to keep the old result.
 
-1. Press the phase in the **Run monitor**, or **Apply to this run** in the **Parameters** when there are open changes.
+1. Press the phase in the **Run monitor**, or **Resume the run with these …** in the **Parameters** when there are open changes.
 2. Tick below **Open changes** what is to count. Each says from which phase on it is effective. What stands below **Needs a new run** has no effect on a resume.
 3. Choose the phase below **Entry**. The page shows what is computed again and which files are replaced.
 4. At **Check: resume possible.** press **Resume from … …** and then **Resume now**.
@@ -274,9 +274,9 @@ The **Live editor** edits the result picture of the run shown. The run's result 
 ![Live editor with the command Contrast in the preview](assets/ui/editor_en.webp)
 
 - **Before / after** parts the picture by a line you can drag. Hold the picture to see it unedited.
-- **Undo** and **Redo** go step by step. **Back to the result** takes all steps back; they are remembered.
+- **Undo** and **Redo** go step by step. **Take back all steps …** takes all of them back once you confirm it; they are remembered.
 - **Presets** keep a series of steps for other pictures.
-- **End editing** frees the memory. The steps are remembered, **Go on editing** brings them back.
+- **Close editing (steps are kept)** frees the memory. The steps are remembered, **Go on editing** brings them back.
 
 ![Before / after with a dividing line](assets/ui/editor_split_en.webp)
 
